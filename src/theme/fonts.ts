@@ -9,13 +9,10 @@
  *   Space Mono  everything you actually read: body copy, card text, form
  *               fields, tables.
  *
- * Consumed three ways, all of which have to agree:
- *   - CSS custom properties in src/index.css (--font-matrix, --font-body)
- *   - Tailwind's fontFamily in tailwind.config.ts, so `font-serif` etc. work
- *   - This file, for anything that needs the stack in TypeScript
- *
- * If you change a family, change it in all three, and swap the @fontsource
- * imports below. Imported once, from src/main.tsx.
+ * The names are set once, in src/index.css (--font-matrix, --font-body); this
+ * file only loads the font files. If you change a family, change it there, swap
+ * the imports below, and see src/theme/README.md for the two drawings that name
+ * Space Mono themselves. Imported once, from src/main.tsx.
  */
 
 // The weights the site actually uses. Each file declares its subsets (latin,

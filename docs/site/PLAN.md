@@ -20,7 +20,7 @@ Anything about the whole site, or that two apps share. An idea for one app goes 
 | Search and links between apps | `src/collections/record-search.ts` | SIT-F2, SIT-F9, SIT-F13 |
 | Sign-in, privacy, safety | `SECURITY.md`, `security/` | SIT-B2, SIT-B3, SIT-B9, SIT-F11, SIT-C6 |
 | Tests and checks | *Checks before shipping* in `AGENTS.md`, `.github/workflows/`, `scripts/layout-check.mjs` | SIT-C5, and *Not checked* below |
-| Housekeeping: scripts, README | `scripts/`, `README.md` | SIT-C3, SIT-C4 |
+| Housekeeping: scripts, README | `scripts/`, `README.md` | SIT-C3, SIT-C4, SIT-C8 |
 | Speed, offline, backups, hosting | `performance/`, `src/lib/service-worker.ts`, *Hosting portability* below | SIT-B5, SIT-B6, SIT-B10, SIT-F1, SIT-F10 |
 
 ## Next, in order
@@ -72,6 +72,7 @@ Found by reading the code on 2026-12-25. None is fixed.
 | ID | Size | What |
 |---|---|---|
 | SIT-C2 | S | `data-inspector="open"` rules in `src/theme/responsive.css` never match |
+| SIT-C8 | S | About 50 unused imports and variables, most in Finance. `npx tsc -p tsconfig.app.json --noEmit --noUnusedLocals` lists them; turn that check on once it is clean |
 | SIT-C3 | S | Four one-off generators nothing refers to: `backfill-books.mjs`, `build-city-map.mjs`, `generate-atlas-labels.mjs`, `generate-dot-map.py`. Owner: keep or delete |
 | SIT-C4 | S | `README.md` lists 6 of the 11 server functions |
 | SIT-C5 | S | Run `test:sql`, `check:layout` and the check that hosted matches the schema files in CI; all three are run by hand |

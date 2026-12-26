@@ -1,5 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
-import { Image as ImageIcon, Loader2, Pencil, Plus, Search, Upload, X } from 'lucide-react';
+import { Image as ImageIcon, Loader2, Pencil, Plus, Upload, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { beginSave } from '@/lib/load-metrics';
 import { Button } from '@/components/ui/button';

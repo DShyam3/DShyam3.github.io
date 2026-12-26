@@ -64,4 +64,4 @@ typed twice. Decide the smallest useful goal, and how something repeats, before 
 | Journal & Weekly Review | A short daily note, what worked, next week | Private, beside Thoughts and Today |
 | Learning & Skills | Courses, practice, qualifications | Books, Projects, the CV |
 | Experiences & Bucket List | Gigs, theatre, restaurants, hikes, things to try | Travel, but close to home |
-| People & Occasions | Birthdays, gift ideas, catch-ups | Private. Other people's names never reach a model |
+| People & Occasions | Birthdays, gift ideas, catch-ups | Finance, so a birthday coming up can be saved for. Private. Other people's names never reach a model |

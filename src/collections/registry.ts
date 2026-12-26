@@ -8,7 +8,7 @@ import { photosCollection } from '@/features/photos/photos';
 import { projectsCollection } from '@/features/projects/projects';
 import { recipesCollection } from '@/features/recipes/recipes';
 import { thoughtsCollection } from '@/features/thoughts/thoughts';
-import type { CollectionConfig, CollectionRow } from './types';
+import type { CollectionConfig } from './types';
 
 /**
  * Every collection the site has, in nav order.

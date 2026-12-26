@@ -2,7 +2,7 @@
 Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md).
 
 ## Now
-- Nothing is half done. Finance's documents are together in this folder. `PLAN.md` lists 23 bugs found by reading the code on 2026-12-25; **none is fixed**.
+- Nothing is half done. Finance's documents are together in this folder. `PLAN.md` lists 24 bugs found by reading the code; **none is fixed**. The owner's list of ideas was sorted into it on 2026-12-26 (FIN-B24, FIN-F26 to F44, FIN-C6 and C7); nothing from it is built.
 - Next: FIN-B1 to FIN-B6.
 
 ## Last built (on `main`, 2026-12-26)

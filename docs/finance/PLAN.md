@@ -13,14 +13,15 @@ App folder: `src/features/finance/`. Sums: `src/lib/finance/`.
 1. **FIN-B1 to FIN-B6**, the wrong or missing figures. Everything else reads those rows.
 2. **FIN-F1, FIN-F2 and FIN-F3**, three warnings on Today from data already held.
 3. **FIN-F4 and FIN-F5**, a broker import that knows pence, then the debt what-if.
-4. **FIN-F6**, the rest of the investment prices: Kraken, then EODHD.
+4. **FIN-F26**, the emergency fund in months.
+5. **FIN-F6**, the rest of the investment prices: Kraken, then EODHD.
 
 The rule behind the order: anything that quietly shows a wrong number goes before anything that shows a
 new one.
 
 ## Bugs
 
-Found by reading the code on 2026-12-25. None is fixed. "Suspected" needs a check first.
+Found by reading the code on 2026-12-25 and 26. None is fixed. "Suspected" needs a check first.
 
 | ID | Pri | Size | What goes wrong | Where and how |
 |---|---|---|---|---|
@@ -47,6 +48,7 @@ Found by reading the code on 2026-12-25. None is fixed. "Suspected" needs a chec
 | FIN-B21 | P3 | S | The payment panel looks for ids starting `stmt_`; they start `statement_` | `next/spending/PaymentPanel.tsx:53` |
 | FIN-B22 | P3 | S | A payment just after midnight in summer lands on the day before | `truelayer-sync/index.ts:1120` |
 | FIN-B23 | P3 | S | Suspected: saving a debt says "updated" before it has saved | `useDebtMutations.ts:23` |
+| FIN-B24 | P2 | M | **Ready-made budget categories add themselves.** About 13 categories and 45 lines are put in whenever the budget lacks one, on every load, so one that was deleted comes back. The owner: "Why does it auto add everywhere?" | `mergeMissingDefaultCategories` in `finance-defaults.ts:385`, called at `FinanceDataContext.tsx:1510`. Start a new profile empty and offer the ready-made ones when adding, as a savings line already is. Keep what a saved budget has |
 
 ## Features
 
@@ -54,10 +56,11 @@ Found by reading the code on 2026-12-25. None is fixed. "Suspected" needs a chec
 |---|---|---|---|---|
 | FIN-F1 | P1 | S | Today says when a bank has not synced | nothing; pairs with FIN-B1 |
 | FIN-F2 | P1 | S | Low-balance warning on Today, from the forecast's `firstBelowZero` | nothing |
-| FIN-F3 | P1 | S | Date reminders: membership renewals, fixed and 0% rates ending | owner: days of notice |
+| FIN-F3 | P1 | S | Date reminders: membership renewals, yearly card fees, fixed and 0% rates ending, card offers ending | owner: days of notice |
 | FIN-F4 | P1 | S | Broker import reads prices in pence and the file's own GBP total, instead of "Cost unknown" | do with FIN-B3 |
 | FIN-F5 | P1 | M | Debt what-if: months and interest saved by an extra £X, highest rate first against smallest first | FIN-B7 first |
-| FIN-F6 | P1 | L | Investment prices beyond Trading 212, which has its own update: Kraken next, then EODHD for funds held elsewhere. Then performance against a benchmark, and allocation | check that EODHD's free key covers UK funds; see *Prices* |
+| FIN-F26 | P1 | M | **Emergency fund in months**: what is in it, how many months that covers, and how much more to save. Pick 3, 6 or any number of months and the target follows what Needs has cost lately | nothing; today the target is a typed amount. Say which months the cost came from |
+| FIN-F6 | P1 | L | Investment prices beyond Trading 212, which has its own update: Kraken next, then EODHD for funds held elsewhere. Then a value-over-time chart for each account and for all of them, performance against a benchmark, and allocation | check that EODHD's free key covers UK funds; see *Prices* |
 | FIN-F8 | P2 | M | Statement and broker files with any columns: the owner matches them once | covers FIN-B14 for good |
 | FIN-F9 | P2 | S | Edit a payment's date | after FIN-B11 |
 | FIN-F10 | P2 | S | Undo a deleted payment | with FIN-B12 |
@@ -66,16 +69,34 @@ Found by reading the code on 2026-12-25. None is fixed. "Suspected" needs a chec
 | FIN-F13 | P2 | M | Savings interest expected this year against the Personal Savings Allowance | owner: which accounts are ISAs |
 | FIN-F14 | P2 | L | Capital gains per tax year | pooling and 30-day rules, complete trades, fees |
 | FIN-F15 | P2 | M | Things owned that are not accounts (property, car, watches, metals): name, value, date valued. Never estimated | a table |
-| FIN-F16 | P2 | S | Month in review, from the year review's sums | nothing |
+| FIN-F16 | P2 | S | Month in review, from the year review's sums, as Copilot Money does it | nothing |
 | FIN-F17 | P2 | M | Net worth and retirement milestones with a projected date | nothing |
 | FIN-F18 | P2 | M | A purchase linked to an Inventory item, or a trip's spending added up | a link table; `INV-F1` first |
+| FIN-F27 | P2 | M | **Savings linked to goals**: a goal follows the balance of the accounts behind it (pension and stocks ISA for retirement), and a transfer into one counts as money added | a link table; owner: can one account serve two goals |
+| FIN-F28 | P2 | S | Goals grouped as short, medium and long term, with one bar for all of them | nothing |
+| FIN-F29 | P2 | M | **Joint accounts**: your share of an account, used for its balance, its spending and net worth | a share column; owner: is half the usual |
+| FIN-F30 | P2 | M | **Split a payment with someone** as you review it: who, how much, and what is still owed. Income's People page already spots the money coming back | *Other people's names* under *Owner decides* |
+| FIN-F31 | P2 | M | **Receipts on a payment**: a photo or PDF read in the browser, its lines offered as a split across categories | a table and a private folder; the reading rules in 7.P |
+| FIN-F32 | P2 | S | **Monthly check-up of subscriptions**: one pass through them, Keep or Cancel, with the price and what each has cost so far | nothing |
+| FIN-F33 | P2 | S | Cash flow's bars coloured by category, with a short run-down on hover or tap | at most about six colours, the rest as Other |
+| FIN-F34 | P2 | M | **Help to set a budget** from take-home pay: start from what was spent lately or a plain split of needs, wants and savings, then adjust | with FIN-B24. Rules only, no model |
+| FIN-F35 | P2 | S | Banks refreshed when Finance opens and the last sync is hours old | how often each bank allows it; see *Knowing sooner* |
+| FIN-F36 | P2 | M | **Payslips from any employer**: when a figure is read wrong, point at the right one and it is remembered for that layout | made-up payslips from several payroll systems as tests |
 | FIN-F19 | P3 | L | Pending payments | see the pending rule below |
 | FIN-F20 | P3 | S | Tag or file to a goal in bulk; trial-end date; own-money column in exports | nothing |
 | FIN-F21 | P3 | M | Pension carry-forward from the last three years | past pension inputs |
 | FIN-F22 | P3 | S | Payslips page says when a month is missing | nothing |
-| FIN-F23 | P3 | M | A public demo with an invented profile | an access-rule decision as much as a page |
-| FIN-F24 | P3 | M | A product catalogue of UK cards, filled by hand; facts side by side, never a recommendation | the FCA line below |
-| FIN-F25 | P3 | S | Long-term wealth beside net worth: savings, investments, pension and assets, less loans | nothing |
+| FIN-F23 | P3 | M | A public demo with an invented profile, with example budgets for a few salaries | an access-rule decision as much as a page |
+| FIN-F24 | P3 | M | A catalogue of UK cards and accounts, filled by hand, beside your own: fee, rewards, what each is best used for, offers and when they end, and one marked as wanted next. Facts side by side, never a recommendation | the FCA line below |
+| FIN-F25 | P2 | S | Long-term wealth beside net worth: savings, investments, pension and assets, less loans. Current accounts and cards left out | nothing |
+| FIN-F37 | P3 | L | A message when pay lands or a subscription is taken | FIN-F35, and a record of what was sent; see *Knowing sooner* |
+| FIN-F38 | P3 | M | An Amazon order file matched to its payments, so each shows what was bought | the file Amazon sends on request; check its columns with a real one |
+| FIN-F39 | P3 | S | Needs, wants or savings changed for one payment without moving its category | nothing; the kind is set per category today |
+| FIN-F40 | P3 | M | **Life changes in What if**: graduating, a new job, a move or a child, as pay and costs that change from a date | nothing; today it tries one sum in one month |
+| FIN-F41 | P3 | M | Other income in the tax calculator: a side job, savings, dividends, rent | that year's allowances |
+| FIN-F42 | P3 | S | Payments to a mortgage, car finance or personal loan listed on that debt's card, as the student loan's are | nothing |
+| FIN-F43 | P3 | S | Words in a friend's payment reference used to suggest what it paid back | nothing |
+| FIN-F44 | P3 | S | A credit checklist ticked by hand: on the electoral roll, how long at the address, mix of credit | nothing |
 
 ## Cleanups
 
@@ -85,6 +106,8 @@ Found by reading the code on 2026-12-25. None is fixed. "Suspected" needs a chec
 | FIN-C2 | S | One copy each of `monthRange` (`activity-model.ts`, `bills-model.ts`), `toPence`, and the "is this a student loan" test (`net-worth-history.ts:95` against `isStudentLoanDebt`) |
 | FIN-C3 | S | Stale notes: `localStorage` in `FinanceDataContext.tsx:250,1213`; the `@internal` note above `ukIncomeAtAdjustedNet` |
 | FIN-C4 | M | Audit whether Debts' heading repeats its first section. Remove nothing without a home for every figure and action |
+| FIN-C6 | L | **Nothing fitted to one person.** What another person could not use as it is: rules for one bank (`cashback.ts`: Santander's nameless credits up to £50, Chase's wording), one key for one Trading 212 account, bureaus tied to one app each (`FinanceDataContext.tsx:290`), about 440 shops and banks named in `merchant-directory.ts` with a second list in `merchant-logo-cache`, colours for five banks (`utils/calculations.ts:144`), payday on the 25th and a pay date of 2026-01-02 (`payday.ts:26,86`, `finance-defaults.ts:43`), logos from this site's About page. Move each to a setting or a row; keep UK rules, and say the app is for the UK |
+| FIN-C7 | S | The thresholds that are choices, not law, in one file with a reason each: 30% card use, 10% costly debt, £25 a year worth saying, the credit words. Today in `alerts.ts:199-206` and `credit-health.ts:15-23,99` |
 | FIN-C5 | – | `useFinanceToolContext.ts` has no caller until the chat box is back. Keep |
 
 ## Owner decides
@@ -93,6 +116,10 @@ Found by reading the code on 2026-12-25. None is fixed. "Suspected" needs a chec
 |---|---|
 | FCA framing | Recommending a product to UK consumers is a regulated activity. Everything built is information only; this matters for FIN-F24 or a public profile |
 | Shared default rows for transactions and bank accounts | They refuse to write shared rows. Latent: no profile shows any. Read-only in the UI, or copied per profile as the budget does |
+| Tax rates in the database | Asked for on 2026-12-26. They were in a table until 2026-12-13 and were taken out: a second copy that nothing read. In code each year has tests, and a new Budget is one row in `uk-tax-years.ts`. Suggested: leave them |
+| Card payments and refunds not matching the current account | Both are handled today: a repayment is own money moved, and a refund is matched to its purchase. One example that looks wrong is needed to find the fault |
+| A more visual Finance | The pages were rebuilt in December. Which ones still look plain? Then it is a row for each |
+| "Tax colours on the calendar" | Tax dates on the money calendar, or the year coloured by how much tax each month took? |
 | "View all" on Today | It opens in place. A short preview that links to Activity is a product choice |
 | Other people's names stored for splitting costs | Third-party names may never reach a model |
 
@@ -125,6 +152,11 @@ Compared on 2026-12-26 from search results; the vendors' own pages were not reac
 | Twelve Data | From about $99 a month for fund prices | Yes | Once a day | Dear |
 | Alpha Vantage | Free: 25 calls a day | Not confirmed | Once a day | Covers London shares |
 | Yahoo, FT, a fund company's site | Free | Yes | Once a day | No official API; breaks without notice |
+
+**Knowing sooner.** Asked for as webhooks on 2026-12-26. TrueLayer's documents describe a message sent when a
+download that was asked for has finished; none was found that says a payment has just arrived. So "real time"
+means asking more often, and banks limit how often that happens while the owner is away. Today: 05:00 UTC and
+the Sync button. FIN-F35 comes first, then FIN-F37. Confirm both points with TrueLayer before building.
 
 **Next year's rates.** 2027/28 is in and starts by itself on 6 April 2027. Not announced yet: Plan 4's
 threshold. Provisional: Scottish bands, Child Benefit, the State Pension. **Check all four in March 2027**
@@ -175,7 +207,7 @@ are built, so an adapter fits behind the same interface if a contract ever exist
 - *Four reference tables keep insert-then-delete (7.E-pre2):* `finance_recurring_templates`,
   `finance_credit_bureaus`, `finance_holiday_defaults`, `finance_budget_presets`. They hold seed data the
   code can make again. Two tabs saving at once is the gap left.
-- *Amazon order sync:* no API; only the hand export would be acceptable. *A trained model of spending:*
+- *Amazon order sync:* no API; the hand export is FIN-F38. *A trained model of spending:*
   unauditable on one person's ledger. *Subscription unused for N months:* the rows hold no usage.
 - *Splitting old names like "Streaming (Netflix)" into the provider field:* payments match by name.
 

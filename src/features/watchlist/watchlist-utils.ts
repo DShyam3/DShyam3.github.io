@@ -1,5 +1,3 @@
-import type { WatchlistItem } from './watchlist-types';
-
 export const formatRuntime = (minutes?: number) => {
     if (!minutes) return '';
     const hours = Math.floor(minutes / 60);

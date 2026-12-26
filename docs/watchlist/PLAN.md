@@ -47,6 +47,8 @@ Found by reading the code on 2026-12-25. None is fixed. Discover's scoring was r
 | WAT-F9 | P3 | M | Edit several titles at once | nothing |
 | WAT-F10 | P3 | M | Releases as a calendar feed | share the mechanism with the Finance calendar link |
 | WAT-F11 | P3 | S | A yearly goal | nothing |
+| WAT-F14 | P2 | S | **IMDb and TMDB averages for a season** back in its header, marked `avg`, beside your own. The owner said yes on 2026-12-26 | nothing: the episode scores are stored and loaded. Say how many episodes each average covers; a few have none |
+| WAT-F15 | P3 | S | Fill the IMDb scores that are missing. Suspected: OMDb, the free source, is slow to add new titles. On 2026-12-26, 25 titles with 200 or more TMDB votes had been asked about and had none, most of them from 2026 | ask OMDb for two of them by hand first. A series TMDB gives no IMDb id for needs one typed in |
 | WAT-F13 | P3 | S | Say when a series has stalled | enough dated watches; see 8.B below |
 | WAT-F12 | P3 | M | Compare taste with a friend's exported file | optional |
 
@@ -60,8 +62,6 @@ Found by reading the code on 2026-12-25. None is fixed. Discover's scoring was r
 
 ## Owner decides
 
-- **Outside averages for a season** (IMDb and TMDB, from its episodes) used to sit in the season header and no longer
-  show. Bring them back, or leave the header with your own average only? The episode scores are still stored.
 - **Favourites as a flag** on `movies` and `tv_shows`, instead of a table of copied titles.
 - **Undated old episodes**: accept that they stay undated and close the item. Nothing stored can date them.
 

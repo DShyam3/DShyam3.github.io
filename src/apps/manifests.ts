@@ -17,7 +17,7 @@ import {
   SFWaveformPathEcg,
 } from '@/components/ui/sf-symbols';
 import { SITE } from '@/config/site';
-import { defineApp, type AppGroup, type AppManifest } from './types';
+import { defineApp, type AppManifest } from './types';
 
 /**
  * Canonical registry of every app and page in the suite.

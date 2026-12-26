@@ -32,19 +32,6 @@ import {
   type UpdateEventCandidate,
   type UpdatesFeedRow,
 } from './watchlist-utils';
-import type { Episode, Season } from './watchlist-types';
-
-const episode = (overrides: Partial<Episode> = {}): Episode => ({
-  episode_number: 1,
-  title: 'An episode',
-  ...overrides,
-});
-
-const season = (episodes: Episode[]): Season => ({
-  season_number: 1,
-  episodes,
-});
-
 
 describe('formatRuntime', () => {
   it('drops the hours segment under an hour', () => {
