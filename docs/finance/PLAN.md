@@ -10,7 +10,8 @@ App folder: `src/features/finance/`. Sums: `src/lib/finance/`.
 
 ## Next, in order
 
-1. **FIN-B1 to FIN-B6**, the wrong or missing figures. Everything else reads those rows.
+1. **FIN-B1 to FIN-B6**, the wrong or missing figures. Everything else reads those rows. Then **FIN-F50**, a savings
+   balance that goes stale.
 2. **FIN-F1, FIN-F2 and FIN-F3**, three warnings on Today from data already held.
 3. **FIN-F4 and FIN-F5**, a broker import that knows pence, then the debt what-if.
 4. **FIN-F26**, the emergency fund in months.
@@ -59,6 +60,7 @@ Found by reading the code on 2026-12-25 and 26. None is fixed. "Suspected" needs
 | FIN-F3 | P1 | S | Date reminders: membership renewals, yearly card fees, fixed and 0% rates ending, card offers ending | owner: days of notice |
 | FIN-F4 | P1 | S | Broker import reads prices in pence and the file's own GBP total, instead of "Cost unknown" | do with FIN-B3 |
 | FIN-F5 | P1 | M | Debt what-if: months and interest saved by an extra £X, highest rate first against smallest first | FIN-B7 first |
+| FIN-F50 | P1 | M | **Savings a bank does not share, kept up to date from the other side.** Money moved between a linked account and a hand-kept one changes the hand-kept balance, from the day that balance was typed. Interest is added as an estimate, marked as one, until the owner types the real balance | today a transfer out leaves the old balance standing, so the same money can count twice in net worth. Match on the name the bank gives the savings account, confirmed once by the owner; a tested sum. `updated_at` changes with any edit, so the balance needs its own date |
 | FIN-F26 | P1 | M | **Emergency fund in months**: what is in it, how many months that covers, and how much more to save. Pick 3, 6 or any number of months and the target follows what Needs has cost lately | nothing; today the target is a typed amount. Say which months the cost came from |
 | FIN-F6 | P1 | L | Investment prices beyond Trading 212, which has its own update: Kraken next, then EODHD for funds held elsewhere. Then a value-over-time chart for each account and for all of them, performance against a benchmark, and allocation | check that EODHD's free key covers UK funds; see *Prices* |
 | FIN-F8 | P2 | M | Statement and broker files with any columns: the owner matches them once | covers FIN-B14 for good |
