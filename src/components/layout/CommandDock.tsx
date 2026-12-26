@@ -1,9 +1,10 @@
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueries } from '@tanstack/react-query';
 import { useTheme } from 'next-themes';
 import { useWorkspaceInspector } from '@/contexts/WorkspaceInspectorContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { useDisplayMode } from '@/contexts/DisplayModeContext';
 import { AppIcon, getSectionIcon } from '@/components/ui/icon';
 import {
@@ -11,8 +12,10 @@ import {
   SFArrowUpRight,
   SFDisplay,
   SFMoonStarsFill,
+  SFPersonCropCircleFill,
   SFSquareGrid2x2Fill,
   SFSunMaxFill,
+  SFWaveformPathEcg,
   SFXmark,
 } from '@/components/ui/sf-symbols';
 import { collections } from '@/collections/registry';
@@ -52,7 +55,9 @@ export function CommandDock() {
   const { commandOpen, setCommandOpen } = useWorkspaceInspector();
   const links = useSiteNavLinks();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const { pathname } = location;
+  const { isAdmin } = useAuth();
   const { resolvedTheme, setTheme } = useTheme();
   const { largerDisplay, toggleDisplaySize, railCollapsed, toggleRail } = useDisplayMode();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -114,6 +119,12 @@ export function CommandDock() {
     );
   }, [links, normalizedQuery]);
 
+  // Signing in or out comes back to the page it was opened from, as from the header.
+  const openAuth = useCallback(() => {
+    returnFocus.forget();
+    if (location.pathname !== '/auth') navigate('/auth', { state: { from: `${location.pathname}${location.search}${location.hash}` } });
+  }, [location, navigate, returnFocus]);
+
   const quickActions = useMemo(() => {
     const isDark = resolvedTheme !== 'light';
     const all = [
@@ -144,6 +155,25 @@ export function CommandDock() {
         Icon: SFSquareGrid2x2Fill,
         run: () => toggleRail(),
       },
+      ...(isAdmin ? [{
+        key: 'action:dev',
+        label: 'Dev Status',
+        hint: '/dev',
+        keywords: 'dev status service diagnostics health',
+        Icon: SFWaveformPathEcg,
+        run: () => {
+          returnFocus.forget();
+          navigate('/dev');
+        },
+      }] : []),
+      {
+        key: 'action:auth',
+        label: isAdmin ? 'Sign out' : 'Sign in',
+        hint: 'Owner',
+        keywords: 'sign in out log login logout auth admin owner',
+        Icon: SFPersonCropCircleFill,
+        run: openAuth,
+      },
     ];
     if (!normalizedQuery) return all;
     return all.filter(
@@ -151,7 +181,7 @@ export function CommandDock() {
         item.label.toLowerCase().includes(normalizedQuery) ||
         item.keywords.includes(normalizedQuery),
     );
-  }, [resolvedTheme, setTheme, largerDisplay, toggleDisplaySize, railCollapsed, toggleRail, normalizedQuery]);
+  }, [resolvedTheme, setTheme, largerDisplay, toggleDisplaySize, railCollapsed, toggleRail, normalizedQuery, isAdmin, navigate, openAuth, returnFocus]);
 
   const handleSelectRoute = (to: string) => {
     returnFocus.forget();

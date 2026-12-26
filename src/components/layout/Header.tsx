@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { NavMenu } from './NavMenu';
@@ -16,6 +16,7 @@ import { MorphTooltipGroup, MorphTooltipItem } from '@/components/ui/tooltip';
 import { ASSETS_URL } from '@/lib/constants';
 import { SITE } from '@/config/site';
 import { useWorkspaceInspector } from '@/contexts/WorkspaceInspectorContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { useDisplayMode } from '@/contexts/DisplayModeContext';
 import { useActiveApp } from '@/apps/useActiveApp';
 
@@ -34,6 +35,8 @@ export function Header({
   const { setCommandOpen } = useWorkspaceInspector();
   const { railCollapsed, toggleRail } = useDisplayMode();
   const activeApp = useActiveApp();
+  const { isAdmin } = useAuth();
+  const signInHintId = useId();
 
   const socialLinks = useMemo(() => SITE.socials, []);
   const isHome = !activeApp || activeApp.basePath === '/';
@@ -41,7 +44,7 @@ export function Header({
   const resolvedTitle = title ?? (isHome ? SITE.siteTitle : activeApp.name);
   const resolvedSubtitle = subtitle ?? (isHome ? SITE.tagline : activeApp.tagline);
 
-  // Secret admin link handler. Carries the current page along so signing
+  // The title opens sign-in, for whoever knows to press it. Carries the current page along so signing
   // in (or out) lands back where you were rather than on the home page.
   const handleTitleClick = () => {
     if (location.pathname === '/auth') return;
@@ -181,12 +184,20 @@ export function Header({
                 )}
                 <div className="min-w-0">
                   <h1>
-                    <DotMatrixText
-                      text={resolvedTitle}
-                      size="sm"
-                      className="text-foreground justify-start md:justify-end"
-                    />
+                    {/* Reached by keyboard; its press bubbles to the title block's handler. */}
+                    <button
+                      type="button"
+                      aria-describedby={signInHintId}
+                      className="block w-full rounded text-left md:text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ring-offset-background"
+                    >
+                      <DotMatrixText
+                        text={resolvedTitle}
+                        size="sm"
+                        className="text-foreground justify-start md:justify-end"
+                      />
+                    </button>
                   </h1>
+                  <span id={signInHintId} hidden>{isAdmin ? 'Opens sign-out' : 'Opens sign-in'}</span>
                   <div className="max-[699px]:hidden">
                     <DotMatrixText
                       text={resolvedSubtitle}
