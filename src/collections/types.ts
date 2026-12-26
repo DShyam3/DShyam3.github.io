@@ -285,6 +285,8 @@ export interface CollectionConfig<T extends CollectionRow> {
   onFieldBlur?: (
     field: keyof T & string,
     values: FormValues,
+    /** The row being edited; undefined when adding. */
+    item?: T,
   ) => Partial<FormValues> | null;
 
   /**

@@ -266,7 +266,7 @@ export function EntityFormDialog<T extends CollectionRow>({
   };
 
   const handleBlur = (field: FieldDef<T>) => {
-    const merged = config.onFieldBlur?.(field.name, values);
+    const merged = config.onFieldBlur?.(field.name, values, item);
     if (merged) setValues((prev) => ({ ...prev, ...merged }));
     if (field.name === config.fillFrom?.field) runFill(values[field.name] ?? '');
   };
@@ -355,6 +355,12 @@ export function EntityFormDialog<T extends CollectionRow>({
       }
     }
 
+    // Return submits without leaving the address field, so its hook runs here too.
+    const settled = config.fields.reduce<FormValues>(
+      (all, f) => (f.type === 'url' ? ({ ...all, ...config.onFieldBlur?.(f.name, all, item) } as FormValues) : all),
+      values,
+    );
+
     // An empty optional field never stores ''. On add it is left out, so the
     // column takes its default. On edit it is sent as null: left out, the
     // update would keep the old value and a field could never be cleared.
@@ -363,7 +369,7 @@ export function EntityFormDialog<T extends CollectionRow>({
     try {
       await onSubmit({
         ...(Object.fromEntries(
-          config.fields.map((f) => [f.name, values[f.name]?.trim() || empty]),
+          config.fields.map((f) => [f.name, settled[f.name]?.trim() || empty]),
         ) as FormValues),
         ...uploaded,
       });
