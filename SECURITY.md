@@ -370,7 +370,7 @@ was needed. The one MEDIUM is an account setting, tracked in docs/site/PLAN.md.
 | Category | Result |
 | --- | --- |
 | Secrets, frontend secrets | PASS. No key pattern in tracked files, `.env` untracked, four `VITE_` values, all public. |
-| Database access | PASS. RLS on all 83 public tables; `anon` can write to none and reads no `finance_*` table. Every write policy asks `is_admin()`; the three on `travel-photos` that do not are restrictive, so they only take access away. |
+| Database access | PASS. RLS on all 83 public tables then in place; `anon` can write to none and reads no `finance_*` table. Every write policy asks `is_admin()`; the three on `travel-photos` that do not are restrictive, so they only take access away. |
 | Auth middleware, access control | PASS in code; the MEDIUM is the account setting above. Nine of the ten functions refused a call with no sign-in (401; `tmdb-proxy` is public by design), and `truelayer-sync`, `links-metadata` and `news-sync` also refused the publishable key. |
 | SSRF | PASS. `item-image`, `links-check`, `links-metadata` and the feeds in `news-sync` go through `_shared/public-fetch.ts`; every other request has a host fixed in code. The rebinding gap above stays accepted. |
 | CSRF, CORS | PASS. Sessions are bearer tokens, not cookies. An unknown origin is answered with the site's own origin. |

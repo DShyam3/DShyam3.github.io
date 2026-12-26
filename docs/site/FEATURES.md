@@ -86,7 +86,7 @@ Each public page answers at its own address, with its own title and link preview
 ## Collections
 
 A failed list load offers a retry. The site confirms edits and removals against
-the saved record. A changed add or edit form asks "Discard your changes?" (Keep editing or Discard) when a tap outside, Escape or its corner button would close it. Cancel closes it at once, and an untouched form just closes. Deleting a record, or replacing its picture, deletes the uploaded file and its smaller copy unless another record names it; an upload from a form that closes without saving is deleted too. Retrying a failed form submission reuses the uploaded picture
+the saved record. A changed add or edit form asks "Discard your changes?" (Keep editing or Discard) when a tap outside, Escape or its corner button would close it. Cancel closes it at once, and an untouched form just closes. Deleting a record, or replacing its picture, deletes the uploaded file and its smaller copies unless another record names it; an upload from a form that closes without saving is deleted too. Retrying a failed form submission reuses the uploaded picture
 while the same file stays selected. Photos keeps downloadable originals and
 uses smaller previews where available.
 

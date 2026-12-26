@@ -20,7 +20,6 @@ Branch `claude/fix-inventory-bugs`: pushed, not merged into main, not live.
 - graphify and floorplan: not refreshed. Not installed in that container.
 
 ## Still open
-- Prices are still public until INV-F1.
-- Reloading within about 1.5 seconds of saving can show the old list for up to 10 minutes. Seen once in a test with a mock backend. Cause read as the batched browser copy in `src/lib/query-cache-persistence.ts`, shared by every list. Not proved further. Belongs to Site.
+- INV-F1, first in the plan.
 
 This file is deleted once the branch is merged and nothing is open.
