@@ -60,6 +60,8 @@ Found by reading the code on 2026-12-25. None is fixed. Discover's scoring was r
 
 ## Owner decides
 
+- **Outside averages for a season** (IMDb and TMDB, from its episodes) used to sit in the season header and no longer
+  show. Bring them back, or leave the header with your own average only? The episode scores are still stored.
 - **Favourites as a flag** on `movies` and `tv_shows`, instead of a table of copied titles.
 - **Undated old episodes**: accept that they stay undated and close the item. Nothing stored can date them.
 

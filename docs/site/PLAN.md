@@ -14,13 +14,14 @@ Anything about the whole site, or that two apps share. An idea for one app goes 
 | Area | How it is done today | Open items |
 |---|---|---|
 | Look and theme: colours, fonts, cards, light and dark | `DESIGN_SYSTEM.md`, `src/theme/README.md`, `src/theme/`, `src/index.css` | SIT-B4, SIT-B7, SIT-C2 |
-| Layout and navigation: sidebar, header, ⌘K, phone and tablet | `src/components/layout/`, `src/apps/` | SIT-B8, SIT-B11, SIT-F3, SIT-F4 |
+| Layout and navigation: sidebar, header, ⌘K, phone and tablet | `src/components/layout/`, `src/apps/` | SIT-B8, SIT-B11, SIT-F3, SIT-F4, SIT-F8 |
 | Movement and touch | `src/theme/motion.css`, `src/lib/motion/` | none |
-| Lists and forms | `src/collections/` | SIT-B1, SIT-B12, SIT-F5 to SIT-F7 |
+| Lists and forms | `src/collections/` | SIT-B1, SIT-B12, SIT-F5 to SIT-F7, SIT-F12 |
 | Search and links between apps | `src/collections/record-search.ts` | SIT-F2, SIT-F9, SIT-F13 |
 | Sign-in, privacy, safety | `SECURITY.md`, `security/` | SIT-B2, SIT-B3, SIT-B9, SIT-F11, SIT-C6 |
 | Tests and checks | *Checks before shipping* in `AGENTS.md`, `.github/workflows/`, `scripts/layout-check.mjs` | SIT-C5, and *Not checked* below |
-| Speed, offline, backups, hosting | `performance/`, `src/lib/service-worker.ts`, *Hosting portability* below | SIT-B5, SIT-B10, SIT-F1, SIT-F10 |
+| Housekeeping: scripts, README | `scripts/`, `README.md` | SIT-C3, SIT-C4 |
+| Speed, offline, backups, hosting | `performance/`, `src/lib/service-worker.ts`, *Hosting portability* below | SIT-B5, SIT-B6, SIT-B10, SIT-F1, SIT-F10 |
 
 ## Next, in order
 

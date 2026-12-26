@@ -50,8 +50,9 @@ Every app is self-contained, so two agents can work on two apps at once:
   `PLAN.md` names its own under *Where it lives*.
 
 Code goes in `src/components/`, `src/collections/`, `src/hooks/` or `src/lib/`
-only once two apps use it. `src/lib/finance/` is the exception: pure sums, kept
-apart on purpose (`docs/site/PLAN.md`, *One app, one folder*).
+only once two apps use it. Two exceptions stay shared on purpose: `src/lib/finance/`,
+pure sums, and the plain building blocks in `src/components/ui/`
+(`docs/site/PLAN.md`, *One app, one folder*).
 `src/apps/manifests.test.ts` fails an app with no folder in `docs/`.
 
 A task is named by its ID: "fix TRA-B1" is enough for a new chat, because the row

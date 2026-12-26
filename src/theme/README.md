@@ -27,12 +27,12 @@ Two families, and they do different jobs:
 Both are self-hosted: `src/theme/fonts.ts` imports the `@fontsource` files and
 Vite bundles them, so nothing is fetched from Google Fonts.
 
-A font is named in two places and they have to agree:
+A font is named once, in `src/index.css` (`--font-matrix`, `--font-body`);
+Tailwind's `font-*` classes read those. Changing one means two more places:
 
-1. `src/index.css` — `--font-matrix`, `--font-body`
-2. `tailwind.config.ts` — so `font-serif` / `font-sans` resolve
-
-`src/theme/fonts.ts` imports the files, so a new font is added there too.
+1. `src/theme/fonts.ts` — imports the font's files
+2. `SemanticConstellation.tsx` and `boarding-pass.tsx` — draw on a canvas or a
+   saved picture, so they name Space Mono themselves
 
 Changing one without the others is the failure mode this folder exists to
 prevent. It had already happened once: `--font-serif` named JetBrains Mono for
