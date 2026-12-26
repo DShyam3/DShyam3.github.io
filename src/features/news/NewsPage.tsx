@@ -3,6 +3,7 @@ import { ArrowUpRight } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { CategoryBar } from '@/components/ui/bar-list';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PillSwitch } from '@/components/shared/PillSwitch';
 import { useChoice, useShown } from '@/hooks/useChoice';
@@ -29,7 +30,7 @@ import {
 } from './ai-catalogue';
 import { ScoreVsPriceChart, TopModelsChart } from './BenchmarkVisuals';
 import { fitModel, parseMachine, type InventoryDevice, type Verdict } from './local-fit';
-import { Empty, LicenceChip, LoadingRows, NewsSection, ShowMore } from './NewsParts';
+import { Empty, LicenceChip, LoadFailed, LoadingRows, NewsSection, ShowMore } from './NewsParts';
 import { RunItYourself } from './RunItYourself';
 import { oldestSync, type OldestSync } from './sync-status';
 import { useNewsData, type HeadlineRow, type NewsSourceRow } from './useNewsData';
@@ -47,6 +48,7 @@ function OverviewStrip({
   allModels,
   devices,
   synced,
+  failed,
   loading,
 }: {
   topText: ArenaScoreRow | null;
@@ -54,6 +56,7 @@ function OverviewStrip({
   allModels: readonly AiModelRow[];
   devices: readonly InventoryDevice[];
   synced: OldestSync | null;
+  failed: { scores: boolean; models: boolean; devices: boolean };
   loading: boolean;
 }) {
   const openRecent = useMemo(() => recentModels.filter((m) => m.is_open_weight).length, [recentModels]);
@@ -112,7 +115,7 @@ function OverviewStrip({
             </p>
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">No rankings yet.</p>
+          <p className="text-sm text-muted-foreground">{failed.scores ? 'Could not load the scores.' : 'No rankings yet.'}</p>
         )}
       </section>
 
@@ -123,7 +126,7 @@ function OverviewStrip({
         <div className="flex items-baseline justify-between gap-2">
           <DotMatrixText text={`NEW IN ${NEW_MODEL_DAYS}D`} size="xs" />
           <span className="font-mono text-2xl font-bold tabular-nums text-foreground">
-            {recentModels.length}
+            {failed.models ? '—' : recentModels.length}
           </span>
         </div>
         <CategoryBar
@@ -143,14 +146,14 @@ function OverviewStrip({
         <div className="flex items-baseline justify-between gap-2">
           <DotMatrixText text="LOCAL READY" size="xs" />
           <span className="font-mono text-2xl font-bold tabular-nums text-foreground">
-            {localStats ? localStats.runnable : allModels.filter((m) => m.is_open_weight).length}
+            {failed.models ? '—' : localStats ? localStats.runnable : allModels.filter((m) => m.is_open_weight).length}
           </span>
         </div>
         <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs text-muted-foreground">
           <span>
             {localStats
               ? `Open models fit on ${localStats.machineCount} ${localStats.machineCount === 1 ? 'machine' : 'machines'}`
-              : 'Open models tracked'}
+              : failed.devices ? 'Open models tracked. Could not load Inventory' : 'Open models tracked'}
           </span>
           {synced && (
             <span className={cn('font-mono tabular-nums', synced.staleLabel && 'text-foreground')}>
@@ -185,10 +188,11 @@ const BENCHMARK_OPTIONS = [
   { key: 'eci', label: 'ECI' },
 ] as const;
 
-function Leaderboard({ benchmarks, models, loading }: {
+function Leaderboard({ benchmarks, models, pending, failed }: {
   benchmarks: Record<BenchmarkId, readonly ArenaScoreRow[]>;
   models: readonly AiModelRow[];
-  loading: boolean;
+  pending: Record<BenchmarkId, boolean>;
+  failed: Record<BenchmarkId, boolean>;
 }) {
   const [mode, setMode] = useChoice<LeaderboardMode>('scores', LEADERBOARD_MODES.map((option) => option.key), 'bars');
   const [benchmark, setBenchmark] = useChoice<BenchmarkId>('benchmark', BENCHMARK_OPTIONS.map((option) => option.key), 'text');
@@ -244,7 +248,9 @@ function Leaderboard({ benchmarks, models, loading }: {
         </div>
       }
     >
-      {loading ? <LoadingRows rows={6} /> : mode === 'bars' ? (
+      {(mode === 'table' ? BENCHMARK_IDS.some((id) => pending[id]) : pending[benchmark]) ? <LoadingRows rows={6} /> : failed[benchmark] && benchmarks[benchmark].length === 0 ? (
+        <LoadFailed what={`the ${BENCHMARK_META[benchmark].label} scores`} />
+      ) : mode === 'bars' ? (
         <TopModelsChart rows={filteredActive} benchmark={benchmark} priced={priced} />
       ) : mode === 'value' ? (
         <ScoreVsPriceChart rows={filteredActive} benchmark={benchmark} priced={priced} />
@@ -332,10 +338,11 @@ function Leaderboard({ benchmarks, models, loading }: {
   );
 }
 
-function Headlines({ items, sources, loading }: {
+function Headlines({ items, sources, loading, failed }: {
   items: readonly HeadlineRow[];
   sources: readonly NewsSourceRow[];
   loading: boolean;
+  failed: boolean;
 }) {
   const [shown, setShown] = useShown('headlines', PAGE.headlines);
   const sourceName = useMemo(() => new Map(sources.map((s) => [s.id, s.name])), [sources]);
@@ -366,7 +373,7 @@ function Headlines({ items, sources, loading }: {
       title="HEADLINES"
       info={sources.length ? <p>Checked every two hours across {sources.map((s) => s.name).join(', ')}.</p> : undefined}
     >
-      {loading ? <LoadingRows rows={5} /> : items.length === 0 ? <Empty>No headlines yet.</Empty> : (
+      {loading ? <LoadingRows rows={5} /> : items.length === 0 ? (failed ? <LoadFailed what="the headlines" /> : <Empty>No headlines yet.</Empty>) : (
         <div className="space-y-4">
           {topSources.length > 1 && (
             <div className="flex flex-wrap gap-2" role="group" aria-label="Filter headlines by source">
@@ -489,10 +496,11 @@ function Headlines({ items, sources, loading }: {
   );
 }
 
-function NewModels({ recent, arenaByKey, loading }: {
+function NewModels({ recent, arenaByKey, loading, failed }: {
   recent: readonly AiModelRow[];
   arenaByKey: Map<string, ArenaScoreRow>;
   loading: boolean;
+  failed: boolean;
 }) {
   const [shown, setShown] = useShown('catalogue', PAGE.models);
 
@@ -502,7 +510,7 @@ function NewModels({ recent, arenaByKey, loading }: {
       title="NEW RELEASES"
       info={<p>Models added to OpenRouter in the last {NEW_MODEL_DAYS} days, with price per million tokens (input / output).</p>}
     >
-      {loading ? <LoadingRows rows={5} /> : recent.length === 0 ? <Empty>No new models in the last {NEW_MODEL_DAYS} days.</Empty> : (
+      {loading ? <LoadingRows rows={5} /> : recent.length === 0 ? (failed ? <LoadFailed what="the models" /> : <Empty>No new models in the last {NEW_MODEL_DAYS} days.</Empty>) : (
         <div className="space-y-4">
           <ul className="space-y-4">
             {recent.slice(0, shown).map((model) => {
@@ -556,7 +564,9 @@ function NewModels({ recent, arenaByKey, loading }: {
 }
 
 export default function NewsPage() {
-  const { headlines, sources, models, syncStatus, benchmarks, benchmarksPending, benchmarksError, inventory } = useNewsData();
+  const {
+    headlines, sources, models, syncStatus, benchmarks, benchmarksPending, benchmarksFailed, inventory, failed, retrying, retry,
+  } = useNewsData();
   const modelRows = useMemo(() => models.data ?? [], [models.data]);
   const arenaByKey = useMemo(() => bestArenaByKey(benchmarks.text), [benchmarks.text]);
 
@@ -572,12 +582,19 @@ export default function NewsPage() {
 
   const synced = useMemo(() => oldestSync(syncStatus.data ?? [], sources.data ?? []), [syncStatus.data, sources.data]);
 
-  const failed = [headlines, sources, models].some((q) => q.isError) || benchmarksError;
+  // A failed refresh still has the rows from last time; only a read with none is missing.
+  const noModels = models.isError && !models.data;
+  const noDevices = inventory.isError && !inventory.data;
 
   return (
     <AppShell title="News" subtitle="AI models, benchmarks and headlines">
       <div className="space-y-4 py-4 sm:space-y-6 sm:py-6">
-        {failed && <Empty>Some of this page could not load. It will try again shortly.</Empty>}
+        {failed.length > 0 && (
+          <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
+            <p className="min-w-0 grow basis-48">Could not load: {failed.join(', ')}.</p>
+            <Button variant="outline" size="sm" disabled={retrying} onClick={retry}>{retrying ? 'Trying…' : 'Try again'}</Button>
+          </div>
+        )}
 
         <OverviewStrip
           topText={topText}
@@ -585,17 +602,18 @@ export default function NewsPage() {
           allModels={modelRows}
           devices={inventory.data ?? []}
           synced={synced}
-          loading={models.isPending && benchmarksPending}
+          failed={{ scores: benchmarksFailed.text, models: noModels, devices: noDevices }}
+          loading={models.isPending || benchmarksPending.text || inventory.isPending}
         />
 
-        <Leaderboard benchmarks={benchmarks} models={modelRows} loading={benchmarksPending} />
+        <Leaderboard benchmarks={benchmarks} models={modelRows} pending={benchmarksPending} failed={benchmarksFailed} />
 
         <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12">
           <div className="min-w-0 lg:col-span-7">
-            <Headlines items={headlines.data ?? []} sources={sources.data ?? []} loading={headlines.isPending} />
+            <Headlines items={headlines.data ?? []} sources={sources.data ?? []} loading={headlines.isPending} failed={headlines.isError} />
           </div>
           <div className="min-w-0 lg:col-span-5">
-            <NewModels recent={recentModels} arenaByKey={arenaByKey} loading={models.isPending} />
+            <NewModels recent={recentModels} arenaByKey={arenaByKey} loading={models.isPending} failed={models.isError} />
           </div>
         </div>
 
@@ -604,6 +622,7 @@ export default function NewsPage() {
           arenaByKey={arenaByKey}
           devices={inventory.data ?? []}
           loading={models.isPending || inventory.isPending}
+          failed={{ models: noModels, devices: noDevices }}
         />
       </div>
     </AppShell>

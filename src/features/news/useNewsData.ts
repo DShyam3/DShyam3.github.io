@@ -3,7 +3,7 @@ import { useQueries, useQuery } from '@tanstack/react-query';
 import { supabaseTableQuery } from '@/hooks/useSupabaseTable';
 import { collectionQuery } from '@/collections/useCollection';
 import { inventoryCollection } from '@/features/inventory/inventory';
-import { BENCHMARK_IDS, type AiModelRow, type ArenaScoreRow, type BenchmarkId } from './ai-catalogue';
+import { BENCHMARK_IDS, BENCHMARK_META, type AiModelRow, type ArenaScoreRow, type BenchmarkId } from './ai-catalogue';
 import type { SyncStatusRow } from './sync-status';
 
 export interface HeadlineRow {
@@ -71,10 +71,29 @@ export function useNewsData() {
     }),
     [textQ.data, webdevQ.data, visionQ.data, eciQ.data],
   );
-  const benchmarksPending = benchmarkQueries.every((q) => q.isPending);
-  const benchmarksError = benchmarkQueries.some((q) => q.isError);
+  // Each board loads and fails on its own, so the page can say which one is missing.
+  const boardState = (read: (query: (typeof benchmarkQueries)[number]) => boolean) =>
+    Object.fromEntries(BENCHMARK_IDS.map((id, i) => [id, read(benchmarkQueries[i])])) as Record<BenchmarkId, boolean>;
+  const benchmarksPending = boardState((q) => q.isPending);
+  const benchmarksFailed = boardState((q) => q.isError);
   // Same key as the Inventory page, so one read serves both.
   const inventory = useQuery(collectionQuery(inventoryCollection));
 
-  return { headlines, sources, models, syncStatus, benchmarks, benchmarksPending, benchmarksError, inventory };
+  const parts = [
+    { label: 'headlines', query: headlines },
+    { label: 'news sources', query: sources },
+    { label: 'models and prices', query: models },
+    { label: 'refresh times', query: syncStatus },
+    ...BENCHMARK_IDS.map((id, i) => ({ label: `${BENCHMARK_META[id].label} scores`, query: benchmarkQueries[i] })),
+    { label: 'Inventory', query: inventory },
+  ];
+  const failed = parts.filter(({ query }) => query.isError);
+  const retry = () => failed.forEach(({ query }) => void query.refetch());
+
+  return {
+    headlines, sources, models, syncStatus, benchmarks, benchmarksPending, benchmarksFailed, inventory,
+    failed: failed.map(({ label }) => label),
+    retrying: failed.some(({ query }) => query.isFetching),
+    retry,
+  };
 }

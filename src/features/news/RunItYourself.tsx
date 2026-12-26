@@ -23,7 +23,7 @@ import {
   type Machine,
   type Verdict,
 } from './local-fit';
-import { Empty, LicenceChip, LoadingRows, NewsSection, ShowMore } from './NewsParts';
+import { Empty, LicenceChip, LoadFailed, LoadingRows, NewsSection, ShowMore } from './NewsParts';
 
 const PAGE = 10;
 
@@ -172,11 +172,12 @@ const DISPLAY_MODES = [
   { key: 'table', label: 'Table' },
 ] as const;
 
-export function RunItYourself({ models, arenaByKey, devices, loading }: {
+export function RunItYourself({ models, arenaByKey, devices, loading, failed }: {
   models: readonly AiModelRow[];
   arenaByKey: Map<string, ArenaScoreRow>;
   devices: readonly InventoryDevice[];
   loading: boolean;
+  failed: { models: boolean; devices: boolean };
 }) {
   const [scope, setScope] = useChoice<Scope>('models', ['all'], 'mine');
   const [display, setDisplay] = useChoice<DisplayMode>('sizes', ['table'], 'visual');
@@ -289,11 +290,13 @@ export function RunItYourself({ models, arenaByKey, devices, loading }: {
                 />
               ))}
             </ul>
+          ) : failed.devices ? (
+            <LoadFailed what="Inventory, so there is nothing to size against" />
           ) : (
             <Empty>No computer in Inventory has a RAM line in its specs yet, so there is nothing to size against.</Empty>
           )}
 
-          {visible.length === 0 ? (
+          {failed.models ? <LoadFailed what="the models" /> : visible.length === 0 ? (
             <Empty>No matching open models with a known size yet.</Empty>
           ) : display === 'visual' && activeMachine ? (
             <>
