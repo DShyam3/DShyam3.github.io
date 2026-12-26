@@ -1,5 +1,5 @@
 import { assertEquals, assertJsonEquals } from '../_shared/test-assert.ts'
-import { parseFeed, plainText, safeUrl } from './feeds.ts'
+import { parseFeed, plainText, safeUrl, titleText } from './feeds.ts'
 
 const RSS = `<?xml version="1.0"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel>
@@ -69,6 +69,14 @@ Deno.test('parseFeed reads Atom alternate links and keeps undated entries last',
 
 Deno.test('parseFeed honours the limit', () => {
   assertEquals(parseFeed(RSS, 'https://example.com/feed', 1).length, 1)
+})
+
+Deno.test('titleText removes formatting but keeps tags a headline names', () => {
+  assertEquals(titleText('How &lt;template&gt; beats &lt;div&gt;'), 'How <template> beats <div>')
+  assertEquals(titleText('<![CDATA[Why <b> is not <strong>]]>'), 'Why <b> is not <strong>')
+  assertEquals(titleText('The &amp;lt;details&amp;gt; element'), 'The <details> element')
+  assertEquals(titleText('&lt;a href="/x"&gt;A &lt;em&gt;big&lt;/em&gt; day&lt;/a&gt; for &lt;code&gt;x&lt;/code&gt;'), 'A big day for x')
+  assertEquals(titleText('Fish &amp;amp; chips'), 'Fish & chips')
 })
 
 Deno.test('safeUrl allows only http(s)', () => {

@@ -49,6 +49,19 @@ export function plainText(raw: string): string {
   return decodeEntities(stripped).replace(/\s+/g, ' ').trim()
 }
 
+/**
+ * A headline to plain text. Formatting goes only where it opens and closes
+ * around something, so a headline about `<template>` keeps the word.
+ */
+export function titleText(raw: string): string {
+  let text = decodeEntities(unwrapCdata(raw)).replace(/<br\s*\/?>/gi, ' ')
+  for (let before = ''; before !== text;) {
+    before = text
+    text = text.replace(/<(a|abbr|b|code|div|em|i|mark|p|s|small|span|strong|sub|sup|u)(?:\s[^<>]*)?>([^<]*(?:<(?!\/?\1\b)[^<]*)*)<\/\1>/gi, '$2')
+  }
+  return decodeEntities(text).replace(/\s+/g, ' ').trim()
+}
+
 function clip(text: string, max: number): string {
   if (text.length <= max) return text
   const cut = text.slice(0, max - 1)
@@ -101,7 +114,7 @@ function atomLink(entry: string): string | null {
 
 function readItem(block: string, atom: boolean, base: string): FeedItem | null {
   const rawTitle = element(block, 'title')
-  const title = rawTitle ? clip(plainText(rawTitle), TITLE_MAX) : ''
+  const title = rawTitle ? clip(titleText(rawTitle), TITLE_MAX) : ''
   const rawLink = atom
     ? atomLink(block)
     : element(block, 'link') ?? element(block, 'guid')
