@@ -105,8 +105,9 @@ export function useEducation() {
     },
     removeEducation: removeItem,
     updateEducation: (key: string, updates: Partial<Education>) => {
+      const existing = data.find(r => r.key === key)?.metadata;
       const { order, ...metadataUpdates } = updates;
-      return updateItem({ id: key, updates: { ...(order !== undefined ? { order } : {}), metadata: metadataUpdates } });
+      return updateItem({ id: key, updates: { ...(order !== undefined ? { order } : {}), metadata: { ...existing, ...metadataUpdates } } });
     },
   };
 }
