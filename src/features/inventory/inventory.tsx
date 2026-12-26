@@ -70,9 +70,9 @@ const SUBCATEGORIES: Record<string, { key: string; label: string }[]> = {
 /**
  * A spec line is written as "Label: value", one per line, and the values that
  * came out of a build list carry two extras worth pulling apart rather than
- * printing raw: a markdown link around the part name, and a trailing "(£372.00)".
+ * printing raw: a markdown link around the part name, and a trailing "(£100.00)".
  *
- *   - GPU: [MSI GeForce RTX 5080](https://...) (£1179.90)
+ *   - GPU: [Example card](https://...) (£100.00)
  *
  * Left as text that reads as a wall of URLs. Split into label, linked value and
  * price, it reads as a parts table.

@@ -622,7 +622,7 @@ export function EntityFormDialog<T extends CollectionRow>({
           id={`${mode}-${config.table}-form`}
           onSubmit={handleSubmit}
           // A browser keeps what one-line fields held, past sign-out.
-          autoComplete={config.adminOnly ? 'off' : undefined}
+          autoComplete="off"
           className="min-w-0 space-y-4 px-4 pb-1 sm:px-6"
         >
           <fieldset disabled={saving || uploading} className="min-w-0 space-y-4">

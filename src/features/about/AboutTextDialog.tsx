@@ -8,6 +8,7 @@ import { supabaseTableQuery } from '@/hooks/useSupabaseTable';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { flushPublicQueryPersistence } from '@/lib/query-cache-persistence';
+import { differs, useAskToDiscard } from './useAskToDiscard';
 import { useSaveOnce } from './useSaveOnce';
 
 interface AboutTextDialogProps {
@@ -49,8 +50,11 @@ export function AboutTextDialog({ onClose, keys, saved }: AboutTextDialogProps) 
     onClose();
   });
 
+  const [requestClose, discardDialog] = useAskToDiscard(saving, differs(paragraphs, saved), onClose);
+
   return (
-    <Dialog open onOpenChange={(open) => { if (!open && !saving) onClose(); }}>
+    <>
+    <Dialog open onOpenChange={(open) => { if (!open) requestClose(); }}>
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
           <DialogTitle>Edit About text</DialogTitle>
@@ -76,5 +80,7 @@ export function AboutTextDialog({ onClose, keys, saved }: AboutTextDialogProps) 
         </form>
       </DialogContent>
     </Dialog>
+    {discardDialog}
+    </>
   );
 }

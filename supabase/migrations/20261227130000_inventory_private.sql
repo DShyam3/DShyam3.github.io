@@ -85,20 +85,11 @@ END $_$;
 REVOKE ALL ON FUNCTION "public"."save_inventory_item"("uuid", "jsonb", "jsonb") FROM PUBLIC, "anon";
 GRANT EXECUTE ON FUNCTION "public"."save_inventory_item"("uuid", "jsonb", "jsonb") TO "authenticated", "service_role";
 
-INSERT INTO "public"."inventory_private" ("item_id", "price", "specs", "description")
-SELECT "id", "price",
-    CASE WHEN "public"."inventory_without_prices"("specs") <> "specs" THEN "specs" END,
-    CASE WHEN "public"."inventory_without_prices"("description") <> "description" THEN "description" END
-FROM "public"."inventory_items"
-WHERE "price" IS NOT NULL
-    OR "public"."inventory_without_prices"("specs") <> "specs"
-    OR "public"."inventory_without_prices"("description") <> "description"
-ON CONFLICT ("item_id") DO NOTHING;
-
 -- Until step 2 the older site still writes the public columns. This carries each
 -- change over as it is made, so step 2 never has to guess which copy is newer.
--- A public text without prices leaves the private one alone: that is how the
--- newer site saves, and a blank must never replace a price.
+-- A public text changed to one without prices clears the private copy, or the new
+-- site would show the old words. The newer site saves through save_inventory_item,
+-- which writes the private copy after this has run.
 CREATE FUNCTION "public"."inventory_carry_private"() RETURNS "trigger"
     LANGUAGE "plpgsql" SET "search_path" TO ''
     AS $_$
@@ -112,8 +103,8 @@ BEGIN
     )
     ON CONFLICT (item_id) DO UPDATE SET
         price = CASE WHEN NEW.price IS DISTINCT FROM OLD.price THEN EXCLUDED.price ELSE kept.price END,
-        specs = CASE WHEN NEW.specs IS DISTINCT FROM OLD.specs THEN coalesce(EXCLUDED.specs, kept.specs) ELSE kept.specs END,
-        description = CASE WHEN NEW.description IS DISTINCT FROM OLD.description THEN coalesce(EXCLUDED.description, kept.description) ELSE kept.description END;
+        specs = CASE WHEN NEW.specs IS DISTINCT FROM OLD.specs THEN EXCLUDED.specs ELSE kept.specs END,
+        description = CASE WHEN NEW.description IS DISTINCT FROM OLD.description THEN EXCLUDED.description ELSE kept.description END;
     RETURN NULL;
 END $_$;
 
@@ -122,3 +113,14 @@ REVOKE ALL ON FUNCTION "public"."inventory_carry_private"() FROM PUBLIC, "anon";
 CREATE TRIGGER "inventory_carry_private"
     AFTER INSERT OR UPDATE OF "price", "specs", "description" ON "public"."inventory_items"
     FOR EACH ROW EXECUTE FUNCTION "public"."inventory_carry_private"();
+
+-- After the trigger, so a price changed while this runs is not missed.
+INSERT INTO "public"."inventory_private" ("item_id", "price", "specs", "description")
+SELECT "id", "price",
+    CASE WHEN "public"."inventory_without_prices"("specs") <> "specs" THEN "specs" END,
+    CASE WHEN "public"."inventory_without_prices"("description") <> "description" THEN "description" END
+FROM "public"."inventory_items"
+WHERE "price" IS NOT NULL
+    OR "public"."inventory_without_prices"("specs") <> "specs"
+    OR "public"."inventory_without_prices"("description") <> "description"
+ON CONFLICT ("item_id") DO NOTHING;

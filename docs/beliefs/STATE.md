@@ -2,7 +2,7 @@
 Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md).
 
 ## Now
-- BEL-F1, F2, F3, F5, F6 and BEL-C1 are built on `claude/build-beliefs`. **Not live**: not on `main`, not published.
+- BEL-F1, F2, F3, F5, F6 and BEL-C1 are built, on `claude/elegant-mccarthy-x2jil7`, joined with the other three new features. **Not live**: not on `main`, not published.
 - **The migration `20261227110000_beliefs_wording_history.sql` is not applied to hosted.** It goes first. Published
   before it, the page says "Could not load beliefs", because it reads columns that are not there yet.
 - Shared files changed, each by a few lines: `EntityFormDialog.tsx`, `FilterBar.tsx` (one attribute),

@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Experience, Education } from '@/hooks/useResume';
+import { differs, useAskToDiscard } from './useAskToDiscard';
 import { useSaveOnce } from './useSaveOnce';
 
 /** The fixed vocabulary, so two roles never read as 'Intern' and 'Internship'. */
@@ -53,9 +54,11 @@ export function ExperienceDialog({ open, onOpenChange, onSave, initialData }: Ex
     await onSave(formData);
     onOpenChange(false);
   });
+  const [requestClose, discardDialog] = useAskToDiscard(saving, differs(formData, initialData), () => onOpenChange(false));
 
   return (
-    <Dialog open={open} onOpenChange={next => { if (!saving) onOpenChange(next); }}>
+    <>
+    <Dialog open={open} onOpenChange={next => { if (!next) requestClose(); }}>
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
           <DialogTitle>{initialData ? 'Edit Experience' : 'Add Experience'}</DialogTitle>
@@ -122,6 +125,8 @@ export function ExperienceDialog({ open, onOpenChange, onSave, initialData }: Ex
         </form>
       </DialogContent>
     </Dialog>
+    {discardDialog}
+    </>
   );
 }
 
@@ -164,9 +169,11 @@ export function EducationDialog({ open, onOpenChange, onSave, initialData }: Edu
     await onSave(formData);
     onOpenChange(false);
   });
+  const [requestClose, discardDialog] = useAskToDiscard(saving, differs(formData, initialData), () => onOpenChange(false));
 
   return (
-    <Dialog open={open} onOpenChange={next => { if (!saving) onOpenChange(next); }}>
+    <>
+    <Dialog open={open} onOpenChange={next => { if (!next) requestClose(); }}>
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
           <DialogTitle>{initialData ? 'Edit Education' : 'Add Education'}</DialogTitle>
@@ -208,5 +215,7 @@ export function EducationDialog({ open, onOpenChange, onSave, initialData }: Edu
         </form>
       </DialogContent>
     </Dialog>
+    {discardDialog}
+    </>
   );
 }

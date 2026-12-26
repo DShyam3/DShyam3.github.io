@@ -113,7 +113,7 @@ const ROWS = {
   movies: times(12, film), tv_shows: shows, tv_show_episodes: episodes,
   tv_show_seasons: shows.flatMap(row => row.tv_show_seasons.map(season => ({ ...season, tv_shows: row }))),
   inventory_items: inventory,
-  inventory_private: inventory.map((row, i) => ({ item_id: row.id, price: 1299.99, purchased_on: day(400), warranty_ends_on: day(-300), bought_from: `Example shop ${LONG}`, notes: `Example note ${LONG}`, specs: i % 2 ? null : 'CPU: Example chip (£372.00)\nRAM: 64GB', description: null })),
+  inventory_private: inventory.map((row, i) => ({ item_id: row.id, price: 1299.99, purchased_on: day(400), warranty_ends_on: day(-300), bought_from: `Example shop ${LONG}`, notes: `Example note ${LONG}`, specs: i % 2 ? null : 'CPU: Example chip (£100.00)\nRAM: 64GB', description: null })),
   books: plainRows('books').map((row, i) => ({ ...row, category: i ? 'completed' : 'reading', genre: 'Example genre' })),
   site_content: [
     ['experience', { title: 'Example engineer', company: 'Acme Robotics', location: 'London', start_date: 'Jan 2025', end_date: 'Present', employment_type: 'Contract', description: `Built the invented parts of a machine nobody has seen.\nTested ${LONG}.\nWrote it down.` }],

@@ -14,10 +14,17 @@ Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md); the index of every ap
 - Not run on the joined code: ship-check, graphify, floorplan.
 - A bug left on a list: FIN-B5, FIN-B9, NEW-B9, TRA-B11. None loses data.
 
+## Built, not live: `claude/elegant-mccarthy-x2jil7`
+Dev, Beliefs, About and Inventory's private prices, joined on 2026-12-26. Waiting for the owner's yes. In this order:
+1. Apply `20261227100000`, `20261227110000` and `20261227130000`.
+2. Look for a role on hosted with a saved description the owner has not seen: publishing shows it.
+3. Push `main`, and wait for the site to be live.
+4. Reload open tabs, wait ten minutes, apply `20261227131000`. Then both advisors.
+
 ## Next
 1. Read the results of the first nightly runs.
-2. The review of what to change, merge or remove, with a look for each app (SIT-F26).
-3. INV-F1, then SIT-F1.
+2. Books, when the owner says so, then Recipes and Photos. Each with its look (SIT-F26) and shown less at once (SIT-F27).
+3. SIT-F1.
 
 ## Not checked (carried forward)
 - Real devices: iPhone Safari's toolbar and keyboard, iPad split view, the larger size, 200% zoom. `check:layout` does not see clipped words or one figure printed over another.

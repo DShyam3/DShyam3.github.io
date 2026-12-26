@@ -3,28 +3,28 @@ import { fitModel, largestAtFullSpeedB, memoryNeededGb, parseMachine } from './l
 
 const DESKTOP = {
   id: 'big',
-  name: 'Big Compute',
+  name: 'Example desktop',
   brand: 'Custom',
   specs: [
-    '- Case: [NCASE Formd T1 V2.5](https://ncased.com/x) (£172.00)',
-    '- CPU: [AMD Ryzen 7 9800X 3D](https://www.amazon.co.uk/dp/1) (£372.00)',
-    '- GPU: [MSI GeForce RTX 5080 16G INSPIRE](https://www.amazon.co.uk/dp/2) (£1179.90)',
-    '- RAM: [GSkill Trident Z5 Neo DDR5 64GB](https://www.amazon.co.uk/dp/3) (£200.00)',
+    '- Case: [Example case](https://example.com/0) (£50.00)',
+    '- CPU: [AMD Ryzen 7](https://example.com/1) (£100.00)',
+    '- GPU: [Example GeForce RTX 5080 16G](https://example.com/2) (£300.00)',
+    '- RAM: [Example DDR5 64GB](https://example.com/3) (£60.00)',
   ].join('\n'),
 };
 
 const LAPTOP = {
   id: 'mbp',
-  name: 'Daily Driver',
+  name: 'Example laptop',
   brand: 'Apple',
-  specs: '- Model: Macbook Pro 13 (£2499.00)\n- Chip: M1 Chip\n- RAM: 16gb Ram\n- SSD: 512gb SSD',
+  specs: '- Model: Example laptop (£500.00)\n- Chip: M1 Chip\n- RAM: 16gb Ram\n- SSD: 512gb SSD',
 };
 
 describe('parseMachine', () => {
   it('reads a discrete-GPU desktop from build-list specs', () => {
     expect(parseMachine(DESKTOP)).toEqual({
       id: 'big',
-      name: 'Big Compute',
+      name: 'Example desktop',
       summary: 'RTX 5080 · 16 GB VRAM + 64 GB RAM',
       kind: 'discrete',
       ramGb: 64,

@@ -5,7 +5,7 @@ const PRIVATE_FIELDS = ['price', 'purchased_on', 'warranty_ends_on', 'bought_fro
 /** Public texts whose lines may end in a price: the owner's copy keeps it, the public one does not. */
 const PRICED_TEXTS = ['specs', 'description'] as const;
 
-/** "(£372.00)" or "($42)" at the end of a line. */
+/** "(£100.00)" or "($42)" at the end of a line. */
 export const TRAILING_PRICE = /\s*\(\s*([£$€]\s*[\d,]+(?:\.\d+)?)\s*\)\s*$/;
 
 const LINE_PRICES = /(\s*\(\s*[£$€]\s*[\d,]+(?:\.\d+)?\s*\))+\s*$/;

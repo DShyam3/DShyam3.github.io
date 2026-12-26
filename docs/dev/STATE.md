@@ -1,6 +1,6 @@
 # Dev state
 
-Branch `claude/fix-dev-bugs`, pushed. Not merged.
+Built, on `claude/elegant-mccarthy-x2jil7`, joined with the other three new features. Not live.
 
 ## Checks (2026-12-26, reported by the building session)
 
