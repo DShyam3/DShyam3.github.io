@@ -31,3 +31,15 @@ Four decisions, each with its reason:
 4. **The preview image (og:image) is not built.** Links have no image column and no place on the card to show one. Adding both is a schema change and a card redesign, and neither is needed for the fill to be useful.
 
 Closure: shipped in commits 4a1555dc, e712976b, b45e5509 and 4a26f7bb on main; `links-metadata` deployed and `links-check` redeployed to hosted Supabase. A paste on the live site while signed in, a real clipboard paste and a real phone are not yet verified.
+
+---
+
+### Links fixes: a moved link keeps the owner's icon, and mailto links are not checked — 2026-12-26
+
+Two decisions, each with its reason:
+
+1. **When a link's address moves to another site, only that site's own icon is replaced.** An icon counts as the site's own when it is its favicon or a picture hosted on that site (`link-icon-field.ts`). An uploaded icon, or one from anywhere else, is kept, because the owner may have chosen it. Accepted cost: an old site's logo served from an unrelated CDN stays after the move.
+
+2. **`mailto:` links are not checked.** There is no page to open, so `links-check` records a neutral row for them (`skippedRow`) and they never read as failing or overdue. Every other non-web address is still checked and flagged, and the address rules are unchanged.
+
+Closure: not shipped. The work is on branch `claude/fix-links-bugs`, not merged into `main`; the `links-check` function is not deployed.
