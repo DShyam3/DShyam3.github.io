@@ -1,7 +1,6 @@
 # Dev state
 
-Built. Features are on `claude/elegant-mccarthy-x2jil7`; the small tidy-ups are on
-`claude/fix-dev-bugs`, ahead of it. Not live.
+Built, on `claude/elegant-mccarthy-x2jil7`, joined with the other three new features. Not live.
 
 ## Checks (2026-12-26, reported by the building session)
 
