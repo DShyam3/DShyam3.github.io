@@ -56,10 +56,13 @@ export function TravelItineraryDetail({ item, journal, isAdmin, airports, onDele
     const country = item.kind === 'flight' ? airportCountry(value, airports) : null;
     return country ? `${value} · ${countryName(country)}` : value;
   };
+  // Only a journey departs and has two ends.
+  const [starts, ends, from] = isTransportKind(item.kind) ? ['Departs', 'Arrives', 'From'] : item.kind === 'stay' ? ['Check in', 'Check out', 'Location'] : ['Starts', 'Ends', 'Location'];
   const rows: [string, string][] = [
-    ['Departs', moment(item.start_date, item.start_time, item.time_zone)],
-    ...(item.end_date || item.end_time ? [['Arrives', moment(item.end_date, item.end_time, item.arrival_time_zone)] as [string, string]] : []),
-    ...(item.origin || item.destination ? [['From', place(item.origin)], ['To', place(item.destination)]] as [string, string][] : []),
+    [starts, moment(item.start_date, item.start_time, item.time_zone)],
+    ...(item.end_date || item.end_time ? [[ends, moment(item.end_date, item.end_time, item.arrival_time_zone)] as [string, string]] : []),
+    ...(isTransportKind(item.kind) ? item.origin || item.destination : item.origin) ? [[from, place(item.origin)] as [string, string]] : [],
+    ...(isTransportKind(item.kind) ? item.origin || item.destination : item.destination) ? [['To', place(item.destination)] as [string, string]] : [],
     ['Trip', trip?.title ?? 'Not assigned'],
     ['Status', statusLabel[item.status]],
     ...(track ? [['Recorded track', `${track.length} pts${item.distance_km ? ` · ${Math.round(item.distance_km).toLocaleString('en-GB')} km` : ''}`] as [string, string]] : []),
@@ -81,8 +84,9 @@ export function TravelItineraryDetail({ item, journal, isAdmin, airports, onDele
   const destCountry = item.kind === 'flight' && item.destination ? airportCountry(item.destination, airports) : null;
   const airportCoords = useAirportCoords(item.kind === 'flight');
   const resolved = item.kind === 'flight' ? resolveLeg(item, airportCoords) : null;
-  const originInfo = item.origin && airportCoords ? airportCoords.get(item.origin.trim().toUpperCase()) : undefined;
-  const destInfo = item.destination && airportCoords ? airportCoords.get(item.destination.trim().toUpperCase()) : undefined;
+  // Read as stored: "Goa" typed by hand is a place, not the airport GOA in Genoa.
+  const originInfo = item.origin && airportCoords ? airportCoords.get(item.origin.trim()) : undefined;
+  const destInfo = item.destination && airportCoords ? airportCoords.get(item.destination.trim()) : undefined;
   const originSub = originInfo?.city
     ? (originCountry ? `${originInfo.city}, ${originCountry}` : originInfo.city)
     : (originCountry ? countryName(originCountry) : undefined);
