@@ -8,6 +8,7 @@ const belief = (id: string, created: number, more: { worded?: number; reviewed?:
   created_at: ago(created),
   worded_at: more.worded === undefined ? null : ago(more.worded),
   reviewed_at: more.reviewed === undefined ? null : ago(more.reviewed),
+  retired_at: null as string | null,
 });
 const ids = (rows: ReturnType<typeof belief>[]) => lookAgain(rows, NOW).map((row) => row.id);
 
@@ -35,6 +36,10 @@ describe('lookAgain', () => {
 
   it('asks again once the last answers are 90 days old', () => {
     expect(ids(['a', 'b', 'c'].map((id, i) => belief(id, 500, { reviewed: 95 + i })))).toEqual(['c', 'b', 'a']);
+  });
+
+  it('leaves out one no longer believed', () => {
+    expect(ids([{ ...belief('past', 500), retired_at: ago(200) }, belief('held', 400)])).toEqual(['held']);
   });
 
   it('has nothing to ask of an empty page', () => {
