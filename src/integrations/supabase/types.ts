@@ -2901,6 +2901,22 @@ export type Database = {
         }
         Relationships: []
       }
+      news_sync_status: {
+        Row: {
+          source: string
+          synced_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          source: string
+          synced_at: string
+        }
+        Update: {
+          source?: string
+          synced_at?: string
+        }
+        Relationships: []
+      }
       photos: {
         Row: {
           caption: string | null

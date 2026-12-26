@@ -144,7 +144,6 @@ const model = (
   hugging_face_id: null,
   license: is_open_weight ? 'MIT' : null,
   parameters_b: null,
-  updated_at: '2026-12-10T00:00:00Z',
 });
 
 describe('blendedPerMillion and valueScatterPoints', () => {

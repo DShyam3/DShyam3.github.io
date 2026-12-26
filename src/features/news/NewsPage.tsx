@@ -31,6 +31,7 @@ import { ScoreVsPriceChart, TopModelsChart } from './BenchmarkVisuals';
 import { fitModel, parseMachine, type InventoryDevice, type Verdict } from './local-fit';
 import { Empty, LicenceChip, LoadingRows, NewsSection, ShowMore } from './NewsParts';
 import { RunItYourself } from './RunItYourself';
+import { oldestSync, type OldestSync } from './sync-status';
 import { useNewsData, type HeadlineRow, type NewsSourceRow } from './useNewsData';
 
 const NEW_MODEL_DAYS = 30;
@@ -45,14 +46,14 @@ function OverviewStrip({
   recentModels,
   allModels,
   devices,
-  syncedAt,
+  synced,
   loading,
 }: {
   topText: ArenaScoreRow | null;
   recentModels: readonly AiModelRow[];
   allModels: readonly AiModelRow[];
   devices: readonly InventoryDevice[];
-  syncedAt: string | null;
+  synced: OldestSync | null;
   loading: boolean;
 }) {
   const openRecent = useMemo(() => recentModels.filter((m) => m.is_open_weight).length, [recentModels]);
@@ -151,9 +152,10 @@ function OverviewStrip({
               ? `Open models fit on ${localStats.machineCount} ${localStats.machineCount === 1 ? 'machine' : 'machines'}`
               : 'Open models tracked'}
           </span>
-          {syncedAt && (
-            <span className="font-mono tabular-nums">
-              Synced <time dateTime={syncedAt}>{formatRelativeTime(syncedAt)}</time>
+          {synced && (
+            <span className={cn('font-mono tabular-nums', synced.staleLabel && 'text-foreground')}>
+              {synced.staleLabel ? `${synced.staleLabel} last synced` : 'Synced'}{' '}
+              <time dateTime={synced.syncedAt}>{formatRelativeTime(synced.syncedAt)}</time>
             </span>
           )}
         </div>
@@ -554,7 +556,7 @@ function NewModels({ recent, arenaByKey, loading }: {
 }
 
 export default function NewsPage() {
-  const { headlines, sources, models, benchmarks, benchmarksPending, benchmarksError, inventory } = useNewsData();
+  const { headlines, sources, models, syncStatus, benchmarks, benchmarksPending, benchmarksError, inventory } = useNewsData();
   const modelRows = useMemo(() => models.data ?? [], [models.data]);
   const arenaByKey = useMemo(() => bestArenaByKey(benchmarks.text), [benchmarks.text]);
 
@@ -568,10 +570,7 @@ export default function NewsPage() {
     return modelRows.filter((m) => m.listed_at && Date.parse(m.listed_at) >= since);
   }, [modelRows]);
 
-  const syncedAt = useMemo(
-    () => modelRows.reduce<string | null>((latest, m) => (!latest || m.updated_at > latest ? m.updated_at : latest), null),
-    [modelRows],
-  );
+  const synced = useMemo(() => oldestSync(syncStatus.data ?? [], sources.data ?? []), [syncStatus.data, sources.data]);
 
   const failed = [headlines, sources, models].some((q) => q.isError) || benchmarksError;
 
@@ -585,7 +584,7 @@ export default function NewsPage() {
           recentModels={recentModels}
           allModels={modelRows}
           devices={inventory.data ?? []}
-          syncedAt={syncedAt}
+          synced={synced}
           loading={models.isPending && benchmarksPending}
         />
 

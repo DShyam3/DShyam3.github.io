@@ -71,6 +71,16 @@ CREATE TABLE IF NOT EXISTS "public"."ai_arena_scores" (
     CONSTRAINT "ai_arena_scores_pkey" PRIMARY KEY ("arena", "model_name")
 );
 
+-- When each source last refreshed successfully; the page shows the oldest.
+CREATE TABLE IF NOT EXISTS "public"."news_sync_status" (
+    "source" "text" NOT NULL,
+    "synced_at" timestamp with time zone NOT NULL,
+    CONSTRAINT "news_sync_status_pkey" PRIMARY KEY ("source")
+);
+
+COMMENT ON TABLE "public"."news_sync_status" IS
+  'Last successful news-sync refresh per source: models, arena:<board>, feed:<news_sources.id>.';
+
 ALTER TABLE "public"."news_sources" ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Public read news_sources" ON "public"."news_sources";
@@ -166,3 +176,14 @@ GRANT SELECT ON TABLE "public"."ai_arena_scores" TO "anon";
 REVOKE ALL ON TABLE "public"."ai_arena_scores" FROM "authenticated";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "public"."ai_arena_scores" TO "authenticated";
 GRANT ALL ON TABLE "public"."ai_arena_scores" TO "service_role";
+
+ALTER TABLE "public"."news_sync_status" ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Public read news_sync_status" ON "public"."news_sync_status";
+CREATE POLICY "Public read news_sync_status" ON "public"."news_sync_status"
+    FOR SELECT USING (true);
+
+-- Written by news-sync with the service role alone, so nobody else may write.
+REVOKE ALL ON TABLE "public"."news_sync_status" FROM "anon", "authenticated";
+GRANT SELECT ON TABLE "public"."news_sync_status" TO "anon", "authenticated";
+GRANT ALL ON TABLE "public"."news_sync_status" TO "service_role";

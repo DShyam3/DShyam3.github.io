@@ -16,7 +16,6 @@ export interface AiModelRow {
   hugging_face_id: string | null;
   license: string | null;
   parameters_b: number | null;
-  updated_at: string;
 }
 
 export const BENCHMARK_IDS = ['text', 'webdev', 'vision', 'eci'] as const;

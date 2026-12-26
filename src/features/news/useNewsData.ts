@@ -4,6 +4,7 @@ import { supabaseTableQuery } from '@/hooks/useSupabaseTable';
 import { collectionQuery } from '@/collections/useCollection';
 import { inventoryCollection } from '@/features/inventory/inventory';
 import { BENCHMARK_IDS, type AiModelRow, type ArenaScoreRow, type BenchmarkId } from './ai-catalogue';
+import type { SyncStatusRow } from './sync-status';
 
 export interface HeadlineRow {
   id: string;
@@ -37,7 +38,7 @@ const sourcesQuery = supabaseTableQuery<NewsSourceRow>('news_sources', {
 });
 const modelsQuery = supabaseTableQuery<AiModelRow>('ai_models', {
   columns:
-    'id, name, author, listed_at, context_length, input_usd_per_mtok, output_usd_per_mtok, is_open_weight, hugging_face_id, license, parameters_b, updated_at',
+    'id, name, author, listed_at, context_length, input_usd_per_mtok, output_usd_per_mtok, is_open_weight, hugging_face_id, license, parameters_b',
   orderBy: { column: 'listed_at' },
 });
 const boards = BENCHMARK_IDS.map((id) =>
@@ -47,13 +48,18 @@ const boards = BENCHMARK_IDS.map((id) =>
     orderBy: { column: 'rating' },
   }),
 );
-export const newsQueries = [headlinesQuery, sourcesQuery, modelsQuery, ...boards];
+const syncStatusQuery = supabaseTableQuery<SyncStatusRow>('news_sync_status', {
+  columns: 'source, synced_at',
+  orderBy: { column: 'synced_at', ascending: true },
+});
+export const newsQueries = [headlinesQuery, sourcesQuery, modelsQuery, syncStatusQuery, ...boards];
 
 /** Everything the News page reads: the synced tables, and the inventory for "run it yourself". */
 export function useNewsData() {
   const headlines = useQuery(headlinesQuery);
   const sources = useQuery(sourcesQuery);
   const models = useQuery(modelsQuery);
+  const syncStatus = useQuery(syncStatusQuery);
   const benchmarkQueries = useQueries({ queries: boards });
   const [textQ, webdevQ, visionQ, eciQ] = benchmarkQueries;
   const benchmarks = useMemo<Record<BenchmarkId, readonly ArenaScoreRow[]>>(
@@ -70,5 +76,5 @@ export function useNewsData() {
   // Same key as the Inventory page, so one read serves both.
   const inventory = useQuery(collectionQuery(inventoryCollection));
 
-  return { headlines, sources, models, benchmarks, benchmarksPending, benchmarksError, inventory };
+  return { headlines, sources, models, syncStatus, benchmarks, benchmarksPending, benchmarksError, inventory };
 }
