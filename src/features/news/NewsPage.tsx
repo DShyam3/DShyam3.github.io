@@ -157,8 +157,12 @@ function OverviewStrip({
           </span>
           {synced && (
             <span className={cn('font-mono tabular-nums', synced.staleLabel && 'text-foreground')}>
-              {synced.staleLabel ? `${synced.staleLabel} last synced` : 'Synced'}{' '}
-              <time dateTime={synced.syncedAt}>{formatRelativeTime(synced.syncedAt)}</time>
+              {!synced.syncedAt ? `${synced.staleLabel} never synced` : (
+                <>
+                  {synced.staleLabel ? `${synced.staleLabel} last synced` : 'Synced'}{' '}
+                  <time dateTime={synced.syncedAt}>{formatRelativeTime(synced.syncedAt)}</time>
+                </>
+              )}
             </span>
           )}
         </div>
@@ -248,7 +252,7 @@ function Leaderboard({ benchmarks, models, pending, failed }: {
         </div>
       }
     >
-      {(mode === 'table' ? BENCHMARK_IDS.some((id) => pending[id]) : pending[benchmark]) ? <LoadingRows rows={6} /> : failed[benchmark] && benchmarks[benchmark].length === 0 ? (
+      {(mode === 'table' ? BENCHMARK_IDS.some((id) => pending[id]) : pending[benchmark]) ? <LoadingRows rows={6} /> : failed[benchmark] && (mode === 'table' ? unified : benchmarks[benchmark]).length === 0 ? (
         <LoadFailed what={`the ${BENCHMARK_META[benchmark].label} scores`} />
       ) : mode === 'bars' ? (
         <TopModelsChart rows={filteredActive} benchmark={benchmark} priced={priced} />
@@ -592,7 +596,7 @@ export default function NewsPage() {
         {failed.length > 0 && (
           <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
             <p className="min-w-0 grow basis-48">Could not load: {failed.join(', ')}.</p>
-            <Button variant="outline" size="sm" disabled={retrying} onClick={retry}>{retrying ? 'Trying…' : 'Try again'}</Button>
+            <Button variant="outline" size="sm" aria-disabled={retrying} onClick={retrying ? undefined : retry}>{retrying ? 'Trying…' : 'Try again'}</Button>
           </div>
         )}
 

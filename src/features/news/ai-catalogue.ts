@@ -104,9 +104,9 @@ export function licenceName(licence: string | null, kind: LicenceKind): string {
 }
 
 /** How a model was run (effort, thinking budget, precision, harness) or when it was cut: the same model at the same price. */
-const RUN_SUFFIX =
-  /^(?:(?:non-)?(?:thinking|reasoning)(?: \d+k)?|instant|minimal|low|medium|x?high|max|\d+k|preview|codex harness|nvfp4|bf16|fp\d+)$/;
+const RUN_WORD = /^(?:non?|thinking|reasoning|instant|minimal|low|medium|x?high|extra|max|\d+k|preview|codex|harness|nvfp4|bf16|fp\d+)$/;
 const DATE_SUFFIX = /^(?:[a-z]+ )?[\d-]{3,}$/;
+const isRunSuffix = (part: string) => DATE_SUFFIX.test(part) || part.split(/[\s-]+/).every((word) => RUN_WORD.test(word));
 
 /**
  * A name reduced so the two sources agree: "Claude Opus 5.5 (High)" and
@@ -118,7 +118,7 @@ export function modelKey(name: string): string {
   return name
     .toLowerCase()
     .replace(/\(([^)]*)\)/g, (_, inside: string) =>
-      ` ${inside.split(',').map((part) => part.trim()).filter((part) => !RUN_SUFFIX.test(part) && !DATE_SUFFIX.test(part)).join(' ')} `)
+      ` ${inside.split(',').map((part) => part.trim()).filter((part) => !isRunSuffix(part)).join(' ')} `)
     .replace(/\bpreview\b/g, ' ')
     .replace(/\+/g, ' plus ')
     .replace(/[^a-z0-9]+/g, ' ')
@@ -190,13 +190,14 @@ export function unifiedBenchmarkRows(
   });
 }
 
-/** Each model key's catalogue row, for pricing a leaderboard row: the plain listing before a dated one. */
+/** Each model key's catalogue row, for pricing a leaderboard row: the plain listing before a dated or preview one, then the newest. */
 export function catalogueByKey(models: readonly AiModelRow[]): Map<string, AiModelRow> {
+  const plain = (model: AiModelRow) => !/\(|preview/i.test(model.name);
   const byKey = new Map<string, AiModelRow>();
   for (const model of models) {
     const key = modelKey(model.name);
     const held = byKey.get(key);
-    if (!held || model.name.length < held.name.length) byKey.set(key, model);
+    if (!held || (plain(model) && !plain(held))) byKey.set(key, model);
   }
   return byKey;
 }

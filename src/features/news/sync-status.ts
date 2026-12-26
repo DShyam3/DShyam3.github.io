@@ -11,7 +11,8 @@ export interface SyncStatusRow {
 export interface OldestSync {
   /** What went stale, or null when every source is on schedule. */
   staleLabel: string | null;
-  syncedAt: string;
+  /** Null when that source has never refreshed. */
+  syncedAt: string | null;
 }
 
 /** The job runs every two hours, so this is three missed refreshes in a row. */
@@ -31,6 +32,10 @@ export function oldestSync(
     ...BENCHMARK_IDS.map((id) => [`arena:${id}`, `${BENCHMARK_META[id].label} scores`] as const),
     ...feeds.map((feed) => [`feed:${feed.id}`, feed.name] as const),
   ]);
+  if (rows.length === 0) return null;
+  const seen = new Set(rows.map((row) => row.source));
+  const never = [...labels].find(([source]) => !seen.has(source));
+  if (never) return { staleLabel: never[1], syncedAt: null };
   let oldest: SyncStatusRow | null = null;
   for (const row of rows) {
     if (labels.has(row.source) && (!oldest || Date.parse(row.synced_at) < Date.parse(oldest.synced_at))) oldest = row;

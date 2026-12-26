@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { supabaseTableQuery } from '@/hooks/useSupabaseTable';
 import { collectionQuery } from '@/collections/useCollection';
@@ -88,12 +88,17 @@ export function useNewsData() {
     { label: 'Inventory', query: inventory },
   ];
   const failed = parts.filter(({ query }) => query.isError);
-  const retry = () => failed.forEach(({ query }) => void query.refetch());
+  // A query with no data stops counting as failed the moment it is asked again, so the names are held until it answers.
+  const [retried, setRetried] = useState<string[]>([]);
+  const retry = () => {
+    setRetried(failed.map(({ label }) => label));
+    void Promise.all(failed.map(({ query }) => query.refetch())).finally(() => setRetried([]));
+  };
 
   return {
     headlines, sources, models, syncStatus, benchmarks, benchmarksPending, benchmarksFailed, inventory,
-    failed: failed.map(({ label }) => label),
-    retrying: failed.some(({ query }) => query.isFetching),
+    failed: retried.length ? retried : failed.map(({ label }) => label),
+    retrying: retried.length > 0,
     retry,
   };
 }

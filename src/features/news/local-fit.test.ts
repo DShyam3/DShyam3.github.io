@@ -86,6 +86,7 @@ describe('parseMachine', () => {
 
   it('does not count the memory integrated graphics share as VRAM', () => {
     expect(parseMachine({ id: 's', name: 'Thin', specs: 'GPU: Intel Iris Xe, 8GB shared\nRAM: 16GB DDR4' })).toMatchObject({ kind: 'cpu', vramGb: null });
+    expect(parseMachine({ id: 't', name: 'Rig', specs: 'GPU: NVIDIA RTX 4070 12GB + Intel UHD Graphics\nRAM: 32GB DDR5' })).toMatchObject({ kind: 'discrete', vramGb: 12 });
   });
 
   it('skips wishlist items and rows without a memory size', () => {

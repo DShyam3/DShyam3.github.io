@@ -64,6 +64,8 @@ describe('modelKey and bestArenaByKey', () => {
     expect(modelKey('Gemini 2.5 Flash-Lite Preview (Non-Thinking, 09-2025)')).toBe('gemini 2 5 flash lite');
     expect(modelKey('GPT-5.5 (xHigh, Codex Harness)')).toBe('gpt 5 5');
     expect(modelKey('Gemini 2.5 Pro (Jun 2025)')).toBe('gemini 2 5 pro');
+    expect(modelKey('Alpha Pro (No Thinking, 32K reasoning)')).toBe('alpha pro');
+    expect(modelKey('Alpha Pro (Extra High)')).toBe('alpha pro');
     expect(modelKey('Alpha Pro (Fast)')).not.toBe(modelKey('Alpha Pro'));
     expect(modelKey('Alpha Coder (7B)')).not.toBe(modelKey('Alpha Coder (1.5B)'));
     expect(modelKey('Command R+ (08-2024)')).not.toBe(modelKey('Command R (08-2024)'));
@@ -178,6 +180,9 @@ describe('blendedPerMillion and valueScatterPoints', () => {
       model('Alpha Pro', 2, 10),
     ]);
     expect(priced.get(modelKey('Alpha Pro (High)'))?.input_usd_per_mtok).toBe(2);
+    // Newest first, as the page reads them.
+    const dated = catalogueByKey([model('Beta (June 2026)', 1, 2), model('Beta (May 2025)', 9, 9)]);
+    expect(dated.get('beta')?.input_usd_per_mtok).toBe(1);
   });
 
   it('joins benchmark rows with positive priced models sorted by score', () => {

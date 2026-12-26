@@ -54,10 +54,10 @@ export function plainText(raw: string): string {
  * around something, so a headline about `<template>` keeps the word.
  */
 export function titleText(raw: string): string {
-  let text = decodeEntities(unwrapCdata(raw)).replace(/<br\s*\/?>/gi, ' ')
+  let text = decodeEntities(unwrapCdata(raw)).replace(/<br\s*\/?>|<img\s[^<>]*>/gi, ' ')
   for (let before = ''; before !== text;) {
     before = text
-    text = text.replace(/<(a|abbr|b|code|div|em|i|mark|p|s|small|span|strong|sub|sup|u)(?:\s[^<>]*)?>([^<]*(?:<(?!\/?\1\b)[^<]*)*)<\/\1>/gi, '$2')
+    text = text.replace(/<(a|abbr|b|cite|code|del|div|em|font|h[1-6]|i|ins|kbd|mark|p|q|s|small|span|strong|sub|sup|u|var)(?:\s[^<>]*)?>([^<]*(?:<(?!\/?\1\b)[^<]*)*)<\/\1>/gi, '$2')
   }
   return decodeEntities(text).replace(/\s+/g, ' ').trim()
 }

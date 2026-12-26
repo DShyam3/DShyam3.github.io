@@ -148,7 +148,8 @@ export function parseMachine(device: InventoryDevice): Machine | null {
 
   const gpuLine = firstOf(lines, ['gpu', 'graphics', 'graphics card']);
   // Integrated graphics borrow system RAM: a size on that line is not memory of their own.
-  const gpu = gpuLine && /integrated|shared|\biris\b|\bu?hd graphics\b/i.test(gpuLine) ? undefined : gpuLine;
+  const borrowed = /integrated|shared|\biris\b|\bu?hd graphics\b/i.test(gpuLine ?? '') && !/nvidia|geforce|rtx|\brx\b/i.test(gpuLine ?? '');
+  const gpu = borrowed ? undefined : gpuLine;
   // A laptop part shares the desktop card's name but not its memory or its speed.
   const laptop = /laptop|mobile|max-q/i.test(gpu ?? '');
   // Every four-digit number is tried, since a year can come before the model.

@@ -76,6 +76,7 @@ Deno.test('titleText removes formatting but keeps tags a headline names', () => 
   assertEquals(titleText('<![CDATA[Why <b> is not <strong>]]>'), 'Why <b> is not <strong>')
   assertEquals(titleText('The &amp;lt;details&amp;gt; element'), 'The <details> element')
   assertEquals(titleText('&lt;a href="/x"&gt;A &lt;em&gt;big&lt;/em&gt; day&lt;/a&gt; for &lt;code&gt;x&lt;/code&gt;'), 'A big day for x')
+  assertEquals(titleText('<h2>A <cite>Journal</cite> paper</h2><img src="x.png"/>'), 'A Journal paper')
   assertEquals(titleText('Fish &amp;amp; chips'), 'Fish & chips')
 })
 
