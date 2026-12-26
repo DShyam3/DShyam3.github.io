@@ -16,10 +16,11 @@ Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md); the index of every ap
 
 ## Built, not live: `claude/elegant-mccarthy-x2jil7`
 Dev, Beliefs, About and Inventory's private prices, joined on 2026-12-26. Waiting for the owner's yes. In this order:
-1. Apply `20261227100000`, `20261227110000` and `20261227130000`.
+1. Apply `20261227100000`, `20261227110000`, `20261227111000` and `20261227130000`.
 2. Look for a role on hosted with a saved description the owner has not seen: publishing shows it.
 3. Push `main`, and wait for the site to be live.
 4. Reload open tabs, wait ten minutes, apply `20261227131000`. Then both advisors.
+5. Signed out: `worded_at` on `beliefs` and any read of `belief_revisions` are refused, and no belief is public until the owner makes one so.
 
 ## Next
 1. Read the results of the first nightly runs.

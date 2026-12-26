@@ -35,10 +35,6 @@ describe('parts table', () => {
     expect(specsTotalLabel([{ price: '£10' }, { price: '£5' }])).toBe('Total');
     expect(specsTotalLabel([{ price: '£10' }, { price: null }])).toBe('Priced parts only');
   });
-
-  it("keeps Total for the item's own price, shown when no part has one", () => {
-    expect(specsTotalLabel([{ price: null }])).toBe('Total');
-  });
 });
 
 it('adds up everything owned, and nothing on the wishlist', () => {

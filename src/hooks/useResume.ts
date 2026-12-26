@@ -51,7 +51,7 @@ export const EDUCATION_READ: TableReadOptions = {
 };
 
 export function useExperience() {
-  const { data, loading, addItem, removeItem, updateItem } = useSupabaseTable<SiteContentRow>('site_content', {
+  const { data, loading, error, addItem, removeItem, updateItem } = useSupabaseTable<SiteContentRow>('site_content', {
     ...EXPERIENCE_READ,
     primaryKey: 'key'
   });
@@ -65,6 +65,7 @@ export function useExperience() {
   return {
     experience: mappedData,
     loading,
+    error,
     addExperience: (exp: Omit<Experience, 'id'>) => {
       const { order, ...metadata } = exp;
       // Generate a key for experience
@@ -83,7 +84,7 @@ export function useExperience() {
 }
 
 export function useEducation() {
-  const { data, loading, addItem, removeItem, updateItem } = useSupabaseTable<SiteContentRow>('site_content', {
+  const { data, loading, error, addItem, removeItem, updateItem } = useSupabaseTable<SiteContentRow>('site_content', {
     ...EDUCATION_READ,
     primaryKey: 'key'
   });
@@ -97,6 +98,7 @@ export function useEducation() {
   return {
     education: mappedData,
     loading,
+    error,
     addEducation: (edu: Omit<Education, 'id'>) => {
       const { order, ...metadata } = edu;
       // Generate a key for education

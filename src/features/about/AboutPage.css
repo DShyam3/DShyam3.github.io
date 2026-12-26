@@ -5,9 +5,7 @@
   overflow: hidden;
 }
 
-.about-workspace,
-.about-grid-slot,
-.about-grid {
+.about-workspace {
   flex: 1;
   min-height: 0;
   min-width: 0;
@@ -109,20 +107,6 @@
   padding-bottom: 0.5rem;
 }
 
-/* Top Hero Split Grid */
-.home-hero-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
-  align-items: stretch;
-}
-
-@media (min-width: 1024px) {
-  .home-hero-grid {
-    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-  }
-}
-
 .home-hero-card {
   display: flex;
   flex-direction: column;
@@ -183,9 +167,8 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  height: 100%;
   min-height: 19rem;
-  padding: 1rem; /* as .home-hero-card, which it sits beside */
+  padding: 1rem; /* as .home-hero-card */
   padding: clamp(1rem, round(2vw, 4px), 1.5rem);
   border-radius: var(--radius-2xl);
   box-shadow: var(--shadow-card);
@@ -205,6 +188,7 @@
 }
 
 .home-constellation-orbit-btn {
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
@@ -228,7 +212,7 @@
 }
 
 /* Out-of-flow canvas so its intrinsic 2:1 bitmap ratio cannot inflate the
-   hero row on wide screens; the stage owns the layout height instead. */
+   card on wide screens; the stage owns the layout height instead. */
 .home-constellation-stage {
   position: relative;
   flex: 1 0 clamp(13.5rem, 30vh, 22rem);
@@ -305,11 +289,6 @@
   color: hsl(var(--muted-foreground));
 }
 
-.home-section-sub {
-  font-size: 0.75rem;
-  color: hsl(var(--muted-foreground));
-}
-
 /* Lately: a list on a phone, one row where it fits. */
 .lately-row {
   display: grid;
@@ -365,7 +344,7 @@
 }
 
 /* Fact cards: a short fact each, and a door into the section it comes from.
-   A row to swipe on a phone, so six cards cost one card's height; a grid
+   A row to swipe on a phone, so five cards cost one card's height; a grid
    from 640px. */
 .fact-grid {
   display: grid;
@@ -384,7 +363,7 @@
   scrollbar-color: hsl(var(--border)) transparent;
 }
 
-/* Two across, then three: six cards make even rows either way. */
+/* Two across, then three. Five cards make even rows because Travel's, with its flags, is two wide. */
 @media (min-width: 640px) {
   .fact-grid {
     grid-auto-flow: row;
@@ -402,7 +381,11 @@
   }
 }
 
-/* On ultrawide displays (and while the right inspector is closed), six cards
+@media (min-width: 640px) {
+  .fact-card--travel { grid-column: span 2; }
+}
+
+/* On ultrawide displays (and while the right inspector is closed), the cards
    sit in one full-width row instead of stretching three cards across 2200px+. */
 @container (min-width: 115rem) {
   .fact-grid {
@@ -434,6 +417,8 @@
 }
 
 .fact-card-open {
+  /* Holds the card's screen-reader words, which would otherwise widen the page past the swipe row. */
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -450,12 +435,7 @@
   outline-offset: 2px;
 }
 
-.fact-card-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
+.fact-card-top { display: flex; align-items: center; gap: 0.5rem; }
 
 .fact-card-body {
   display: flex;
@@ -482,11 +462,6 @@
   border-radius: calc(var(--radius) * 0.5);
   background: hsl(var(--muted));
   box-shadow: 0 1px 3px hsl(var(--foreground) / 0.18);
-}
-
-.fact-card-poster--wide {
-  width: 4rem;
-  aspect-ratio: 4 / 3;
 }
 
 .fact-card-text {
@@ -554,15 +529,8 @@
   color: hsl(var(--muted-foreground));
 }
 
-.fact-card-more {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  margin-top: auto;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: hsl(var(--primary));
-}
+/* Travel's line names three counts, so it keeps every word on a narrow phone. */
+.fact-card--travel .fact-card-label { -webkit-line-clamp: none; }
 
 .fact-card-admin {
   padding: 0 1rem 1rem;
@@ -603,11 +571,6 @@
 .about-experience-heading { max-height: 45%; overflow-y: auto; }
 .about-compact-portrait { float: right; width: clamp(5rem, 24vw, 9rem); height: auto; margin: 0 0 1rem 1rem; border-radius: 1rem; }
 
-@media (max-width: 600px) {
-  .about-pane .about-timeline-row { display: grid; grid-template-columns: 4rem minmax(0, 1fr); }
-  .about-timeline-row .card-actions { grid-column: 2; margin-left: 0; }
-}
-
 /* A short landscape window cannot spare a pinned heading plus controls.
    Scroll the whole selected card so its reading area remains useful. */
 @media (max-height: 600px) {
@@ -617,35 +580,51 @@
 }
 
 .about-experience { container-type: inline-size; }
-.about-timeline-grid {
+
+/* A printed CV: dates down the left, a thin line, no boxes. On a phone the dates sit above each entry. */
+.about-cv { margin: 0; padding: 0.5rem 0 0; list-style: none; }
+
+.about-cv-entry {
+  --line: 0.25rem;
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  align-items: stretch;
-  grid-auto-rows: max-content;
-  gap: 1rem;
+  grid-template: "dates actions" auto "role role" auto "notes notes" auto / minmax(0, 1fr) auto;
+  align-items: start;
+  padding: 0 0 2rem 1.5rem;
 }
-.about-timeline-entry { min-width: 0; padding-bottom: 1rem; }
-.about-timeline-loading { grid-column: 1 / -1; }
+.about-cv-entry::before,
+.about-cv-entry::after { content: ""; position: absolute; left: var(--line); transform: translateX(-50%); }
+.about-cv-entry::before { top: 0.5rem; bottom: -0.5rem; width: 1px; background: hsl(var(--border)); }
+.about-cv-entry:last-child::before { display: none; }
+.about-cv-entry::after { top: 0.5rem; width: 0.5rem; height: 0.5rem; border-radius: 999px; background: hsl(var(--foreground)); }
+
+.about-cv-dates { grid-area: dates; font-size: 0.75rem; line-height: 1.25rem; color: hsl(var(--muted-foreground)); }
+/* Room for the focus ring, with the text kept in line by the margins. */
+.about-cv-role { grid-area: role; min-width: 0; padding: 0.25rem 0.5rem 0.5rem; margin: 0 0 -0.5rem -0.5rem; text-align: left; }
+.about-cv-actions { grid-area: actions; margin-left: 1rem; }
+.about-role-notes { grid-area: notes; max-width: 65ch; margin-top: 0.75rem; }
+
+/* Logos come on white: multiplied into the paper by day, on a small white ground at night. */
+.about-cv-logo { width: 1.5rem; height: 1.5rem; flex-shrink: 0; object-fit: contain; mix-blend-mode: multiply; }
+.dark .about-cv-logo { border-radius: 0.25rem; background: white; mix-blend-mode: normal; }
 
 @container (min-width: 34rem) {
-  .about-timeline-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
-  .about-pane .about-timeline-row { display: grid; grid-template-columns: 4rem minmax(0, 1fr); }
-  .about-timeline-row .card-actions { grid-column: 2; margin-left: 0; }
+  .about-cv-entry {
+    --line: 9.25rem;
+    grid-template: "dates role actions" auto ". notes notes" auto / 10.5rem minmax(0, 1fr) auto;
+    padding-left: 0;
+  }
+  .about-cv-dates { text-align: right; margin-right: 2.5rem; }
+  .about-cv-role { padding-top: 0.5rem; margin-top: -0.5rem; }
 }
 
-/* What I did: under a role's details, or a third column beside them once a role has the whole width. */
-.about-timeline-row { flex-wrap: wrap; }
-.about-pane .about-role-notes { grid-column: 2; flex-basis: 100%; }
-
+/* What I did, beside the role once both fit. */
 @container (min-width: 52rem) {
-  .about-timeline-grid--notes { grid-template-columns: minmax(0, 1fr); }
-  .about-pane .about-timeline-grid--notes .about-timeline-row { grid-template-columns: 4rem minmax(0, 2fr) minmax(0, 3fr) auto; }
-  .about-pane .about-timeline-grid--notes .about-role-notes { grid-column: 3; }
-  .about-timeline-grid--notes .card-actions { grid-column: 4; }
+  .about-cv--notes .about-cv-entry { grid-template: "dates role notes actions" auto / 10.5rem minmax(0, 2fr) minmax(0, 3fr) auto; }
+  .about-cv--notes .about-role-notes { margin: 0 0 0 2rem; }
 }
 
 /* Between cards once there is room, as `lg:gap-6` does elsewhere. Last, so it wins over the phone's 16px above. */
 @media (min-width: 1024px) {
-  .home-overview-scroll, .home-hero-grid, .home-bio-grid, .fact-grid { gap: 1.5rem; }
+  .home-overview-scroll, .home-bio-grid, .fact-grid { gap: 1.5rem; }
 }

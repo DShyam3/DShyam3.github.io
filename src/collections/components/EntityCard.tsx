@@ -40,11 +40,8 @@ interface FaceProps {
   badge?: string;
   /** Right-aligned beside the title, e.g. a price. */
   meta?: string;
-  href?: string;
   actions: ReactNode;
   onOpen: () => void;
-  /** False when the collection has no detail dialog worth opening. */
-  openable: boolean;
   /** True for whoever can fix the record; they are told when its image breaks. */
   canEdit: boolean;
 }
@@ -69,8 +66,7 @@ const IMAGE_FIT_CLASS: Record<ImageFit, string> = {
  * edit/delete buttons, and a button may not contain interactive children.
  * Those inner controls stopPropagation, so they still act on their own.
  */
-function openableProps(openable: boolean, title: string, onOpen: () => void) {
-  if (!openable) return {};
+function openableProps(title: string, onOpen: () => void) {
   return {
     role: 'button',
     tabIndex: 0,
@@ -94,8 +90,8 @@ function openableProps(openable: boolean, title: string, onOpen: () => void) {
  * neighbours and the wall lost its rhythm.
  */
 function MediaFace({
-  Fallback, imageFit, aspect, title, subtitle, image: preview, original, imagePending, cutoutClass, plate, excerpt, badge, meta, href, actions,
-  onOpen, openable, canEdit,
+  Fallback, imageFit, aspect, title, subtitle, image: preview, original, imagePending, cutoutClass, plate, excerpt, badge, meta, actions,
+  onOpen, canEdit,
 }: FaceProps) {
   // Stored image URLs go stale -- a cover moves, a shop takes a product photo
   // down -- and a broken <img> renders as alt text on a grey box. Falling back
@@ -113,10 +109,9 @@ function MediaFace({
   return (
     <div
       className={cn(
-        'item-card group relative h-full flex flex-col overflow-hidden',
-        openable && 'cursor-pointer',
+        'item-card group relative h-full flex flex-col overflow-hidden cursor-pointer',
       )}
-      {...openableProps(openable, title, onOpen)}
+      {...openableProps(title, onOpen)}
     >
       <div
         className={cn(
@@ -184,19 +179,7 @@ function MediaFace({
             lines the title above it ran to, and the wall stopped lining up.
             It sits with the brand instead, on a row that is always there. */}
         <h3 className="card-title text-sm font-medium line-clamp-2 min-h-[2.5rem]">
-          {!openable && href ? (
-            <a
-              href={href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-primary transition-colors"
-              onClick={(e) => e.stopPropagation()}
-            >
-              {title}
-            </a>
-          ) : (
-            title
-          )}
+          {title}
         </h3>
         <div className="card-meta flex items-baseline justify-between gap-2 min-h-[1rem]">
           <p className="text-xs text-muted-foreground line-clamp-1 min-w-0">
@@ -227,14 +210,13 @@ function MediaFace({
 }
 
 /** No image: the text is the content. Beliefs. */
-function TextFace({ title, subtitle, badge, actions, onOpen, openable }: FaceProps) {
+function TextFace({ title, subtitle, badge, actions, onOpen }: FaceProps) {
   return (
     <div
       className={cn(
-        'item-card p-4 sm:p-6 group relative h-full flex flex-col',
-        openable && 'cursor-pointer',
+        'item-card p-4 sm:p-6 group relative h-full flex flex-col cursor-pointer',
       )}
-      {...openableProps(openable, title, onOpen)}
+      {...openableProps(title, onOpen)}
     >
       <Quote className="h-5 w-5 text-primary mb-4 shrink-0" aria-hidden="true" />
       {badge && (
@@ -302,8 +284,6 @@ export function EntityCard<T extends CollectionRow>({
   const excerpt = card.excerpt?.(item);
   const badge = card.badge?.(item);
   const meta = card.meta?.(item);
-  const openable =
-    typeof card.openable === 'function' ? card.openable(item) : card.openable !== false;
   const dimmed = card.dimmed?.(item) ?? false;
 
   const Face = FACES[card.variant];
@@ -388,15 +368,12 @@ export function EntityCard<T extends CollectionRow>({
           excerpt={excerpt}
           badge={badge}
           meta={meta}
-          href={href}
           actions={onUpdate || onRemove ? actions : null}
           canEdit={Boolean(onUpdate)}
-          openable={openable}
           onOpen={() => setDetailOpen(true)}
         />
       </div>
 
-      {openable && (
       <CardDetailDialog
         open={detailOpen}
         onOpenChange={setDetailOpen}
@@ -421,7 +398,6 @@ export function EntityCard<T extends CollectionRow>({
       >
         {config.renderDetail?.(item)}
       </CardDetailDialog>
-      )}
 
       {deleteDialog}
     </>

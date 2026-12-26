@@ -74,3 +74,4 @@ supabase/.branches/
 
 # Local data exports taken before destructive migrations (never committed: the repo is public)
 /backups/
+*.tsbuildinfo

@@ -33,7 +33,7 @@ None is open.
 | INV-F14 | P2 | S | Paste a product link and have the name and picture filled in | name from `links-metadata`, picture from `item-image`, which already finds one for a dead picture. Many shops refuse to be read |
 | INV-F15 | P3 | S | Sports gear by sport | owner: which |
 | INV-F13 | P3 | S | Quantity; CSV export | nothing |
-| INV-F16 | P2 | S | **Show less at once.** First: the thing. Specs and private details open with it. A warranty shows on the page only when it is ending (INV-F2), and empty private fields are left out | the owner agrees; built with this app's look. The rule is *Show what is needed now* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction) |
+| INV-F16 | P2 | S | **Show less at once.** A warranty shows on the page only when it is ending (INV-F2) | INV-F2. The rule is *Show what is needed now* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction) |
 
 Outfits and a wear log are a separate app: Wardrobe in [ideas](../ideas/PLAN.md).
 
@@ -42,7 +42,6 @@ Outfits and a wear log are a separate app: Wardrobe in [ideas](../ideas/PLAN.md)
 | ID | Size | What |
 |---|---|---|
 | INV-C1 | S | Columns nothing uses: `is_new`, `edc_slot`, `edc_order` |
-| INV-C2 | S | Cards can show a raw key, such as `cold-weather`, where a label belongs |
 | INV-C3 | S | The saved notice reads "inventory_items updated!": pass a noun in `src/hooks/useSupabaseTable.ts` |
 | INV-C4 | S | The shared form names `/inventory` in its own code (`src/collections/components/EntityFormDialog.tsx`) |
 
@@ -54,6 +53,7 @@ build parts included. An access rule cannot hide one column, so they live in a s
 - One table for every category; splitting it was considered and turned down (HISTORY).
 - Product pictures are our own copies, cut out in the browser with no model. A doubtful shot is shown whole.
 - Cost per use is arithmetic over rows: computed in tested code, never by a model.
+- The look is a product catalogue (owner, 2026-12-26): the thing first, everything else opens with it. The CSS is `catalogue.css`.
 
 ## Where it is going
 
@@ -66,7 +66,7 @@ build parts included. An access rule cannot hide one column, so they live in a s
 
 | Part | Place |
 |---|---|
-| Page and settings | `InventoryPage.tsx`, `inventory.tsx`, `edc/`, `private-details.ts`, `usePrivateDetails.ts` in `src/features/inventory/` |
+| Page and settings | `InventoryPage.tsx`, `inventory.tsx`, `catalogue.css`, `edc/`, `private-details.ts`, `usePrivateDetails.ts` in `src/features/inventory/` |
 | Functions | `supabase/functions/item-image` |
 | Tables | `supabase/schemas/17_inventory.sql`, `22_image_cache.sql` |
 

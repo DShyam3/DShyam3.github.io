@@ -1,9 +1,9 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Package, SlidersHorizontal } from 'lucide-react';
 import { CardGrid } from '@/components/shared/CardGrid';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { EdcProductCard } from './EdcProductCard';
+import { EntityCard } from '@/collections/components/EntityCard';
 import { EdcBuilderDialog } from './EdcBuilderDialog';
 import { edcCategoryLabel, isInEdc } from './categories';
 import type { InventoryRow } from '@/features/inventory/types';
@@ -18,6 +18,8 @@ interface EdcShowcaseProps {
 }
 
 export function EdcShowcase({ items, allItems, config, isAdmin, loading }: EdcShowcaseProps) {
+  // Every card here is EDC, so none says so.
+  const cards = useMemo(() => ({ ...config, card: { ...config.card, badge: undefined } }), [config]);
   if (loading) {
     return (
       <CardGrid>
@@ -48,13 +50,13 @@ export function EdcShowcase({ items, allItems, config, isAdmin, loading }: EdcSh
   }
 
   return (
-    <div className="space-y-8">
+    <div className="collection-cards space-y-8" data-presentation="catalogue">
       {[...groups].sort(([a], [b]) => a.localeCompare(b)).map(([label, items]) => (
         <section key={label} className="space-y-4" aria-label={label}>
           <h2 className="text-lg font-medium">{label}</h2>
           <CardGrid>
-            {items.map((item) => (
-              <EdcProductCard key={item.id} item={item} config={config} />
+            {items.map((item, index) => (
+              <EntityCard key={item.id} item={item} config={cards} index={index} />
             ))}
           </CardGrid>
         </section>
