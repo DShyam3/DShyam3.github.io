@@ -25,3 +25,9 @@ Why: The owner wants every external call tracked. Raw call rows grew without lim
 Decision: Raw `api_usage_events` rows are kept 30 days, plus each provider's newest 50. Daily totals per Europe/London day, provider, source, endpoint, outcome and status are kept forever, with the day's last call time. A nightly job (`rollup_api_usage()`, 03:30 UTC) writes them. Inside the recent window the rollup recomputes a day's totals from the raw rows (replace), so late-arriving rows self-heal. Outside it, it only fills days with no total yet (fill-only), so a trimmed survivor can never overwrite a total. Saved-link hosts are not stored, because the totals are kept forever; the links and images calls count against a constant endpoint instead.
 
 Closure: Shipped 2026-12-06. Migration `20261206190000_api_usage_daily` pushed to hosted, where the backfill matched the raw total exactly (107,288 requests over 2026-11-20..2026-12-05). The five functions that count calls are deployed. The first nightly run had not happened at closure; `STATE.md` says what is still open.
+
+### A job is judged by its own records, and bank sync is not run from Dev — 2026-12-26
+
+Why: a status code says the request arrived, not that the work happened; a sync can answer cleanly and save nothing. A press from Dev would also be an unattended bank read, which banks limit.
+
+Decision: a job reads Worked only on a record the job itself wrote; an error answer or no record of a finished run reads Failed, and an answer with no record reads Unknown. The bank sync has no Run button; its line points to Sync in Finance.
