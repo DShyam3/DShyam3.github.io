@@ -97,10 +97,11 @@ BEGIN
     RAISE EXCEPTION 'This show cannot be joined' USING ERRCODE = '22023';
   END IF;
 
-  SELECT GREATEST(1, max(s.season_number)) + 1 INTO v_first FROM public.tv_show_seasons s WHERE s.tv_show_id = p_id;
-  -- How many seasons the last joined show takes is not known until they arrive.
-  IF v_first <= (v_show.joined_shows -> -1 ->> 'first_season')::integer THEN
-    RAISE EXCEPTION 'The last joined show has no seasons yet' USING ERRCODE = '22023';
+  SELECT max(s.season_number) + 1 INTO v_first FROM public.tv_show_seasons s WHERE s.tv_show_id = p_id;
+  -- How many seasons this title, or the last show joined to it, takes is not
+  -- known until they arrive.
+  IF v_first IS NULL OR v_first <= (v_show.joined_shows -> -1 ->> 'first_season')::integer THEN
+    RAISE EXCEPTION 'Earlier seasons have not arrived yet' USING ERRCODE = '22023';
   END IF;
 
   IF v_other.id IS NOT NULL THEN
@@ -109,6 +110,7 @@ BEGIN
       'library_state', v_other.library_state, 'pinned', v_other.pinned,
       'franchise', v_other.franchise, 'additional_franchises', v_other.additional_franchises,
       'status', v_other.status, 'tmdb_status', v_other.tmdb_status,
+      'platform', v_other.platform, 'platforms', v_other.platforms,
       'schedule', (
         SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
           'day_of_week', w.day_of_week, 'scheduled_date', w.scheduled_date, 'schedule_mode', w.schedule_mode))
@@ -134,6 +136,9 @@ BEGIN
     UPDATE public.weekly_schedule w SET tv_show_id = p_id
     WHERE w.tv_show_id = v_other.id
       AND NOT EXISTS (SELECT 1 FROM public.weekly_schedule own WHERE own.tv_show_id = p_id);
+    IF FOUND THEN
+      v_was := v_was || '{"schedule_moved": true}'::jsonb;
+    END IF;
     DELETE FROM public.tv_shows t WHERE t.id = v_other.id;
   END IF;
 
@@ -202,14 +207,20 @@ BEGIN
        LEFT JOIN public.tv_show_episodes e ON e.id = r.episode_id
        WHERE COALESCE(r.season_id, e.season_id) = ANY (v_seasons)
      ) THEN
-    INSERT INTO public.tv_shows (title, platform, tmdb_id, library_state, pinned, franchise, additional_franchises, status, tmdb_status)
+    INSERT INTO public.tv_shows (title, platform, tmdb_id, library_state, pinned, franchise, additional_franchises, status, tmdb_status, platforms)
     VALUES (
-      v_part ->> 'title', 'Online', p_tmdb_id,
-      COALESCE(v_was ->> 'library_state', v_show.library_state),
+      -- Services and status as they were, or the title's: the sync that follows
+      -- would report a change to News from anything else.
+      v_part ->> 'title', COALESCE(v_was ->> 'platform', v_show.platform), p_tmdb_id,
+      -- Hidden or stopped since the join, it stays so.
+      CASE WHEN v_show.library_state IN ('hidden', 'stopped') THEN v_show.library_state
+        ELSE COALESCE(v_was ->> 'library_state', v_show.library_state) END,
       COALESCE((v_was ->> 'pinned')::boolean, false),
       v_was ->> 'franchise',
       ARRAY(SELECT pg_catalog.jsonb_array_elements_text(v_was -> 'additional_franchises')),
-      v_was ->> 'status', v_was ->> 'tmdb_status'
+      COALESCE(v_was ->> 'status', v_show.status), v_was ->> 'tmdb_status',
+      CASE WHEN v_was IS NULL THEN v_show.platforms
+        WHEN v_was ? 'platforms' THEN ARRAY(SELECT pg_catalog.jsonb_array_elements_text(v_was -> 'platforms')) END
     )
     RETURNING id INTO v_new;
     UPDATE public.tv_show_seasons s
@@ -225,6 +236,11 @@ BEGIN
     INSERT INTO public.weekly_schedule (tv_show_id, day_of_week, scheduled_date, schedule_mode)
     SELECT v_new, plan ->> 'day_of_week', (plan ->> 'scheduled_date')::date, plan ->> 'schedule_mode'
     FROM pg_catalog.jsonb_array_elements(v_was -> 'schedule') AS plan;
+    IF (v_was ->> 'schedule_moved')::boolean THEN
+      DELETE FROM public.weekly_schedule moved USING public.weekly_schedule back
+      WHERE moved.tv_show_id = p_id AND back.tv_show_id = v_new AND moved.day_of_week = back.day_of_week
+        AND moved.scheduled_date IS NOT DISTINCT FROM back.scheduled_date AND moved.schedule_mode = back.schedule_mode;
+    END IF;
   ELSE
     DELETE FROM public.tv_show_seasons s WHERE s.id = ANY (v_seasons);
   END IF;

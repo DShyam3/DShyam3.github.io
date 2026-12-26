@@ -1200,16 +1200,16 @@ serve(async (req) => {
                   tmdbSeasons.map(async (s) => {
                     if (s.season_number === 0) return
                     const seasonNumber = part.offset + s.season_number
-                    if (!inPart(part, seasonNumber)) {
-                      changes.push(`${item.title}: a new season was left out, a joined show has its number`)
-                      return
-                    }
 
                     const localSeason = localSeasons.find((ls) => ls.season_number === seasonNumber)
                     if (s.episode_count === 0) {
                       if (localSeason && localSeason.episodes.length === 0) {
                         seasonDeleteCandidates.push(localSeason.id)
                       }
+                      return
+                    }
+                    if (!inPart(part, seasonNumber)) {
+                      changes.push(`${item.title}: a new season was left out, a joined show has its number`)
                       return
                     }
 

@@ -726,7 +726,7 @@ export function WatchlistDetailDialog({
                 </button>
               ) : <span />}
 
-              {isAdmin && isTVShow && item.tmdb_id ? <JoinShowDialog key={itemKey} item={item} /> : null}
+              {isAdmin && hasSeasons && item.tmdb_id ? <JoinShowDialog key={itemKey} item={item} /> : null}
 
               {handleDelete ? (
                 <button

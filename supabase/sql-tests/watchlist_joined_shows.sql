@@ -24,7 +24,8 @@ UPDATE public.tv_show_episodes SET watched_at = '2026-04-01T20:00:00Z' WHERE id 
 INSERT INTO public.watchlist_ratings (tv_show_id, rating) VALUES (990017002, 8);
 INSERT INTO public.watchlist_ratings (episode_id, rating) VALUES (990017002, 9);
 UPDATE public.watchlist_ratings SET rated_at = '2026-04-02T20:00:00Z' WHERE tv_show_id = 990017002;
-UPDATE public.tv_shows SET franchise = 'Saga', additional_franchises = '{Extra}', library_state = 'hidden' WHERE id = 990017002;
+UPDATE public.tv_shows SET franchise = 'Saga', additional_franchises = '{Extra}', library_state = 'hidden',
+  platform = 'Netflix', platforms = '{Netflix,NOW}', status = 'Ended', tmdb_status = 'Ended' WHERE id = 990017002;
 INSERT INTO public.weekly_schedule (tv_show_id, day_of_week) VALUES (990017001, 'Monday'), (990017002, 'Friday');
 
 SET LOCAL ROLE authenticated;
@@ -44,8 +45,9 @@ BEGIN
   END LOOP;
   PERFORM set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-0000000000f2","role":"authenticated"}', true);
 
-  -- Itself, and a show split by an episode group.
-  FOREACH v_call IN ARRAY ARRAY['public.join_tv_show(990017001, 990017001, ''x'')', 'public.join_tv_show(990017001, 990017004, ''x'')'] LOOP
+  -- Itself, a show split by an episode group, and a title whose own seasons are not in yet.
+  FOREACH v_call IN ARRAY ARRAY['public.join_tv_show(990017001, 990017001, ''x'')', 'public.join_tv_show(990017001, 990017004, ''x'')',
+    'public.join_tv_show(990017004, 990017002, ''x'')'] LOOP
     BEGIN
       EXECUTE 'SELECT ' || v_call;
       RAISE EXCEPTION 'joined what cannot be joined: %', v_call;
@@ -88,6 +90,7 @@ BEGIN
   UPDATE public.watchlist_ratings SET rating = 9.5 WHERE season_id = 990017002;
   v_new := public.part_tv_show(990017001, 990017002);
   PERFORM pg_temp.assert_true((SELECT title = 'Second' AND tmdb_id = 990017002 AND library_state = 'hidden' AND franchise = 'Saga'
+    AND platform = 'Netflix' AND platforms = '{Netflix,NOW}' AND status = 'Ended'
     AND additional_franchises = '{Extra}' AND joined_shows = '[]' FROM public.tv_shows WHERE id = v_new), 'the parted title is back, hidden as it was');
   PERFORM pg_temp.assert_true((SELECT array_agg(day_of_week) = '{Friday}' FROM public.weekly_schedule WHERE tv_show_id = v_new), 'with its plan');
   PERFORM pg_temp.assert_true((SELECT tv_show_id = v_new AND season_number = 1 FROM public.tv_show_seasons WHERE id = 990017002), 'with its own numbering');
@@ -103,6 +106,18 @@ BEGIN
   PERFORM pg_temp.assert_true(v_new IS NOT NULL
     AND EXISTS (SELECT 1 FROM public.tv_show_episodes WHERE id = 990017009 AND watched), 'a watched part is kept as a title');
   PERFORM pg_temp.assert_true((SELECT library_state = 'paused' FROM public.tv_shows WHERE id = v_new), 'no more visible than the title it left');
+
+  -- With no plan of its own the title takes the other's, and gives it back. Hidden meanwhile, both are.
+  DELETE FROM public.weekly_schedule WHERE tv_show_id = 990017001;
+  SELECT id INTO v_new FROM public.tv_shows WHERE tmdb_id = 990017002;
+  UPDATE public.tv_shows SET library_state = 'active', platforms = NULL WHERE id = v_new;
+  PERFORM public.join_tv_show(990017001, 990017002, 'x');
+  PERFORM pg_temp.assert_true((SELECT array_agg(day_of_week) = '{Friday}' FROM public.weekly_schedule WHERE tv_show_id = 990017001), 'the plan moves');
+  UPDATE public.tv_shows SET library_state = 'hidden' WHERE id = 990017001;
+  v_new := public.part_tv_show(990017001, 990017002);
+  PERFORM pg_temp.assert_true((SELECT array_agg(day_of_week) = '{Friday}' FROM public.weekly_schedule WHERE tv_show_id = v_new)
+    AND NOT EXISTS (SELECT 1 FROM public.weekly_schedule WHERE tv_show_id = 990017001), 'and moves back');
+  PERFORM pg_temp.assert_true((SELECT library_state = 'hidden' AND platforms IS NULL FROM public.tv_shows WHERE id = v_new), 'hidden with the title it left');
 
   -- Joined again, a season with a score of its own keeps it, and the show's waits.
   INSERT INTO public.watchlist_ratings (season_id, rating) VALUES (990017002, 6);
