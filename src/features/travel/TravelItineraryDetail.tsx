@@ -42,7 +42,7 @@ export function TravelItineraryDetail({ item, journal, isAdmin, airports, onDele
     try {
       const text = await file.text();
       const parsed = parseTrackFile(text, file.name);
-      await journal.saveTrack(item, parsed.points, parsed.distanceKm);
+      await journal.saveTrack(item, parsed);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not read track file.');
     } finally {

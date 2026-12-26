@@ -212,12 +212,13 @@ export function useTravelJournal() {
     };
   }, [mutateAsync, userId, refresh]);
 
-  const saveTrack = useCallback(async (row: TravelItinerary, trackPoints: [number, number][] | null, distanceKm?: number | null) => {
+  const saveTrack = useCallback(async (row: TravelItinerary, track: { points: [number, number][]; distanceKm: number } | null) => {
     await mutateAsync(async () => {
       if (!userId) throw new Error('Sign in as the owner to edit travel.');
       const patch: PublicTables['travel_itinerary']['Update'] = {
-        track_points: trackPoints as unknown as Json | null,
-        ...(distanceKm !== undefined ? { distance_km: distanceKm } : {}),
+        track_points: (track?.points ?? null) as unknown as Json | null,
+        // The stored distance was the track's own, so it goes with it.
+        distance_km: track?.distanceKm ?? null,
       };
       const { data, error } = await supabase
         .from('travel_itinerary')

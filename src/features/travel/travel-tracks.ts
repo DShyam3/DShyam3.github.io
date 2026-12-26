@@ -107,8 +107,16 @@ function parseKml(text: string): GeoPoint[] {
   }
   if (points.length >= 2) return points;
 
-  // 2. Standard KML <coordinates>lon,lat[,alt] ...</coordinates>
+  // 2. Standard KML <coordinates>lon,lat[,alt] ...</coordinates>. A drawn line is the route;
+  // the points beside it are pins such as the airports, and count only when there is no line.
+  const lines = coordinates((text.match(/<LineString\b[\s\S]*?<\/LineString>/gi) ?? []).join(''));
+  return lines.length >= 2 ? lines : coordinates(text);
+}
+
+function coordinates(text: string): GeoPoint[] {
+  const points: GeoPoint[] = [];
   const coordRe = /<coordinates[^>]*>([\s\S]*?)<\/coordinates>/gi;
+  let match: RegExpExecArray | null;
   while ((match = coordRe.exec(text)) !== null) {
     const tokens = match[1].trim().split(/\s+/);
     for (const token of tokens) {
