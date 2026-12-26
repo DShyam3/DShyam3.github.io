@@ -6,10 +6,11 @@ rather than font-size. The bar above the Overview holds the Download CV button
 and the Experience & CV tab; on a phone, where that bar has no room for the
 button, Download CV sits under the introduction instead.
 
-Experience and education appear as one timeline, newest first, roles and degrees
-interleaved by start date. Entries fill two compact, content-sized columns from left to right when the
-card is wide enough, and one column in narrower cards. A role with saved lines about the work shows them under its details,
-or in a third column with one entry per line where the card is wide enough. Both are editable in place when signed in as admin,
+Experience and education read as a printed CV: one timeline, newest first, roles and degrees interleaved by
+start date, on plain paper with a thin line and no boxes. The dates run down the left; on a phone they sit above
+each entry. An entry gives the title, a small logo with the employer or school, the place and the kind of job, and
+opens its record when pressed. Lines saved about the work show under the role, or in a column beside it where the
+page is wide enough. Both are editable in place when signed in as admin,
 skeleton-loaded otherwise. The CV is a PDF in public storage, served from one
 fixed address that a new upload replaces; a file that is not a PDF is refused.
 Admins also get Add experience, Add education and Upload CV buttons. The forms' Save button waits

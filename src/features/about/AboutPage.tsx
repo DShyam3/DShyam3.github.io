@@ -369,8 +369,7 @@ const Index = () => {
             id="about-experience"
             role="region"
             aria-label="Experience and education"
-            data-palette="sky"
-            className="about-pane about-experience ambient-card bg-card/40 backdrop-blur-sm rounded-[1.5rem] p-4 sm:p-6 transition-[background-color] duration-200 hover:bg-card/50 flex-1 min-h-0 flex flex-col"
+            className="about-pane about-experience surface-card p-4 sm:p-6 flex-1 min-h-0 flex flex-col"
             style={{ boxShadow: 'var(--shadow-border)' }}
           >
             <div className="about-experience-heading flex flex-wrap items-center justify-between gap-2 mb-4 w-full shrink-0">
@@ -435,19 +434,20 @@ const Index = () => {
             <div className="border-b border-border/50 mb-4 shrink-0" />
             <div
               data-page-scroll
-              className={`about-timeline-grid about-card-scroll app-scroll${experience.some((role) => role.description?.trim()) ? ' about-timeline-grid--notes' : ''}`}
+              className="about-card-scroll app-scroll"
               tabIndex={0}
               role="region"
               aria-label="Experience timeline"
             >
               {expLoading || eduLoading ? (
-                <div className="about-timeline-loading space-y-4 lg:space-y-6">
+                <div className="space-y-4 lg:space-y-6">
                   {[...Array(3)].map((_, i) => (
                     <Skeleton key={i} className="h-20 w-full rounded-lg" />
                   ))}
                 </div>
               ) : (
-                timeline.map((entry) => {
+                <ol className={`about-cv${experience.some((role) => role.description?.trim()) ? ' about-cv--notes' : ''}`}>
+                {timeline.map((entry) => {
                   const org =
                     entry.kind === 'experience' ? entry.item.company : entry.item.school;
                   const roleOrDegree =
@@ -487,59 +487,35 @@ const Index = () => {
                     });
                   };
                   return (
-                    <div
-                      key={`${entry.kind}-${entry.item.id}`}
-                      className="about-timeline-entry group/item border-b border-border/40 cursor-pointer"
-                      onClick={handleInspectEntry}
-                    >
-                      <div className="about-timeline-row relative flex items-start gap-4">
-                        <div className="w-16 h-16 shrink-0 relative flex items-center justify-center mt-1 bg-white ring-1 ring-black/10 rounded-md p-2 group-hover/item:scale-105 transition-transform overflow-hidden">
-                          <img
-                            src={entry.item.logo_url}
-                            alt={org}
-                            loading="lazy"
-                            decoding="async"
-                            className="w-full h-full object-contain no-outline"
-                            onError={(e) => {
-                              e.currentTarget.style.display = 'none';
-                              e.currentTarget.nextElementSibling!.classList.remove('hidden');
-                            }}
-                          />
-                          <span className="hidden font-bold text-foreground text-xs tracking-widest w-full h-full flex items-center justify-center text-center leading-tight">
-                            {org.substring(0, 4).toUpperCase()}
+                    <li key={`${entry.kind}-${entry.item.id}`} className="about-cv-entry group/item">
+                        <p className="about-cv-dates">
+                          {[entry.item.start_date, entry.item.end_date].filter(Boolean).join(' – ')}
+                        </p>
+                        <button type="button" className="about-cv-role group/btn" onClick={handleInspectEntry}>
+                          <span className="block text-base font-bold leading-snug text-foreground group-hover/btn:text-primary transition-colors">
+                            {roleOrDegree}
                           </span>
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <button
-                            type="button"
-                            className="text-left group/btn focus:outline-none"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleInspectEntry();
-                            }}
-                          >
-                            <p className="text-sm font-medium leading-snug text-foreground group-hover/btn:text-primary transition-colors">
-                              {roleOrDegree}
-                              {entry.kind === 'experience' && entry.item.employment_type && (
-                                <span className="text-muted-foreground">
-                                  {' · '}
-                                  {entry.item.employment_type}
-                                </span>
-                              )}
-                            </p>
-                            <p className="text-sm font-medium leading-snug text-foreground">
-                              {org}
-                            </p>
-                            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                              {[
-                                entry.item.location,
-                                `${entry.item.start_date} - ${entry.item.end_date}`,
-                              ]
-                                .filter(Boolean)
-                                .join(' | ')}
-                            </p>
-                          </button>
-                        </div>
+                          <span className="mt-1 flex items-center gap-2 text-sm leading-snug text-foreground">
+                            {entry.item.logo_url && (
+                              <img
+                                src={entry.item.logo_url}
+                                alt=""
+                                loading="lazy"
+                                decoding="async"
+                                className="about-cv-logo no-outline"
+                                onError={(e) => {
+                                  e.currentTarget.style.display = 'none';
+                                }}
+                              />
+                            )}
+                            <span className="min-w-0">{org}</span>
+                          </span>
+                          <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">
+                            {[entry.item.location, entry.kind === 'experience' && entry.item.employment_type]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </span>
+                        </button>
                         {entry.kind === 'experience' && entry.item.description?.trim() && (
                           <p className="about-role-notes text-sm leading-relaxed text-muted-foreground whitespace-pre-line">
                             {entry.item.description.trim()}
@@ -547,8 +523,7 @@ const Index = () => {
                         )}
                         {isAdmin && (
                           <div
-                            className="ml-auto flex shrink-0 items-center gap-2 card-actions"
-                            onClick={(e) => e.stopPropagation()}
+                            className="about-cv-actions flex items-center gap-2 card-actions"
                           >
                             <Button
                               variant="ghost"
@@ -590,10 +565,10 @@ const Index = () => {
                             </Button>
                           </div>
                         )}
-                      </div>
-                    </div>
+                    </li>
                   );
-                })
+                })}
+                </ol>
               )}
             </div>
           </div>

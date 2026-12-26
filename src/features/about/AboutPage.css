@@ -603,11 +603,6 @@
 .about-experience-heading { max-height: 45%; overflow-y: auto; }
 .about-compact-portrait { float: right; width: clamp(5rem, 24vw, 9rem); height: auto; margin: 0 0 1rem 1rem; border-radius: 1rem; }
 
-@media (max-width: 600px) {
-  .about-pane .about-timeline-row { display: grid; grid-template-columns: 4rem minmax(0, 1fr); }
-  .about-timeline-row .card-actions { grid-column: 2; margin-left: 0; }
-}
-
 /* A short landscape window cannot spare a pinned heading plus controls.
    Scroll the whole selected card so its reading area remains useful. */
 @media (max-height: 600px) {
@@ -617,32 +612,49 @@
 }
 
 .about-experience { container-type: inline-size; }
-.about-timeline-grid {
+
+/* A printed CV: dates down the left, a thin line, no boxes. On a phone the dates sit above each entry. */
+.about-cv { margin: 0; padding: 0; list-style: none; }
+
+.about-cv-entry {
+  --line: 0.25rem;
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  align-items: stretch;
-  grid-auto-rows: max-content;
-  gap: 1rem;
+  grid-template: "dates actions" auto "role role" auto "notes notes" auto / minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 1rem;
+  padding: 0 0 2rem 1.5rem;
 }
-.about-timeline-entry { min-width: 0; padding-bottom: 1rem; }
-.about-timeline-loading { grid-column: 1 / -1; }
+.about-cv-entry::before,
+.about-cv-entry::after { content: ""; position: absolute; left: var(--line); transform: translateX(-50%); }
+.about-cv-entry::before { top: 0.5rem; bottom: -0.5rem; width: 1px; background: hsl(var(--border)); }
+.about-cv-entry:last-child::before { display: none; }
+.about-cv-entry::after { top: 0.5rem; width: 0.5rem; height: 0.5rem; border-radius: 999px; background: hsl(var(--foreground)); }
+
+.about-cv-dates { grid-area: dates; font-size: 0.75rem; line-height: 1.25rem; color: hsl(var(--muted-foreground)); }
+.about-cv-role { grid-area: role; min-width: 0; margin-top: 0.25rem; text-align: left; }
+.about-cv-actions { grid-area: actions; }
+.about-role-notes { grid-area: notes; max-width: 65ch; margin-top: 0.75rem; }
+
+/* Logos come on white: multiplied into the paper by day, on a small white ground at night. */
+.about-cv-logo { width: 1.5rem; height: 1.5rem; flex-shrink: 0; object-fit: contain; mix-blend-mode: multiply; }
+.dark .about-cv-logo { border-radius: 0.25rem; background: white; mix-blend-mode: normal; }
 
 @container (min-width: 34rem) {
-  .about-timeline-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
-  .about-pane .about-timeline-row { display: grid; grid-template-columns: 4rem minmax(0, 1fr); }
-  .about-timeline-row .card-actions { grid-column: 2; margin-left: 0; }
+  .about-cv-entry {
+    --line: 9.25rem;
+    grid-template: "dates role actions" auto ". notes notes" auto / 8rem minmax(0, 1fr) auto;
+    column-gap: 2.5rem;
+    padding-left: 0;
+  }
+  .about-cv-dates { text-align: right; }
+  .about-cv-role { margin-top: 0; }
 }
 
-/* What I did: under a role's details, or a third column beside them once a role has the whole width. */
-.about-timeline-row { flex-wrap: wrap; }
-.about-pane .about-role-notes { grid-column: 2; flex-basis: 100%; }
-
+/* What I did, beside the role once both fit. */
 @container (min-width: 52rem) {
-  .about-timeline-grid--notes { grid-template-columns: minmax(0, 1fr); }
-  .about-pane .about-timeline-grid--notes .about-timeline-row { grid-template-columns: 4rem minmax(0, 2fr) minmax(0, 3fr) auto; }
-  .about-pane .about-timeline-grid--notes .about-role-notes { grid-column: 3; }
-  .about-timeline-grid--notes .card-actions { grid-column: 4; }
+  .about-cv--notes .about-cv-entry { grid-template: "dates role notes actions" auto / 8rem minmax(0, 2fr) minmax(0, 3fr) auto; }
+  .about-role-notes { margin-top: 0; }
 }
 
 /* Between cards once there is room, as `lg:gap-6` does elsewhere. Last, so it wins over the phone's 16px above. */

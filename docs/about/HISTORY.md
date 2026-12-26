@@ -30,3 +30,9 @@ deleted takes its names with it.
 Decision: the row reads public rows, signed in or not, and says "last" and "latest" where the rows do not prove
 "now". The city is the one added to the map last, not one from a trip: trips are private, and a planned one would
 say where the owner will be. It waits 30 days, because a city is often added while still there.
+
+### The Experience tab is a printed CV — 2026-12-26
+
+Decision, the owner's: the look for this app (SIT-F26) is a printed CV with a timeline, on the Experience tab only;
+the Overview keeps its cards. One entry a row, dates on the left, no boxes, and no two-column grid of entries: a CV
+is read down, and two columns broke the order of the dates. Type and colours stay the shared ones.
