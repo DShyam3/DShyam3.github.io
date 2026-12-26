@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useGoogleBooks, type GoogleBookResult } from './useGoogleBooks';
-import { bookshopLinks, completeBookMetadata } from './book-metadata';
+import { bookshopLinks, completeBookMetadata, editionFacts } from './book-metadata';
 import { safeHref } from '@/lib/safe-url';
 import type { FormValues } from '@/collections/types';
 
@@ -56,6 +56,7 @@ export function BookMetadataLookup({ values, onChange }: {
       if (!latest.description?.trim() && info.description) updates.description = info.description;
       if (!latest.cover_url?.trim() && cover) updates.cover_url = cover;
       if (!latest.link?.trim()) updates.link = bookshopLinks(latest.title, latest.author).amazon;
+      for (const [name, value] of Object.entries(editionFacts(completed))) if (!latest[name]?.trim()) updates[name] = value;
       onChange(updates);
       setPicked(true);
     } catch {
@@ -71,12 +72,12 @@ export function BookMetadataLookup({ values, onChange }: {
         {currentCover && <img src={currentCover} alt="Current book cover" className="h-24 w-16 shrink-0 rounded object-contain" />}
         <div className="min-w-0 space-y-2">
           <p className="text-sm font-medium">Find cover & details</p>
-          <p className="text-xs text-muted-foreground">Choose a matching edition to fill missing artwork, description and purchase link. Existing details stay as entered. You can also edit them manually below.</p>
+          <p className="text-xs text-muted-foreground">Choose a matching edition to fill in what is missing. Details already here stay as they are.</p>
           {!started && <Button type="button" variant="outline" size="sm" onClick={find} disabled={!values.title?.trim()}><Search className="h-4 w-4" />Find details</Button>}
         </div>
       </div>
       {started && !picked && <>
-        <Label htmlFor={id}>Search by title and author</Label>
+        <Label htmlFor={id}>Title, author or ISBN</Label>
         <div className="flex gap-2">
           <Input id={id} value={query} onChange={(event) => { setQuery(event.target.value); search(''); setPicked(false); }} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); find(); } }} />
           <Button type="button" variant="outline" onClick={find} disabled={pending || loading || query.trim().length < 2}>

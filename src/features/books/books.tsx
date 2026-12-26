@@ -4,6 +4,8 @@ import { BOOK_CATEGORY_OPTIONS } from './book-categories';
 import { BookSearchDialog } from './BookSearchDialog';
 import { BookMetadataLookup } from './BookMetadataLookup';
 import { bookshopLinks } from './book-metadata';
+import { bookFormErrors } from './book-form';
+import { toIsbn13 } from './isbn';
 import { uploadPhoto } from '@/lib/storage';
 import type { CollectionConfig, CollectionRow } from '@/collections/types';
 
@@ -15,6 +17,8 @@ export interface BookRow extends CollectionRow {
   link: string | null;
   category: string;
   genre: string | null;
+  isbn: string | null;
+  page_count: number | null;
   created_at: string;
 }
 
@@ -28,7 +32,7 @@ const CATEGORIES = [
 
 export const booksCollection: CollectionConfig<BookRow> = {
   table: 'books',
-  columns: 'id, title, author, cover_url, description, link, category, genre, created_at',
+  columns: 'id, title, author, cover_url, description, link, category, genre, isbn, page_count, created_at',
   path: '/books',
   title: 'Books',
   subtitle: 'Reading list',
@@ -103,7 +107,11 @@ export const booksCollection: CollectionConfig<BookRow> = {
     { name: 'description', label: 'Description', type: 'textarea', advanced: true },
     { name: 'cover_url', label: 'Cover Image URL', type: 'image', advanced: true },
     { name: 'link', label: 'Purchase/Info Link', type: 'url', advanced: true },
+    { name: 'isbn', label: 'ISBN', type: 'text', advanced: true, clean: (value) => toIsbn13(value) ?? value },
+    { name: 'page_count', label: 'Pages', type: 'number', advanced: true },
   ],
+
+  validate: bookFormErrors,
 
   renderDetail: (book) => (
     <>

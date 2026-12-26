@@ -378,7 +378,9 @@ export type Database = {
           description: string | null
           genre: string | null
           id: string
+          isbn: string | null
           link: string | null
+          page_count: number | null
           price: number | null
           tags: string[] | null
           title: string
@@ -392,7 +394,9 @@ export type Database = {
           description?: string | null
           genre?: string | null
           id?: string
+          isbn?: string | null
           link?: string | null
+          page_count?: number | null
           price?: number | null
           tags?: string[] | null
           title: string
@@ -405,7 +409,9 @@ export type Database = {
           description?: string | null
           genre?: string | null
           id?: string
+          isbn?: string | null
           link?: string | null
+          page_count?: number | null
           price?: number | null
           tags?: string[] | null
           title?: string

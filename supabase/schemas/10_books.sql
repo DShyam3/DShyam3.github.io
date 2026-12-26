@@ -9,7 +9,11 @@ CREATE TABLE IF NOT EXISTS "public"."books" (
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "price" numeric,
     "tags" "text"[],
-    "genre" "text"
+    "genre" "text",
+    "isbn" "text",
+    "page_count" integer,
+    CONSTRAINT "books_isbn_check" CHECK ("isbn" ~ '^97[89][0-9]{10}$'),
+    CONSTRAINT "books_page_count_check" CHECK ("page_count" BETWEEN 1 AND 30000)
 );
 
 ALTER TABLE "public"."books" OWNER TO "postgres";
