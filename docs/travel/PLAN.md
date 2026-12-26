@@ -45,7 +45,7 @@ Found by reading the code on 2026-12-25. None is fixed. On that day no live row 
 | TRA-F23 | P2 | M | **Places from your photos**: read place and date from chosen photos on the device and suggest cities and dates, each confirmed by hand | the photo heatmap already reads the place. Google closed whole-library access in 2025 and Apple has none for websites, so photos are picked or exported. Check that an iPhone keeps the place when picking |
 | TRA-F24 | P2 | M | **Runs, walks and rides on the map**, from the files Strava or Apple Health export. Private, with the start and end near home left off if ever shared | a place to keep them, shared with Health in [ideas](../ideas/PLAN.md) |
 | TRA-F25 | P3 | S | Public holidays where a trip is going, on its days | fetched for that country and year only; check the source's licence |
-| TRA-F26 | P2 | M | **Passport stamps**: one drawn stamp for each country you slept in, with its name and the date of the first night, on pages you turn. The owner asked for these, 2026-12-26 | same rule as the country count (TRA-F18); an undated visit has a stamp with no date. Drawn from shapes in code, one style each for land, air and sea. A private trip's stamp is the owner's only. A country can also have a picture to share. The owner's example of the look is [this reel](https://www.instagram.com/reel/Dgrz2ZSAJd7/), not seen by an agent yet: ask for screenshots before drawing |
+| TRA-F26 | P2 | M | **Passport**: a booklet with a sticker for every journey taken, stuck on pages you turn. The owner asked for it, 2026-12-26; the look is under *The passport's look* | journeys already saved. Drawn from shapes in code. Stickers never change the country count, which keeps its own rule (TRA-F18). A private trip's sticker is the owner's only. A page can be shared as a picture |
 | TRA-F27 | P3 | S | **Days left under a limit**, such as 90 days in any 180: used, left, and the last safe day for a planned trip | dated stays, so TRA-F2 first. A guide, not advice: the limit is typed by the owner |
 | TRA-F4 | P2 | S | Apply a changed flight on re-import | nothing |
 | TRA-F5 | P2 | M | Undo an import | an import id on each row |
@@ -99,6 +99,19 @@ Found by reading the code on 2026-12-25. None is fixed. On that day no live row 
 - **Finance (private):** what a trip cost, from tagged payments (FIN-F18).
 - **For taste:** Flighty, Polarsteps, Apple Maps Guides, Wanderlog, Airported (a passport of flights taken), Bounded (a map
   shaded by days spent).
+
+## The passport's look
+
+For TRA-F26, from the owner's screenshot of Airported ([reel](https://www.instagram.com/reel/Dgrz2ZSAJd7/)):
+
+- **The booklet:** two facing pages with a fold and page numbers; pale paper with fine wavy lines and a faint
+  drawing of a landmark behind. One page at a time on a phone.
+- **Each sticker says** the airport code, the date and the flight number, with the airline and the country's flag as two
+  small round badges. A train or a drive says its own version of the same.
+- **Four shapes:** a solid block of large type; an oval with the words round its edge; a "Hello, I took this
+  flight" name badge with handwriting; and the bare words cut out with a thick outline.
+- **Placement:** slightly tilted, sometimes overlapping, with empty space left. Shape, colour and tilt are worked out
+  from the journey itself, so a sticker looks the same on every visit.
 
 ## Where it lives
 
