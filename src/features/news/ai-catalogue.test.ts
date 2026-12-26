@@ -59,6 +59,18 @@ describe('modelKey and bestArenaByKey', () => {
     expect(modelKey('Qwen3.8-Max')).toBe(modelKey('Qwen3.8 Max'));
   });
 
+  it('drops only effort and date suffixes, so another listing keeps its own key', () => {
+    expect(modelKey('Claude Opus 4.5 (High, 32K, 20251101)')).toBe('claude opus 4 5');
+    expect(modelKey('Gemini 2.5 Flash-Lite Preview (Non-Thinking, 09-2025)')).toBe('gemini 2 5 flash lite');
+    expect(modelKey('GPT-5.5 (xHigh, Codex Harness)')).toBe('gpt 5 5');
+    expect(modelKey('Gemini 2.5 Pro (Jun 2025)')).toBe('gemini 2 5 pro');
+    expect(modelKey('Alpha Pro (No Thinking, 32K reasoning)')).toBe('alpha pro');
+    expect(modelKey('Alpha Pro (Extra High)')).toBe('alpha pro');
+    expect(modelKey('Alpha Pro (Fast)')).not.toBe(modelKey('Alpha Pro'));
+    expect(modelKey('Alpha Coder (7B)')).not.toBe(modelKey('Alpha Coder (1.5B)'));
+    expect(modelKey('Command R+ (08-2024)')).not.toBe(modelKey('Command R (08-2024)'));
+  });
+
   it('keeps the best-rated variant per model', () => {
     const best = bestArenaByKey([arena('Claude Opus 5 (High)', 1490), arena('Claude Opus 5 (Max)', 1489), arena('Claude Opus 5', 1480)]);
     expect(best.size).toBe(1);
@@ -88,16 +100,32 @@ describe('modelKey and bestArenaByKey', () => {
 });
 
 describe('modelSize', () => {
+  const size = (name: string, parameters_b: number | null, hugging_face_id: string | null = null, mixture_of_experts: boolean | null = null) =>
+    modelSize({ name, parameters_b, hugging_face_id, mixture_of_experts });
+
   it('reads total and active weights from the name', () => {
-    expect(modelSize('Qwen4 35B A3B', 56.82)).toEqual({ totalB: 35, activeB: 3 });
-    expect(modelSize('LFM2.5-24B-A2B', 23.97)).toEqual({ totalB: 24, activeB: 2 });
-    expect(modelSize('Hy-MT2-1.8B', 2.04)).toEqual({ totalB: 1.8, activeB: 1.8 });
-    expect(modelSize('Granite 4.2 8B', 8.79)).toEqual({ totalB: 8, activeB: 8 });
+    expect(size('Qwen4 35B A3B', 56.82)).toEqual({ totalB: 35, activeB: 3 });
+    expect(size('LFM2.5-24B-A2B', 23.97)).toEqual({ totalB: 24, activeB: 2 });
+    expect(size('Hy-MT2-1.8B', 2.04)).toEqual({ totalB: 1.8, activeB: 1.8 });
+    expect(size('Granite 4.2 8B', 8.79)).toEqual({ totalB: 8, activeB: 8 });
   });
 
   it('falls back to the stored size, then to nothing', () => {
-    expect(modelSize('GLM 5.4', 744)).toEqual({ totalB: 744, activeB: 744 });
-    expect(modelSize('Step 5', null)).toEqual({ totalB: null, activeB: null });
+    expect(size('GLM 5.4', 744)).toEqual({ totalB: 744, activeB: 744 });
+    expect(size('Step 5', null)).toEqual({ totalB: null, activeB: null });
+  });
+
+  it('takes what the name leaves out from the repo id', () => {
+    expect(size('Acme Super', 124.45, 'acme/Super-120B-A12B-BF16', true)).toEqual({ totalB: 124.45, activeB: 12 });
+    expect(size('Acme Large', null, 'acme/Large-1T-A52B')).toEqual({ totalB: 1000, activeB: 52 });
+    expect(size('Acme Scout', 108.64, 'acme/Scout-17B-16E-Instruct')).toEqual({ totalB: 108.64, activeB: 17 });
+    expect(size('Acme Scout', null, 'acme/Scout-17B-16E-Instruct').totalB).toBeNull();
+    expect(size('Acme Small', null, 'acme/small-v2-3.2-3b')).toEqual({ totalB: 3, activeB: 3 });
+  });
+
+  it('leaves the active size of a mixture of experts unknown when nothing states it', () => {
+    expect(size('Acme Coder Next', 79.67, 'acme/Coder-Next', true)).toEqual({ totalB: 79.67, activeB: null });
+    expect(size('Acme 8B', 8.1, 'acme/8b', false)).toEqual({ totalB: 8, activeB: 8 });
   });
 });
 
@@ -134,7 +162,7 @@ const model = (
   hugging_face_id: null,
   license: is_open_weight ? 'MIT' : null,
   parameters_b: null,
-  updated_at: '2026-12-10T00:00:00Z',
+  mixture_of_experts: null,
 });
 
 describe('blendedPerMillion and valueScatterPoints', () => {
@@ -143,6 +171,18 @@ describe('blendedPerMillion and valueScatterPoints', () => {
     expect(blendedPerMillion(0, 0)).toBe(0);
     expect(blendedPerMillion(null, 5)).toBeNull();
     expect(blendedPerMillion(-1, 5)).toBeNull();
+  });
+
+  it('prices a model from its own plain listing, whatever the order', () => {
+    const priced = catalogueByKey([
+      model('Alpha Pro (Fast)', 12, 60),
+      model('Alpha Pro (2026-11-20)', 5, 20),
+      model('Alpha Pro', 2, 10),
+    ]);
+    expect(priced.get(modelKey('Alpha Pro (High)'))?.input_usd_per_mtok).toBe(2);
+    // Newest first, as the page reads them.
+    const dated = catalogueByKey([model('Beta (June 2026)', 1, 2), model('Beta (May 2025)', 9, 9)]);
+    expect(dated.get('beta')?.input_usd_per_mtok).toBe(1);
   });
 
   it('joins benchmark rows with positive priced models sorted by score', () => {
