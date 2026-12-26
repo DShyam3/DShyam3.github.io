@@ -10,6 +10,7 @@ import { ratedEpisodes, seasonsToKeep, UNWATCHED_ONLY } from '../_shared/owner-d
 import { createUsageBatcher, measuredFetch } from '../_shared/api-usage.ts'
 import { syncedSeriesStatus } from '../_shared/series-status.ts'
 import { collectionPartRows, type CollectionPartRow } from '../_shared/collection-parts.ts'
+import { inPart, parseJoinedShows, seriesParts, type JoinedShow, type SeriesPart } from '../_shared/series-parts.ts'
 import {
   isValidEpisodeGroupId,
   readGroupedSeasons,
@@ -277,6 +278,7 @@ interface ShowRow {
   tmdb_votes: number | null
   scores_checked_at: string | null
   tmdb_episode_group_id?: string | null
+  joined_shows?: unknown
   tv_show_seasons?: SeasonRow[] | null
 }
 
@@ -292,6 +294,8 @@ interface SyncSeason {
   episodes_checked_at?: string
   /** When OMDb was last asked for this season's episode scores; unset means never. */
   scores_checked_at?: string
+  /** A joined show's season: that show's IMDb id, once this run has read it, and its own number there. */
+  joined?: { imdbId?: string; seasonNumber: number }
   episodes: {
     id?: number
     episode_number: number
@@ -343,6 +347,8 @@ interface SyncItem {
   scores_checked_at?: string
   /** Optional TMDB episode group id used instead of default TMDB seasons. */
   tmdb_episode_group_id?: string | null
+  /** TMDB shows that are this title's later seasons. */
+  joined_shows?: JoinedShow[]
   seasons?: SyncSeason[]
 }
 
@@ -515,7 +521,7 @@ serve(async (req) => {
     // top-level rows; episodes stay embedded under seasons. A single-title
     // resync reads only that title's row and skips the other table outright.
     const MOVIE_COLUMNS = 'id, title, announced, cinema_facts, tmdb_id, poster, backdrop, overview, genre, genre_ids, original_language, origin_country, release_year, release_date, platform, platforms, watch_links, trailer_key, runtime, collection_id, collection_name, library_state, top_cast, imdb_id, tmdb_rating, tmdb_votes, scores_checked_at'
-    const SHOW_FIELDS = 'id, title, announced, cinema_facts, tmdb_id, poster, backdrop, overview, genre, genre_ids, original_language, origin_country, status, tmdb_status, release_date, platform, platforms, watch_links, trailer_key, library_state, top_cast, imdb_id, tmdb_rating, tmdb_votes, scores_checked_at, tmdb_episode_group_id'
+    const SHOW_FIELDS = 'id, title, announced, cinema_facts, tmdb_id, poster, backdrop, overview, genre, genre_ids, original_language, origin_country, status, tmdb_status, release_date, platform, platforms, watch_links, trailer_key, library_state, top_cast, imdb_id, tmdb_rating, tmdb_votes, scores_checked_at, tmdb_episode_group_id, joined_shows'
     const SEASON_FIELDS = 'id, season_number, release_date, trailer_key, trailer_checked_at, episodes_checked_at, scores_checked_at, tv_show_episodes (id, episode_number, title, runtime, release_date, watched, imdb_id, imdb_rating, tmdb_rating, tmdb_votes)'
     const SHOW_COLUMNS = `${SHOW_FIELDS}, tv_show_seasons (${SEASON_FIELDS})`
     const none = { data: [], error: null }
@@ -622,6 +628,7 @@ serve(async (req) => {
       tmdb_votes: s.tmdb_votes ?? null,
       scores_checked_at: s.scores_checked_at || undefined,
       tmdb_episode_group_id: s.tmdb_episode_group_id ?? null,
+      joined_shows: parseJoinedShows(s.joined_shows),
       seasons: (s.tv_show_seasons || []).map((season) => ({
         id: season.id,
         season_number: season.season_number,
@@ -722,6 +729,15 @@ serve(async (req) => {
               data = await fetchTMDB<TMDBDetails>(detailPath, usage, detailParams(baseAppend))
             }
             if (!data?.id) return
+
+            // Read before anything is written, so a failed part fails the title
+            // with nothing changed. A part TMDB no longer has is null, and its
+            // seasons are left as they are.
+            const parts = item.category === 'TV Shows' ? seriesParts(item.tmdb_id!, item.joined_shows ?? []) : []
+            const joinedParts = await Promise.all(parts.slice(1).map(async (part) => ({
+              part,
+              details: await fetchTMDB<TMDBDetails>(`tv/${part.tmdbId}`, usage, { append_to_response: 'external_ids' }),
+            })))
 
             const commonUpdates: Record<string, unknown> = {}
             const dated = data.release_date || data.first_air_date
@@ -846,9 +862,11 @@ serve(async (req) => {
                 } else check(movieUpdate)
               }
             } else {
-              const nextStatus = syncedSeriesStatus(item.series_status ?? null, item.tmdb_status ?? null, data.status)
+              // The title is as finished as its newest part.
+              const newestStatus = joinedParts.length > 0 ? joinedParts[joinedParts.length - 1].details?.status : data.status
+              const nextStatus = syncedSeriesStatus(item.series_status ?? null, item.tmdb_status ?? null, newestStatus)
               if (nextStatus.changed && nextStatus.status !== item.series_status) {
-                changes.push(`${item.title}: status → ${data.status}`)
+                changes.push(`${item.title}: status → ${newestStatus}`)
               }
               const tvUpdates: Record<string, unknown> = { ...commonUpdates }
               if (nextStatus.changed) {
@@ -904,7 +922,9 @@ serve(async (req) => {
               let effectiveGroupId: string | null = isValidEpisodeGroupId(item.tmdb_episode_group_id)
                 ? item.tmdb_episode_group_id
                 : null
-              if (!effectiveGroupId && shouldProbeEpisodeGroups(data.seasons, item.tmdb_episode_group_id)) {
+              // Not once a show is joined: splitting this one would need the season
+              // numbers the joined show holds.
+              if (!effectiveGroupId && !item.joined_shows?.length && shouldProbeEpisodeGroups(data.seasons, item.tmdb_episode_group_id)) {
                 try {
                   const egList = await fetchTMDB<{ results?: TmdbEpisodeGroupSummary[] }>(
                     `tv/${item.tmdb_id}/episode_groups`,
@@ -918,14 +938,19 @@ serve(async (req) => {
                 }
               }
 
+              // The group and the seasons it leaves behind are the title's own
+              // show only; a joined show's seasons are never its to move or prune.
+              const ownPart = parts[0]
+              const ownSeasons = (item.seasons ?? []).filter((season) => inPart(ownPart, season.season_number))
+              const joinedSeasons = (item.seasons ?? []).filter((season) => !inPart(ownPart, season.season_number))
               let syncedViaEpisodeGroup = false
               if (effectiveGroupId) {
                 try {
-                  const groupedSeasons = await readGroupedSeasons(
+                  const groupedSeasons = (await readGroupedSeasons(
                     () => fetchTMDB<TmdbEpisodeGroupDetail>(`tv/episode_group/${effectiveGroupId}`, usage),
                     item.tmdb_episode_group_id === effectiveGroupId,
                     data.episode_run_time?.[0] ?? null,
-                  )
+                  ))?.filter((season) => inPart(ownPart, season.season_number))
                   if (groupedSeasons) {
                     syncedViaEpisodeGroup = true
                     if (item.tmdb_episode_group_id !== effectiveGroupId) {
@@ -938,10 +963,10 @@ serve(async (req) => {
                     }
 
                     const existingSeasonByNumber = new Map(
-                      (item.seasons ?? []).map((ls) => [ls.season_number, ls]),
+                      ownSeasons.map((ls) => [ls.season_number, ls]),
                     )
                     const existingEpBySource = new Map<string, { seasonId: number; ep: SyncSeason['episodes'][number] }>()
-                    for (const ls of item.seasons ?? []) {
+                    for (const ls of ownSeasons) {
                       for (const ep of ls.episodes) {
                         existingEpBySource.set(`${ls.season_number}:${ep.episode_number}`, { seasonId: ls.id, ep })
                       }
@@ -1121,7 +1146,7 @@ serve(async (req) => {
 
                     // 3. Prune any unclaimed leftover episodes and extra seasons.
                     const leftoverIds: number[] = []
-                    for (const ls of item.seasons ?? []) {
+                    for (const ls of ownSeasons) {
                       for (const ep of ls.episodes) {
                         if (typeof ep.id === 'number' && !claimedEpisodeIds.has(ep.id)) {
                           leftoverIds.push(ep.id)
@@ -1144,7 +1169,7 @@ serve(async (req) => {
                       }
                     }
 
-                    item.seasons = nextSeasons
+                    item.seasons = [...nextSeasons, ...joinedSeasons]
                   }
                 } catch (e) {
                   // Fails the title. Going on to TMDB's default seasons would
@@ -1154,23 +1179,33 @@ serve(async (req) => {
                 }
               }
 
-              if (!syncedViaEpisodeGroup && data.seasons) {
+              // One part's seasons, by TMDB's own list of them. `seasonNumber` is
+              // the title's; `s.season_number` is the part's, for TMDB alone.
+              const syncPart = async (part: SeriesPart, details: TMDBDetails) => {
+                const tmdbSeasons = details.seasons
+                if (!tmdbSeasons) return
+                const localSeasons = (item.seasons ?? []).filter((ls) => inPart(part, ls.season_number))
                 // A season that fails fails its title: counted as synced, the
                 // show would sit with stale episodes under a green log row.
                 let seasonFailed = false
-                const maxLocalSeasonNumber = Math.max(0, ...(item.seasons?.map((ls) => ls.season_number) ?? [0]))
+                const maxLocalSeasonNumber = Math.max(0, ...(localSeasons.map((ls) => ls.season_number)))
                 const now = new Date()
                 now.setHours(0, 0, 0, 0)
                 const ninetyDaysAgo = new Date(now)
                 ninetyDaysAgo.setDate(ninetyDaysAgo.getDate() - 90)
-                const isShowCurrentlyAiring = data.status === 'Returning Series' || data.status === 'In Production'
-                const isShowSettled = data.status === 'Ended' || data.status === 'Canceled'
+                const isShowCurrentlyAiring = details.status === 'Returning Series' || details.status === 'In Production'
+                const isShowSettled = details.status === 'Ended' || details.status === 'Canceled'
 
                 await Promise.all(
-                  data.seasons.map(async (s) => {
+                  tmdbSeasons.map(async (s) => {
                     if (s.season_number === 0) return
+                    const seasonNumber = part.offset + s.season_number
+                    if (!inPart(part, seasonNumber)) {
+                      changes.push(`${item.title}: a new season was left out, a joined show has its number`)
+                      return
+                    }
 
-                    const localSeason = item.seasons?.find((ls) => ls.season_number === s.season_number)
+                    const localSeason = localSeasons.find((ls) => ls.season_number === seasonNumber)
                     if (s.episode_count === 0) {
                       if (localSeason && localSeason.episodes.length === 0) {
                         seasonDeleteCandidates.push(localSeason.id)
@@ -1197,7 +1232,7 @@ serve(async (req) => {
                         !localSeason ||
                         !seasonReleaseDate ||
                         seasonReleaseDate >= ninetyDaysAgo ||
-                        (isShowCurrentlyAiring && s.season_number >= maxLocalSeasonNumber - 1)
+                        (isShowCurrentlyAiring && seasonNumber >= maxLocalSeasonNumber - 1)
                       let needsEpisodeScoresBackfill = false
                       if (
                         !target &&
@@ -1226,10 +1261,10 @@ serve(async (req) => {
                             .eq('id', localSeason.id))
                         }
                         if (
-                          backfillTrailers && item.tmdb_id && localSeason && !localSeason.trailer_checked_at &&
+                          backfillTrailers && localSeason && !localSeason.trailer_checked_at &&
                           trailerBackfill.length < MAX_TRAILER_BACKFILL_PER_RUN
                         ) {
-                          trailerBackfill.push({ seasonId: localSeason.id, tmdbId: item.tmdb_id, seasonNumber: s.season_number, title: item.title })
+                          trailerBackfill.push({ seasonId: localSeason.id, tmdbId: part.tmdbId, seasonNumber: s.season_number, title: item.title })
                         }
                         return
                       }
@@ -1237,7 +1272,7 @@ serve(async (req) => {
                       // Re-read for its episodes anyway, so the season's
                       // trailer rides along on the same call.
                       const sDetails = await fetchTMDB<TMDBSeasonDetails>(
-                        `tv/${item.tmdb_id}/season/${s.season_number}`,
+                        `tv/${part.tmdbId}/season/${s.season_number}`,
                         usage,
                         { append_to_response: 'videos', ...VIDEO_PARAMS },
                       )
@@ -1251,14 +1286,14 @@ serve(async (req) => {
                             .upsert(
                               {
                                 tv_show_id: parseInt(item.id),
-                                season_number: s.season_number,
+                                season_number: seasonNumber,
                                 release_date: s.air_date || null,
                               },
                               { onConflict: 'tv_show_id,season_number' },
                             )
                             .select('id')
                             .single()
-                          if (sErr || !insertedSeason) throw sErr ?? new Error(`season ${s.season_number} upsert returned no row`)
+                          if (sErr || !insertedSeason) throw sErr ?? new Error(`season ${seasonNumber} upsert returned no row`)
                           seasonId = insertedSeason.id
                         } else {
                           seasonId = localSeason.id
@@ -1272,7 +1307,7 @@ serve(async (req) => {
 
                         if (validEpisodes.length > localEpisodeCount) {
                           changes.push(
-                            `${item.title}: +${validEpisodes.length - localEpisodeCount} new episode(s) (S${s.season_number})`,
+                            `${item.title}: +${validEpisodes.length - localEpisodeCount} new episode(s) (S${seasonNumber})`,
                           )
                         }
                         const existingByNumber = new Map(
@@ -1281,7 +1316,7 @@ serve(async (req) => {
                         const nextSeasonEpisodes: SyncSeason['episodes'] = []
                         const epsToUpsert = validEpisodes.flatMap((v) => {
                           const title = v.name || `Episode ${v.episode_number}`
-                          const runtime = v.runtime || data.episode_run_time?.[0] || null
+                          const runtime = v.runtime || details.episode_run_time?.[0] || null
                           const releaseDate = v.air_date
                           const { tmdb_rating, tmdb_votes } = pickTmdbEpisodeScores(v)
                           const existing = existingByNumber.get(v.episode_number)
@@ -1344,7 +1379,7 @@ serve(async (req) => {
                           const rpcResult = await supabaseAdmin.rpc('prune_unowned_tv_episodes', { p_ids: toDeleteIds })
                           if (isMissingRpcError(rpcResult.error)) {
                             const rated = await ratedEpisodes(supabaseAdmin, toDeleteIds)
-                            if (!rated) console.warn(`Kept ${toDeleteIds.length} episode(s) of "${item.title}" S${s.season_number} TMDB no longer lists: the ratings read was incomplete`)
+                            if (!rated) console.warn(`Kept ${toDeleteIds.length} episode(s) of "${item.title}" S${seasonNumber} TMDB no longer lists: the ratings read was incomplete`)
                             const doomed = rated ? toDeleteIds.filter((id) => !rated.has(id)) : []
                             if (doomed.length > 0) {
                               const { data: deletedRows } = check(
@@ -1384,7 +1419,7 @@ serve(async (req) => {
                               episodes_checked_at: seasonCheckedAt,
                             })
                             .eq('id', seasonId)
-                          if (trailerError) console.warn(`Trailer write failed for "${item.title}" S${s.season_number}:`, trailerError)
+                          if (trailerError) console.warn(`Trailer write failed for "${item.title}" S${seasonNumber}:`, trailerError)
                         }
 
                         if (localSeason) {
@@ -1397,7 +1432,7 @@ serve(async (req) => {
                           if (!item.seasons) item.seasons = []
                           item.seasons.push({
                             id: seasonId,
-                            season_number: s.season_number,
+                            season_number: seasonNumber,
                             release_date: s.air_date || undefined,
                             trailer_key: nextTrailerKey ?? undefined,
                             trailer_checked_at: seasonCheckedAt,
@@ -1406,11 +1441,11 @@ serve(async (req) => {
                           })
                         }
                       } else if (localSeason) {
-                        const hasWatched = localSeason.episodes.some((ep) => watchedEpisodes.has(`${item.id}-s${s.season_number}-e${ep.episode_number}`))
+                        const hasWatched = localSeason.episodes.some((ep) => watchedEpisodes.has(`${item.id}-s${seasonNumber}-e${ep.episode_number}`))
                         if (!hasWatched) seasonDeleteCandidates.push(localSeason.id)
                       }
                     } catch (e) {
-                      console.error(`Failed to sync season ${s.season_number} for "${item.title}":`, e)
+                      console.error(`Failed to sync season ${seasonNumber} for "${item.title}":`, e)
                       seasonFailed = true
                     }
                   }),
@@ -1419,12 +1454,22 @@ serve(async (req) => {
                 // lacks and should not run on a half-read show.
                 if (seasonFailed) throw new Error('one or more seasons failed to sync')
 
-                const localSeasons = item.seasons?.filter((s) => s.season_number !== 0) || []
                 for (const localSeason of localSeasons) {
-                  const existsInTmdb = data.seasons.some((ts) => ts.season_number === localSeason.season_number)
+                  const existsInTmdb = tmdbSeasons.some((ts) => part.offset + ts.season_number === localSeason.season_number)
                   if (!existsInTmdb) {
                     const hasWatchedEps = localSeason.episodes.some((ep) => watchedEpisodes.has(`${item.id}-s${localSeason.season_number}-e${ep.episode_number}`))
                     if (!hasWatchedEps) seasonDeleteCandidates.push(localSeason.id)
+                  }
+                }
+              }
+              if (!syncedViaEpisodeGroup) await syncPart(ownPart, data)
+              for (const { part, details } of joinedParts) {
+                if (!details) continue
+                await syncPart(part, details)
+                const imdbId = details.external_ids?.imdb_id
+                for (const season of item.seasons ?? []) {
+                  if (inPart(part, season.season_number)) {
+                    season.joined = { imdbId: isImdbId(imdbId) ? imdbId : undefined, seasonNumber: season.season_number - part.offset }
                   }
                 }
               }
@@ -1485,7 +1530,8 @@ serve(async (req) => {
     // passes below, which can each run to the ceiling, so they cannot starve
     // it; it is awaited before the run logs. Its calls are network waits.
     const runWikidataPass = async (): Promise<void> => {
-      const seeds = visitorTvSeedIds(shows.map((show) => ({ tmdb_id: show.tmdb_id, library_state: show.library_state })))
+      const seeds = visitorTvSeedIds(shows.flatMap((show) => [show.tmdb_id, ...(show.joined_shows ?? []).map((joined) => joined.tmdb_id)]
+        .map((tmdb_id) => ({ tmdb_id, library_state: show.library_state }))))
       const clearOtherSeedLists = async () => {
         const { error } = await supabaseAdmin
           .from('watchlist_wikidata_cache')
@@ -1827,11 +1873,14 @@ serve(async (req) => {
                 const threshold = isActiveOrRecent ? OMDB_STALE_AFTER_MS : OMDB_SETTLED_SEASON_STALE_AFTER_MS
                 return Boolean(target) || !season.scores_checked_at || Date.parse(season.scores_checked_at) < nowMs - threshold
               })
-              .map((season) => ({
-                imdbId: show.imdb_id!,
-                title: show.title,
-                season,
-              }))
+              // A joined show's season is under that show's IMDb id, which only
+              // a run that read the show has; without it OMDb would answer for
+              // another season.
+              .flatMap((season) => {
+                const joined = !inPart(seriesParts(show.tmdb_id ?? 0, show.joined_shows ?? [])[0], season.season_number)
+                const imdbId = joined ? season.joined?.imdbId : show.imdb_id!
+                return imdbId ? [{ imdbId, title: show.title, season, omdbSeason: season.joined?.seasonNumber ?? season.season_number }] : []
+              })
           })
           .sort((a, b) => {
             const aTime = a.season.scores_checked_at ? Date.parse(a.season.scores_checked_at) : -Infinity
@@ -1859,7 +1908,7 @@ serve(async (req) => {
                 const res = await fetch(
                   `https://www.omdbapi.com/?${new URLSearchParams({
                     i: entry.imdbId,
-                    Season: String(entry.season.season_number),
+                    Season: String(entry.omdbSeason),
                     apikey: omdbKey,
                   })}`,
                   { signal: AbortSignal.timeout(15000) },

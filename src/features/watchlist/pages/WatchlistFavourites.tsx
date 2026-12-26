@@ -37,6 +37,7 @@ import {
   resolveFavouriteCategory,
   type TmdbFacts,
 } from '@/features/watchlist/favourite-category';
+import { tmdbIdsOf } from '@/features/watchlist/title-ref';
 import { languageDisplayName } from '@/features/watchlist/language-groups';
 import {
   LIBRARY_TYPE_OPTIONS,
@@ -102,7 +103,7 @@ export default function WatchlistFavourites() {
     const byTitle = new Map<string, WatchlistItem>();
     for (const item of watchlist) {
       const media = item.category === 'TV Shows' ? 'tv' : 'movie';
-      if (item.tmdb_id) byTmdb.set(`${media}:${item.tmdb_id}`, item);
+      for (const id of tmdbIdsOf(item)) byTmdb.set(`${media}:${id}`, item);
       byTitle.set(`${media}:${item.title.trim().toLowerCase()}`, item);
     }
     return { byTmdb, byTitle };

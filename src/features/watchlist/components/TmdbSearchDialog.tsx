@@ -168,7 +168,7 @@ export function TmdbSearchDialog({
                       <div className="flex flex-col min-w-0 py-1 flex-1">
                         <div className="flex items-baseline justify-between gap-2 mb-1">
                           <div className="flex items-baseline gap-2 min-w-0">
-                            <span className="text-lg font-semibold truncate leading-tight tracking-tight">
+                            <span className="line-clamp-2 min-w-0 text-lg font-semibold leading-tight tracking-tight [overflow-wrap:anywhere]">
                               {result.title || result.name}
                             </span>
                             <span className="text-sm text-muted-foreground whitespace-nowrap">

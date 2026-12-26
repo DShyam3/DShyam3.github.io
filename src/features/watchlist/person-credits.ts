@@ -5,6 +5,7 @@ import {
   type LibraryShelf,
 } from './library-state';
 import type { WatchlistItem } from './watchlist-types';
+import { tmdbIdsOf } from './title-ref';
 
 export interface TmdbPersonProfile {
   id: number;
@@ -164,10 +165,8 @@ export function mergePersonFilmography(
 ): { inLibrary: WatchlistItem[]; notInLibrary: TmdbPersonCredit[] } {
   const byTitleKey = new Map<string, WatchlistItem>();
   for (const item of watchlist) {
-    if (item.tmdb_id) {
-      const media = item.category === 'Movies' ? 'movie' : 'tv';
-      byTitleKey.set(`${media}:${item.tmdb_id}`, item);
-    }
+    const media = item.category === 'Movies' ? 'movie' : 'tv';
+    for (const id of tmdbIdsOf(item)) byTitleKey.set(`${media}:${id}`, item);
   }
 
   const seenLibraryIds = new Set<string>();

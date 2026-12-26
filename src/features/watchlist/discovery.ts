@@ -3,6 +3,7 @@ import type { FavouriteItem, WatchlistItem } from './watchlist-types';
 import { libraryShelf, libraryStatus, nextAirDate, type LibraryType } from './library-state';
 import { avoidedGenres, effectiveRating, recentWatchWeight, SEEN_STATUSES, type TasteProfile } from './taste-profile';
 import { preferredCreditSeeds } from './credit-seeds';
+import { tmdbIdsOf } from './title-ref';
 import type { TMDBSearchItem } from './tmdb-types';
 import { languageDisplayName } from './language-groups';
 
@@ -590,7 +591,7 @@ export function knownDiscoveryKeys(
 ): Set<string> {
   return new Set([
     ...hidden,
-    ...watchlist.filter((item) => item.tmdb_id).map((item) => discoveryKey(mediaOf(item), item.tmdb_id!)),
+    ...watchlist.flatMap((item) => tmdbIdsOf(item).map((id) => discoveryKey(mediaOf(item), id))),
     ...favourites.filter((item) => item.tmdb_id).map((item) => discoveryKey(item.media_type, item.tmdb_id!)),
   ]);
 }

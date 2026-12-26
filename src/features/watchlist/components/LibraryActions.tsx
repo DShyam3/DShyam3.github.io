@@ -34,6 +34,7 @@ export function LibraryActions({
     setFranchise,
     editAdditionalFranchise,
     setSeriesStatus,
+    partShow,
   } = useWatchlist();
   const { getTvSpinoffs, getFilmUniverses } = useTMDB();
   const [saving, setSaving] = useState(false);
@@ -270,6 +271,24 @@ export function LibraryActions({
             onPick={(name) => void save(() => editAdditionalFranchise(item, name, true))}
             className="h-7 w-auto min-w-32 px-2 text-xs"
           />
+        </div>
+      )}
+
+      {isAdmin && (item.joined_shows?.length ?? 0) > 0 && (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          {item.joined_shows!.map((show) => (
+            <button
+              key={show.tmdb_id}
+              type="button"
+              aria-label={`Separate season ${show.first_season}, ${show.title}, from ${item.title}`}
+              disabled={saving}
+              onClick={() => void save(() => partShow(item, show.tmdb_id))}
+              className="inline-flex min-h-7 max-w-full cursor-pointer items-center gap-1 rounded-md border border-border/70 px-2 text-left text-xs text-muted-foreground transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:bg-secondary [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground disabled:opacity-50"
+            >
+              <span className="min-w-0 [overflow-wrap:anywhere]">S{show.first_season} · {show.title}</span>
+              <span aria-hidden="true">×</span>
+            </button>
+          ))}
         </div>
       )}
 

@@ -3,7 +3,7 @@ import { isMissingRelation, selectAllPages } from '@/integrations/supabase/selec
 import type { Json, Tables } from '@/integrations/supabase/types';
 import type { Season } from './watchlist-types';
 
-export const TV_LIBRARY_COLUMNS = `id, title, announced, platform, platforms, watch_links, genre, genre_ids, original_language, origin_country, status, poster, release_date, tmdb_id, library_state, franchise,
+export const TV_LIBRARY_COLUMNS = `id, title, announced, platform, platforms, watch_links, genre, genre_ids, original_language, origin_country, status, poster, release_date, tmdb_id, library_state, franchise, joined_shows,
   imdb_id, imdb_rating, imdb_votes, rt_score, metascore, tmdb_rating, tmdb_votes, rt_id, metacritic_id`;
 
 const integer = (value: Json): value is number => Number.isSafeInteger(value);

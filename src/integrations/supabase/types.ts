@@ -3877,6 +3877,7 @@ export type Database = {
           imdb_id: string | null
           imdb_rating: number | null
           imdb_votes: number | null
+          joined_shows: NonNullable<Json>
           last_activity_at: string | null
           library_state: string
           metacritic_id: string | null
@@ -3918,6 +3919,7 @@ export type Database = {
           imdb_id?: string | null
           imdb_rating?: number | null
           imdb_votes?: number | null
+          joined_shows?: NonNullable<Json>
           last_activity_at?: string | null
           library_state?: string
           metacritic_id?: string | null
@@ -3958,6 +3960,7 @@ export type Database = {
           imdb_id?: string | null
           imdb_rating?: number | null
           imdb_votes?: number | null
+          joined_shows?: NonNullable<Json>
           last_activity_at?: string | null
           library_state?: string
           metacritic_id?: string | null
@@ -4444,6 +4447,7 @@ export type Database = {
           imdb_id: string | null
           imdb_rating: number | null
           imdb_votes: number | null
+          joined_shows: NonNullable<Json>
           last_activity_at: string | null
           library_state: string
           metacritic_id: string | null
@@ -4537,6 +4541,14 @@ export type Database = {
         Returns: Json
       }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      join_tv_show: {
+        Args: { p_id: number; p_title: string; p_tmdb_id: number }
+        Returns: undefined
+      }
+      part_tv_show: {
+        Args: { p_id: number; p_tmdb_id: number }
+        Returns: number | null
+      }
       prune_unowned_tv_episodes: {
         Args: { p_ids: number[] }
         Returns: number[]

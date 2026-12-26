@@ -8,6 +8,7 @@ import { useSchedule } from '../useSchedule';
 import { closeAddressTitle, hasLocalTitleInspector, parseTitleSlug } from '../useTitleInAddress';
 import { WatchlistDetailDialog } from './WatchlistDetailDialog';
 import { SmartScheduleDialog, scheduleReleaseDate } from './SmartScheduleDialog';
+import { tmdbIdsOf } from '../title-ref';
 import { EntryPreviewDialog } from './franchise/EntryPreviewDialog';
 import { useAddToLibrary } from './franchise/useAddToLibrary';
 
@@ -31,7 +32,7 @@ function ResolvedTitle({ slug }: { slug: string }) {
   const address = parseTitleSlug(slug);
   if (!address) return null;
   const item = visibleLibraryFor(watchlist, isAdmin).find((row) =>
-    row.category === address.category && (address.preview ? row.tmdb_id === Number(address.id) : row.id === address.id));
+    row.category === address.category && (address.preview ? tmdbIdsOf(row).includes(Number(address.id)) : row.id === address.id));
   if (!item && address.preview) {
     const mediaType = address.category === 'Movies' ? 'movie' : 'tv';
     const entry = { key: slug, mediaType, tmdbId: Number(address.id), title: mediaType === 'movie' ? 'Film' : 'Series',

@@ -14,7 +14,7 @@ import {
 } from '../../../supabase/functions/_shared/episode-groups';
 import type { TMDBDetails, TMDBSeasonDetails, TMDBSeasonSummary } from './tmdb-types';
 import { missingCategoryColumns } from './category-schema';
-import { isSameTitle, isScheduleFor, type TitleRef } from './title-ref';
+import { isSameTitle, isScheduleFor, tmdbIdsOf, type TitleRef } from './title-ref';
 import { scheduleQuery } from './useSchedule';
 import { inChunks } from '@/lib/in-chunks';
 import { watchlistRatingsQuery } from './ratings-query';
@@ -57,7 +57,7 @@ export function createAdditions({
   ): Promise<boolean> => {
     const exists = watchlist.find(
       (i) =>
-        (item.tmdb_id && i.tmdb_id === item.tmdb_id && i.category === item.category) ||
+        (item.tmdb_id && i.category === item.category && tmdbIdsOf(i).includes(item.tmdb_id)) ||
         (i.title.toLowerCase() === item.title.toLowerCase() &&
           i.category === item.category),
     );

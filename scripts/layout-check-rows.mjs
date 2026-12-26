@@ -39,6 +39,8 @@ const film = i => ({ ...plainRows('movies', 1)[0], id: 100 + i, title: title(i),
 const show = i => {
   const seasons = [1, 2, 6, 15][i % 4];
   const row = { ...plainRows('tv_shows', 1)[0], id: i + 1, title: title(i), genre: 'Drama', genre_ids: [18], platform: 'Netflix', platforms: ['Netflix'], watch_links: {}, original_language: 'en', origin_country: ['GB'], release_date: day(900), library_state: 'watching', status: 'Ended', franchise: null, additional_franchises: [], tmdb_id: null, creators: ['Ann Example'], top_cast: ['Alexandra Examplehaugh', 'Cy Example'], cinema_facts: null, imdb_rating: 8.1, pinned: false };
+  // A later season TMDB lists as a show of its own.
+  if (i === 1) Object.assign(row, { tmdb_id: 10, joined_shows: [{ tmdb_id: 20, title: `Example Title ${LONG} (2026)`, first_season: 2 }] });
   row.tv_show_seasons = times(seasons, s => ({ id: i * 100 + s + 1, tv_show_id: row.id, season_number: s + 1, release_date: day(800 - s * 30), watched: s === 0, overview: null, created_at: NOW.toISOString(), tv_show_episodes: times(10, e => ({ id: i * 10000 + s * 100 + e + 1, episode_number: e + 1, title: `Chapter ${e + 1}`, overview: null, watched: s === 0 || i % 2 === 0, watched_at: s === 0 ? new Date(NOW.getTime() - (e + i) * 864e5).toISOString() : null, runtime: 45, release_date: day(s === seasons - 1 ? -e : 800), imdb_rating: 7 + (e * 7 + s * 3) % 23 / 10, tmdb_rating: 8 })) }));
   return row;
 };

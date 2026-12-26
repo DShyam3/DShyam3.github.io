@@ -1,5 +1,6 @@
 import type { FavouriteItem, WatchlistItem } from './watchlist-types';
 import type { TMDBResult } from './useTMDB';
+import { tmdbIdsOf } from './title-ref';
 
 /** Match by TMDB identity, then the same exact title fallback as the add mutation. */
 export function findExistingTitle(items: WatchlistItem[], result: TMDBResult): WatchlistItem | undefined {
@@ -7,7 +8,7 @@ export function findExistingTitle(items: WatchlistItem[], result: TMDBResult): W
   const name = result.title || result.name || '';
   const year = (result.release_date || result.first_air_date || '').slice(0, 4);
   const storedTitle = year ? `${name} (${year})` : name;
-  return items.find((item) => item.category === category && item.tmdb_id === result.id)
+  return items.find((item) => item.category === category && tmdbIdsOf(item).includes(result.id))
     ?? items.find((item) => item.category === category && item.title.toLowerCase() === storedTitle.toLowerCase());
 }
 

@@ -5,6 +5,7 @@ import { inChunks } from '@/lib/in-chunks';
 import { resolveFavouriteCategory, type TmdbFacts } from './favourite-category';
 import type { LibraryState } from './library-state';
 import { releaseYear } from './watchlist-utils';
+import { parseJoinedShows } from '../../../supabase/functions/_shared/series-parts';
 import { missingActivityColumn, missingAdditionalFranchisesColumn, missingCategoryColumns } from './category-schema';
 import { readTvLibrary, TV_LIBRARY_COLUMNS } from './tv-library';
 import type { FavouriteItem, Season, WatchlistItem } from './watchlist-types';
@@ -224,6 +225,7 @@ async function readWatchlistLibrary(): Promise<WatchlistLibrary> {
       last_activity_at: ('last_activity_at' in show ? show.last_activity_at : null) as string | null,
       franchise: (('franchise' in show ? show.franchise : null) as string | null) ?? undefined,
       additional_franchises: ('additional_franchises' in show ? show.additional_franchises : []) as string[],
+      joined_shows: parseJoinedShows('joined_shows' in show ? show.joined_shows : []),
       watched_at: latestWatch(seasons),
       title: show.title,
       category: 'TV Shows' as const,
