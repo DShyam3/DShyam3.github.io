@@ -56,7 +56,7 @@ export const photosCollection: CollectionConfig<PhotoRow> = {
       label: 'Image',
       type: 'file',
       required: true,
-      accept: 'image/jpeg,image/png,image/webp,image/gif,image/heic',
+      accept: 'image/jpeg,image/png,image/webp,image/gif,image/heic,.heic,.heif',
       maxBytes: 50 * 1024 * 1024,
       placeholder: 'JPEG, PNG, WebP, GIF or HEIC up to 50MB',
     },

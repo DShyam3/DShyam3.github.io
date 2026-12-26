@@ -2,6 +2,7 @@ import { useState, useEffect, useLayoutEffect, useRef, type ReactNode } from 're
 import { Image as ImageIcon, Loader2, Pencil, Plus, Upload, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { beginSave } from '@/lib/load-metrics';
+import { matchesAccept } from '@/lib/file-signature';
 import { Button } from '@/components/ui/button';
 import { ActionButton } from '@/components/shared/ActionButton';
 import {
@@ -272,7 +273,7 @@ export function EntityFormDialog<T extends CollectionRow>({
   };
 
   const pickFile = (field: FieldDef<T>, file: File) => {
-    if (field.accept && !field.accept.split(',').includes(file.type)) {
+    if (field.accept && !matchesAccept(file, field.accept)) {
       setErrors((prev) => ({ ...prev, [field.name]: 'Unsupported file type' }));
       return;
     }

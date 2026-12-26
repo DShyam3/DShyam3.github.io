@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asTypedBlob, readFileSignature, sniffFileSignature, type FileKind } from './file-signature';
+import { asTypedBlob, matchesAccept, readFileSignature, sniffFileSignature, type FileKind } from './file-signature';
 
 const bytes = (...parts: (number[] | string)[]): Uint8Array =>
   new Uint8Array(parts.flatMap((p) => (typeof p === 'string' ? [...p].map((c) => c.charCodeAt(0)) : p)));
@@ -56,5 +56,16 @@ describe('readFileSignature and asTypedBlob', () => {
     const typed = asTypedBlob(disguised, signature!);
     expect(typed.type).toBe('image/png');
     expect(typed.size).toBe(disguised.size);
+  });
+});
+
+describe('matchesAccept', () => {
+  const accept = 'image/jpeg,image/heic,.heic,.heif';
+  it('takes a HEIC whatever type the browser gives it', () => {
+    for (const type of ['', 'image/heic', 'image/heif']) expect(matchesAccept({ name: 'IMG_1.HEIC', type }, accept)).toBe(true);
+  });
+  it('refuses a file with neither a listed type nor a listed extension', () => {
+    expect(matchesAccept({ name: 'notes.pdf', type: 'application/pdf' }, accept)).toBe(false);
+    expect(matchesAccept({ name: 'heic', type: '' }, accept)).toBe(false);
   });
 });

@@ -73,6 +73,14 @@ export const sniffFileSignature = (
   return kind ? { kind, ...TYPES[kind] } : undefined;
 };
 
+/**
+ * Whether a picker's `accept` list allows this file, by type or by extension as
+ * the browser's own picker does: many systems give a HEIC no type at all. A
+ * first answer only; the bytes decide at upload.
+ */
+export const matchesAccept = (file: { name: string; type: string }, accept: string): boolean =>
+  accept.split(',').some((rule) => (rule.startsWith('.') ? file.name.toLowerCase().endsWith(rule) : rule === file.type));
+
 /** Reads a file's first bytes and sniffs them against `accept`. */
 export const readFileSignature = async (
   file: Blob,
