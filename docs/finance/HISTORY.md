@@ -2221,3 +2221,9 @@ Reason: a category put back on every load came back after the owner had deleted 
 Decision: a card counts as money in credit when what is available is more than its limit, and as owed otherwise. The sign the provider sends is not used.
 
 Reason: the sign TrueLayer sends for a card in credit was not confirmed on a real account. The figures on the card say the same thing without it, so the sign that could be wrong is not trusted.
+
+### A figure opens where it is totalled — 2026-12-26
+
+Decision: a figure that stands for something opens the place that totals that same figure, not a list of things related to it. Where no page totals it, it stays plain.
+
+Reason: Spending leaves out money filed under savings, so a Cash flow "In" that opened Spending would show a different total from the one pressed. Cash flow's In and Out open their own tables for that reason. Cash has no page of its own, its accounts are listed under it; money with no budget is other names each month, so there is no one thing to open; a month ahead's total has no page yet. These stay plain rather than open something that does not add up to them. Memberships already open in place.
