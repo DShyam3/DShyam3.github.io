@@ -33,6 +33,7 @@ import {
 import { DialogOverlay } from '@/components/ui/dialog';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { ignoreOverlayPointerDown } from '@/components/ui/dismiss-on-release';
+import { markManualOverride } from '@/hooks/useTimeBasedTheme';
 import { startAfresh } from '@/hooks/useScrollPlace';
 import { appAddress } from '@/lib/last-address';
 import { cn } from '@/lib/utils';
@@ -122,7 +123,10 @@ export function CommandDock() {
         hint: 'Theme',
         keywords: 'theme dark light mode appearance colour color',
         Icon: isDark ? SFSunMaxFill : SFMoonStarsFill,
-        run: () => setTheme(isDark ? 'light' : 'dark'),
+        run: () => {
+          markManualOverride();
+          setTheme(isDark ? 'light' : 'dark');
+        },
       },
       {
         key: 'action:display',
