@@ -8,8 +8,7 @@ App folder: `src/features/inventory/`.
 
 ## Next, in order
 
-1. **INV-F1**, the private details table with date and number fields. Prices move there first; the features below stand on it.
-2. **INV-F2** warranty, **INV-F3** cost per use, **INV-F4** sold and retired.
+1. **INV-F2** warranty, **INV-F3** cost per use, **INV-F4** sold and retired.
 
 ## Bugs
 
@@ -20,9 +19,8 @@ None is open.
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
-| INV-F1 | P1 | M | **Prices become private** (INV-D1). A private `inventory_private` table (date bought, price, warranty end, where bought, notes) and **date and number fields** in the shared form, which has neither. Move the stored prices, then drop the public column. Prices typed in a build's specs are public text too: move them as well. Price, build total and total value show for the owner only | nothing |
-| INV-F2 | P1 | S | Warranty: "expires in N days" on the item, and a list of what is ending | INV-F1 |
-| INV-F3 | P1 | S | Cost per use. Smallest: price divided by months owned. Then "Used today", one row per item per day, and price divided by uses | INV-F1; a tested sum |
+| INV-F2 | P1 | S | Warranty: "expires in N days" on the item, and a list of what is ending | nothing |
+| INV-F3 | P1 | S | Cost per use. Smallest: price divided by months owned. Then "Used today", one row per item per day, and price divided by uses | a tested sum |
 | INV-F4 | P1 | S | Sold or retired instead of deleted, with the reason | a column and a filter |
 | INV-F5 | P2 | S | Wishlist rank and "waiting for" | nothing |
 | INV-F6 | P2 | M | Named kits (work bag, desk, weekend flight, gym) | two tables |
@@ -50,7 +48,7 @@ Outfits and a wear log are a separate app: Wardrobe in [ideas](../ideas/PLAN.md)
 ## Decisions that bind
 
 **INV-D1: prices are private** (owner, 2026-12-26). Only the signed-in owner sees a price or a total, wishlist and
-build parts included. An access rule cannot hide one column, so they live in a second table. Not built yet: INV-F1.
+build parts included. An access rule cannot hide one column, so they live in a second table. The rollout order is in [STATE.md](STATE.md).
 
 - One table for every category; splitting it was considered and turned down (HISTORY).
 - Product pictures are our own copies, cut out in the browser with no model. A doubtful shot is shown whole.
@@ -67,7 +65,7 @@ build parts included. An access rule cannot hide one column, so they live in a s
 
 | Part | Place |
 |---|---|
-| Page and settings | `InventoryPage.tsx`, `inventory.tsx`, `edc/` in `src/features/inventory/` |
+| Page and settings | `InventoryPage.tsx`, `inventory.tsx`, `edc/`, `private-details.ts`, `usePrivateDetails.ts` in `src/features/inventory/` |
 | Functions | `supabase/functions/item-image` |
 | Tables | `supabase/schemas/17_inventory.sql`, `22_image_cache.sql` |
 

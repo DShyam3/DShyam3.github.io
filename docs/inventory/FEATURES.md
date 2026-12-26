@@ -36,8 +36,22 @@ In Wardrobe and HomeLab, an item whose subcategory is missing or belongs to
 another category is listed last, under "Uncategorized". Saving an item under
 another category drops a subcategory that does not belong to it. A price can be
 typed with a pound sign or commas, such as £1,299; anything that is not a price
-is refused with a message. A build's parts table ends in "Total" when every part
-has a price, and "Priced parts only" when some do not.
+is refused with a message. Prices are for the signed-in owner only, the wishlist
+included: an item's price, a build's parts table and its total show to the owner
+and to nobody else, and visitors see the item without them. A build's parts table
+ends in "Total" when every part has a price, and "Priced parts only" when some do
+not.
+
+The form has a part headed "Only you see these" with Price, Date bought, Where
+bought, Warranty ends and Private notes. An item's details show the owner those
+under "Only you see this". A price in brackets at the end of a specs or
+description line, such as (£20), is kept for the owner and taken out of what
+visitors read. Any other amount in those two texts is refused, with a message
+saying where to put it. An item and its private details are saved together or
+not at all, and a failed save keeps what was typed. Nothing private is kept on
+the device, so offline the owner sees no prices. If the private details cannot
+be loaded, the page says so and offers Retry, and nothing can be edited until
+they are.
 
 While EDC loads it shows placeholder cards rather than the empty message. Total
 Value, shown to the owner only, adds up everything owned in every category,
