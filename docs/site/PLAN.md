@@ -68,7 +68,7 @@ Found by reading the code on 2026-12-25. None is fixed.
 | SIT-F12 | P3 | S | When a dead picture's page refuses to be read, find another | owner: a search provider and key |
 | SIT-F14 | P2 | M | **Solid colours in place of washes and glass**, so the site looks less machine-made. Plain fills for pages, cards, tiles, navigation and dialogs. Kept: the shade behind words on a picture, and the map looks' colour chips, which show real map colours | change *Glassmorphism*, *Ambient gradients* and *Gradient metric cards* in `DESIGN_SYSTEM.md` first, because they ask for the opposite. Then `ambient-card` and `data-palette` (`src/theme/surfaces.css`), `gradient-metric-tile` (`motion.css:229`) and each `backdrop-blur`. One app first, for the owner to look at |
 | SIT-F15 | P1 | L | **Every app tried on iPhone screens, start to finish**: see *Trying the site on iPhones* | stage 1 needs nothing; stage 2 needs a trial run |
-| SIT-F16 | P2 | L | **Every app opens with no connection** from its last copy, as Watchlist does, and says how old it is (SIT-F10). Changes made offline are sent later, first where two devices cannot disagree | owner: may Finance and Beliefs be kept on the device. Finance is held in memory only today. Signing out clears any copy |
+| SIT-F16 | P2 | L | **Every app opens with no connection**, Finance and Beliefs too, showing what was last known and how old it is (SIT-F10). To look at only, at first | see *An app on the phone*. Finance is held in memory only today, so change that rule in `SECURITY.md` with it |
 | SIT-F17 | P3 | L | **A real iPhone app** around the same site: see *An app on the phone* | SIT-F16; an Apple developer account |
 | SIT-F18 | P2 | M | **The dot sphere comes alive**: dots that flow into a marbled, liquid ball while something is working, and settle when done | `src/components/ui/thinking-sphere.tsx`. Still for reduced motion; stops off screen; no new library if a canvas will do |
 | SIT-F19 | P3 | M | An opened card fits the screen, with the page behind held still. A long one is split into steps or tabs | check each at 320px and in the larger size; words never shrink to fit |
@@ -77,7 +77,7 @@ Found by reading the code on 2026-12-25. None is fixed.
 | SIT-F22 | P3 | S | A date field starts on today where today is the likely answer | never a finish or watch date by itself |
 | SIT-F25 | P3 | S | Upvotes on Links and Recipes | suggested: only the owner's, as a star. Votes from visitors would be the first public write, against *Not built on purpose* and the `is_admin()` rule |
 | SIT-F23 | P2 | S | **The pretend account, for every app.** A local copy of the database already has one, with an invented Finance profile (`npm run dev:test`, `supabase/README.md`). Add invented rows for the other apps | never on the live database. SIT-F15 uses it to add, change and delete |
-| SIT-F24 | P3 | M | A nightly job that uses a model's free tier for small jobs, such as sorting links | a key. A short list of allowed fields from public rows, with no person's name: free tiers may keep what they are sent. The site works the same without it |
+| SIT-F24 | P3 | M | A nightly job that uses a model's free tier for small jobs, such as sorting links. Confirmed by the owner, 2026-12-26 | a key. A short list of allowed fields from public rows, with no person's name: free tiers may keep what they are sent. The site works the same without it |
 | SIT-F13 | P3 | L | Search by meaning | last, and only if plain search measurably fails; see below |
 
 ## Cleanups
@@ -196,6 +196,17 @@ The owner raised both again on 2026-12-26. SIT-F16 answers the first and SIT-F11
 2. **SIT-F16:** it opens with no connection.
 3. **SIT-F17:** a real app around the same site, iPhone first. Only this can read Apple Health and the photo library or
    put a widget on the Home Screen. It needs Apple's yearly fee and a Mac to build on. Start it when Health is wanted.
+
+**Finance and Beliefs may be kept on the owner's device** (the owner, 2026-12-26), on the website and in the app, so
+both open offline with the last known figures. Three things come with it:
+
+- Kept only on a device the owner chooses, never by itself on any browser that signs in. Signing out removes it.
+- The least that is useful: balances, bills and recent payments; never bank keys or stored documents.
+- In the app, the copy is encrypted and opens with Face ID. A website cannot protect it as well, so there it leans on
+  the phone's own lock.
+
+**Changes made offline wait** (the owner: later). Watchlist's are sent later already. For the rest, decide first what
+happens when two devices changed the same thing.
 
 ### Places to look for ideas
 

@@ -42,7 +42,6 @@ Found by reading the code on 2026-12-25. None is fixed. On that day no live row 
 | TRA-F19 | P2 | S | For the owner, a list of counted countries whose dated visits show no night there, to keep or remove | a visit's dates; an undated one is never listed |
 | TRA-F20 | P2 | S | **Favourite places in one list**, food first, across every city, by kind and by city. Each city's journal has its own today | nothing |
 | TRA-F21 | P2 | S | **Days away**: nights in each country and each year, and the share of the year travelled | dated stays, so TRA-F2 first |
-| TRA-F22 | P2 | M | **Tap a hex to go in**: the map moves to it and shows the next size down; a step back returns | owner: how a country is then opened. Today a click opens it, and on a phone the first tap names the hex and the second opens the country (`handleClick`, `touchAtPoint` in `DotMatrixGlobe.tsx`). A drag of over 5 px is already not a click |
 | TRA-F23 | P2 | M | **Places from your photos**: read place and date from chosen photos on the device and suggest cities and dates, each confirmed by hand | the photo heatmap already reads the place. Google closed whole-library access in 2025 and Apple has none for websites, so photos are picked or exported. Check that an iPhone keeps the place when picking |
 | TRA-F24 | P2 | M | **Runs, walks and rides on the map**, from the files Strava or Apple Health export. Private, with the start and end near home left off if ever shared | a place to keep them, shared with Health in [ideas](../ideas/PLAN.md) |
 | TRA-F25 | P3 | S | Public holidays where a trip is going, on its days | fetched for that country and year only; check the source's licence |
@@ -78,6 +77,7 @@ Found by reading the code on 2026-12-25. None is fixed. On that day no live row 
 - **A country counts only if the owner slept there** (the owner, 2026-12-26). Countries are added by hand, so nothing
   checks this yet: TRA-F18 and TRA-F19.
 - **Undated old history is kept** as it is.
+- **A tap on the map opens the country.** Tapping a hex to zoom in (TRA-F22) was considered and not wanted, 2026-12-26.
 - **New imports stay private** until published. Planned and cancelled flights stay private in the database.
 - **Never stored or sent:** reservation codes and passenger details. Seat numbers never reach a visitor.
 - Visited countries and cities are public on purpose.
