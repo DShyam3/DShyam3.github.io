@@ -33,7 +33,7 @@ Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md).
   Favourites takes three lines at 320px, in the larger size, and with two or more languages.
 - Discover's Series can reach twelve before later pages load.
 
-## Checks (2026-12-26, as reported for this work; not re-run here)
+## Checks (2026-12-26)
 | Check | Result |
 |---|---|
 | `npm run lint` | 0 errors, 0 warnings |
@@ -43,7 +43,7 @@ Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md).
 | `impeccable detect src/` | 0 anti-patterns |
 | `npm run check:layout` | pass at both sizes |
 | watchlist sql-tests (six) | pass on plain Postgres 16, with stand-ins for Supabase's auth; the schema file and the migration give the same database |
-| `watchlist-cron-sync` | run in seven cases, all as intended|
+| `watchlist-cron-sync` | run in seven cases against an invented TMDB and database, all as intended |
 | `npm run typecheck:functions` and function tests | pass in CI; not run here |
 
 Not refreshed here: graphify and floorplan are not installed in this container.
