@@ -89,7 +89,6 @@ Found by reading the code on 2026-12-25 and 26. None is fixed. "Suspected" needs
 | FIN-F23 | P3 | M | A public demo with an invented profile, with example budgets for a few salaries | an access-rule decision as much as a page |
 | FIN-F24 | P3 | M | A catalogue of UK cards and accounts, filled by hand, beside your own: fee, rewards, what each is best used for, offers and when they end, and one marked as wanted next. Facts side by side, never a recommendation | the FCA line below |
 | FIN-F25 | P2 | S | Long-term wealth beside net worth: savings, investments, pension and assets, less loans. Current accounts and cards left out | nothing |
-| FIN-F45 | P2 | M | **Cashback earned each month** on a card that pays it once a year: the card's rate on that month's spending, less refunds, marked as an estimate and checked against the payment when it comes | a dated rate on the card, and any yearly limit; owner: the rate, and what does not earn. Today cashback shows in the month it is paid |
 | FIN-F37 | P3 | L | A message when pay lands or a subscription is taken | FIN-F35, and a record of what was sent; see *Knowing sooner* |
 | FIN-F38 | P3 | M | An Amazon order file matched to its payments, so each shows what was bought | the file Amazon sends on request; check its columns with a real one |
 | FIN-F39 | P3 | S | Needs, wants or savings changed for one payment without moving its category | nothing; the kind is set per category today |
@@ -226,6 +225,8 @@ are built, so an adapter fits behind the same interface if a contract ever exist
 
 ## Not checked
 
+- **January 2027:** a card that pays its cashback once a year should show it under Cashback by itself, in the month it
+  is paid. Look once it has come. A monthly estimate (FIN-F45) was considered on 2026-12-26 and not wanted.
 - Anything that saves, signed in on the live site: account AER, the costly-debt alert, the early-payment button.
 - By the 2026-12-25 scan: UK, German and Dutch tax thresholds were checked from memory only. Not opened:
   the holiday planner and Leave screens, `student-loan-check.ts`, payslip import and re-scan, Package and
