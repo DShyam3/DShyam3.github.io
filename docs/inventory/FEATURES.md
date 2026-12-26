@@ -1,11 +1,20 @@
 # What Inventory does
 
+Inventory looks like a product catalogue: each thing stands alone on plain
+ground, its name under a thin rule, with its brand and, for the owner, its price.
+Cards do not say the category. Every item opens to show its picture, its name
+(linking to the shop where there is a link), its brand, where it is filed, such
+as "Wardrobe · Shoes", its specs, its notes and, for the owner, its private
+details, price included. On a phone, Edit and Delete for the owner are in the
+opened item; with a mouse they also appear on the card.
+
 Inventory opens on EDC: selected everyday-carry items from the inventory,
-grouped by category, including Tech, Jewellery and Toiletries. The showcase is
-read-only and shows all selected items without an Owned, Wishlist or All filter.
+grouped by category, including Tech, Jewellery and Toiletries. EDC uses the same
+card as every other category. The showcase is read-only and shows all selected
+items without an Owned, Wishlist or All filter.
 Wishlist items never appear in the EDC view or its category filter, even when
 flagged for EDC. Other inventory categories retain their ownership filters.
-Every EDC card is the same height, with a square picture frame and room for a two-line name.
+Every card is the same height, with a square picture frame and room for a two-line name.
 
 Admins use Edit EDC to search owned inventory items and filter by category,
 then add or remove items from EDC. A wishlist item still flagged for EDC is
@@ -39,8 +48,9 @@ typed with a pound sign or commas, such as £1,299; anything that is not a price
 is refused with a message. Prices are for the signed-in owner only, the wishlist
 included: an item's price, a build's parts table and its total show to the owner
 and to nobody else, and visitors see the item without them. A build's parts table
-ends in "Total" when every part has a price, and "Priced parts only" when some do
-not.
+ends in "Total" when every part has a price. When only some do, it ends in
+"Priced parts only" with the sum of those that do; when none do, it shows no
+total. The item's own price is under "Only you see this".
 
 The form has a part headed "Only you see these" with Price, Date bought, Where
 bought, Warranty ends and Private notes. An item's details show the owner those
@@ -53,6 +63,7 @@ the device, so offline the owner sees no prices. If the private details cannot
 be loaded, the page says so and offers Retry, and nothing can be edited until
 they are.
 
-While EDC loads it shows placeholder cards rather than the empty message. Total
-Value, shown to the owner only, adds up everything owned in every category,
-without the wishlist, whatever the search or filter.
+While EDC loads it shows placeholder cards rather than the empty message. The
+owner sees a line under the items, "Everything owned", that adds up everything
+owned in every category, without the wishlist, whatever the search or filter.
+It is not in the toolbar.

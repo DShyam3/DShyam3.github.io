@@ -38,3 +38,12 @@ Free writing is flagged, not edited. An amount left in the owner's own sentences
 rather than in brackets at the end of a line, is not moved by a guess. The form
 refuses it with a message saying where to put it, and the migration that drops
 the public price column warns with the item ids so the owner decides.
+
+### Inventory is a product catalogue — 2026-12-26
+
+The owner chose the catalogue look: each thing alone on plain ground, its name
+under a thin rule, and everything else opens with it. Specs open with the item
+rather than standing on the card, because few items have specs. There is one
+card for every category, EDC included, because two card styles showed the same
+thing two ways. A title no longer goes straight to the shop, because every item
+now opens, and the shop link sits in the opened item.
