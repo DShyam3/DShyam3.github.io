@@ -1,9 +1,9 @@
 # Finance state
-Updated 2026-12-26. Everything below is on `main`, except *Last closed*, on `claude/gracious-cori-0jlqmk`.
+Updated 2026-12-26. Everything below is on `main`.
 
-## Last closed: Update from Trading 212 (on `claude/gracious-cori-0jlqmk`, not on `main`)
+## Last closed: Update from Trading 212 (on `main` with the owner's yes)
 - A button on Investments reads shares, prices and cash through `trading212-sync`, shows the change, and saves (`Trading212Update.tsx`, `trading212-portfolio.ts`, `_shared/trading212.ts`). Why: `REHAUL_HISTORY.md`. No migration.
-- **The function is not deployed, and its two secrets are not set**: `TRADING212_API_KEY`, `TRADING212_API_SECRET`, a view-only key the owner makes. Until then the button shows how.
+- The function is on hosted (version 1, 2026-12-26; it answers the site's preflight and refuses a call with no sign-in). **Its two secrets are not set yet**: `TRADING212_API_KEY`, `TRADING212_API_SECRET`, a view-only key the owner makes. Until then the button shows how.
 - Tested on a local stack against a stand-in for Trading 212. **Never run against the real one**: field names come from its docs as search results and two client libraries.
 - Known: one key, so one Trading 212 account. Nothing updates by itself.
 
