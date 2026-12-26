@@ -126,3 +126,28 @@ Deno.test('text full of unclosed tags is cleaned in linear time', () => {
   parse(ld({ '@type': 'Recipe', name: hostile, recipeIngredient: Array.from({ length: 200 }, () => '<'.repeat(4_000)) }))
   assertEquals(performance.now() - started < 1_000, true)
 })
+
+Deno.test('a step with directions and tips inside a section is one numbered step', () => {
+  const recipe = parse(ld({
+    '@type': 'Recipe',
+    name: 'Bread',
+    recipeInstructions: [
+      {
+        '@type': 'HowToSection',
+        name: 'For the dough',
+        itemListElement: [
+          {
+            '@type': 'HowToStep',
+            name: 'Knead',
+            itemListElement: [
+              { '@type': 'HowToDirection', text: 'Knead for ten minutes.' },
+              { '@type': 'HowToTip', text: 'It should feel smooth.' },
+            ],
+          },
+          { '@type': 'HowToStep', text: 'Leave to rise.' },
+        ],
+      },
+    ],
+  }))
+  assertJsonEquals(recipe.instructions, ['For the dough', '1. Knead for ten minutes. It should feel smooth.', '2. Leave to rise.'])
+})

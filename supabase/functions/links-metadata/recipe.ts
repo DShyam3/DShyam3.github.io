@@ -105,6 +105,10 @@ function steps(value: unknown, depth: number): Step[] {
   const object = value as Record<string, unknown>
   if (object.itemListElement !== undefined) {
     const inner = steps(object.itemListElement, depth + 1)
+    // A step's own parts (directions, tips) are one step, not a section of steps.
+    if (ldTypes(object).includes('HowToStep')) {
+      return step(oneLine(object.text) ?? inner.map((part) => part.text).join(' '))
+    }
     const name = oneLine(object.name)
     return name && inner.length > 0 ? [{ text: name, heading: true }, ...inner] : inner
   }
