@@ -7,6 +7,8 @@ import { bookshopLinks } from './book-metadata';
 import { BookProgress } from './BookProgress';
 import { bookFormErrors } from './book-form';
 import { toIsbn13 } from './isbn';
+import { Book3D } from './shelf/Book3D';
+import { onShelf } from './shelf-book';
 import { uploadPhoto } from '@/lib/storage';
 import type { CollectionConfig, CollectionRow } from '@/collections/types';
 
@@ -122,22 +124,20 @@ export const booksCollection: CollectionConfig<BookRow> = {
 
   validate: (values) => bookFormErrors(values),
 
+  detailPicture: (book) => <span className="book-stand book-stand-open"><Book3D book={onShelf(book)} turned /></span>,
+
   renderDetail: (book, onUpdate) => (
     <>
       <BookProgress book={book} onUpdate={onUpdate} />
+      {book.cover_url?.startsWith('https://covers.openlibrary.org/') && <p className="text-xs text-muted-foreground">Cover from <a href="https://openlibrary.org" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">Open Library</a></p>}
+      <p className="text-sm text-muted-foreground empty:hidden">{[book.genre, book.page_count && book.category !== 'reading' && `${book.page_count} pages`].filter(Boolean).join(' · ')}</p>
+      {book.description && <p className="whitespace-pre-wrap text-sm">{book.description}</p>}
       <DetailSection label="Find a copy">
         <div className="flex flex-wrap gap-4 text-sm">
           <a href={bookshopLinks(book.title, book.author).amazon} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-4 hover:decoration-2">Search Amazon UK</a>
           <a href={bookshopLinks(book.title, book.author).waterstones} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-4 hover:decoration-2">Search Waterstones</a>
         </div>
       </DetailSection>
-      {book.cover_url?.startsWith('https://covers.openlibrary.org/') && <p className="text-xs text-muted-foreground">Cover from <a href="https://openlibrary.org" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">Open Library</a></p>}
-      {book.genre && <DetailSection label="Category">{book.genre}</DetailSection>}
-      {book.description && (
-        <DetailSection label="Blurb">
-          <p className="whitespace-pre-wrap">{book.description}</p>
-        </DetailSection>
-      )}
     </>
   ),
 };

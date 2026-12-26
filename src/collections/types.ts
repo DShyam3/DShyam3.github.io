@@ -286,6 +286,9 @@ export interface CollectionConfig<T extends CollectionRow> {
    */
   pinnedCards?: () => ReactNode | null;
 
+  /** Drawn beside the text of the opened record, in place of its picture. */
+  detailPicture?: (item: T) => ReactNode;
+
   /** Contents of the detail dialog, below the shared chrome. `onUpdate` is there for whoever may edit. */
   renderDetail?: (item: T, onUpdate?: (updates: Partial<T>) => unknown) => ReactNode;
 

@@ -28,6 +28,8 @@ interface CardDetailDialogProps {
   title: string;
   subtitle?: ReactNode;
   imageUrl?: string;
+  /** Something to draw beside the text instead of the image above it. */
+  picture?: ReactNode;
   link?: string;
   children: ReactNode;
   badge?: string;
@@ -49,6 +51,7 @@ export function CardDetailDialog({
   title,
   subtitle,
   imageUrl,
+  picture,
   link: rawLink,
   children,
   badge,
@@ -89,8 +92,8 @@ export function CardDetailDialog({
       },
       onReplaced: () => onOpenChange(false),
       node: (
-        <div className="space-y-4">
-          {imageUrl ? (
+        <div className={cn('space-y-4', picture && 'sm:relative sm:min-h-72 sm:pl-64')}>
+          {picture ? <div className="sm:absolute sm:inset-y-0 sm:left-0 sm:w-60">{picture}</div> : imageUrl ? (
             // Keyed by URL so a replaced image starts clean rather than
             // inheriting the last one's failure.
             <DetailImage
@@ -190,6 +193,7 @@ export function CardDetailDialog({
     title,
     subtitle,
     imageUrl,
+    picture,
     link,
     children,
     imageIsContent,

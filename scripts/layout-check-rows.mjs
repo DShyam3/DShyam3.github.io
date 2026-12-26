@@ -116,7 +116,7 @@ const ROWS = {
   tv_show_seasons: shows.flatMap(row => row.tv_show_seasons.map(season => ({ ...season, tv_shows: row }))),
   inventory_items: inventory,
   inventory_private: inventory.map((row, i) => ({ item_id: row.id, price: 1299.99, purchased_on: day(400), warranty_ends_on: day(-300), bought_from: `Example shop ${LONG}`, notes: `Example note ${LONG}`, specs: i % 2 ? null : 'CPU: Example chip (£100.00)\nRAM: 64GB', description: null })),
-  books: plainRows('books').map((row, i) => ({ ...row, category: i ? 'completed' : 'reading', genre: 'Example genre' })),
+  books: plainRows('books').map((row, i) => ({ ...row, category: i ? 'completed' : 'reading', genre: 'Example genre', isbn: null, page_count: 100 + i * 150, current_page: i ? null : 40 })),
   site_content: [
     ['experience', { title: 'Example engineer', company: 'Acme Robotics', location: 'London', start_date: 'Jan 2025', end_date: 'Present', employment_type: 'Contract', description: `Built the invented parts of a machine nobody has seen.\nTested ${LONG}.\nWrote it down.` }],
     ['experience', { title: 'Sample analyst', company: 'Apex Aerospace', location: 'Leeds', start_date: 'Mar 2023', end_date: 'Dec 2024', employment_type: 'Full-time' }],
