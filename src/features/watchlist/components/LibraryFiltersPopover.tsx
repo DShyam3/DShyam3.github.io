@@ -8,12 +8,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { cn } from '@/lib/utils';
-import { PlatformLogo, hasPlatformLogo, platformLabel } from '@/features/watchlist/components/PlatformLogo';
+import { PlatformSwitches } from '@/features/watchlist/components/PlatformSwitches';
 import { LIBRARY_CATEGORIES, type LibraryCategory } from '@/features/watchlist/library-categories';
 import type { LibraryType } from '@/features/watchlist/library-state';
-import { ALL_GENRES, ALL_PLATFORMS } from '@/features/watchlist/watchlist-shelves';
-import { FILTER_WATCH_ONLINE } from '@/features/watchlist/subscriptions';
+import { ALL_GENRES } from '@/features/watchlist/watchlist-shelves';
+import { countPlatformsOff, platformsOff, platformsOffParam } from '@/features/watchlist/subscriptions';
 
 interface LibraryFiltersPopoverProps {
   open: boolean;
@@ -58,15 +57,11 @@ export function LibraryFiltersPopover({
   ariaLabel = 'Library filters',
   heading = 'Filter library',
 }: LibraryFiltersPopoverProps) {
-  const activeFilterCount = [
-    selectedPlatform,
-    selectedGenre,
-    selectedAutoCategory,
-    selectedStatus,
-  ].filter(Boolean).length;
+  const off = platformsOff(selectedPlatform, subscribedPlatforms);
+  // Each service turned off counts, so the button says how many are. One with
+  // nothing on this shelf has no switch to show for it.
+  const activeFilterCount = countPlatformsOff(off, platformCounts) + [selectedGenre, selectedAutoCategory, selectedStatus].filter(Boolean).length;
 
-  const getPlatformCount = (platform: string) => platformCounts[platform] || 0;
-  const hasSubscriptions = Boolean(subscribedPlatforms && subscribedPlatforms.size > 0);
   const getGenreCount = (genre: string) => genreCounts[genre] || 0;
   const getStatusCount = (status: string) => statusCounts[status] || 0;
 
@@ -87,62 +82,29 @@ export function LibraryFiltersPopover({
         style={{ maxHeight: 'min(480px, var(--radix-popover-content-available-height))' }}
         aria-label={ariaLabel}
       >
-        <div className="flex items-center justify-between">
+        <div className="flex min-h-11 items-center justify-between">
           <h3 className="font-medium">{heading}</h3>
-          <Button variant="ghost" size="sm" onClick={onReset}>
-            Reset
-          </Button>
+          {activeFilterCount > 0 && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={(event) => {
+                // The button goes with the last filter, so the keyboard stays in the panel.
+                event.currentTarget.closest<HTMLElement>('[role=dialog]')?.focus();
+                onReset();
+              }}
+            >
+              Reset
+            </Button>
+          )}
         </div>
 
-        <Select
-          value={selectedPlatform || 'all'}
-          onValueChange={(v) => onPlatformChange(v === 'all' ? null : v)}
-        >
-          <SelectTrigger aria-label="Platform" className="w-full h-11 text-sm">
-            <div className="flex items-center gap-2 truncate">
-              {!selectedPlatform && <Filter className="h-3 w-3 opacity-50" />}
-              <SelectValue placeholder="Platform">
-                {!selectedPlatform ? (
-                  'All Platforms'
-                ) : selectedPlatform === FILTER_WATCH_ONLINE ? (
-                  'Watch online'
-                ) : hasPlatformLogo(selectedPlatform) ? (
-                  <PlatformLogo platform={selectedPlatform} size={16} maxWidth={90} />
-                ) : (
-                  platformLabel(selectedPlatform)
-                )}
-              </SelectValue>
-            </div>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Platforms</SelectItem>
-            {ALL_PLATFORMS.filter(
-              (p) =>
-                getPlatformCount(p) > 0 &&
-                (!hasSubscriptions || Boolean(subscribedPlatforms?.has(p))),
-            ).map((p) => (
-              <SelectItem key={p} value={p}>
-                <div className="flex items-center justify-between gap-4 w-full">
-                  <span className="flex items-center gap-2">
-                    <PlatformLogo platform={p} size={18} />
-                    <span className={cn(hasPlatformLogo(p) && 'sr-only')}>
-                      {platformLabel(p)}
-                    </span>
-                  </span>
-                  <span className="text-xs text-muted-foreground">({getPlatformCount(p)})</span>
-                </div>
-              </SelectItem>
-            ))}
-            {hasSubscriptions && getPlatformCount(FILTER_WATCH_ONLINE) > 0 && (
-              <SelectItem value={FILTER_WATCH_ONLINE}>
-                <div className="flex items-center justify-between gap-4 w-full">
-                  <span>Watch online</span>
-                  <span className="text-xs text-muted-foreground">({getPlatformCount(FILTER_WATCH_ONLINE)})</span>
-                </div>
-              </SelectItem>
-            )}
-          </SelectContent>
-        </Select>
+        <PlatformSwitches
+          off={off}
+          onChange={(next) => onPlatformChange(platformsOffParam(next))}
+          counts={platformCounts}
+          subscribed={subscribedPlatforms}
+        />
 
         <Select
           value={selectedAutoCategory ?? 'all'}

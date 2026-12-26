@@ -53,6 +53,7 @@ import { SyncHistoryIcon } from '@/components/shared/SyncHistoryIcon';
 import { WatchlistCard } from '@/features/watchlist/components/WatchlistCard';
 import { CardGrid } from '@/components/shared/CardGrid';
 import { useDockedDetailOpen } from '@/contexts/WorkspaceInspectorContext';
+import { countPlatformsOff, platformsOff } from '@/features/watchlist/subscriptions';
 import { TmdbSearchDialog } from '@/features/watchlist/components/TmdbSearchDialog';
 import { SegmentedControl } from '@/components/shared/SegmentedControl';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -64,7 +65,6 @@ import {
 } from '@/features/watchlist/library-state';
 import {
   ALL_GENRES,
-  ALL_PLATFORMS,
   MAIN_SHELVES,
   SHELF_HINTS,
   SHELF_SORTS,
@@ -97,7 +97,6 @@ import {
 
 export {
   ALL_GENRES,
-  ALL_PLATFORMS,
   MAIN_SHELVES,
   SHELF_HINTS,
   SHELF_SORTS,
@@ -374,8 +373,8 @@ const Watchlist = () => {
   );
 
   const platformCounts = useMemo(
-    () => computePlatformCounts(categoryItems, subscribedPlatforms),
-    [categoryItems, subscribedPlatforms],
+    () => computePlatformCounts(categoryItems),
+    [categoryItems],
   );
   const genreCounts = useMemo(() => computeGenreCounts(categoryItems), [categoryItems]);
   const autoCategoryCounts = useMemo(() => computeAutoCategoryCounts(categoryItems), [categoryItems]);
@@ -906,7 +905,7 @@ const Watchlist = () => {
           ) : filteredWatchlist.length === 0 ? (
             <p className="text-center py-16 text-muted-foreground">
               {searching ? `Nothing ${searchAllShelves ? 'in your library' : `on ${selectedCategory}`} matches “${searchQuery.trim()}”`
-                : libraryType !== 'all' || selectedPlatform || selectedGenre || selectedAutoCategory || selectedStatus ? `Nothing on ${selectedCategory} matches these filters`
+                : libraryType !== 'all' || countPlatformsOff(platformsOff(selectedPlatform, subscribedPlatforms), platformCounts) > 0 || selectedGenre || selectedAutoCategory || selectedStatus ? `Nothing on ${selectedCategory} matches these filters`
                 : `Nothing on ${selectedCategory} yet`}
             </p>
           ) : searching && searchAllShelves ? (
