@@ -295,3 +295,13 @@ Boundary: the record is not part of the portable backup, so a restore offers tho
 Publishing a trip leaves the owner’s saved places and packing list private. A trip can include ideas the owner never visited and personal equipment they would never put in a public journal. Planned journeys appear in the trip preview and stay out of completed journey totals.
 
 The heatmap reads original GPS data on the device and forgets it when Travel closes. This keeps the existing journal upload rule intact. Uploaded copies lose their metadata before they leave the device.
+
+### Bulk publishing is an allowlist, and a look-alike flight stays unticked — 2026-12-26
+
+Decision: "Publish N flights" publishes only completed flights whose title an import built, with no notes of the owner's own and no private trip. Anything else stays private and is published from its own details. The list is read again just before publishing, so an edit made in another tab is judged on its current text.
+
+Reason: one tap must not publish words the owner wrote.
+
+Decision: a flight that matches one already saved from another source is left unticked, with the reason shown. It is neither merged nor dropped. Ticking it saves it as a new row.
+
+Reason: sources name the same flight differently, so a guess must stay the owner's to overrule.

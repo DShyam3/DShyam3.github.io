@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTravelBackup, enrichmentPatch, importedRowMatches, parseTravelCsv, parseTravelIcs, planImportChoice, validateTravelBackup } from './journal-import';
+import { buildTravelBackup, enrichmentPatch, importedRowMatches, looksLikeSameFlight, parseTravelCsv, parseTravelIcs, planImportChoice, validateTravelBackup } from './journal-import';
 import type { TravelJournal, TravelItinerary } from './journal-types';
 
 const owner = '11111111-1111-4111-8111-111111111111';
@@ -74,6 +74,20 @@ describe('travel CSV import', () => {
     expect(result.rows[0].title).toBe('Museum, then\n"coffee"');
     expect(result.rows[0].kind).toBe('activity');
   });
+  it('reads trains and buses from a type column, and asks for one rather than calling them flights', () => {
+    const kinds = (csv: string) => parseTravelCsv(csv).rows.map(row => row.kind);
+    expect(kinds('Date,Type,From,To\n2026-01-01,Train,London,Paris\n2026-01-02,coach,Paris,Lyon\n2026-01-03,Flight,Lyon,London')).toEqual(['train', 'bus', 'flight']);
+    expect(kinds('Date,Type,Title\n2026-01-01,Hotel,Example Inn')).toEqual(['stay']);
+    expect(kinds('Date,Type,Title,From\n2026-01-01,activity,Museum,Paris\n2026-01-01,activity,Dinner,Paris')).toHaveLength(2);
+    const unclear = parseTravelCsv('Date,Carrier,Number,From,To\n2026-01-01,Example Rail,9024,London,Paris');
+    expect(unclear.rows).toEqual([]);
+    expect(unclear.issues[0].message).toContain('Type column');
+    expect(parseTravelCsv('Date,Type,Title\n2026-01-01,Hovercraft,Crossing').issues[0].message).toContain('Hovercraft');
+    // Codes, an airline or a flight number still say flight, under the identity earlier imports saved.
+    expect(kinds('Date,From,To\n2026-01-01,AAA,BBB')).toEqual(['flight']);
+    expect(parseTravelCsv('Date,Airline,Flight,From,To\n2026-01-01,ZZ,12,Exampleton,Sampleville').rows[0])
+      .toMatchObject({ kind: 'flight', source_key: 'csv:["2026-01-01","ZZ","12","Exampleton","Sampleville",""]' });
+  });
   it('does not silently repair malformed CSV, dates, times or column counts', () => {
     expect(() => parseTravelCsv('date,title\n2026-01-01,"open')).toThrow();
     expect(() => parseTravelCsv('date,date\n2026-01-01,x')).toThrow();
@@ -132,12 +146,42 @@ describe('calendar import', () => {
   });
 });
 
+describe('one flight from two sources', () => {
+  const [saved] = parseTravelCsv(flighty()).rows;
+  const event = (summary: string, start = ';TZID=Europe/London:20261001T223000') => parseTravelIcs(calendar(`UID:f\r\nDTSTART${start}\r\nSUMMARY:${summary}`)).rows[0];
+  it('recognises a calendar copy by number, route or departure time, whichever was saved first', () => {
+    for (const row of [event('Flight ZZ 0123', ';VALUE=DATE:20261001'), event('✈ AAA → BBB', ';VALUE=DATE:20261001'), event('Flight to Exampleton'), event('✈ AAA-BBB ZZ123', ':20261002T053000Z'),
+      event('Flight AAA → BBB 22:30'), event('Flight AAA-BBB 1 Oct'), event('Flight AAA to BBB, T5 10:30')]) {
+      expect(looksLikeSameFlight(saved, row)).toBe(true);
+      expect(looksLikeSameFlight(row, saved)).toBe(true);
+    }
+    // Rows saved before flight numbers were stored have it in the title only.
+    expect(looksLikeSameFlight({ ...saved, service_number: null }, event('Flight ZZ 123', ';VALUE=DATE:20261001'))).toBe(true);
+  });
+  it('keeps flights apart on another day, number or route, and any two rows from one source', () => {
+    for (const row of [event('Flight ZZ 123', ';VALUE=DATE:20261002'), event('Flight ZZ 124'), event('✈ BBB → AAA'), event('Flight to Exampleton', ';VALUE=DATE:20261001'), event('Dinner')]) {
+      expect(looksLikeSameFlight(saved, row)).toBe(false);
+    }
+    expect(looksLikeSameFlight(saved, { ...saved, source_key: 'flighty:synthetic-flight-2' })).toBe(false);
+  });
+});
+
 describe('portable travel metadata', () => {
   it('round trips records and links with an honest separate-media manifest', () => {
     const original = backup(), exported = buildTravelBackup(original);
     expect(validateTravelBackup(exported)).toEqual({ version: 1, ...original });
     expect(JSON.parse(exported).media_manifest).toHaveLength(1);
     expect(JSON.parse(exported).media_note).toContain('Metadata only');
+  });
+  it('keeps a recorded track, reads archives made before tracks were kept, and refuses a damaged one', () => {
+    const [flight] = parseTravelCsv(flighty()).rows;
+    const saved = (track_points: unknown): TravelJournal => ({ ...backup(), itinerary: [{ ...base, ...flight, id: memoryId, distance_km: 412.5, track_points } as TravelItinerary] });
+    const track = [[51.47, -0.4543], [54.2, -30], [40.6413, -73.7781]];
+    expect(validateTravelBackup(buildTravelBackup(saved(track))).itinerary[0]).toMatchObject({ track_points: track, distance_km: 412.5 });
+    expect(validateTravelBackup(buildTravelBackup(saved(undefined))).itinerary[0].track_points).toBeNull();
+    for (const bad of [[[51, 0]], [[51, 0], [91, 0]], [[51, 0], ['52', 1]], Array.from({ length: 501 }, () => [51, 0]), 'track']) {
+      expect(() => validateTravelBackup(buildTravelBackup(saved(bad)))).toThrow('recorded track');
+    }
   });
   it('rejects broken relationships, foreign owners, bad photos and unsafe links', () => {
     const invalid = [
@@ -177,6 +221,11 @@ describe('import choice with flights left out before', () => {
     expect(keysOf(choice.chosen)).toEqual(['new-a', 'new-b']);
     expect(choice.decline).toEqual([]);
     expect(choice.undecline).toEqual([]);
+  });
+
+  it('leaves a flight already saved from another source unticked until the owner ticks it', () => {
+    expect(keysOf(planImportChoice(ordered, saved, declined, new Map(), new Set([1])).chosen)).toEqual(['new-b']);
+    expect(keysOf(planImportChoice(ordered, saved, declined, new Map([[1, true]]), new Set([1])).chosen)).toEqual(['new-a', 'new-b']);
   });
 
   it('remembers a new row the owner unticks, and forgets one they tick again', () => {
