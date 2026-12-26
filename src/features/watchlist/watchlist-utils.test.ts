@@ -14,6 +14,7 @@ import {
   getStatusColor,
   groupAnnouncementsByShow,
   groupRecentEpisodesByShow,
+  seasonToggle,
   isAnnouncement,
   isPremiereEpisode,
   isSeasonFinished,
@@ -345,6 +346,11 @@ describe('groupRecentEpisodesByShow', () => {
     ]);
     expect(groups).toHaveLength(1);
     expect(groups[0].sentence).toBe('S3E7');
+  });
+
+  it('names the last episode of a season dropped in one day, whatever order the rows come in', () => {
+    const drop = [3, 8, 1].map((episode_number) => ep({ season_number: 2, episode_number }));
+    expect(groupRecentEpisodesByShow([ep({ season_number: 1, episode_number: 9 }), ...drop])[0].sentence).toBe('S2E8');
   });
 
   it('folds several episodes of the same show into one card naming only the latest', () => {
@@ -889,5 +895,27 @@ describe('currentSeasonNumber', () => {
 
   it('is undefined with no seasons', () => {
     expect(currentSeasonNumber([], watched())).toBeUndefined();
+  });
+});
+
+describe('seasonToggle', () => {
+  const today = new Date(2026, 8, 24, 12);
+  const season = (...watched: boolean[]) => ['2026-09-17', '2026-09-24', '2026-10-01', null]
+    .map((release_date, index) => ({ n: index + 1, release_date, watched: !!watched[index] }));
+  const toggle = (episodes: ReturnType<typeof season>) => {
+    const change = seasonToggle(episodes, (ep) => ep.watched, today);
+    return change && [change.watched, change.episodes.map((ep) => ep.n)];
+  };
+
+  it('marks only the aired episodes still to watch', () => {
+    expect(toggle(season())).toEqual([true, [1, 2]]);
+    expect(toggle(season(true))).toEqual([true, [2]]);
+  });
+  it('changes nothing once every aired episode is watched, rather than unmarking them', () => {
+    expect(toggle(season(true, true))).toBeNull();
+    expect(toggle([])).toBeNull();
+  });
+  it('unmarks a season watched to the end', () => {
+    expect(toggle(season(true, true, true, true))).toEqual([false, [1, 2, 3, 4]]);
   });
 });

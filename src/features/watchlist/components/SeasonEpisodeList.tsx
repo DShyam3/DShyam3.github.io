@@ -5,7 +5,7 @@ import { CheckCircle2, Circle, Eye, EyeOff, Star } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatMonthYear, formatShortDate } from '@/lib/format-date';
 import type { Season } from '@/features/watchlist/useWatchlist';
-import { currentSeasonNumber, daysUntil } from '@/features/watchlist/watchlist-utils';
+import { currentSeasonNumber, hasEpisodeAired, seasonToggle } from '@/features/watchlist/watchlist-utils';
 import type { WatchedWhen } from '@/features/watchlist/watched-when';
 import { WatchedWhenMenu } from './WatchedWhenMenu';
 import { summarizeRatings } from '../rating-summary';
@@ -109,6 +109,13 @@ export function SeasonEpisodeList({
     ).length;
 
   const seasonFullyWatched = currentSeason ? isSeasonWatched(showId, currentSeason) : false;
+  // Only aired episodes can be marked, so a season still airing offers the
+  // button until the viewer is up to date with it.
+  const canMarkSeason = !!currentSeason && seasonToggle(
+    currentSeason.episodes,
+    (ep) => isEpisodeWatched(showId, currentSeason.season_number, ep.episode_number),
+  )?.watched === true;
+  const seasonAllAired = !!currentSeason && currentSeason.episodes.every((ep) => hasEpisodeAired(ep));
   const currentWatchedCount = currentSeason ? getWatchedCount(currentSeason) : 0;
   const promptSeason =
     !!currentSeason &&
@@ -200,8 +207,7 @@ export function SeasonEpisodeList({
               currentSeason.season_number,
               episode.episode_number,
             );
-            const daysToEpisode = daysUntil(episode.release_date, new Date());
-            const released = daysToEpisode !== null && daysToEpisode <= 0;
+            const released = hasEpisodeAired(episode);
             const previousEpisodes = currentSeason.episodes.filter(
               (candidate) => candidate.episode_number < episode.episode_number,
             );
@@ -365,7 +371,7 @@ export function SeasonEpisodeList({
         </div>
       )}
 
-      {toggleSeasonWatched && currentSeason.episodes.length > 0 && !seasonFullyWatched && (
+      {toggleSeasonWatched && canMarkSeason && (
         <WatchedWhenMenu
           releaseDate={currentSeason.release_date}
           onPick={(when) => {
@@ -376,7 +382,7 @@ export function SeasonEpisodeList({
               !skippedSeasons.has(completedNumber);
             onSelectSeason(completedNumber);
             void Promise.resolve(toggleSeasonWatched(showId, completedNumber, when)).then(() => {
-              if (!willPromptRating) {
+              if (seasonAllAired && !willPromptRating) {
                 advanceAfterSeason(completedNumber);
               }
             });
@@ -385,7 +391,7 @@ export function SeasonEpisodeList({
         >
           <Circle aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
           <span>
-            Mark {currentSeason.season_number === 0 ? 'Specials' : `S${currentSeason.season_number}`} complete
+            Mark {currentSeason.season_number === 0 ? 'Specials' : `S${currentSeason.season_number}`} {seasonAllAired ? 'complete' : 'watched so far'}
             {currentWatchedCount > 0 ? ` (${currentWatchedCount}/${currentSeason.episodes.length})` : ''}
           </span>
         </WatchedWhenMenu>

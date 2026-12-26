@@ -3,6 +3,7 @@ import {
   isValidEpisodeGroupId,
   normalizeEpisodeGroup,
   pickSeasonEpisodeGroup,
+  readGroupedSeasons,
   shouldProbeEpisodeGroups,
   type TmdbEpisodeGroupDetail,
   type TmdbEpisodeGroupSummary,
@@ -99,4 +100,16 @@ Deno.test('normalizeEpisodeGroup splits seasons, drops Specials/TBA, and preserv
       [2, 'S2 Ep 2', 26],
     ]),
   )
+})
+
+Deno.test('readGroupedSeasons never falls back for a show already split by its group', async () => {
+  const failed = () => Promise.reject(new Error('TMDB 503'))
+  const missing = () => Promise.resolve(null)
+  const outcome = (fetchDetail: () => Promise<null>, split: boolean) =>
+    readGroupedSeasons(fetchDetail, split).then((seasons) => String(seasons), () => 'throws')
+
+  assertEquals(await outcome(failed, true), 'throws')
+  assertEquals(await outcome(missing, true), 'throws')
+  assertEquals(await outcome(failed, false), 'null')
+  assertEquals(await outcome(missing, false), 'null')
 })

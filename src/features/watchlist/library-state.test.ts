@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countdownRelease, isValidPersonalRating, libraryShelf, libraryStatus, matchesLibraryType, nextAirDate, nextRelease, nextSeasonToWatch, releaseCountdown, shelfFromParam, statusLabel } from './library-state';
+import { countdownRelease, isValidPersonalRating, libraryShelf, libraryStatus, matchesLibraryType, nextAirDate, nextEpisodeToWatch, nextRelease, nextSeasonToWatch, releaseCountdown, shelfFromParam, statusLabel } from './library-state';
 import type { WatchlistItem } from './watchlist-types';
 const today = new Date(2026, 10, 17, 12);
 const show: WatchlistItem = {
@@ -205,5 +205,28 @@ describe('personal scores', () => {
   });
   it('rejects zero, arbitrary fractions and non-finite scores', () => {
     for (const value of [0, -1, 10.5, 7.25, NaN, Infinity]) expect(isValidPersonalRating(value)).toBe(false);
+  });
+});
+
+describe('nextEpisodeToWatch', () => {
+  const season = (season_number: number, ...episodes: [boolean, string][]) => ({
+    season_number, episodes: episodes.map(([watched, release_date], index) => ({ title: '', episode_number: index + 1, watched, release_date })),
+  });
+  const next = (...seasons: ReturnType<typeof season>[]) => {
+    const found = nextEpisodeToWatch({ ...show, seasons }, today);
+    return found && `S${found.season}E${found.episode.episode_number}`;
+  };
+  const past = '2026-01-01';
+
+  it('stays in the season under way when an earlier one was skipped', () => {
+    expect(next(season(1, [false, past]), season(2, [true, past], [false, past]), season(3, [false, past]))).toBe('S2E2');
+  });
+  it('moves on to a later season before going back to a skipped one', () => {
+    expect(next(season(1, [false, past]), season(2, [true, past]), season(3, [false, past]))).toBe('S3E1');
+    expect(next(season(1, [false, past]), season(2, [true, past]))).toBe('S1E1');
+  });
+  it('waits for a season kept up with week by week rather than naming a skipped one', () => {
+    expect(next(season(1, [false, past]), season(2, [true, past], [false, '2026-11-20']))).toBeNull();
+    expect(next(season(1, [false, past]), season(2, [true, past], [false, '2027-06-01']))).toBe('S1E1');
   });
 });

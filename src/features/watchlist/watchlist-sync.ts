@@ -9,6 +9,7 @@ import { readFunctionError } from '@/lib/function-error';
 import type { TMDBDetails } from './tmdb-types';
 import { isSameTitle, titleKey, type TitleRef } from './title-ref';
 import { resolveFavouriteCategory, type TmdbFacts } from './favourite-category';
+import { librarySaves } from './library-saves';
 import { releaseYear } from './watchlist-utils';
 import type { LibraryState } from './library-state';
 import {
@@ -41,6 +42,56 @@ interface SyncContext {
   queryClient: QueryClient;
   toast: ReturnType<typeof useToast>['toast'];
 }
+
+interface RefreshedEpisodeRow {
+  id: number;
+  episode_number: number;
+  title: string | null;
+  watched: boolean | null;
+  watched_at: string | null;
+  runtime: number | null;
+  release_date: string | null;
+  imdb_id?: string | null;
+  imdb_rating?: number | null;
+  tmdb_rating?: number | null;
+  tmdb_votes?: number | null;
+}
+
+interface RefreshedSeasonRow {
+  id: number;
+  season_number: number;
+  release_date: string | null;
+  watched: boolean | null;
+  trailer_key: string | null;
+  tv_show_episodes: RefreshedEpisodeRow[] | null;
+}
+
+/** A resynced series' seasons as the library holds them, watch dates included. */
+export const refreshedSeasonsFrom = (rows: RefreshedSeasonRow[]): Season[] =>
+  [...rows]
+    .sort((a, b) => a.season_number - b.season_number)
+    .map((season) => ({
+      id: season.id,
+      season_number: season.season_number,
+      release_date: season.release_date || undefined,
+      watched: season.watched ?? undefined,
+      trailer_key: season.trailer_key || undefined,
+      episodes: [...(season.tv_show_episodes ?? [])]
+        .sort((a, b) => (a.episode_number || 0) - (b.episode_number || 0))
+        .map((ep) => ({
+          id: ep.id,
+          episode_number: ep.episode_number,
+          title: ep.title || `Episode ${ep.episode_number}`,
+          release_date: ep.release_date || undefined,
+          runtime: ep.runtime || undefined,
+          watched: ep.watched ?? undefined,
+          watched_at: ep.watched_at,
+          imdb_id: ep.imdb_id ?? undefined,
+          imdb_rating: ep.imdb_rating ?? undefined,
+          tmdb_rating: ep.tmdb_rating ?? undefined,
+          tmdb_votes: ep.tmdb_votes ?? undefined,
+        })),
+    }));
 
 export function createSync({
   watchlist, favourites, setWatchlist, setFavourites, syncing, setSyncing, setSyncProgress, setSyncStep,
@@ -123,11 +174,11 @@ export function createSync({
         const targetId = Number(target.id);
         const refreshOne = async () => {
           if (target.category === 'Movies') {
-            const { data: movie } = await supabase
+            const { data: movie } = await librarySaves.readAlone(() => supabase
               .from('movies')
               .select('id, title, platform, platforms, watch_links, genre, genre_ids, original_language, origin_country, release_year, poster, release_date, tmdb_id, runtime, watched, watched_at, library_state, collection_id, collection_name, announced, cinema_facts, overview, trailer_key, directors, top_cast, imdb_id, imdb_rating, imdb_votes, rt_score, metascore, tmdb_rating, tmdb_votes, rt_id, metacritic_id')
               .eq('id', targetId)
-              .maybeSingle();
+              .maybeSingle());
             if (!movie) return;
             loadedDescriptionsRef.current.add(titleKey(target));
             setWatchlist((prev) =>
@@ -175,13 +226,13 @@ export function createSync({
           } else {
             const baseShowColumns = `id, title, platform, platforms, watch_links, genre, genre_ids, original_language, origin_country, status, poster, release_date, tmdb_id, library_state,
               announced, cinema_facts, overview, trailer_key, creators, top_cast, imdb_id, imdb_rating, imdb_votes, rt_score, metascore, tmdb_rating, tmdb_votes, rt_id, metacritic_id`;
-            const [showResult, { data: lastWatched }] = await Promise.all([
+            const [showResult, { data: lastWatched }] = await librarySaves.readAlone(() => Promise.all([
               (async () => {
                 const withEpScores = await supabase
                   .from('tv_shows')
                   .select(`${baseShowColumns},
                     tv_show_seasons (id, season_number, release_date, watched, trailer_key,
-                      tv_show_episodes (id, episode_number, title, watched, runtime, release_date, imdb_id, imdb_rating, tmdb_rating, tmdb_votes))`)
+                      tv_show_episodes (id, episode_number, title, watched, watched_at, runtime, release_date, imdb_id, imdb_rating, tmdb_rating, tmdb_votes))`)
                   .eq('id', targetId)
                   .maybeSingle();
                 if (!withEpScores.error || !EPISODE_SCORES_PATTERN.test(withEpScores.error.message)) {
@@ -191,7 +242,7 @@ export function createSync({
                   .from('tv_shows')
                   .select(`${baseShowColumns},
                     tv_show_seasons (id, season_number, release_date, watched, trailer_key,
-                      tv_show_episodes (id, episode_number, title, watched, runtime, release_date))`)
+                      tv_show_episodes (id, episode_number, title, watched, watched_at, runtime, release_date))`)
                   .eq('id', targetId)
                   .maybeSingle();
               })(),
@@ -200,46 +251,12 @@ export function createSync({
                 .select('last_watched_at')
                 .eq('tv_show_id', targetId)
                 .maybeSingle(),
-            ]);
+            ]));
             const show = showResult.data;
             if (!show) return;
-            type RefreshedEpisodeRow = {
-              id: number;
-              episode_number: number;
-              title: string | null;
-              watched: boolean | null;
-              runtime: number | null;
-              release_date: string | null;
-              imdb_id?: string | null;
-              imdb_rating?: number | null;
-              tmdb_rating?: number | null;
-              tmdb_votes?: number | null;
-            };
             loadedDescriptionsRef.current.add(titleKey(target));
             loadedShowsRef.current.add(target.id);
-            const refreshedSeasons: Season[] = (show.tv_show_seasons || [])
-              .sort((a, b) => a.season_number - b.season_number)
-              .map((season) => ({
-                id: season.id,
-                season_number: season.season_number,
-                release_date: season.release_date || undefined,
-                watched: season.watched,
-                trailer_key: season.trailer_key || undefined,
-                episodes: ((season.tv_show_episodes || []) as RefreshedEpisodeRow[])
-                  .sort((a, b) => (a.episode_number || 0) - (b.episode_number || 0))
-                  .map((ep) => ({
-                    id: ep.id,
-                    episode_number: ep.episode_number,
-                    title: ep.title || `Episode ${ep.episode_number}`,
-                    release_date: ep.release_date || undefined,
-                    runtime: ep.runtime || undefined,
-                    watched: ep.watched,
-                    imdb_id: ep.imdb_id ?? undefined,
-                    imdb_rating: ep.imdb_rating ?? undefined,
-                    tmdb_rating: ep.tmdb_rating ?? undefined,
-                    tmdb_votes: ep.tmdb_votes ?? undefined,
-                  })),
-              }));
+            const refreshedSeasons = refreshedSeasonsFrom(show.tv_show_seasons ?? []);
             setWatchlist((prev) =>
               prev.map((row) =>
                 row.category === 'TV Shows' && row.id === target.id
@@ -285,6 +302,8 @@ export function createSync({
           }
         };
         await Promise.all([refreshOne(), fetchSyncLog()]);
+        // A library read already under way predates this sync.
+        librarySaves.outdate();
         // The kept details hold this title's old synopsis and scores.
         void queryClient.invalidateQueries({ queryKey: titleDetailsQuery.queryKey, refetchType: 'none' });
       } else {

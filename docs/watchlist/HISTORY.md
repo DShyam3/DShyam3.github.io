@@ -791,3 +791,21 @@ Weekly trends and popular releases from the past 30 days each get at most one pl
 ### Discover starts weekly trends alongside the library — 2026-12-15
 
 Waiting for the library before fetching weekly trends delayed the first useful suggestions. Starting just the film and series trend lists early leaves 14 of the first 16 requests for title matches, wildcards and Likely seen. New releases still wait for library recommendations to start. Showing trends waits for personal filters and cached recommendations so a fast response cannot displace a saved match or briefly show a skipped title.
+
+### Next episode, failed episode groups, undated episodes, overlapping reads — 2026-12-26
+
+Closes WAT-B3, WAT-B4, WAT-B1 and WAT-B2. Four decisions:
+
+1. **One next episode, everywhere it is named.** Today and Your Week each took the first unwatched episode, so a
+   season the owner had skipped was named in place of the one under way. `nextEpisodeToWatch` (`library-state.ts`) is
+   now the only rule: a season under way first, then a later season, a skipped one last. The Library's `S5 next`
+   pill reads the same rule.
+2. **A failed episode-group call fails the title and changes nothing.** The old fallback loaded the default seasons,
+   which added duplicates beside the grouped ones. Failing loudly costs a little: a group TMDB deletes for good
+   fails that title every night until its stored id is changed by hand. A silent fallback costs more, because the
+   duplicates then take the owner's watch state.
+3. **An undated episode counts as not aired for the season button.** The library held no undated episodes when this
+   was decided, and the sync drops them, so the rule costs nothing today. It stops a tick marking an episode the
+   owner cannot see.
+4. **A library read that overlaps an edit is taken again.** Without this, the edit vanished until the next reload.
+   Finance's `savedSince` in `profile-load.ts` already does this; the Watchlist now does the same.

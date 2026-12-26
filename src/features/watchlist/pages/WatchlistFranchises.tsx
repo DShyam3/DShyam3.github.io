@@ -31,12 +31,11 @@ import { TvFranchiseCard } from '@/features/watchlist/components/franchise/TvFra
 import { useAddToLibrary } from '@/features/watchlist/components/franchise/useAddToLibrary';
 import {
   buildOrderView,
-  collectionPartsToEntries,
   collectionsFromLibrary,
-  collectionsInsideUniverses,
   customFranchisesFromLibrary,
   filmUniversesFromMembers,
   libraryLookup,
+  multiPartFilmSeries,
   tvFranchisesFromLinks,
   type OrderEntryView,
   type UniverseLibraryFilm,
@@ -177,7 +176,7 @@ export default function WatchlistFranchises() {
     () => searchedCollections.slice(0, collectionLimit),
     [searchedCollections, collectionLimit],
   );
-  const parts = useQuery({ ...collectionPartsQuery, retry: false, enabled: !libraryLoading && activeCollections.length > 0 });
+  const parts = useQuery({ ...collectionPartsQuery, retry: false, enabled: !libraryLoading && openCollections.length > 0 });
   const partsReady = parts.data !== undefined || (parts.isError && !parts.isFetching);
   const collectionQueries = useQueries({
     queries: activeCollections.map((c) => ({
@@ -238,27 +237,15 @@ export default function WatchlistFranchises() {
   // the library or unwatched), or while pending if 2+ films are already in the library.
   // Collections completely covered by a shared film universe (e.g. MCU sub-collections)
   // fold into that universe card (or its saved viewing order) rather than duplicating.
-  const multiPartCollections = useMemo(() => {
-    const candidates = activeCollections.flatMap((collection) => {
-      const prefetched = expandedCollections.get(collection.collectionId);
-      if (prefetched) {
-        const entries = collectionPartsToEntries(prefetched.parts ?? [], POSTER_BASE, lookup.movies);
-        if (entries.length < 2) return [];
-        const view = buildOrderView(entries, lookup);
-        return [{ collection, prefetched, entries, watched: view.watched, total: view.total }];
-      }
-      if (collection.films.length >= 2) {
-        const entries = collection.films.map((f) => ({ key: `movie:${f.tmdbId}` }));
-        return [{ collection, prefetched: undefined, entries, watched: collection.watched, total: collection.films.length }];
-      }
-      return [];
-    });
-    const covered = collectionsInsideUniverses(
-      candidates.map((c) => ({ collectionId: c.collection.collectionId, entries: c.entries })),
-      filmUniverses,
-    );
-    return candidates.filter((c) => !covered.has(c.collection.collectionId));
-  }, [activeCollections, expandedCollections, lookup, filmUniverses]);
+  const multiPartCollections = useMemo(
+    () => multiPartFilmSeries(activeCollections, (id) => expandedCollections.get(id), lookup, filmUniverses, POSTER_BASE),
+    [activeCollections, expandedCollections, lookup, filmUniverses],
+  );
+  // The tiles cover every film series, whatever is loaded, searched or filtered below.
+  const allMultiPartCollections = useMemo(
+    () => multiPartFilmSeries(openCollections, (id) => parts.data?.get(id) ?? expandedCollections.get(id), lookup, filmUniverses, POSTER_BASE),
+    [openCollections, parts.data, expandedCollections, lookup, filmUniverses],
+  );
 
   const tvSeedIds = useMemo(() => tvSeedIdsOf(visibleWatchlist), [visibleWatchlist]);
   const tvSpinoffsQuery = useQuery({
@@ -437,14 +424,14 @@ export default function WatchlistFranchises() {
   const totalCount =
     customFranchises.length + savedOrders.length + openTvFranchises.length + filmSeriesCount;
 
-  // Deterministic summary stats across all loaded franchise groups
+  // Deterministic summary stats across every franchise group
   const overviewStats = useMemo(() => {
     const groups: { watched: number; total: number }[] = [
       ...customFranchises.map((g) => ({ watched: g.view.watched, total: g.view.total })),
       ...orderItems.map((o) => ({ watched: o.view.watched, total: o.view.total })),
       ...tvFranchiseItems.map((t) => ({ watched: t.view.watched, total: t.view.total })),
       ...filmUniverseItems.map((u) => ({ watched: u.view.watched, total: u.view.total })),
-      ...multiPartCollections.map((c) => ({ watched: c.watched, total: c.total })),
+      ...allMultiPartCollections.map((c) => ({ watched: c.watched, total: c.total })),
     ];
     let completed = 0;
     let inProgress = 0;
@@ -459,7 +446,7 @@ export default function WatchlistFranchises() {
     }
     const overallPct = totalEntries > 0 ? Math.round((watchedEntries / totalEntries) * 100) : 0;
     return { completed, inProgress, watchedEntries, totalEntries, overallPct };
-  }, [customFranchises, orderItems, tvFranchiseItems, filmUniverseItems, multiPartCollections]);
+  }, [customFranchises, orderItems, tvFranchiseItems, filmUniverseItems, allMultiPartCollections]);
 
   const visibleCardKeys = useMemo(() => {
     const keys: string[] = [];
@@ -563,7 +550,7 @@ export default function WatchlistFranchises() {
               value={overviewStats.watchedEntries}
               suffix={overviewStats.totalEntries > 0 ? ` / ${overviewStats.totalEntries}` : undefined}
               loading={loading}
-              detail={`${overviewStats.overallPct}% completion across loaded franchises`}
+              detail={`${overviewStats.overallPct}% completion across all franchises`}
             />
           </div>
 
