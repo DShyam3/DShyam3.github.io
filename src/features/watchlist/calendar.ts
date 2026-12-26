@@ -1,5 +1,6 @@
 import type { WatchlistItem } from './useWatchlist';
 import type { ScheduleItem } from './useSchedule';
+import { lastWatchedSeason, nextEpisodeToWatch } from './library-state';
 import { titleKey } from './title-ref';
 
 export interface CalendarEvent {
@@ -41,7 +42,10 @@ export function buildCalendarEvents(
   const todayKey = calendarDateKey(today);
   const weekStart = calendarWeekStart(today);
   const watchlistByKey = new Map(watchlist.map((title) => [titleKey(title), title]));
-  const scheduledKeys = new Set(schedule.map((entry) => titleKey({ id: entry.watchlistItemId, category: entry.category })));
+  // A one-off plan whose day has passed is spent: it must not hide a later release.
+  const scheduledKeys = new Set(schedule
+    .filter((entry) => entry.mode !== 'date' || (validDate(entry.scheduledDate) && entry.scheduledDate >= todayKey))
+    .map((entry) => titleKey({ id: entry.watchlistItemId, category: entry.category })));
   for (const entry of schedule) {
     const item = watchlistByKey.get(titleKey({ id: entry.watchlistItemId, category: entry.category }));
     if (!item || (item.library_state && item.library_state !== 'active')) continue;
@@ -59,7 +63,11 @@ export function buildCalendarEvents(
       if (!item.watched && item.status !== 'Watched' && item.status !== 'Completed') push(calendarDateKey(cursor), 'Weekly plan');
       continue;
     }
-    const seasons = [...(item.seasons ?? [])].filter((season) => season.season_number > 0).sort((a, b) => a.season_number - b.season_number);
+    // The plan runs from the season the viewer is on. One skipped before it
+    // returns only when nothing later is left (nextEpisodeToWatch).
+    const isWatched = (season: number, episode: { episode_number: number }) => isEpisodeWatched(item.id, season, episode.episode_number);
+    const from = nextEpisodeToWatch(item, today, isWatched)?.season ?? Math.max(1, lastWatchedSeason(item, isWatched));
+    const seasons = [...(item.seasons ?? [])].filter((season) => season.season_number >= from).sort((a, b) => a.season_number - b.season_number);
     const onReleaseWeekday = (release: string) => {
       if (calendarDateKey(cursor) < release) {
         cursor = parseDate(release);

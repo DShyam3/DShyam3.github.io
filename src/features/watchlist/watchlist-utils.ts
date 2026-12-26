@@ -173,6 +173,28 @@ export const isSeasonFinished = (
     return aired.every((ep) => ep.watched);
 };
 
+/** True when an episode is out today. One with no date counts as not out. */
+export const hasEpisodeAired = (episode: SeasonEpisodeCandidate, today = new Date()): boolean => {
+    const days = daysUntil(episode.release_date, today);
+    return days !== null && days <= 0;
+};
+
+/**
+ * What the season button changes: the aired episodes still to watch, or, once
+ * every episode is watched, all of them back to unwatched. Null when the rest
+ * has not aired: there is nothing to mark, and unmarking was not asked for.
+ */
+export const seasonToggle = <E extends SeasonEpisodeCandidate>(
+    episodes: readonly E[],
+    isWatched: (episode: E) => boolean,
+    today = new Date(),
+): { watched: boolean; episodes: E[] } | null => {
+    const left = episodes.filter((ep) => !isWatched(ep));
+    if (episodes.length > 0 && left.length === 0) return { watched: false, episodes: [...episodes] };
+    const aired = left.filter((ep) => hasEpisodeAired(ep, today));
+    return aired.length > 0 ? { watched: true, episodes: aired } : null;
+};
+
 const SHORT_MONTHS = [
     'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
     'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
@@ -342,7 +364,11 @@ export const groupRecentEpisodesByShow = (
     return Array.from(byShow.values())
         .map(
             (group) =>
-                [...group].sort((a, b) => b.release_date.localeCompare(a.release_date))[0],
+                // A season dropped in one day shares a date: its last episode is the latest.
+                [...group].sort((a, b) =>
+                    b.release_date.localeCompare(a.release_date) ||
+                    b.season_number - a.season_number ||
+                    b.episode_number - a.episode_number)[0],
         )
         .filter((latest) => !latest.watched)
         .map((latest) => ({

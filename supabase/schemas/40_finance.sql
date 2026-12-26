@@ -2669,6 +2669,33 @@ GRANT ALL ON TABLE "public"."finance_dismissed_suggestions" TO "service_role";
 COMMENT ON TABLE "public"."finance_dismissed_suggestions" IS
     'Dismissed deterministic finance suggestions (Transaction fixes, Budget rebalance proposals, Insights) keyed by profile and deterministic fingerprint.';
 
+-- One set for the site, like the roles it names, so there is no profile_id.
+CREATE TABLE IF NOT EXISTS "public"."finance_payroll_names" (
+    "role_key" "text" NOT NULL,
+    "names" "text"[] NOT NULL,
+    CONSTRAINT "finance_payroll_names_pkey" PRIMARY KEY ("role_key"),
+    CONSTRAINT "finance_payroll_names_role_key_fkey"
+        FOREIGN KEY ("role_key") REFERENCES "public"."site_content"("key") ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT "finance_payroll_names_not_empty" CHECK (cardinality("names") > 0)
+);
+
+ALTER TABLE "public"."finance_payroll_names" OWNER TO "postgres";
+
+ALTER TABLE "public"."finance_payroll_names" ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Admin Only" ON "public"."finance_payroll_names"
+    TO "authenticated"
+    USING ((SELECT "public"."is_admin"()))
+    WITH CHECK ((SELECT "public"."is_admin"()));
+
+REVOKE ALL ON TABLE "public"."finance_payroll_names" FROM "anon";
+REVOKE ALL ON TABLE "public"."finance_payroll_names" FROM "authenticated";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "public"."finance_payroll_names" TO "authenticated";
+GRANT ALL ON TABLE "public"."finance_payroll_names" TO "service_role";
+
+COMMENT ON TABLE "public"."finance_payroll_names" IS
+    'The names a role on the About page is paid under, where payslips carry a different one. Admin only: site_content, which holds the role, is public.';
+
 -- Only an explicit overflow marker permits pagination. NULL indicates no access or a missing profile.
 CREATE OR REPLACE FUNCTION "public"."finance_transaction_snapshot"("p_profile_id" uuid)
     RETURNS json

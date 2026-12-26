@@ -11,7 +11,8 @@ import {
 } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { invalidateWatchDerived, persistWatchedProgress } from './up-next-query';
-import { watchedEpisodeKeys, watchlistLibraryQuery, type WatchlistLibrary } from './library-query';
+import { watchedEpisodeKeys, watchlistLibraryQuery, withWatchedDate, type WatchlistLibrary } from './library-query';
+import { librarySaves } from './library-saves';
 import { EPISODE_SCORES_PATTERN, mapTitleDetailRow, mergeTitleDetails, titleDetailsQuery, withoutTitleDetails } from './title-details-query';
 import { waitForPublicQueryRestore } from '@/lib/query-cache-persistence';
 import { beginSave, usedPreload } from '@/lib/load-metrics';
@@ -56,6 +57,7 @@ import {
 } from './watchlist-sync-helpers';
 import { createAdditions } from './watchlist-additions';
 import { createSync } from './watchlist-sync';
+import { seasonToggle } from './watchlist-utils';
 import type { Season, WatchlistContextType, WatchlistItem, FavouriteItem } from './watchlist-types';
 
 export {
@@ -111,6 +113,11 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
   // effect after the current one finishes. A library sync runs server-side
   // and cannot be stopped from here.
   const syncCancelRef = useRef(false);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
   /** Shows whose full episode rows have been fetched, so we fetch once each. */
   const loadedShowsRef = useRef<Set<string>>(new Set());
   /** Same, for plot summaries. */
@@ -180,9 +187,14 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
     // the idle read below takes them again once this one is on screen.
     if (force) void queryClient.invalidateQueries({ queryKey: titleDetailsQuery.queryKey, refetchType: 'none' });
     try {
-      const library = queryClient.fetchQuery(
-        force ? { ...watchlistLibraryQuery, staleTime: 0 } : watchlistLibraryQuery,
-      );
+      if (force) librarySaves.outdate();
+      const library = librarySaves.read((again) => {
+        // A dropped read is still the cached one: old until the next lands.
+        if (again) void queryClient.invalidateQueries({ queryKey: watchlistLibraryQuery.queryKey, refetchType: 'none' });
+        return queryClient.fetchQuery(
+          force || again ? { ...watchlistLibraryQuery, staleTime: 0 } : watchlistLibraryQuery,
+        );
+      });
       if (!force) usedPreload(queryClient, watchlistLibraryQuery.queryKey);
       applyLibrary(await library);
     } catch (error) {
@@ -861,23 +873,19 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
     if (!isAdmin) return;
     const show = watchlist.find((s) => isShowWithId(s, showId));
     const season = show?.seasons?.find((s) => s.season_number === seasonNumber);
-    const episodes = season?.episodes ?? [];
-    const allWatched = episodes.every((ep) =>
-      watchedEpisodes.has(`${showId}-s${seasonNumber}-e${ep.episode_number}`),
-    );
-    const nextWatched = !allWatched;
+    const change = seasonToggle(season?.episodes ?? [], (ep) => isEpisodeWatched(showId, seasonNumber, ep.episode_number));
+    if (!change) return;
+    const nextWatched = change.watched;
     const restoreShow = () => {
       if (!show) return;
       setWatchlist((prev) => prev.map((row) => isShowWithId(row, showId) ? show : row));
     };
 
     try {
-      const changed = episodes.filter((ep) => isEpisodeWatched(showId, seasonNumber, ep.episode_number) !== nextWatched);
-      const ids = changed.map((ep) => {
+      const ids = change.episodes.map((ep) => {
         if (!ep.id) throw new Error('Missing episode id');
         return ep.id;
       });
-      if (!ids.length) return;
       if (navigator.onLine) {
         markEpisodesWatched(ids, nextWatched, when);
       }
@@ -911,17 +919,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
     if ((data?.length ?? 0) !== new Set(ids).size) {
       throw new Error('Some of these are no longer marked watched');
     }
-    if (kind === 'movie') {
-      const changed = new Set(ids.map(String));
-      setWatchlist((prev) => prev.map((item) =>
-        item.category === 'Movies' && changed.has(item.id) ? { ...item, watched_at: watchedAt, ...touchedNow() } : item));
-    } else {
-      const changed = new Set(ids);
-      setWatchlist((prev) => prev.map((item) =>
-        item.category === 'TV Shows' && item.seasons?.some((season) => season.episodes.some((ep) => ep.id != null && changed.has(ep.id)))
-          ? { ...item, ...touchedNow() }
-          : item));
-    }
+    setWatchlist((prev) => withWatchedDate(prev, kind, ids, watchedAt, touchedNow()));
   };
 
   const {
@@ -942,26 +940,40 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
   // (watchlist-cron-sync, logged as 'auto') is the scheduled path; the
   // Sync Updates button is the manual one.
 
+  // Every edit to the library's own rows goes through the gate, so a refresh
+  // that overlaps it cannot take it off the screen. Ratings have their own query.
+  // One that ends after the page was left can no longer reach this state or the
+  // cache, so the cache is marked old and the next visit reads the database.
+  const saving = <A extends unknown[], T>(edit: (...args: A) => Promise<T>) => (...args: A) =>
+    librarySaves.save(async () => {
+      try {
+        return await edit(...args);
+      } finally {
+        if (!mountedRef.current) {
+          void queryClient.invalidateQueries({ queryKey: watchlistLibraryQuery.queryKey, refetchType: 'none' });
+        }
+      }
+    });
   const stableSyncWatchlist = useStableCallback(syncWatchlist);
   const stableSyncSingleItem = useStableCallback(syncSingleItem);
   const stableSyncFavouriteFacts = useStableCallback(syncFavouriteFacts);
   const stableCancelSync = useStableCallback(cancelSync);
-  const stableAddWatchlistItem = useStableCallback(addWatchlistItem);
+  const stableAddWatchlistItem = useStableCallback(saving(addWatchlistItem));
   const stableIsAddPending = useStableCallback(isAddPending);
-  const stableSetMovieWatched = useStableCallback(setMovieWatched);
-  const stableSetLibraryState = useStableCallback(setLibraryState);
-  const stableSetFranchise = useStableCallback(setFranchise);
-  const stableEditAdditionalFranchise = useStableCallback(editAdditionalFranchise);
-  const stableSetSeriesStatus = useStableCallback(setSeriesStatus);
+  const stableSetMovieWatched = useStableCallback(saving(setMovieWatched));
+  const stableSetLibraryState = useStableCallback(saving(setLibraryState));
+  const stableSetFranchise = useStableCallback(saving(setFranchise));
+  const stableEditAdditionalFranchise = useStableCallback(saving(editAdditionalFranchise));
+  const stableSetSeriesStatus = useStableCallback(saving(setSeriesStatus));
   const stableSetPersonalRating = useStableCallback(setPersonalRating);
-  const stableRemoveWatchlistItem = useStableCallback(removeWatchlistItem);
-  const stableAddFavourite = useStableCallback(addFavourite);
-  const stableRemoveFavourite = useStableCallback(removeFavourite);
-  const stableToggleEpisodeWatched = useStableCallback(toggleEpisodeWatched);
-  const stableToggleSeasonWatched = useStableCallback(toggleSeasonWatched);
+  const stableRemoveWatchlistItem = useStableCallback(saving(removeWatchlistItem));
+  const stableAddFavourite = useStableCallback(saving(addFavourite));
+  const stableRemoveFavourite = useStableCallback(saving(removeFavourite));
+  const stableToggleEpisodeWatched = useStableCallback(saving(toggleEpisodeWatched));
+  const stableToggleSeasonWatched = useStableCallback(saving(toggleSeasonWatched));
   const stableIsEpisodeWatched = useStableCallback(isEpisodeWatched);
   const stableIsSeasonWatched = useStableCallback(isSeasonWatched);
-  const stableSetWatchedDates = useStableCallback(setWatchedDates);
+  const stableSetWatchedDates = useStableCallback(saving(setWatchedDates));
 
   // The owner's scores, public since 2026-11-18 (the owner's choice): every
   // visitor reads them and sees them beside TMDB's; only the admin writes.

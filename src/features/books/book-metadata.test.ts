@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { bookshopLinks, completeBookMetadata, isConfidentBookMatch, searchBookMetadata, type BookMetadataResult } from './book-metadata';
+import { bookDescription, bookshopLinks, completeBookMetadata, duplicateBookError, isConfidentBookMatch, searchBookMetadata, type BookMetadataResult } from './book-metadata';
 
 const book = (title: string, author: string): BookMetadataResult => ({ id: 'example', volumeInfo: { title, authors: [author] } });
 afterEach(() => {
@@ -103,5 +103,27 @@ describe('catalogue fallback', () => {
     expect((await completeBookMetadata(result)).volumeInfo.description).toBe('A work description.');
     await completeBookMetadata({ ...result, workKey: '//evil.example/work' });
     expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the blurb saved by quick add', () => {
+  const result = { ...book('Title', 'Author'), source: 'openlibrary' as const, workKey: '/works/OL123W' };
+  it('reads it from the Open Library work', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ description: 'A work description.' })));
+    expect(await bookDescription(result)).toBe('A work description.');
+  });
+  it('is empty, without failing the add, when the work cannot be read', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 500 })));
+    expect(await bookDescription(result)).toBe('');
+  });
+});
+
+describe('adding a book twice', () => {
+  const books = [{ title: 'The Prince', author: 'Niccolò Machiavelli' }];
+  it('names the reason, ignoring case, accents and punctuation', () => {
+    expect(duplicateBookError({ title: ' the prince ', author: 'Niccolo Machiavelli!' }, books)).toEqual({ title: 'This book is already in your library.' });
+  });
+  it('allows the same title by someone else', () => {
+    expect(duplicateBookError({ title: 'The Prince', author: 'Someone Else' }, books)).toBeNull();
   });
 });

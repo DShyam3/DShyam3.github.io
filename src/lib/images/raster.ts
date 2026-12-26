@@ -176,6 +176,28 @@ export async function cleanImage(
   };
 }
 
+/** Longest side of the copy an opened photo shows: sharp across a laptop, a few hundred KB. */
+const DISPLAY_SIZE = 2048;
+
+/**
+ * A photo at a size to look at, in a format every browser draws. `opaque` asks
+ * for JPEG, because Safari cannot encode WebP and a PNG of a photo is several MB.
+ */
+export async function displayCopy(input: Blob, opaque: boolean): Promise<Blob> {
+  const image = await decode(input);
+  let output: CanvasRenderingContext2D;
+  try {
+    const size = fit(image.width, image.height, DISPLAY_SIZE);
+    output = canvas(size.width, size.height);
+    output.drawImage(image.source, 0, 0, size.width, size.height);
+  } finally {
+    image.release();
+  }
+  const encoded = await toBlob(output.canvas, opaque ? 'image/jpeg' : 'image/webp', QUALITY);
+  if (!encoded) throw new Error('The image could not be encoded');
+  return encoded;
+}
+
 /** Lowercase hex SHA-256 of `text`: the cache key for a source URL. */
 export async function sha256Hex(text: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));

@@ -8,18 +8,16 @@ App folder: `src/features/dev/`.
 
 ## Next, in order
 
-1. **DEV-B1**, the list that shows the wrong rows.
+1. **DEV-B3**, apply its migration to the live database. Until then the live status cards all fail. No site deploy is needed.
 2. **DEV-F1**, scheduled jobs. A sync that quietly stops is found by luck today.
 
 ## Bugs
 
-Found by reading the code on 2026-12-25. None is fixed.
+Found by reading the code on 2026-12-25. DEV-B1 and DEV-B2 are fixed in the tree and not yet merged or deployed.
 
 | ID | Pri | Size | What goes wrong | Where and how |
 |---|---|---|---|---|
-| DEV-B1 | P2 | S | "All calls" shows old daily totals as if each were one call, when the chart is on 7d or 30d | `DevPage.tsx:506`, `LogStreamPanel.tsx:129`. Its own query for the newest 60 |
-| DEV-B2 | P3 | S | Suspected: on a busy day the 1h and 24h figures stop at 1,000 calls and do not say so | `DevPage.tsx:171` |
-| DEV-B3 | P3 | S | The database groups at most 12 services and there are exactly 12, so the next one breaks the board | `supabase/schemas/03_api_usage.sql:113` |
+| DEV-B3 | P1 | S | Fixed in the tree, migration not applied. The database groups at most 12 services; there are 13 now and the live database takes 12, so the live status cards all fail | Migration `supabase/migrations/20261227010000_dev_api_status_more_services.sql` raises the bound to 20. Schema `supabase/schemas/03_api_usage.sql:113` |
 
 ## Features
 
@@ -29,7 +27,6 @@ Found by reading the code on 2026-12-25. None is fixed.
 | DEV-F2 | P2 | S | Run a job now | DEV-F1; keep each job's cooldown |
 | DEV-F3 | P2 | S | Which version is live, when it was built, a link to the run | the commit id added at build |
 | DEV-F4 | P3 | S | Rows per app, storage used, room left on the free plan | nothing |
-| DEV-F5 | P2 | S | Include the public `photos` bucket in Review private files | with SIT-B2 |
 
 ## Where it is going
 

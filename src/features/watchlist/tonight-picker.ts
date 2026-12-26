@@ -2,6 +2,7 @@ import type { FavouriteItem, WatchlistItem } from './watchlist-types';
 import {
   libraryShelf,
   matchesLibraryType,
+  nextEpisodeToWatch,
   type LibraryType,
 } from './library-state';
 import { resolveWatchAvailability } from './subscriptions';
@@ -111,34 +112,17 @@ function median(values: number[]): number | null {
  * (falling back to the show's median episode runtime when that episode lacks one).
  */
 function nextEpisodeInfo(item: WatchlistItem, today: Date): { label: string | null; minutes: number | null } {
-  const seasons = [...(item.seasons ?? [])]
+  const next = nextEpisodeToWatch(item, today);
+  if (!next) return { label: null, minutes: null };
+  const knownRuntimes = (item.seasons ?? [])
     .filter((season) => season.season_number > 0)
-    .sort((a, b) => a.season_number - b.season_number);
-
-  const knownRuntimes: number[] = [];
-  for (const season of seasons) {
-    for (const ep of season.episodes ?? []) {
-      if (ep.runtime != null && ep.runtime > 0) knownRuntimes.push(ep.runtime);
-    }
-  }
-  const fallbackRuntime = median(knownRuntimes);
-
-  const todayTime = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
-  for (const season of seasons) {
-    const episodes = [...(season.episodes ?? [])].sort((a, b) => a.episode_number - b.episode_number);
-    for (const ep of episodes) {
-      if (ep.watched) continue;
-      if (!ep.release_date) continue;
-      const air = new Date(`${ep.release_date}T00:00:00`).getTime();
-      if (!Number.isFinite(air) || air > todayTime) continue;
-      const mins = ep.runtime != null && ep.runtime > 0 ? ep.runtime : fallbackRuntime;
-      return {
-        label: `S${season.season_number}E${ep.episode_number}`,
-        minutes: mins,
-      };
-    }
-  }
-  return { label: null, minutes: null };
+    .flatMap((season) => season.episodes)
+    .flatMap((ep) => (ep.runtime != null && ep.runtime > 0 ? [ep.runtime] : []));
+  const { season, episode } = next;
+  return {
+    label: `S${season}E${episode.episode_number}`,
+    minutes: episode.runtime != null && episode.runtime > 0 ? episode.runtime : median(knownRuntimes),
+  };
 }
 
 function qualityScore(item: WatchlistItem): { score: number; label: string | null } {

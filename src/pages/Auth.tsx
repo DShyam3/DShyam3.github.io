@@ -25,7 +25,7 @@ const Auth = () => {
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
-  const { login, verifyCode, isAdmin, mfaRequired, logout } = useAuth();
+  const { login, verifyCode, isAdmin, mfaRequired, logout, ownerCheck, recheckOwner } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -115,6 +115,8 @@ const Auth = () => {
                   ? 'Verify your identity to enable admin mode'
                   : isAdmin
                     ? 'Admin mode is enabled'
+                    : ownerCheck !== 'answered'
+                    ? 'Admin mode is waiting'
                     : 'Enter your password to enable admin mode'}
               </p>
             </div>
@@ -175,6 +177,16 @@ const Auth = () => {
                 <div className="border-t border-primary/10 pt-4">
                   <TwoFactorSetup />
                 </div>
+              </div>
+            ) : ownerCheck !== 'answered' ? (
+              <div className="flex flex-col gap-4 text-center">
+                <p role="status" className="text-sm">
+                  {ownerCheck === 'retrying' ? 'Checking that this is you…' : 'You are still signed in, but it could not be checked that this is you.'}
+                </p>
+                <Button onClick={recheckOwner} disabled={ownerCheck === 'retrying'} className="rounded-lg h-12">Try again</Button>
+                <Button variant="outline" onClick={handleLogout} className="rounded-lg h-12 border-primary/20">
+                  Logout
+                </Button>
               </div>
             ) : (
               <form onSubmit={handleLogin} className="space-y-4 lg:space-y-6">

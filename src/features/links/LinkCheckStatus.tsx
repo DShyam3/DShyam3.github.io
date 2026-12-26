@@ -9,6 +9,7 @@ import {
   FAILING_AFTER,
   failingLinks,
   failureReason,
+  isMailLink,
   lastChecked,
   overdueLinks,
   type CheckedLink,
@@ -49,11 +50,12 @@ export function LinkCheckStatus({ links }: { links: CheckedLink[] }) {
     failing.length > 0
       ? `${failing.length} ${failing.length === 1 ? 'link' : 'links'} failing`
       : 'Link check stalled';
+  const checkable = links.filter((link) => !isMailLink(link)).length;
   const stallNote = isError
     ? 'The check results could not be loaded.'
     : !checked
       ? 'The check has not run yet. It runs daily at 04:40 UTC.'
-      : `${overdue.length} of ${links.length} ${links.length === 1 ? 'link' : 'links'} ${overdue.length === 1 ? 'has' : 'have'} not been checked for over two days.`;
+      : `${overdue.length} of ${checkable} ${checkable === 1 ? 'link' : 'links'} ${overdue.length === 1 ? 'has' : 'have'} not been checked for over two days.`;
 
   return (
     <ResponsivePopover
@@ -92,7 +94,7 @@ export function LinkCheckStatus({ links }: { links: CheckedLink[] }) {
       )}
       {stalled && <p className="text-sm">{stallNote}</p>}
       <p className="text-xs text-muted-foreground">
-        Every link is checked daily, and shows here after {FAILING_AFTER} failed checks in a row.
+        Every web link is checked daily, and shows here after {FAILING_AFTER} failed checks in a row.
         {checked && ` Last checked ${formatDayMonth(checked)}.`}
       </p>
     </ResponsivePopover>

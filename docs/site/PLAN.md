@@ -13,42 +13,25 @@ Anything about the whole site, or that two apps share. An idea for one app goes 
 
 | Area | How it is done today | Open items |
 |---|---|---|
-| Look and theme: colours, fonts, cards, light and dark | `DESIGN_SYSTEM.md`, `src/theme/README.md`, `src/theme/`, `src/index.css` | SIT-B4, SIT-B7, SIT-F14, SIT-F20, SIT-F21, SIT-C2, SIT-C9 |
-| Layout and navigation: sidebar, header, ⌘K, phone and tablet | `src/components/layout/`, `src/apps/` | SIT-B8, SIT-B11, SIT-F3, SIT-F4, SIT-F8, SIT-F19 |
+| Look and theme: colours, fonts, cards, light and dark | `DESIGN_SYSTEM.md`, `src/theme/README.md`, `src/theme/`, `src/index.css` | SIT-F14, SIT-F20, SIT-F21, SIT-C2, SIT-C9 |
+| Layout and navigation: sidebar, header, ⌘K, phone and tablet | `src/components/layout/`, `src/apps/` | SIT-F3, SIT-F4, SIT-F8, SIT-F19 |
 | Movement and touch | `src/theme/motion.css`, `src/lib/motion/` | SIT-F18 |
-| Lists and forms | `src/collections/` | SIT-B1, SIT-B12, SIT-F5 to SIT-F7, SIT-F12, SIT-F22, SIT-F25 |
+| Lists and forms | `src/collections/` | SIT-F5 to SIT-F7, SIT-F12, SIT-F22, SIT-F25 |
 | Search and links between apps | `src/collections/record-search.ts` | SIT-F2, SIT-F9, SIT-F13 |
-| Sign-in, privacy, safety | `SECURITY.md`, `security/` | SIT-B2, SIT-B3, SIT-B9, SIT-F11, SIT-C6 |
+| Sign-in, privacy, safety | `SECURITY.md`, `security/` | SIT-F11, SIT-C6 |
 | Tests and checks | *Checks before shipping* in `AGENTS.md`, `.github/workflows/`, `scripts/layout-check.mjs` | SIT-F15, SIT-F23, SIT-C5, and *Not checked* below |
 | Housekeeping: scripts, README | `scripts/`, `README.md` | SIT-C3, SIT-C4, SIT-C8 |
-| Speed, offline, backups, hosting | `performance/`, `src/lib/service-worker.ts`, *Hosting portability* below | SIT-B5, SIT-B6, SIT-B10, SIT-F1, SIT-F10, SIT-F16, SIT-F17, SIT-F24 |
+| Speed, offline, backups, hosting | `performance/`, `src/lib/service-worker.ts`, *Hosting portability* below | SIT-F1, SIT-F10, SIT-F16, SIT-F17, SIT-F24 |
 
 ## Next, in order
 
-1. **SIT-B1 and SIT-B2**, text lost from forms and files that outlive their record.
-2. **SIT-B3**, one failed check that hides the owner's view.
-3. **SIT-F1**, a copy of everything the owner can keep.
-4. **SIT-F15**, stage 1, the iPhone checks. They find the next bugs.
-5. **SIT-F2**, search that covers every app.
+1. **SIT-F1**, a copy of everything the owner can keep.
+2. **SIT-F15**, stage 1, the iPhone checks. They find the next bugs.
+3. **SIT-F2**, search that covers every app.
 
 ## Bugs
 
-Found by reading the code on 2026-12-25. None is fixed.
-
-| ID | Pri | Size | What goes wrong | Where and how |
-|---|---|---|---|---|
-| SIT-B1 | P1 | S | **Text typed in any add or edit form is lost** when it closes by a tap outside or Escape | `src/collections/components/EntityFormDialog.tsx:620`. Ask first when something changed |
-| SIT-B2 | P1 | M | **Files outlive their record.** Deleting a record, or replacing its picture, leaves the old file in storage | delete the file with its row; tighten the storage rules to what the pages need; cover these folders in Dev's file review, DEV-F5 |
-| SIT-B3 | P2 | S | **When the first owner check fails or takes over 8 seconds, the owner is treated as a visitor** until the next sign-in event, and Finance sends them Home | `src/contexts/AuthContext.tsx:42,98`. Try again, then say it could not check |
-| SIT-B4 | P2 | S | Changing the theme from ⌘K is undone within a minute | `src/components/layout/CommandDock.tsx:125`. Call `markManualOverride()`, as the toggle does |
-| SIT-B5 | P2 | M | Suspected: every address but `/` is served as a "not found" page, with Home's preview when shared | `postbuild` in `package.json` copies `404.html`. Write one HTML file per public page; solved for good by moving host |
-| SIT-B6 | P3 | S | The site map lists private `/beliefs` and leaves out `/watchlist/discover` | `public/sitemap.xml`. Make it from the app list |
-| SIT-B7 | P3 | S | A second open tab undoes the theme choice | `src/hooks/useTimeBasedTheme.ts` |
-| SIT-B8 | P3 | S | With `?standalone=1`, the sidebar hides again after it is shown | `src/contexts/DisplayModeContext.tsx:61` |
-| SIT-B9 | P3 | S | Signing out leaves a few of the owner's settings in the browser | `AuthContext.tsx:132`. One list of what to clear |
-| SIT-B10 | P3 | S | A browser that blocks storage shows a blank page | `src/App.tsx:92`, `useTimeBasedTheme.ts`, `src/integrations/supabase/client.ts:23` |
-| SIT-B11 | P3 | S | Sign in and out cannot be reached by keyboard; ⌘K lists neither sign-in nor Dev | `src/components/layout/Header.tsx:172` |
-| SIT-B12 | P3 | S | Shared lists: a picture at a site address cannot be saved; the same file cannot be picked twice; search on a page needs the words in order; an empty list tells visitors to add one | `EntityFormDialog.tsx:88,521`, `src/collections/useCollection.ts:88`, `CollectionPage.tsx:278` |
+None is open.
 
 ## Features
 
@@ -57,7 +40,7 @@ Found by reading the code on 2026-12-25. None is fixed.
 | SIT-F1 | P1 | M | **One button that saves a copy of everything**, as files. Finance and Travel have their own today | owner only |
 | SIT-F2 | P1 | M | Search in ⌘K across Watchlist, Travel, Finance (owner only) and Photos, and over notes, not only titles | more sources in `src/collections/record-search.ts` |
 | SIT-F3 | P2 | S | After signing in, go to the page that was asked for | nothing |
-| SIT-F4 | P2 | M | An address for each record, to share or come back to | SIT-B5 for a good preview |
+| SIT-F4 | P2 | M | An address for each record, to share or come back to | nothing |
 | SIT-F5 | P2 | M | Draft or private, per record | an access rule on each table; owner: which lists |
 | SIT-F6 | P2 | S | Choose the order of a list | nothing |
 | SIT-F7 | P2 | M | Copy a pasted picture into the site's own storage in every list, as Inventory and Links do, with the same choice to clear its background. Never for photos or recipes. One list of the records with a missing or dead picture; a dead one is marked on its card today | nothing |
@@ -154,7 +137,7 @@ The site is on GitHub Pages and may move. Little is tied to it, and moving is mo
 | `frame-guard.ts` in place of `X-Frame-Options` | `src/main.tsx` | the header does it; keep the guard as well |
 | `X-Content-Type-Options`, `Permissions-Policy` not set | `SECURITY.md` | both can be set |
 | HSTS comes from `github.io` | `SECURITY.md` | ours to set |
-| `cp dist/index.html dist/404.html` | `postbuild` | a rewrite rule, and SIT-B5 goes away |
+| A file per public page, and `404.html` | `scripts/public-pages.mjs`, run by `postbuild` | a rewrite rule; only private addresses' 404 answer goes away |
 
 What keeps that open: `src/lib/finance/` stays pure; anything facing a model or a document is written against
 plain HTTP; storage goes through one module; no new `<meta>` header workarounds.

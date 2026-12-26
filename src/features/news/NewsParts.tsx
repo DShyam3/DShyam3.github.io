@@ -61,6 +61,9 @@ export const LoadingRows = ({ rows = 4 }: { rows?: number }) => (
   </div>
 );
 
+/** Shown in place of a section's rows, so a failed read never passes for an empty list. */
+export const LoadFailed = ({ what }: { what: string }) => <Empty>Could not load {what}.</Empty>;
+
 export const Empty = ({ children }: { children: ReactNode }) => (
   <p className="rounded-lg bg-muted/30 px-4 py-6 text-center text-sm text-muted-foreground">{children}</p>
 );

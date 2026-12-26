@@ -4,8 +4,9 @@ In the Recipes add and edit form, Source Link is the first field. Pasting a
 recipe page's link fills in whichever of Title, Description, Image URL, Ingredients
 and Instructions are still empty, read from the recipe data the page publishes
 (schema.org Recipe JSON-LD). Ingredients come one per line as the page lists them;
-steps are numbered; a recipe's section names, such as "For the pastry", are
-unnumbered headings. A page with no recipe data fills only its title and
+steps are numbered, straight through every section; a recipe's section names, such
+as "For the pastry", are unnumbered headings. A method the page writes as one line
+becomes one step per sentence. A page with no recipe data fills only its title and
 description. A line under the link field says what is happening: "Reading the
 recipe…", then "Filled in from the page. Check it before saving.", "The page gives
 no recipe details." or "Couldn't read that page. Fill in the recipe yourself."

@@ -12,7 +12,7 @@ import { selectAllPages } from '../_shared/select-all-pages.ts'
 import { parseFeed } from './feeds.ts'
 import { readArenaBoard } from './arena.ts'
 import {
-  carriedHuggingFaceCheck, eciRows, HF_REPO, huggingFaceDetails, isHuggingFaceRefusal, modelRows,
+  carriedHuggingFaceCheck, eciRows, HF_REPO, huggingFaceDetails, isHuggingFaceRefusal, isMixtureOfExperts, modelRows,
   needsHuggingFaceLookup, type ArenaRow,
 } from './catalogue.ts'
 
@@ -21,8 +21,9 @@ import {
  * row, the OpenRouter model catalogue (with size and licence from Hugging
  * Face for open-weight models), and four public benchmarks (LMArena Text,
  * Code/WebDev, Vision, and Epoch AI's Capabilities Index). Each part runs on
- * its own, so one source failing leaves the others fresh. Called by pg_cron
- * every two hours, or by the admin.
+ * its own, so one source failing leaves the others fresh, and each success is
+ * dated in `news_sync_status` so the page can show the oldest. Called by
+ * pg_cron every two hours, or by the admin.
  */
 
 const USER_AGENT = 'DShyamNews/1.0 (+https://dshyam3.github.io/news)'
@@ -82,7 +83,7 @@ async function inBatches<T>(items: readonly T[], width: number, task: (item: T) 
   }
 }
 
-async function syncHeadlines(db: SupabaseClient, usage: Usage) {
+async function syncHeadlines(db: SupabaseClient, usage: Usage, synced: string[]) {
   const { data: all, error } = await db.from('news_sources').select('id, feed_url, enabled')
   if (error) throw error
   const sources = (all ?? []).filter((source) => source.enabled)
@@ -127,6 +128,7 @@ async function syncHeadlines(db: SupabaseClient, usage: Usage) {
         .select('id')
       if (upsertError) throw upsertError
       inserted += data?.length ?? 0
+      synced.push(`feed:${source.id}`)
     } catch (err) {
       console.error(`news-sync: feed ${source.id} failed:`, err)
       failed.push(source.id)
@@ -145,11 +147,11 @@ async function syncModels(db: SupabaseClient, usage: Usage) {
 
   const { data: existing, error } = await db
     .from('ai_models')
-    .select('id, hugging_face_id, parameters_b, license, hf_checked_at')
+    .select('id, hugging_face_id, parameters_b, license, mixture_of_experts, hf_checked_at')
   if (error) throw error
   const known = new Map((existing ?? []).map((row) => [row.id as string, row]))
 
-  // Size and licence come from Hugging Face once per repo and are carried after.
+  // Size, licence and kind come from Hugging Face once per repo and are carried after.
   const now = Date.now()
   const wanted = new Set<string>()
   for (const row of rows) {
@@ -157,6 +159,7 @@ async function syncModels(db: SupabaseClient, usage: Usage) {
     if (repo && needsHuggingFaceLookup(repo, known.get(row.id), now)) wanted.add(repo)
   }
   const details = new Map<string, ReturnType<typeof huggingFaceDetails>>()
+  const experts = new Map<string, boolean | null>()
   // Repos that gave a definitive answer this run, details or a refusal.
   const checked = new Set<string>()
   const deadline = now + HF_PHASE_MS
@@ -171,6 +174,10 @@ async function syncModels(db: SupabaseClient, usage: Usage) {
         'api/models',
       )
       details.set(repo, huggingFaceDetails(json))
+      // Some repos show their card but not their files: the refusal below then still counts as an answer.
+      experts.set(repo, isMixtureOfExperts(
+        await getJson(usage, `https://huggingface.co/${repo}/resolve/main/config.json`, 'huggingface', 'config.json'),
+      ))
       checked.add(repo)
     } catch (err) {
       if (isHuggingFaceRefusal((err as { status?: number }).status)) checked.add(repo)
@@ -186,6 +193,8 @@ async function syncModels(db: SupabaseClient, usage: Usage) {
       ...row,
       parameters_b: looked?.parameters_b ?? (prior?.parameters_b as number | null) ?? null,
       license: looked?.license ?? (prior?.license as string | null) ?? null,
+      mixture_of_experts: (row.hugging_face_id ? experts.get(row.hugging_face_id) : null)
+        ?? (prior?.mixture_of_experts as boolean | null) ?? null,
       hf_checked_at: carriedHuggingFaceCheck(
         row.hugging_face_id,
         prior,
@@ -256,18 +265,21 @@ async function syncEpochEci(db: SupabaseClient, usage: Usage) {
   return upsertArenaBoard(db, 'eci', rows, 50)
 }
 
-async function syncArena(db: SupabaseClient, usage: Usage) {
+async function syncArena(db: SupabaseClient, usage: Usage, synced: string[]) {
   const results = await Promise.all([
     ...LM_ARENAS.map(({ arena, config, minRows }) =>
-      settle(`arena:${arena}`, syncLmArena(db, usage, arena, config, minRows)).then((res) => [arena, res] as const)),
-    settle('arena:eci', syncEpochEci(db, usage)).then((res) => ['eci', res] as const),
+      settle(`arena:${arena}`, syncLmArena(db, usage, arena, config, minRows), synced).then((res) => [arena, res] as const)),
+    settle('arena:eci', syncEpochEci(db, usage), synced).then((res) => ['eci', res] as const),
   ])
   return Object.fromEntries(results)
 }
 
-async function settle<T>(label: string, task: Promise<T>): Promise<T | { error: string }> {
+/** Resolves either way. A success adds `label` to `synced`, where one is given. */
+async function settle<T>(label: string, task: Promise<T>, synced?: string[]): Promise<T | { error: string }> {
   try {
-    return await task
+    const result = await task
+    synced?.push(label)
+    return result
   } catch (err) {
     console.error(`news-sync: ${label} failed:`, err)
     return { error: 'failed' }
@@ -301,11 +313,19 @@ serve(async (req) => {
 
     const db = createClient(supabaseUrl, serviceRoleKey)
     const usage = createUsageBatcher(isServiceRole ? 'cron' : 'edge')
+    const synced: string[] = []
     const [headlines, models, arena] = await Promise.all([
-      settle('headlines', syncHeadlines(db, usage)),
-      settle('models', syncModels(db, usage)),
-      settle('arena', syncArena(db, usage)),
+      settle('headlines', syncHeadlines(db, usage, synced)),
+      settle('models', syncModels(db, usage), synced),
+      settle('arena', syncArena(db, usage, synced)),
     ])
+    if (synced.length) {
+      const syncedAt = new Date().toISOString()
+      const { error } = await db
+        .from('news_sync_status')
+        .upsert(synced.map((source) => ({ source, synced_at: syncedAt })), { onConflict: 'source' })
+      if (error) console.error('news-sync: status write failed:', error)
+    }
     await usage.flush()
     return json({ ok: true, headlines, models, arena })
   } catch (error) {

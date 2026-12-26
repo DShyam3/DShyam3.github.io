@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { InspectorMetadataRow } from '@/contexts/WorkspaceInspectorContext';
 import { formatDate } from '@/lib/format-date';
-import type { TravelItinerary } from './journal-types';
+import type { TravelItinerary, TravelTrip } from './journal-types';
 
 /** IATA airport code -> ISO 3166-1 alpha-2 country code. */
 export type AirportCountries = ReadonlyMap<string, string>;
@@ -54,6 +54,23 @@ export function countryName(code: string): string {
 export function airportCountry(place: string | null, airports: AirportCountries | null): string | null {
   const code = place?.trim();
   return code && airports && /^[A-Z]{3}$/.test(code) ? airports.get(code) ?? null : null;
+}
+
+/** What the Flighty import writes in a flight's notes. */
+export const FLIGHTY_NOTES = 'Scheduled local airport times from Flighty. Time zones were not included in the export.';
+/** A title an import built from codes and numbers, such as "ZZ 123 AAA → BBB". Any other may hold the owner's words. */
+const BUILT_TITLE = /^(?:[A-Z\d]{2,3} )?(?:[A-Z\d]{1,6} )?[A-Z]{3} → [A-Z]{3}$/;
+
+/** Completed flights not public yet: those safe to publish together, and those to publish one at a time. */
+export function flightsToPublish(itinerary: TravelItinerary[], trips: TravelTrip[]): { ready: TravelItinerary[]; held: TravelItinerary[] } {
+  const publicTrips = new Set(trips.filter(trip => trip.is_public).map(trip => trip.id));
+  const ready: TravelItinerary[] = [], held: TravelItinerary[] = [];
+  for (const item of itinerary) {
+    if (item.kind !== 'flight' || item.status !== 'completed' || item.is_public) continue;
+    const safe = BUILT_TITLE.test(item.title) && (!item.notes || item.notes === FLIGHTY_NOTES) && (!item.trip_id || publicTrips.has(item.trip_id));
+    (safe ? ready : held).push(item);
+  }
+  return { ready, held };
 }
 
 export interface CountryFlightSummary {

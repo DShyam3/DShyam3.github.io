@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useState } from 'react';
-import { useEducation, useExperience } from '@/hooks/useResume';
+import { useEducation } from '@/hooks/useResume';
 import { formatDate } from '@/lib/format-date';
 import { toISODate } from '@/lib/finance/dates';
 import {
@@ -17,6 +17,7 @@ import { PayslipRescanDialog } from '../../components/PayslipRescanDialog';
 import { benefitValueOf } from '../../finance-calcs';
 import { useFinanceData } from '../../FinanceDataContext';
 import { useFinanceTotals } from '../../useFinanceTotals';
+import { usePaidRoles } from '../../usePaidRoles';
 import { useStudentLoanRules } from '../../useStudentLoanRules';
 import { formatGBP, formatWholeGBP } from '../../utils/calculations';
 import { EmployerMark, useEmployerOrgs } from './EmployerMark';
@@ -60,7 +61,7 @@ export function Payslips({ onOpenPayslip, onNewPayslip }: { onOpenPayslip: (p: P
 
   const groups = useMemo(() => groupPayslips(payslips, grouping), [payslips, grouping]);
   // Grouped by employer, each group opens its job, and the gaps between jobs show.
-  const { experience } = useExperience();
+  const experience = usePaidRoles();
   const { education } = useEducation();
   const career = useCareer(payslips, experience, education);
   const [jobKey, setJobKey] = useState<string | null>(null);

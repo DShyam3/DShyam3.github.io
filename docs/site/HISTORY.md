@@ -1070,3 +1070,23 @@ Reason: a size limit written in rem had silently removed every `max-[699px]` rul
 Decision: which question, page, scroll and view you were on is kept in this browser (`remember.ts`, `last-address.ts`), not in a cookie and not in the database. It is forgotten after a day and on signing out. Only named view choices are kept, from a list: a new one is dropped until it is added, so typed words, names and amounts cannot slip in. A question is kept as a short mark.
 
 Reason: a cookie is sent with every request, and the browser needs no server to know its own last page.
+
+### Stored files go with their record, after the save — 2026-12-26
+
+Decision: a file is deleted in the owner's browser right after the save that stops using it, and only after every list has been asked that no record still names it. A failed delete leaves the file for Dev's review rather than failing the save.
+
+Reason: a file no record names is only storage that costs money. The review finds those, so a failed delete must never undo a save the owner has already made.
+
+Boundary: a file uploaded by a form that closes without saving goes the same way. Only the signed-in owner's browser deletes, because the storage rules allow nothing else.
+
+### A theme choice is shared between tabs until the next 7 o'clock — 2026-12-26
+
+Decision: a theme chosen from the toggle or ⌘K is shared by every tab until the next 7am or 7pm, and then the time of day decides again.
+
+Reason: a tab cannot tell whether another tab is still open, so it cannot keep its own choice without undoing the other tab's. Sharing the choice removes the undo, and the 7 o'clock limit stops a stored choice from overriding the time of day for good.
+
+### Signing out leaves what has no other copy — 2026-12-26
+
+Decision: signing out removes the owner's remembered Finance views, page-visit counts and saved streaming services from the browser, and keeps the leave planner's choices and Watchlist marks and answers not yet sent.
+
+Reason: unsent marks are the owner's work that has not reached the database, so clearing them would lose it. The rest are local settings and counts, not work waiting to be sent.

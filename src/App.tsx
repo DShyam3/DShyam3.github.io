@@ -9,6 +9,7 @@ import { OpeningSequence } from '@/components/layout/OpeningSequence';
 import { useTimeBasedTheme } from '@/hooks/useTimeBasedTheme';
 import { useRouteMeta } from '@/hooks/useRouteMeta';
 import { attachPublicQueryPersistence, waitForPublicQueryRestore } from '@/lib/query-cache-persistence';
+import { readStored, store } from '@/lib/browser-storage';
 import { observeLoads } from '@/lib/load-metrics';
 import { PageLoader } from '@/components/layout/PageLoader';
 import { RouteErrorBoundary } from '@/components/layout/RouteErrorBoundary';
@@ -89,11 +90,11 @@ const App = () => {
   // requires a click/keypress, which is fine as a first-visit flourish but
   // was replaying (and blocking interaction) on every single page load.
   const [showOpening, setShowOpening] = useState(
-    () => sessionStorage.getItem(OPENING_SEEN_KEY) !== 'true',
+    () => readStored('sessionStorage', OPENING_SEEN_KEY) !== 'true',
   );
 
   const handleOpeningComplete = () => {
-    sessionStorage.setItem(OPENING_SEEN_KEY, 'true');
+    store('sessionStorage', OPENING_SEEN_KEY, 'true');
     setShowOpening(false);
   };
 

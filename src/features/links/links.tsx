@@ -2,6 +2,7 @@ import { DetailSection } from '@/components/cards/CardDetailDialog';
 import { uploadPhoto } from '@/lib/storage';
 import { LinkCheckStatus } from './LinkCheckStatus';
 import { buildHighDpiFaviconUrl, parseLinkUrl, resolveLinkIcon } from '@/collections/link-icons';
+import { iconForAddress } from './link-icon-field';
 import { fetchLinkMetadata } from './link-metadata';
 import type { CollectionConfig, CollectionRow } from '@/collections/types';
 
@@ -90,15 +91,9 @@ export const linksCollection: CollectionConfig<LinkRow> = {
     },
   ],
 
-  // Fill the favicon in once a URL is entered, unless one is already set.
-  onFieldBlur: (field, values) => {
-    if (field !== 'url' || !values.url?.trim()) return null;
-    const parsed = parseLinkUrl(values.url.trim());
-    if (!parsed || values.icon?.trim()) return null;
-    return {
-      icon: buildHighDpiFaviconUrl(parsed.hostname),
-    };
-  },
+  // The favicon follows the address, unless the owner chose the icon.
+  onFieldBlur: (field, values, previous, item) =>
+    field === 'url' ? iconForAddress(values, previous, item) : null,
 
   // Once a URL is pasted or entered, the page's own name and description fill
   // whichever of those fields are still empty. Read by the links-metadata

@@ -22,6 +22,12 @@ export interface RecordHit {
 /** Below this, a query matches too much to be useful. */
 export const MIN_RECORD_QUERY_LENGTH = 2;
 
+/** Whether the row's search fields, read together, hold every word of the query, in any order. */
+export function matchesWords(row: CollectionRow, fields: readonly string[], query: string): boolean {
+  const text = fields.map((field) => String(row[field] ?? '')).join(' ').toLowerCase();
+  return query.trim().toLowerCase().split(/\s+/).every((word) => text.includes(word));
+}
+
 /**
  * Records whose search fields contain every word of the query.
  *
@@ -40,18 +46,13 @@ export function searchRecords(
 ): RecordHit[] {
   const normalized = query.trim().toLowerCase();
   if (normalized.length < MIN_RECORD_QUERY_LENGTH) return [];
-  const words = normalized.split(/\s+/);
 
   const ranked: { rank: number; hit: RecordHit }[] = [];
   for (const { config, rows } of sources) {
     const fields = config.searchFields;
     if (!fields?.length) continue;
     for (const row of rows ?? []) {
-      const haystack = fields
-        .map((field) => String(row[field] ?? ''))
-        .join(' ')
-        .toLowerCase();
-      if (!words.every((word) => haystack.includes(word))) continue;
+      if (!matchesWords(row, fields, normalized)) continue;
 
       const title = config.card.title(row)?.trim();
       if (!title) continue;

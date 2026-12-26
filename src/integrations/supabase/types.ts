@@ -115,6 +115,7 @@ export type Database = {
           is_open_weight: boolean
           license: string | null
           listed_at: string | null
+          mixture_of_experts: boolean | null
           name: string
           output_usd_per_mtok: number | null
           parameters_b: number | null
@@ -131,6 +132,7 @@ export type Database = {
           is_open_weight?: boolean
           license?: string | null
           listed_at?: string | null
+          mixture_of_experts?: boolean | null
           name: string
           output_usd_per_mtok?: number | null
           parameters_b?: number | null
@@ -146,6 +148,7 @@ export type Database = {
           is_open_weight?: boolean
           license?: string | null
           listed_at?: string | null
+          mixture_of_experts?: boolean | null
           name?: string
           output_usd_per_mtok?: number | null
           parameters_b?: number | null
@@ -1349,6 +1352,30 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "finance_profiles"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      finance_payroll_names: {
+        Row: {
+          names: string[]
+          role_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          names: string[]
+          role_key: string
+        }
+        Update: {
+          names?: string[]
+          role_key?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_payroll_names_role_key_fkey"
+            columns: ["role_key"]
+            isOneToOne: true
+            referencedRelation: "site_content"
+            referencedColumns: ["key"]
           },
         ]
       }
@@ -2931,6 +2958,41 @@ export type Database = {
           name?: string
           site_url?: string | null
           topic?: string
+        }
+        Relationships: []
+      }
+      news_sync_status: {
+        Row: {
+          source: string
+          synced_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          source: string
+          synced_at: string
+        }
+        Update: {
+          source?: string
+          synced_at?: string
+        }
+        Relationships: []
+      }
+      photo_camera_details: {
+        Row: {
+          camera: string | null
+          image_url: string
+          taken_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          camera?: string | null
+          image_url: string
+          taken_at?: string | null
+        }
+        Update: {
+          camera?: string | null
+          image_url?: string
+          taken_at?: string | null
         }
         Relationships: []
       }

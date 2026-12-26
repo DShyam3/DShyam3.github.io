@@ -16,6 +16,7 @@ import { useCityMap } from '@/features/travel/useCityMap';
 import { useState, useCallback, useMemo, useEffect, useLayoutEffect, useRef } from 'react';
 import { CONTINENT_ORDER } from '@/features/travel/continents';
 import { useContinentMap, loadCountriesJson } from '@/features/travel/useContinentMap';
+import { toast } from '@/hooks/use-toast';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { FlagStrip } from '@/components/shared/FlagStrip';
 import { useChoice } from '@/hooks/useChoice';
@@ -58,6 +59,7 @@ const SEARCH_BATCH = 8;
 const OPEN_KEY = 'travel:open';
 /** A layer or a section is either on, or left out of the address. */
 const ON = ['on'] as const;
+const sayFailed = (title: string) => toast({ title, description: 'Please try again.', variant: 'destructive' });
 // Module-level cache so returning to /travel does not re-fetch /countries.json
 // and trigger a second full render after the first paint.
 let cachedAllCountries: CachedCountryItem[] | null = null;
@@ -171,7 +173,7 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
                 title: `Remove ${name}`,
                 confirmLabel: 'Remove',
                 description: `Remove ${name} from your visited countries? Any cities saved under it go too.`,
-                onConfirm: async () => { await removeCountry(code); },
+                onConfirm: async () => { if (!await removeCountry(code)) sayFailed(`Could not remove ${name}.`); },
             }),
         [askDelete, removeCountry],
     );
@@ -409,10 +411,12 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
     const handleAddCity = useCallback(
         async (city: City): Promise<void> => {
             if (!selectedCountry) return;
-            if (!visitedCodes.includes(selectedCountry.code)) {
-                await addCountry(selectedCountry.code, selectedCountry.name);
+            // A city whose country was not saved would be left out of every list.
+            if (!visitedCodes.includes(selectedCountry.code) && !await addCountry(selectedCountry.code, selectedCountry.name)) {
+                sayFailed(`Could not add ${city.city_name}.`);
+                return;
             }
-            await addCity(
+            const added = await addCity(
                 selectedCountry.code,
                 city.city_name,
                 city.lat,
@@ -420,6 +424,7 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
                 city.dot_col,
                 city.dot_row,
             );
+            if (!added) sayFailed(`Could not add ${city.city_name}.`);
         },
         [selectedCountry, visitedCodes, addCountry, addCity],
     );
@@ -574,11 +579,13 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
                     ) : section === 'wrapped' ? (
                         <TravelWrappedView
                             itinerary={journal.data.itinerary}
+                            trips={journal.data.trips}
                             airports={airportCoords}
                             isAdmin={isAdmin}
                             busy={journal.busy}
                             onOpenImport={() => setImportOpen(true)}
-                            onSetCompletedFlightsPublic={journal.setCompletedFlightsPublic}
+                            onPublishFlights={journal.publishFlights}
+                            onUnpublishFlights={journal.unpublishFlights}
                         />
                     ) : section === 'trips' ? <TravelJournalWorkspace journal={journal} isAdmin={isAdmin} cities={journalCities} onSelectCity={selectCity} selectedItemId={selectedItem ? selectedItem.id : null} onSelectItem={selectItem} /> : <>
                     <div className="w-full flex-1 min-h-0 flex flex-col">
@@ -599,7 +606,7 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
                                         visitedCities={citiesByCountry[selectedCountry.code] ?? []}
                                         isAdmin={isAdmin}
                                         onAddCity={handleAddCity}
-                                        onRemoveCity={async (id: string) => { await removeCity(Number(id)); }}
+                                        onRemoveCity={async (id: string) => { if (!await removeCity(Number(id))) sayFailed('Could not remove this city.'); }}
                                         onBack={handleCityPanelBack}
                                         onSelectCity={(city) => selectCity(cityIdentity(city))}
                                         journalCities={journalCities.filter(city => city.country_code === selectedCountry.code)}

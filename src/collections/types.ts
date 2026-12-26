@@ -75,7 +75,7 @@ export interface GroupByDef<T> {
   groupsFor: (
     filters: Record<string, string>,
   ) => { key: string; label: string }[] | undefined;
-  /** Heading for items whose group field is empty. */
+  /** Heading for items no group claims. */
   ungroupedLabel?: string;
 }
 
@@ -125,6 +125,10 @@ export interface FieldDef<T> {
   options?: { key: string; label: string }[];
   /** Value used when the add form is opened. */
   defaultValue?: string;
+  /** What to store for what was typed, given the rest of the form. '' stores nothing. Runs after `validate`. */
+  clean?: (value: string, values: FormValues) => string;
+  /** `select` only: the option that stands for an empty column. Shown for one, saved as one. */
+  emptyOption?: string;
   /** `file` only: accepted MIME types, and the size cap in bytes. */
   accept?: string;
   maxBytes?: number;
@@ -285,6 +289,13 @@ export interface CollectionConfig<T extends CollectionRow> {
   onFieldBlur?: (
     field: keyof T & string,
     values: FormValues,
+    /**
+     * The field's value when this last ran for it, or when the form opened.
+     * A 'url' field still changed from that on submit runs it once more.
+     */
+    previous: string,
+    /** The row being edited; undefined when adding. */
+    item?: T,
   ) => Partial<FormValues> | null;
 
   /**

@@ -1,6 +1,6 @@
 import type { Resolver } from '../_shared/public-address.ts'
 import { assertEquals, assertJsonEquals } from '../_shared/test-assert.ts'
-import { checkLink, isWorking, MAX_REDIRECTS, nextCheckRow, USER_AGENT, type LinkCheck } from './check.ts'
+import { checkLink, isMailLink, isWorking, MAX_REDIRECTS, nextCheckRow, USER_AGENT, type LinkCheck } from './check.ts'
 
 const PUBLIC = ['93.184.215.14']
 const publicResolver: Resolver = (hostname) =>
@@ -137,4 +137,11 @@ Deno.test('a streak for an old URL does not carry over to a new one', () => {
     [row.url, row.check_failures, row.failing_since],
     ['https://new.example/', 1, '2026-11-25T04:40:00Z'],
   )
+})
+
+Deno.test('only a mailto: link is left out of the check', () => {
+  for (const url of ['mailto:a@example.com', ' MAILTO:a@example.com']) assertEquals(isMailLink(url), true)
+  for (const url of ['https://example.com/mailto:', 'file:///etc/passwd', 'example.com']) {
+    assertEquals(isMailLink(url), false)
+  }
 })

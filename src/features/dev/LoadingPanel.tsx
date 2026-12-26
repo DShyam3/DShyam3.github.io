@@ -54,14 +54,15 @@ export function LoadingPanel() {
           </div>
         ))}
       </dl>
-      <h3 className="font-semibold">Private files</h3>
+      <h3 className="font-semibold">Stored files</h3>
       <p className="my-2 text-sm text-muted-foreground">
-        Compare documents with payslips and credit reports, and photos with travel memories.
+        Compare documents with payslips and credit reports, photos with travel memories, and uploaded
+        pictures with the lists that show them.
         Files without a match may be backups. Recheck before any cleanup. This review never deletes files.
       </p>
       <Button className="mb-4 min-h-11" variant="outline" disabled={scan.isFetching || !ownerId}
         onClick={() => void scan.refetch()}>
-        {scan.isFetching ? 'Checking files…' : scan.data ? 'Check again' : 'Review private files'}
+        {scan.isFetching ? 'Checking files…' : scan.data ? 'Check again' : 'Review files'}
       </Button>
       <div role="status">
         {scan.isError && <p className="mb-4 text-sm">The review was incomplete. Please try again.</p>}

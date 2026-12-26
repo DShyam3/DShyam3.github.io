@@ -11,9 +11,10 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, Navigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { ErrorScreen } from '@/components/layout/ErrorScreen';
+import { NotOwner } from '@/components/layout/NotOwner';
 import { PageLoader } from '@/components/layout/PageLoader';
 import { isLoadFailure } from '@/components/layout/RouteErrorBoundary';
 import { Button } from '@/components/ui/button';
@@ -175,8 +176,8 @@ export function FinanceRoute() {
   const setTarget = useContext(FinanceSlotContext);
 
   // Keep deep links intact while Supabase restores the saved session, and
-  // redirect only once it has been resolved.
+  // send a visitor Home only once it has been resolved.
   if (isAuthLoading) return <PageLoader />;
-  if (!isAdmin) return <Navigate to="/" replace />;
+  if (!isAdmin) return <NotOwner />;
   return <div ref={setTarget} className="contents" />;
 }

@@ -19,6 +19,17 @@ describe('travel-tracks', () => {
     expect(parsed.distanceKm).toBeGreaterThan(5400);
   });
 
+  it('follows the line of a KML file and ignores its pins, unless pins are all it has', () => {
+    const pin = (at: string) => `<Placemark><Point><coordinates>${at},0</coordinates></Point></Placemark>`;
+    const line = (path: string) => `<Placemark><LineString><tessellate>1</tessellate><coordinates>${path}</coordinates></LineString></Placemark>`;
+    const file = (body: string) => parseTrackFile(`<kml><Document>${body}</Document></kml>`, 'trip.kml');
+    const alone = file(line('1,51 2,52 3,53'));
+    expect(file(pin('1,51') + pin('3,53') + line('1,51 2,52 3,53'))).toEqual(alone);
+    // A trail cut into pieces is one route, in order.
+    expect(file(pin('3,53') + line('1,51 2,52') + line('2,52 3,53')).distanceKm).toBe(alone.distanceKm);
+    expect(file(pin('1,51') + pin('3,53')).points).toEqual([[51, 1], [53, 3]]);
+  });
+
   it('parses GPX ferry / train / hike tracks', () => {
     const gpx = `<gpx version="1.1"><trk><trkseg>
       <trkpt lat="51.126" lon="1.320"></trkpt>

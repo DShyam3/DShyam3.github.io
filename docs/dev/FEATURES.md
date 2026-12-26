@@ -13,8 +13,8 @@ to confirmation, including uploads and time spent waiting in a queue. It covers
 manual Leave bookings, Finance Setup, Travel journal entries, Inventory forms
 and online Watchlist ratings. Reloading or signing out clears the tab's counters.
 
-**Review private files** compares documents with payslips
-and credit reports, and photos with Travel memories. It lists missing files
+**Stored files**, behind the Review files button, compares documents with payslips
+and credit reports, photos with Travel memories, and uploaded pictures with the lists that show them. It lists missing files
 and unmatched files at least seven days old. It counts newer or undated files
 separately. The review never deletes anything.
 
@@ -32,6 +32,14 @@ split into OK, rate limited and error. Overview also lists the busiest endpoints
 and Call log lists recorded calls. The API and range filters apply to Overview and
 Call log. The This tab view lists the latest 30 calls this browser tab made, with no
 filter.
+
+The Logs & debugger panel on the main page has an All calls view. It lists the
+newest 60 recorded events, one call or batch each, whatever range the chart is
+on, so it does not show daily totals.
+
+The main page's 1h and 24h figures and chart read at most the newest 5,000
+records. When there are more, the calls figure shows a "+" and a note says older
+calls are left out.
 
 Every external call the site makes is counted. The page has cards for Book
 Catalogues, Streaming Availability (RapidAPI), News sources (LMArena, OpenRouter,

@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Experience, Education } from '@/hooks/useResume';
+import { useSaveOnce } from './useSaveOnce';
 
 /** The fixed vocabulary, so two roles never read as 'Intern' and 'Internship'. */
 const EMPLOYMENT_TYPES = ['Full-time', 'Part-time', 'Contract', 'Internship', 'Freelance'] as const;
@@ -48,19 +49,18 @@ export function ExperienceDialog({ open, onOpenChange, onSave, initialData }: Ex
     }
   }, [initialData, open]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const [saving, save] = useSaveOnce(open, async () => {
     await onSave(formData);
     onOpenChange(false);
-  };
+  });
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={next => { if (!saving) onOpenChange(next); }}>
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
           <DialogTitle>{initialData ? 'Edit Experience' : 'Add Experience'}</DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4 py-4">
+        <form onSubmit={e => { e.preventDefault(); void save(); }} className="space-y-4 py-4">
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <label className="text-sm font-medium">Job Title</label>
@@ -116,7 +116,7 @@ export function ExperienceDialog({ open, onOpenChange, onSave, initialData }: Ex
             <Input type="number" value={formData.order} onChange={e => setFormData({ ...formData, order: parseInt(e.target.value) || 0 })} />
           </div>
           <DialogFooter>
-            <Button type="submit" className="w-full rounded-lg">Save Changes</Button>
+            <Button type="submit" className="w-full rounded-lg" disabled={saving}>{saving ? 'Saving…' : 'Save Changes'}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -159,19 +159,18 @@ export function EducationDialog({ open, onOpenChange, onSave, initialData }: Edu
     }
   }, [initialData, open]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const [saving, save] = useSaveOnce(open, async () => {
     await onSave(formData);
     onOpenChange(false);
-  };
+  });
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={next => { if (!saving) onOpenChange(next); }}>
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
           <DialogTitle>{initialData ? 'Edit Education' : 'Add Education'}</DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4 py-4">
+        <form onSubmit={e => { e.preventDefault(); void save(); }} className="space-y-4 py-4">
           <div className="space-y-2">
             <label className="text-sm font-medium">Degree / Certification</label>
             <Input value={formData.degree} onChange={e => setFormData({ ...formData, degree: e.target.value })} required />
@@ -203,7 +202,7 @@ export function EducationDialog({ open, onOpenChange, onSave, initialData }: Edu
             <Input type="number" value={formData.order} onChange={e => setFormData({ ...formData, order: parseInt(e.target.value) || 0 })} />
           </div>
           <DialogFooter>
-            <Button type="submit" className="w-full rounded-lg">Save Changes</Button>
+            <Button type="submit" className="w-full rounded-lg" disabled={saving}>{saving ? 'Saving…' : 'Save Changes'}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

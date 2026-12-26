@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef, ReactNode } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { setClientTelemetryAuth } from '@/integrations/supabase/api-usage-fetch';
 import { Session } from '@supabase/supabase-js';
@@ -7,6 +7,8 @@ import { flushPublicQueryPersistence } from '@/lib/query-cache-persistence';
 import { endReadSession } from '@/integrations/supabase/write-tracking-fetch';
 import { resetLoads } from '@/lib/load-metrics';
 import { forgetAll } from '@/lib/remember';
+import { toast } from 'sonner';
+import { askAgain } from '@/lib/ask-again';
 import { mfaStepRequired } from '@/lib/auth-aal';
 
 interface AuthContextType {
@@ -14,6 +16,10 @@ interface AuthContextType {
     confirmedAdmin: boolean;
     isAuthLoading: boolean;
     ownerId: string | null;
+    /** Whether the database has said who this is. Until it has, `isAdmin` false does not mean a visitor. */
+    ownerCheck: 'answered' | 'retrying' | 'failed';
+    /** Asks again, after `failed`. */
+    recheckOwner: () => void;
     /** True while a password-only session waits for its authenticator code. */
     mfaRequired: boolean;
     /** 'needs-code': the password was right, but a second factor is still to be presented. */
@@ -40,6 +46,8 @@ const LOGIN_EMAIL = import.meta.env.VITE_ADMIN_EMAIL;
 // A hung `is_admin` call would otherwise hold every protected route on its
 // loading state until the browser gave up on the request.
 const ADMIN_CHECK_TIMEOUT_MS = 8000;
+/** How long to wait before each further try, when there is no earlier answer to keep. */
+const ADMIN_CHECK_WAITS_MS = [1000, 4000];
 
 // The database's last yes, kept on this device so an offline reload still
 // renders the owner's Watchlist controls: with no network the saved session
@@ -82,6 +90,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const ownerId = session && session.user.id !== verifiedOwner ? null : verifiedOwner;
     const isAdmin = ownerId !== null;
     const [mfaRequired, setMfaRequired] = useState(false);
+    const [ownerCheck, setOwnerCheck] = useState<AuthContextType['ownerCheck']>('answered');
+    const recheck = useRef(() => {});
+    const recheckOwner = useCallback(() => recheck.current(), []);
 
     useEffect(() => {
         // Ask the database rather than compare the email ourselves. The client
@@ -100,24 +111,34 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             if (!session) {
                 lastAnswer = null;
                 // Offline, an expired session is reported as none until it can be refreshed.
-                return { current, admin: offlineAdmin() };
+                return { current, admin: offlineAdmin(), answered: true };
             }
             const userId = session.user.id;
-            const { data, error } = await supabase
-                .rpc('is_admin')
-                .abortSignal(AbortSignal.timeout(ADMIN_CHECK_TIMEOUT_MS));
-            if (error) {
+            // The answer to keep if asking fails; without one, there is nothing to show but "could not check".
+            const held = () => lastAnswer?.userId === userId ? lastAnswer.admin : offlineAdmin(userId) || null;
+            const answer = await askAgain(
+                () => supabase.rpc('is_admin').abortSignal(AbortSignal.timeout(ADMIN_CHECK_TIMEOUT_MS)),
+                ADMIN_CHECK_WAITS_MS,
+                () => current === generation && held() === null,
+                (message) => {
+                    console.error('Could not resolve admin status:', message);
+                    if (current !== generation || held() !== null) return;
+                    // Public pages carry on as for a visitor; the owner's pages wait (NotOwner).
+                    setOwnerCheck('retrying');
+                    setIsAuthLoading(false);
+                },
+            );
+            if (!answer) {
                 // A failure is not a grant. The same user keeps the answer
                 // they already had; anyone else is denied. Either way this
                 // only decides what renders -- the database refuses the write
                 // regardless of what the UI shows.
-                console.error('Could not resolve admin status:', error.message);
-                return { current, admin: lastAnswer?.userId === userId ? lastAnswer.admin : offlineAdmin(userId) };
+                return { current, admin: held() ?? false, answered: held() !== null };
             }
-            if (current !== generation) return { current, admin: false };
-            lastAnswer = { userId, admin: data === true };
+            if (current !== generation) return { current, admin: false, answered: false };
+            lastAnswer = { userId, admin: answer.data === true };
             storeAdmin(lastAnswer.admin ? userId : null);
-            return { current, admin: lastAnswer.admin };
+            return { current, admin: lastAnswer.admin, answered: true };
         };
 
         // INITIAL_SESSION resolves the saved session before protected routes
@@ -145,15 +166,28 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             // Read off the session itself, never by calling back into
             // `supabase.auth` from this callback, which can deadlock.
             setMfaRequired(mfaStepRequired(session));
-            void resolveAdmin(session).then(({ current, admin }) => {
+            const settle = ({ current, admin, answered }: Awaited<ReturnType<typeof resolveAdmin>>) => {
                 // A sign-out that lands while an earlier check is still in
                 // flight must win. Without this the resolved older answer
                 // could restore admin state after the session had gone.
                 if (current !== generation) return;
                 setConfirmedAdmin(!!session && lastAnswer?.userId === session.user.id && lastAnswer.admin);
                 setVerifiedOwner(admin ? session?.user.id ?? storedAdmin() : null);
+                setOwnerCheck(answered ? 'answered' : 'failed');
+                if (!answered) {
+                    toast.error('Could not check that this is you', {
+                        id: 'owner-check',
+                        description: 'You are still signed in, but your own controls are hidden.',
+                        action: { label: 'Try again', onClick: () => recheck.current() },
+                    });
+                }
                 setIsAuthLoading(false);
-            });
+            };
+            recheck.current = () => {
+                setOwnerCheck('retrying');
+                void resolveAdmin(session).then(settle);
+            };
+            void resolveAdmin(session).then(settle);
         });
 
         return () => subscription.unsubscribe();
@@ -244,8 +278,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }, [isAdmin, isAuthLoading, session?.access_token]);
 
     const value = useMemo(
-        () => ({ isAdmin, confirmedAdmin, isAuthLoading, ownerId, mfaRequired, login, verifyCode, logout, session }),
-        [isAdmin, confirmedAdmin, isAuthLoading, ownerId, mfaRequired, login, verifyCode, logout, session],
+        () => ({ isAdmin, confirmedAdmin, isAuthLoading, ownerId, ownerCheck, recheckOwner, mfaRequired, login, verifyCode, logout, session }),
+        [isAdmin, confirmedAdmin, isAuthLoading, ownerId, ownerCheck, recheckOwner, mfaRequired, login, verifyCode, logout, session],
     );
 
     return (

@@ -139,6 +139,30 @@ export function pickSeasonEpisodeGroup(
 }
 
 /**
+ * The seasons of a show's episode group, or null to use TMDB's own seasons.
+ *
+ * Null is only safe for a show not yet split by a group. For one that is, TMDB's
+ * default numbering would add every episode a second time, so a failed call, a
+ * missing group or an unusable answer throws and the title is left as it was.
+ */
+export async function readGroupedSeasons(
+  fetchDetail: () => Promise<TmdbEpisodeGroupDetail | null>,
+  alreadySplit: boolean,
+  fallbackRuntime?: number | null,
+): Promise<NormalizedGroupSeason[] | null> {
+  let failure: unknown = new Error('episode group missing or without two seasons')
+  try {
+    const seasons = normalizeEpisodeGroup(await fetchDetail(), fallbackRuntime)
+    if (seasons) return seasons
+  } catch (error) {
+    failure = error
+  }
+  if (alreadySplit) throw failure
+  console.warn('Episode group not used, keeping the default seasons:', failure)
+  return null
+}
+
+/**
  * Normalizes a `/tv/episode_group/{id}` payload into contiguous regular seasons
  * (1..N) with 1..M episode numbers, dropping Specials groups, Season 0 episodes,
  * and undated TBA rows. Returns `null` if fewer than 2 non-empty seasons remain.

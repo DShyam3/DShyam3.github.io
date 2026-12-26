@@ -78,11 +78,11 @@ const NVIDIA: Record<string, [number, number]> = {
 /** shortcut: system RAM speed guessed from its generation; read the MT/s from specs if it starts to matter. */
 const ramBandwidth = (ram: string) => (/ddr5/i.test(ram) ? 80 : /ddr4/i.test(ram) ? 45 : 60);
 
-/** "Label: value" lines, markdown links reduced to their text and trailing prices dropped. */
+/** "Label: value" lines, bold marks removed, markdown links reduced to their text and trailing prices dropped. */
 function specLines(specs: string): Map<string, string> {
   const lines = new Map<string, string>();
   for (const raw of specs.split('\n')) {
-    const line = raw.trim().replace(/^[-*•]\s+/, '');
+    const line = raw.replace(/\*\*/g, '').trim().replace(/^[-*•]\s+/, '');
     const colon = line.indexOf(':');
     if (colon <= 0 || colon > 28) continue;
     const value = line
@@ -96,14 +96,14 @@ function specLines(specs: string): Map<string, string> {
 }
 
 /**
- * "64GB", "1 TB", "16G". With `kits`, "2x16GB" is 32: only RAM lines are kits,
+ * "64GB", "1 TB", "16G". With `kits`, "2x16GB" and "16GB x2" are 32: only RAM lines are kits,
  * since a GPU name such as "Windforce 3X 16G" is not. The leading \b keeps
  * "LPDDR5X 32GB" and "GDDR6X 24GB" from reading as multipliers.
  */
 const gigabytes = (text: string | undefined, kits = false): number | null => {
-  const match = text?.match(/(?:\b(\d{1,2})\s*[x×]\s*)?(\d+(?:\.\d+)?)\s*(tb|gb?)\b/i);
+  const match = text?.match(/(?:\b(\d{1,2})\s*[x×]\s*)?(\d+(?:\.\d+)?)\s*(tb|gb?)\b(?:\s*\(?[x×]\s*(\d)\b)?/i);
   if (!match) return null;
-  return Number((kits && match[1]) || 1) * Number(match[2]) * (match[3].toLowerCase() === 'tb' ? 1024 : 1);
+  return Number((kits && (match[1] ?? match[4])) || 1) * Number(match[2]) * (match[3].toLowerCase() === 'tb' ? 1024 : 1);
 };
 
 const firstOf = (lines: Map<string, string>, labels: readonly string[]) =>
@@ -122,8 +122,11 @@ export function parseMachine(device: InventoryDevice): Machine | null {
   const ramGb = gigabytes(ram, true);
   if (!ramGb) return null;
 
-  const chipText = [firstOf(lines, ['chip', 'soc', 'cpu', 'processor']), lines.get('model'), device.name].join(' ');
-  const apple = chipText.match(/\bM([1-5])(?:\s+(Pro|Max|Ultra))?\b/i);
+  const cpu = firstOf(lines, ['chip', 'soc', 'cpu', 'processor']);
+  const chipText = [cpu, lines.get('model'), device.name].join(' ');
+  // Intel sold a "Core m3", and a PC's own name can hold "M2".
+  const otherMaker = /intel|\bamd\b|ryzen|threadripper|xeon|snapdragon|core\s+m\d/i.test(cpu ?? '');
+  const apple = otherMaker ? null : chipText.match(/\bM([1-5])(?:\s+(Pro|Max|Ultra))?\b/i);
   if (apple) {
     const tier = apple[2] ? ` ${apple[2].charAt(0).toUpperCase()}${apple[2].slice(1).toLowerCase()}` : '';
     const chip = `m${apple[1]}${tier.toLowerCase()}`;
@@ -143,9 +146,16 @@ export function parseMachine(device: InventoryDevice): Machine | null {
     };
   }
 
-  const gpu = firstOf(lines, ['gpu', 'graphics', 'graphics card']);
-  const model = gpu?.match(/\b(?:RTX\s*)?(\d{4})(\s*Ti)?(\s*Super)?\b/i);
-  const key = model ? `${model[1]}${model[2] ? ' ti' : ''}${model[3] ? ' super' : ''}` : null;
+  const gpuLine = firstOf(lines, ['gpu', 'graphics', 'graphics card']);
+  // Integrated graphics borrow system RAM: a size on that line is not memory of their own.
+  const borrowed = /integrated|shared|\biris\b|\bu?hd graphics\b/i.test(gpuLine ?? '') && !/nvidia|geforce|rtx|\brx\b/i.test(gpuLine ?? '');
+  const gpu = borrowed ? undefined : gpuLine;
+  // A laptop part shares the desktop card's name but not its memory or its speed.
+  const laptop = /laptop|mobile|max-q/i.test(gpu ?? '');
+  // Every four-digit number is tried, since a year can come before the model.
+  const key = laptop ? undefined : [...(gpu ?? '').matchAll(/\b(?:RTX\s*)?(\d{4})(\s*Ti)?(\s*Super)?\b/gi)]
+    .map((model) => `${model[1]}${model[2] ? ' ti' : ''}${model[3] ? ' super' : ''}`)
+    .find((name) => name in NVIDIA);
   const known = key ? NVIDIA[key] : undefined;
   const vramGb = gigabytes(gpu) ?? known?.[0] ?? null;
   const slowGb = Math.max(ramGb - SYSTEM_RESERVE_GB, 0);
@@ -168,7 +178,7 @@ export function parseMachine(device: InventoryDevice): Machine | null {
   return {
     id: device.id,
     name: device.name,
-    summary: `CPU only · ${ramGb} GB RAM`,
+    summary: `${gpu ? 'GPU memory not listed' : 'CPU only'} · ${ramGb} GB RAM`,
     kind: 'cpu',
     ramGb,
     vramGb: null,
@@ -201,7 +211,8 @@ const verdictFor = (tps: number | null): Verdict =>
 
 /**
  * The best way `machine` can run a model of `totalB` billion weights, of
- * which `activeB` are read per token (all of them for a dense model).
+ * which `activeB` are read per token (all of them for a dense model, null when
+ * a mixture of experts does not say, which leaves the speed unknown).
  *
  * Highest precision that fits in fast memory at a usable speed; failing that,
  * the fastest precision that fits there; failing that, 4-bit spilling into
@@ -209,8 +220,9 @@ const verdictFor = (tps: number | null): Verdict =>
  * model's reads are split in proportion to where its weights sit, which
  * undersells mixture-of-experts runners that pin the shared layers to the GPU.
  */
-export function fitModel(machine: Machine, totalB: number, activeB: number = totalB): Fit {
+export function fitModel(machine: Machine, totalB: number, activeB: number | null = totalB): Fit {
   const speed = (bits: number, fastShare: number): number | null => {
+    if (activeB === null) return null;
     const gbPerToken = (activeB * bits) / 8;
     const slowShare = 1 - fastShare;
     if ((fastShare > 0 && !machine.fastBandwidth) || (slowShare > 0 && !machine.slowBandwidth)) return null;
@@ -233,7 +245,7 @@ export function fitModel(machine: Machine, totalB: number, activeB: number = tot
     const fastShare = Math.min(machine.fastGb / needGb, 1);
     const tps = speed(Q4.bits, fastShare);
     // With the GPU's bandwidth unknown, the RAM share alone caps the speed; a cap under usable is enough to say slow.
-    const ceiling = tps === null && machine.slowBandwidth
+    const ceiling = tps === null && activeB !== null && machine.slowBandwidth
       ? (BANDWIDTH_EFFICIENCY * machine.slowBandwidth) / (((activeB * Q4.bits) / 8) * (1 - fastShare))
       : null;
     return {

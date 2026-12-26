@@ -37,7 +37,7 @@ const SHOW_COLUMNS_WITH_EXTRA = `${SHOW_COLUMNS}, additional_franchises` as cons
 const rolloutGap = (message: string) => missingActivityColumn(message) || missingCategoryColumns(message) || missingAdditionalFranchisesColumn(message);
 
 // Same max(watched_at) as watchlist_show_last_watched, using the episodes already fetched.
-function latestWatch(seasons: Season[]) {
+export function latestWatch(seasons: Season[]) {
   let latest: string | null = null;
   for (const season of seasons) {
     for (const { watched_at } of season.episodes) {
@@ -45,6 +45,28 @@ function latestWatch(seasons: Season[]) {
     }
   }
   return latest;
+}
+
+/** The library with a new watch date on some films or episodes, and each series' latest watch to match. */
+export function withWatchedDate(
+  items: WatchlistItem[],
+  kind: 'episode' | 'movie',
+  ids: readonly number[],
+  watchedAt: string | null,
+  touched: Partial<WatchlistItem>,
+): WatchlistItem[] {
+  const changed = new Set(ids);
+  return items.map((item) => {
+    if (kind === 'movie') {
+      return item.category === 'Movies' && changed.has(Number(item.id)) ? { ...item, watched_at: watchedAt, ...touched } : item;
+    }
+    if (!item.seasons?.some((season) => season.episodes.some((ep) => ep.id != null && changed.has(ep.id)))) return item;
+    const seasons = item.seasons.map((season) => ({
+      ...season,
+      episodes: season.episodes.map((ep) => (ep.id != null && changed.has(ep.id) ? { ...ep, watched_at: watchedAt } : ep)),
+    }));
+    return { ...item, seasons, watched_at: latestWatch(seasons), ...touched };
+  });
 }
 
 async function readWatchlistLibrary(): Promise<WatchlistLibrary> {

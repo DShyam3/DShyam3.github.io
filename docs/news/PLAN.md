@@ -8,24 +8,14 @@ App folder: `src/features/news/`.
 
 ## Next, in order
 
-1. **NEW-B1 and NEW-B2**: the page can call old scores fresh and quote the wrong price.
-2. **NEW-F1**, save a headline to Articles.
-3. **NEW-B3 and NEW-B4**, then **NEW-F2**, so *Run it yourself* is right before it does more.
+1. **NEW-F1**, save a headline to Articles.
+2. **NEW-F2**, now that *Run it yourself* is right.
 
 ## Bugs
 
-Found by reading the code on 2026-12-25. None is fixed.
-
 | ID | Pri | Size | What goes wrong | Where and how |
 |---|---|---|---|---|
-| NEW-B1 | P1 | M | **Old scores and headlines look fresh.** "Synced" reads the model list only, and a failed board or feed is only logged | `NewsPage.tsx:571`, `settle` in `supabase/functions/news-sync/index.ts`. Keep a last-good time per source and show the oldest |
-| NEW-B2 | P1 | S | **A model can show another listing's price.** Names are matched without what is in brackets, so "(Fast)" can win | `modelKey` in `ai-catalogue.ts:112,209`. Drop only effort and date suffixes |
-| NEW-B3 | P2 | M | A mixture-of-experts model whose active size is unknown is judged on its full size, so "Too slow" | `ai-catalogue.ts:231`. Say the speed is unknown |
-| NEW-B4 | P2 | S | A model whose size could not be read once never gets one | `supabase/functions/news-sync/catalogue.ts:277` |
-| NEW-B5 | P3 | S | "No computer in Inventory" also shows when Inventory failed to load | `NewsPage.tsx:576` |
-| NEW-B6 | P3 | S | "It will try again shortly" is not true; a half-loaded page looks whole | `NewsPage.tsx:581,590`, `useNewsData.ts:69` |
-| NEW-B7 | P3 | S | Some machines' specs are misread | `local-fit.ts:86,152` |
-| NEW-B8 | P3 | S | A headline that contains `<tags>` loses them | `supabase/functions/news-sync/feeds.ts:50` |
+| NEW-B9 | P3 | S | A mixture-of-experts model whose config Hugging Face will not show, and whose name and repo give no active size, is still judged on its full size | `modelSize` in `ai-catalogue.ts`; `mixture_of_experts` is null for these. Treating every null as unknown would also hide the speed of gated dense models |
 
 ## Features
 
@@ -51,7 +41,7 @@ Found by reading the code on 2026-12-25. None is fixed.
 ## Decisions that bind
 
 - Speeds are estimates and say so. No source needs a key.
-- A board that fails or repeats a page keeps its last good scores.
+- A board that fails or repeats a page keeps its last good scores, and the page shows how old the oldest source is.
 
 ## Where it is going
 

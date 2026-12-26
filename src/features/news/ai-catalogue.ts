@@ -16,7 +16,8 @@ export interface AiModelRow {
   hugging_face_id: string | null;
   license: string | null;
   parameters_b: number | null;
-  updated_at: string;
+  /** Null when the model's config could not be read. */
+  mixture_of_experts: boolean | null;
 }
 
 export const BENCHMARK_IDS = ['text', 'webdev', 'vision', 'eci'] as const;
@@ -102,16 +103,24 @@ export function licenceName(licence: string | null, kind: LicenceKind): string {
   return LICENCE_NAMES[licence.toLowerCase()] ?? licence;
 }
 
+/** How a model was run (effort, thinking budget, precision, harness) or when it was cut: the same model at the same price. */
+const RUN_WORD = /^(?:non?|thinking|reasoning|instant|minimal|low|medium|x?high|extra|max|\d+k|preview|codex|harness|nvfp4|bf16|fp\d+)$/;
+const DATE_SUFFIX = /^(?:[a-z]+ )?[\d-]{3,}$/;
+const isRunSuffix = (part: string) => DATE_SUFFIX.test(part) || part.split(/[\s-]+/).every((word) => RUN_WORD.test(word));
+
 /**
  * A name reduced so the two sources agree: "Claude Opus 5.5 (High)" and
- * "Claude Opus 5.5" both become "claude opus 5 5". Reasoning-effort and date
- * suffixes in brackets, and "preview", are dropped.
+ * "Claude Opus 5.5" both become "claude opus 5 5". Only effort and date
+ * suffixes in brackets, and "preview", are dropped: anything else in brackets,
+ * such as "(Fast)", and a trailing "+", is a different model with its own price.
  */
 export function modelKey(name: string): string {
   return name
     .toLowerCase()
-    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\(([^)]*)\)/g, (_, inside: string) =>
+      ` ${inside.split(',').map((part) => part.trim()).filter((part) => !isRunSuffix(part)).join(' ')} `)
     .replace(/\bpreview\b/g, ' ')
+    .replace(/\+/g, ' plus ')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 }
@@ -181,12 +190,14 @@ export function unifiedBenchmarkRows(
   });
 }
 
-/** Each model key's catalogue row, for pricing a leaderboard row. */
+/** Each model key's catalogue row, for pricing a leaderboard row: the plain listing before a dated or preview one, then the newest. */
 export function catalogueByKey(models: readonly AiModelRow[]): Map<string, AiModelRow> {
+  const plain = (model: AiModelRow) => !/\(|preview/i.test(model.name);
   const byKey = new Map<string, AiModelRow>();
   for (const model of models) {
     const key = modelKey(model.name);
-    if (!byKey.has(key)) byKey.set(key, model);
+    const held = byKey.get(key);
+    if (!held || (plain(model) && !plain(held))) byKey.set(key, model);
   }
   return byKey;
 }
@@ -194,7 +205,7 @@ export function catalogueByKey(models: readonly AiModelRow[]): Map<string, AiMod
 export interface ModelSize {
   /** Billions of weights memory must hold. */
   totalB: number | null;
-  /** Billions read per token: fewer than total for a mixture of experts. */
+  /** Billions read per token: fewer than total for a mixture of experts, null when that is not published. */
   activeB: number | null;
 }
 
@@ -202,12 +213,20 @@ export interface ModelSize {
  * Size from the name where it states one ("Qwen4 35B A3B": 35 total, 3
  * active), else the stored weights. The name wins because a checkpoint's
  * stored total can include vision or draft heads a text runner never loads.
+ * The repo id fills what both leave out ("…-120B-A12B", or "17B-128E" for 17
+ * active). A mixture of experts whose active size is nowhere stays unknown.
  */
-export function modelSize(name: string, storedB: number | null): ModelSize {
+export function modelSize(
+  { name, parameters_b: storedB, hugging_face_id, mixture_of_experts }:
+    Pick<AiModelRow, 'name' | 'parameters_b' | 'hugging_face_id' | 'mixture_of_experts'>,
+): ModelSize {
+  const repo = hugging_face_id ?? '';
   const named = name.match(/(?<![a-z\d.])(\d+(?:\.\d+)?)\s?b\b/i);
-  const active = name.match(/(?<![a-z\d])a(\d+(?:\.\d+)?)b\b/i);
-  const totalB = named ? Number(named[1]) : storedB;
-  const activeB = active ? Number(active[1]) : totalB;
+  const inRepo = repo.match(/(?<![a-z\d.])(\d+(?:\.\d+)?)([bt])\b(?!-\d+e\b)/i);
+  const repoB = inRepo ? Number(inRepo[1]) * (inRepo[2].toLowerCase() === 't' ? 1000 : 1) : null;
+  const active = `${name} ${repo}`.match(/(?<![a-z\d])a(\d+(?:\.\d+)?)b\b/i) ?? repo.match(/(?<![a-z\d.])(\d+)b-\d+e\b/i);
+  const totalB = named ? Number(named[1]) : storedB ?? repoB;
+  const activeB = active ? Number(active[1]) : mixture_of_experts ? null : totalB;
   return { totalB, activeB: activeB !== null && totalB !== null ? Math.min(activeB, totalB) : activeB };
 }
 

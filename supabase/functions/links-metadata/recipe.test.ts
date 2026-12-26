@@ -126,3 +126,81 @@ Deno.test('text full of unclosed tags is cleaned in linear time', () => {
   parse(ld({ '@type': 'Recipe', name: hostile, recipeIngredient: Array.from({ length: 200 }, () => '<'.repeat(4_000)) }))
   assertEquals(performance.now() - started < 1_000, true)
 })
+
+Deno.test('a step with directions and tips inside a section is one numbered step', () => {
+  const recipe = parse(ld({
+    '@type': 'Recipe',
+    name: 'Bread',
+    recipeInstructions: [
+      {
+        '@type': 'HowToSection',
+        name: 'For the dough',
+        itemListElement: [
+          {
+            '@type': 'HowToStep',
+            name: 'Knead',
+            itemListElement: [
+              { '@type': 'HowToDirection', text: 'Knead for ten minutes.' },
+              { '@type': 'HowToTip', text: 'It should feel smooth.' },
+            ],
+          },
+          { '@type': 'HowToStep', text: 'Leave to rise.' },
+        ],
+      },
+    ],
+  }))
+  assertJsonEquals(recipe.instructions, ['For the dough', '1. Knead for ten minutes. It should feel smooth.', '2. Leave to rise.'])
+})
+
+Deno.test('instructions on a single line are split at sentences, not at decimals or abbreviations', () => {
+  const read = (recipeInstructions: string) => parse(ld({ '@type': 'Recipe', name: 'X', recipeInstructions })).instructions
+  assertJsonEquals(read('Heat the oven. Mix 1.5 cups of flour. Bake for approx. 20 minutes.'), [
+    '1. Heat the oven.',
+    '2. Mix 1.5 cups of flour.',
+    '3. Bake for approx. 20 minutes.',
+  ])
+  assertJsonEquals(read('<p>1. Rinse the rice. 2. Boil it. Step 3. Drain.</p>'), ['1. Rinse the rice.', '2. Boil it.', '3. Drain.'])
+})
+
+Deno.test('a step of several sentences in a sectioned recipe stays one step', () => {
+  const recipe = parse(ld({
+    '@type': 'Recipe',
+    name: 'Pie',
+    recipeInstructions: [
+      { '@type': 'HowToSection', name: 'For the filling', itemListElement: [{ '@type': 'HowToStep', text: 'Slice the apples. Add sugar.' }] },
+    ],
+  }))
+  assertJsonEquals(recipe.instructions, ['For the filling', '1. Slice the apples. Add sugar.'])
+})
+
+Deno.test('steps wrapped in list items are read, not dropped', () => {
+  const recipe = parse(ld({
+    '@type': 'Recipe',
+    name: 'X',
+    recipeInstructions: { '@type': 'ItemList', itemListElement: [{ '@type': 'ListItem', position: 1, item: { '@type': 'HowToStep', text: 'Whisk.' } }] },
+  }))
+  assertJsonEquals(recipe.instructions, ['1. Whisk.'])
+})
+
+Deno.test('an abbreviation before a capital does not split a step', () => {
+  const recipe = parse(ld({ '@type': 'Recipe', name: 'X', recipeInstructions: 'Add 1 tsp. Salt lightly. Use Dr. Oetker yeast.' }))
+  assertJsonEquals(recipe.instructions, ['1. Add 1 tsp. Salt lightly.', '2. Use Dr. Oetker yeast.'])
+})
+
+Deno.test('no step is lost to an odd wrapper or a step that has both text and parts', () => {
+  const recipe = parse(ld({
+    '@type': 'Recipe',
+    name: 'X',
+    recipeInstructions: [
+      { '@type': 'ListItem', name: 'Whisk.', item: 'https://cook.example/#s1' },
+      { '@type': 'HowToStep', text: 'Make the dough.', itemListElement: [{ '@type': 'HowToDirection', text: 'Mix the flour.' }] },
+      { '@type': 'HowToStep', name: 'Rest.', itemListElement: [] },
+      {
+        '@type': 'HowToSection',
+        name: 'To finish',
+        itemListElement: [{ '@type': 'ListItem', item: { '@type': 'HowToStep', itemListElement: [{ '@type': 'ListItem', item: { '@type': 'HowToDirection', text: 'Bake.' } }] } }],
+      },
+    ],
+  }))
+  assertJsonEquals(recipe.instructions, ['1. Whisk.', '2. Make the dough. Mix the flour.', '3. Rest.', 'To finish', '4. Bake.'])
+})

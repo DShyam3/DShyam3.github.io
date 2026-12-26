@@ -252,6 +252,20 @@ export function huggingFaceDetails(payload: unknown): HuggingFaceDetails {
 }
 
 /**
+ * Whether a model's `config.json` describes a mixture of experts: any count of
+ * experts above one, at any depth (a vision model nests its text config). The
+ * per-token and shared counts are not the number of experts. Null when there is
+ * no config to read.
+ */
+export function isMixtureOfExperts(config: unknown): boolean | null {
+  if (!isRecord(config)) return null
+  return Object.entries(config).some(([key, value]) =>
+    isRecord(value)
+      ? isMixtureOfExperts(value)
+      : /(^|_)experts$/.test(key) && !key.includes('shared') && [value].flat().some((count) => (finite(count) ?? 0) > 1))
+}
+
+/**
  * How long a definitive Hugging Face answer stands before the repo is asked
  * again. Short, because a refusal is often a repo not yet public.
  */
@@ -263,22 +277,22 @@ export function isHuggingFaceRefusal(status: number | undefined): boolean {
 }
 
 /**
- * Whether a model still needs size and licence from Hugging Face. One that has
- * either is never asked again. Otherwise a repo that answered without them, or
- * refused, is left alone for HF_RECHECK_DAYS, unless the model now points at a
- * different repo.
+ * Whether a model still needs its size, licence or kind from Hugging Face. One
+ * whose size and kind are both known is never asked again. Otherwise a repo that
+ * answered without them, or refused, is left alone for HF_RECHECK_DAYS, unless
+ * the model now points at a different repo.
  */
 export function needsHuggingFaceLookup(
   repo: string | null | undefined,
   prior: {
     hugging_face_id?: string | null
     parameters_b?: number | null
-    license?: string | null
+    mixture_of_experts?: boolean | null
     hf_checked_at?: string | null
   } | undefined,
   now: number,
 ): boolean {
-  if (!repo || prior?.parameters_b || prior?.license) return false
+  if (!repo || (prior?.parameters_b && typeof prior.mixture_of_experts === 'boolean')) return false
   if (!prior?.hf_checked_at || prior.hugging_face_id !== repo) return true
   // An unparseable stamp compares false here, so it is asked again rather than never.
   return !(now - Date.parse(prior.hf_checked_at) < HF_RECHECK_DAYS * 86_400_000)

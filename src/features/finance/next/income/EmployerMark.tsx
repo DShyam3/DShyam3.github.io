@@ -1,15 +1,16 @@
 import { useMemo, useState } from 'react';
-import { useEducation, useExperience } from '@/hooks/useResume';
+import { useEducation } from '@/hooks/useResume';
 import { cn } from '@/lib/utils';
 import { logoKey, payeeMark, resolveMerchant } from '@/lib/finance';
 import { MARK_SHAPE } from '../../components/MerchantAvatar';
 import { employerLogo, type EmployerOrg } from '../../employer-logo';
 import { useMerchantLogos } from '../../useMerchantLogos';
+import { usePaidRoles } from '../../usePaidRoles';
 import { employerInitials } from './overview-model';
 
 /** The About page's experience and education rows, where an employer mark looks for its logo first. */
 export function useEmployerOrgs(): EmployerOrg[] {
-  const { experience } = useExperience();
+  const experience = usePaidRoles();
   const { education } = useEducation();
   return useMemo(
     () => [

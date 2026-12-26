@@ -9,27 +9,14 @@ App folder: `src/features/travel/`.
 
 ## Next, in order
 
-1. **TRA-B1 to TRA-B4**: a backup that loses tracks, and cities left behind when a country goes.
-2. **TRA-B6** before anything is published: the bulk publish button shares notes.
-3. **TRA-F1 and TRA-F2**, which turn flights already imported into dated visits.
-4. **TRA-F3**, one backup for all of Travel.
+1. **TRA-F1 and TRA-F2**, which turn flights already imported into dated visits.
+2. **TRA-F3**, one backup for all of Travel.
 
 ## Bugs
 
-Found by reading the code on 2026-12-25. None is fixed. On that day no live row was affected by TRA-B2.
-
 | ID | Pri | Size | What goes wrong | Where and how |
 |---|---|---|---|---|
-| TRA-B1 | P1 | S | **A backup drops recorded GPS tracks.** The archive reads them, the restore does not | `journal-import.ts:292`. Add `track_points`, checked for count and range |
-| TRA-B2 | P1 | S | **Removing a country leaves its cities behind,** though the dialog says they go too | `TravelPage.tsx:167`, `useVisitedCountries.ts:63`. Delete the cities as well, or add a foreign key that does |
-| TRA-B3 | P1 | S | **A KML file with both points and a line adds the airports to the route**, so the distance is too long | `travel-tracks.ts:111`. Prefer `LineString` where there is one |
-| TRA-B4 | P1 | S | **"Clear track" keeps the track's distance** | `TravelItineraryDetail.tsx:150`, `useTravelJournal.ts:215` |
-| TRA-B5 | P2 | S | After publishing or changing a cover, further edits fail until a reload | `useTravelJournal.ts:109,240` |
-| TRA-B6 | P2 | S | **Privacy.** "Publish all completed flights" publishes their notes too, includes flights of private trips, has no undo, and hides errors | `TravelWrappedView.tsx:146` |
-| TRA-B7 | P2 | S | Trains and buses in a CSV are imported as flights | `journal-import.ts:78` |
-| TRA-B8 | P2 | M | The same flight from Flighty and from an `.ics` file is saved twice | `journal-import.ts:124,217` |
-| TRA-B9 | P3 | S | Adding or removing a place that fails says nothing | `TravelPage.tsx:410,603` |
-| TRA-B10 | P3 | S | A stay shows Departs and Arrives; "Goa" can be captioned Genova | `TravelItineraryDetail.tsx:60,84` |
+| TRA-B11 | P3 | S | A CSV with no Type column whose From and To are both three capital letters is still read as flights, so trains listed by station code need a Type column | `journal-import.ts`, `parseTravelCsv`. Compare the codes with the airport table |
 
 ## Features
 
@@ -37,14 +24,16 @@ Found by reading the code on 2026-12-25. None is fixed. On that day no live row 
 |---|---|---|---|---|
 | TRA-F1 | P1 | S | "Did this happen?" on a planned trip or flight whose date has passed | nothing |
 | TRA-F2 | P1 | M | Suggest dated city visits from flights, each confirmed by hand | the rule below: a night there makes it a visit |
-| TRA-F3 | P1 | M | One backup for all of Travel, with saved places and packing lists | TRA-B1 first |
+| TRA-F3 | P1 | M | One backup for all of Travel, with saved places and packing lists | nothing |
 | TRA-F18 | P2 | S | **"How I count"**: the owner's rules in a few words beside the country count, for visitors too. First rule: "Only if I slept there" | nothing |
 | TRA-F19 | P2 | S | For the owner, a list of counted countries whose dated visits show no night there, to keep or remove | a visit's dates; an undated one is never listed |
 | TRA-F20 | P2 | S | **Favourite places in one list**, food first, across every city, by kind and by city. Each city's journal has its own today | nothing |
-| TRA-F21 | P2 | S | **Days away**: nights in each country and each year, and the share of the year travelled | dated stays, so TRA-F2 first |
+| TRA-F21 | P2 | S | **Days away**: nights in each country and each year, the share of the year travelled, and the map shaded by nights spent | dated stays, so TRA-F2 first |
 | TRA-F23 | P2 | M | **Places from your photos**: read place and date from chosen photos on the device and suggest cities and dates, each confirmed by hand | the photo heatmap already reads the place. Google closed whole-library access in 2025 and Apple has none for websites, so photos are picked or exported. Check that an iPhone keeps the place when picking |
 | TRA-F24 | P2 | M | **Runs, walks and rides on the map**, from the files Strava or Apple Health export. Private, with the start and end near home left off if ever shared | a place to keep them, shared with Health in [ideas](../ideas/PLAN.md) |
 | TRA-F25 | P3 | S | Public holidays where a trip is going, on its days | fetched for that country and year only; check the source's licence |
+| TRA-F26 | P2 | M | **Passport**: a booklet with a sticker for every journey taken, stuck on pages you turn. The owner asked for it, 2026-12-26; the look is under *The passport's look* | journeys already saved. Drawn from shapes in code. Stickers never change the country count, which keeps its own rule (TRA-F18). A private trip's sticker is the owner's only. A page can be shared as a picture |
+| TRA-F27 | P3 | S | **Days left under a limit**, such as 90 days in any 180: used, left, and the last safe day for a planned trip | dated stays, so TRA-F2 first. A guide, not advice: the limit is typed by the owner |
 | TRA-F4 | P2 | S | Apply a changed flight on re-import | nothing |
 | TRA-F5 | P2 | M | Undo an import | an import id on each row |
 | TRA-F6 | P2 | S | Countdown to the next trip, here and on Home | the shared countdown in the [site plan](../site/PLAN.md) |
@@ -88,14 +77,29 @@ Found by reading the code on 2026-12-25. None is fixed. On that day no live row 
 - One signed-in photo upload on the live site, checking the stored file has no location.
 - A published trip seen by a signed-out visitor: nothing is published yet.
 - Wheel and Safari trackpad pinch, hex zoom, names and globe on Safari and phones; signed-in import and saves;
-  the photo heatmap.
+  the photo heatmap; a real backup restore with a track against the real database; a real Flightradar24 or
+  FlightAware KML; a real Flighty file beside a real calendar; changing a cover photo then editing the old one.
 
 ## Where it is going
 
 - **Wardrobe and Inventory:** outfits and kits fill the packing list.
 - **Photos:** a photo tagged with a city or trip shows in its journal, uploaded once.
 - **Finance (private):** what a trip cost, from tagged payments (FIN-F18).
-- **For taste:** Flighty, Polarsteps, Apple Maps Guides, Wanderlog.
+- **For taste:** Flighty, Polarsteps, Apple Maps Guides, Wanderlog, Airported (a passport of flights taken), Bounded (a map
+  shaded by days spent).
+
+## The passport's look
+
+For TRA-F26, from the owner's screenshot of Airported ([reel](https://www.instagram.com/reel/Dgrz2ZSAJd7/)):
+
+- **The booklet:** two facing pages with a fold and page numbers; pale paper with fine wavy lines and a faint
+  drawing of a landmark behind. One page at a time on a phone.
+- **Each sticker says** the airport code, the date and the flight number, with the airline and the country's flag as two
+  small round badges. A train or a drive says its own version of the same.
+- **Four shapes:** a solid block of large type; an oval with the words round its edge; a "Hello, I took this
+  flight" name badge with handwriting; and the bare words cut out with a thick outline.
+- **Placement:** slightly tilted, sometimes overlapping, with empty space left. Shape, colour and tilt are worked out
+  from the journey itself, so a sticker looks the same on every visit.
 
 ## Where it lives
 

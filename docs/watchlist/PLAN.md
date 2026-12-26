@@ -9,35 +9,22 @@ App folder: `src/features/watchlist/`.
 
 ## Next, in order
 
-1. **WAT-B1 to WAT-B4**: what gets marked, kept and suggested must be right before more is built on it.
-2. **WAT-F1**, mark the next episode from Today, then **WAT-F2**, undo for "Season complete".
-3. **WAT-F3**, the rewatch log. It is the largest and changes how a watch is stored.
-4. The signed-in browser checks under *Not checked*: they have waited since November.
+1. **WAT-F1**, mark the next episode from Today, then **WAT-F2**, undo for "Season complete".
+2. **WAT-F3**, the rewatch log. It is the largest and changes how a watch is stored.
+3. The signed-in browser checks under *Not checked*: they have waited since November.
 
 ## Bugs
 
-Found by reading the code on 2026-12-25. None is fixed. Discover's scoring was read but not hunted for bugs.
-
-| ID | Pri | Size | What goes wrong | Where and how |
-|---|---|---|---|---|
-| WAT-B1 | P2 | S | "Mark season complete" also ticks episodes that have not aired | `WatchlistContext.tsx:858`, `components/SeasonEpisodeList.tsx:368` |
-| WAT-B2 | P2 | M | An edit made while the Library is refreshing vanishes from the screen | `WatchlistContext.tsx:166`. Finance solved the same thing with `savedSince` in `profile-load.ts` |
-| WAT-B3 | P2 | S | Watch tonight names the wrong episode when an earlier season was skipped | `tonight-picker.ts:113`, `calendar.ts:73`. Share one `nextEpisodeToWatch` |
-| WAT-B4 | P2 | S | When TMDB's episode-group call fails, the sync falls back to the default seasons and adds duplicates | `supabase/functions/watchlist-cron-sync/index.ts:923`. A failed call must change nothing |
-| WAT-B5 | P3 | S | When a season drops in one day, the "latest" episode named is an arbitrary one | `watchlist-utils.ts:369` |
-| WAT-B6 | P3 | S | An old one-off plan stops a premiere being suggested | `calendar.ts:44,97` |
-| WAT-B7 | P3 | S | "Series finished" on Stats does not match the Finished shelf | `cool-facts.ts:229` |
-| WAT-B8 | P3 | S | After Resync, episode watch dates are missing until a reload | `watchlist-sync.ts:184` |
-| WAT-B9 | P3 | S | Changing a date in the Diary leaves the Library's copy old | `WatchlistContext.tsx:920` |
-| WAT-B10 | P3 | M | Franchise tiles count only the series loaded so far | `pages/WatchlistFranchises.tsx:159` |
-| WAT-B11 | P3 | S | Upcoming cards never name the season | `pages/WatchlistNews.tsx:82` |
+None is open. The eleven found by reading the code on 2026-12-25 (WAT-B1 to WAT-B11) are fixed on branch
+`claude/fix-watchlist-bugs`: pushed, not merged to main, not live. WAT-B4 also needs `watchlist-cron-sync` deployed.
+Discover's scoring was read but not hunted for bugs.
 
 ## Features
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
-| WAT-F1 | P1 | S | Mark the next episode watched from Today and Your Week | WAT-B3 first |
-| WAT-F2 | P1 | S | Ask before "Season complete", or offer undo | with WAT-B1 |
+| WAT-F1 | P1 | S | Mark the next episode watched from Today and Your Week | nothing |
+| WAT-F2 | P1 | S | Ask before "Season complete", or offer undo | nothing |
 | WAT-F3 | P1 | L | Rewatch log: a second and third date, without losing the first | a table; one row per watch |
 | WAT-F4 | P2 | S | A one-line note on a title or a watch | a column |
 | WAT-F5 | P2 | S | Pin a countdown. The reading side exists; nothing sets it | nothing |
@@ -60,7 +47,7 @@ Found by reading the code on 2026-12-25. None is fixed. Discover's scoring was r
 | ID | Size | What |
 |---|---|---|
 | WAT-C2 | S | One copy of the favourite rules (`WatchlistDetailDialog.tsx`, `watchlist-shelves.ts`) and of "today as a local day" (five copies) |
-| WAT-C3 | M | Split `watchlist-cron-sync/index.ts` (about 2,270 lines) and `WatchlistContext.tsx` (about 1,080) |
+| WAT-C3 | M | Split `watchlist-cron-sync/index.ts` (about 2,270 lines) and `WatchlistContext.tsx` (about 1,090) |
 | WAT-C4 | S | Test the sync handler, not only its helpers in `_shared/owner-data.ts` |
 
 ## Owner decides
@@ -111,6 +98,9 @@ Simkl's Netflix coverage needs an extension holding a logged-in session. File im
   date menu, and the IMDb, Rotten Tomatoes and Metacritic scores.
 - **A real Trakt export.** The importer was written against the documented shape. `last_watched_at` is the
   latest play, not the first: confirm before trusting dates on films watched twice.
+- **The eleven fixes, signed in on a phone:** an edit made during a library refresh, marking a season still
+  airing "watched so far", a date changed in the Diary, and watch dates after Resync. Also a real failed
+  episode-group call from TMDB.
 - `npm run test:functions` in the deploy workflow has not been seen to run in CI.
 
 ## Where it is going

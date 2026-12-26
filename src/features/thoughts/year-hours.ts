@@ -97,6 +97,27 @@ export const DHYAN_YEAR_HOURS_INPUT: YearHoursInput = {
 export const matchesYearHoursInput = (input: YearHoursInput, preset: YearHoursInput): boolean =>
   (Object.keys(preset) as (keyof YearHoursInput)[]).every((key) => input[key] === preset[key]);
 
+/** Commute days that can happen: the number chosen, held to the working week. */
+export const commuteDaysOf = (input: YearHoursInput): number =>
+  Math.min(7, atLeastZero(input.workingDaysPerWeek), atLeastZero(input.commuteDaysPerWeek));
+
+/** `input` after one of its figures is changed. */
+export const changeYearInput = (input: YearHoursInput, key: keyof YearHoursInput, value: number): YearHoursInput => {
+  // The commute days are kept as chosen rather than cut to the working week,
+  // so a shorter week dragged back up does not lose them.
+  const next = { ...input, [key]: value };
+  // The time sliders appear only once there are days to spend them on,
+  // and start above zero. Give them a value to match, or the thumb would
+  // sit at its minimum while the sums used 0.
+  if (key === 'commuteDaysPerWeek' && value > 0 && input.commuteHoursPerDay === 0) {
+    next.commuteHoursPerDay = 1;
+  }
+  if (key === 'exerciseDaysPerWeek' && value > 0 && input.exerciseMinutesPerDay === 0) {
+    next.exerciseMinutesPerDay = 60;
+  }
+  return next;
+};
+
 export type YearTimeUnit = 'seconds' | 'minutes' | 'hours' | 'days' | 'weeks';
 
 /**
@@ -219,7 +240,7 @@ export function yearHours(input: YearHoursInput): YearHours {
   const workDays = workingDaysPerWeek === 0 ? 0 : atLeastZero(DAYS_IN_YEAR - daysOff - holidayDays);
   // Commuting happens only on working days, so a three-day pattern in a
   // five-day week covers three fifths of the days actually worked.
-  const commuteDays = Math.min(workingDaysPerWeek, atLeastZero(input.commuteDaysPerWeek));
+  const commuteDays = commuteDaysOf(input);
   const exerciseMinutesPerWeek = atLeastZero(input.exerciseDaysPerWeek) * atLeastZero(input.exerciseMinutesPerDay);
 
   const perYear: Record<Exclude<YearActivityKey, 'free'>, number> = {
