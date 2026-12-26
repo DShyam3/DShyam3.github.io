@@ -79,6 +79,33 @@ describe('computeUkTaxWrappers', () => {
     expect(used([tx('MONEYBOX LISA', 100, '07', 'now'), tx('TRADING 212', 50, '07', 'now'), tx('VANGUARD', 70, '07', 'now')])).toBe(150);
   });
 
+  it('starts from a typed ISA figure and adds only what is paid in after its day', () => {
+    const accounts = [{ id: 'now', name: 'Current', type: 'checking' as const }, { id: 'isa1', name: 'Cash ISA', type: 'savings' as const }, { id: 'isa2', name: 'Trading 212 ISA', type: 'investment' as const }];
+    const tx = (name: string, amount: number, date: string, accountId: string) => ({ name, amount, date, accountId });
+    const allTransactions = [
+      tx('Deposit', -1000, '2026-05-01', 'isa1'),
+      tx('Deposit', -200, '2026-06-10', 'isa1'), // on the typed day: already in the figure
+      tx('MONEYBOX LISA', 25, '2026-06-10', 'now'),
+      tx('Withdrawal', 900, '2026-06-09', 'isa1'), tx('Deposit', -900, '2026-06-12', 'isa2'), // moved between ISAs across that day
+      tx('Gross interest', -5, '2026-06-20', 'isa1'),
+      tx('Deposit', -300.5, '2026-06-11', 'isa1'),
+      tx('MONEYBOX LISA', 50, '2026-07-01', 'now'),
+    ];
+    const wrappers = (typed: object, today = '2026-12-09') =>
+      computeUkTaxWrappers({ accounts, allTransactions, payslips: [], pensionType: 'net_pay', today, ...typed });
+
+    expect(wrappers({})).toMatchObject({ isaUsed: 1575.5, isaTypedOn: null });
+    expect(wrappers({ isaPaidIn: 4000, isaPaidInOn: '2026-06-10' })).toMatchObject({ isaUsed: 4350.5, isaRemaining: 15649.5, isaTypedOn: '2026-06-10' });
+    // Nought is a figure, not a blank.
+    expect(wrappers({ isaPaidIn: 0, isaPaidInOn: '2026-06-10' }).isaUsed).toBe(350.5);
+    expect(wrappers({ isaPaidIn: null, isaPaidInOn: null }).isaUsed).toBe(1575.5);
+    // Last tax year's figure has lapsed.
+    expect(wrappers({ isaPaidIn: 4000, isaPaidInOn: '2026-04-05' })).toMatchObject({ isaUsed: 1575.5, isaTypedOn: null });
+    expect(wrappers({ isaPaidIn: 4000, isaPaidInOn: '2026-06-10' }, '2027-04-06')).toMatchObject({ isaUsed: 0, isaTypedOn: null });
+    // Past the limit there is nothing left, not less than nothing.
+    expect(wrappers({ isaPaidIn: 20000, isaPaidInOn: '2026-06-10' })).toMatchObject({ isaUsed: 20350.5, isaRemaining: 0 });
+  });
+
   it('adds employee and employer pension from 6 April to 5 April only', () => {
     const slip = (payDate: string, pensionEmployee: number, pensionEmployer: number) =>
       ({ payDate, pensionEmployee, pensionEmployer });

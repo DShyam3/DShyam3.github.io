@@ -12,7 +12,7 @@ Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md); the index of every ap
 - **Not seen running yet:** the bank sync, the Watchlist sync and `links-check` on the new code. First runs: 04:40 to 06:20 UTC on 2026-12-27.
 - **The live pages were not opened from here** (the address is blocked in the container), and nothing was tried signed in.
 - The owner joins Jury Duty: open it, "+ Season", "Jury Duty Presents: Company Retreat" (TMDB 312697).
-- A bug left on a list: FIN-B5, FIN-B9, NEW-B9, TRA-B11. None loses data.
+- A bug left on a list: FIN-B5, FIN-B9 (built, not live), NEW-B9, TRA-B11. None loses data.
 
 ## Next
 1. Read the results of the first nightly runs.

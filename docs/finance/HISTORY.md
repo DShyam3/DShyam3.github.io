@@ -2227,3 +2227,9 @@ Reason: the sign TrueLayer sends for a card in credit was not confirmed on a rea
 Decision: a figure that stands for something opens the place that totals that same figure, not a list of things related to it. Where no page totals it, it stays plain.
 
 Reason: Spending leaves out money filed under savings, so a Cash flow "Out" that opened Spending would show a different total from the one pressed. Cash flow's In and Out open their own tables for that reason. Cash has no page of its own, its accounts are listed under it; money with no budget is other names each month, so there is no one thing to open; a month ahead's total has no page yet. These stay plain rather than open something that does not add up to them. Memberships already open in place.
+
+### A typed ISA figure is a starting point, not a replacement — 2026-12-26
+
+Decision: what the owner types as "paid into all your ISAs" is kept with its day. Payments after that day are added to it, and it lapses when the tax year ends.
+
+Reason: a figure that simply replaced the count would be right for one day and too low after the next payment, with nothing to say so. This is how a followed savings balance already works. Payments on the typed day are taken to be in the figure, since it is read from the provider that day.

@@ -5,8 +5,12 @@ On `main` and live since 2026-12-26, with its migrations on hosted and `truelaye
 
 FIN-F53 is on `main` and live since the same day. It has no migration and no function change.
 
+## Built, not live: FIN-B9, the ISA figure by hand
+- On `claude/elegant-mccarthy-x2jil7`. The owner asked for it on 2026-12-26; publishing needs their yes.
+- `20261227173000_finance_isa_paid_in` goes to hosted **before** the site: without its columns the settings do not load.
+
 ## Now
-- FIN-B1 to FIN-B24 are fixed, except what PLAN keeps: FIN-B5 (one real Trading 212 export not tried) and FIN-B9 (a typed ISA figure, the owner's choice).
+- FIN-B1 to FIN-B24 are fixed, except what PLAN keeps: FIN-B5 (one real Trading 212 export not tried).
 - Next: read that first sync's result, then FIN-F1, FIN-F2 and FIN-F3. FIN-F52 waits for the owner to agree it.
 
 ## Known limits
@@ -23,7 +27,6 @@ FIN-F53 is on `main` and live since the same day. It has no migration and no fun
 - Type in the limits of three cards.
 - Check the sort code and last 4 on manual accounts that share a name, and the top shops on Shops.
 - "Use the PDF's values" on Income: decide.
-- FIN-B9: whether a typed ISA figure should override the count. It needs a column.
 - Give one real Trading 212 export for FIN-B5.
 - The questions in `PLAN.md`, *Owner decides*.
 

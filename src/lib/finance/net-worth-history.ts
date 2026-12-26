@@ -37,6 +37,8 @@ export interface UkTaxWrapperProgress {
   isaUsed: number;
   isaLimit: number;
   isaRemaining: number;
+  /** The day of the typed figure `isaUsed` starts from, or null when it is counted from payments alone. */
+  isaTypedOn: string | null;
   pensionUsed: number;
   pensionLimit: number;
   pensionRemaining: number;
@@ -226,14 +228,20 @@ const NOT_PAID_IN = /\b(interest|dividends?|bonus|cashback|tax relief|isa transf
  * bonus are not, nor is money moved from another ISA. A payment towards an ISA
  * counts where it leaves, unless it is seen arriving: in an ISA with a feed it
  * counts once, and in another of the owner's accounts not at all.
+ *
+ * A figure typed this tax year stands for everything up to and including its
+ * day, and only payments after that day are added to it.
  */
 export function computeUkTaxWrappers(params: {
   accounts: readonly Pick<BankAccount, 'id' | 'name' | 'type'>[];
   allTransactions: readonly Pick<MockTransaction, 'name' | 'amount' | 'date' | 'bankAccountId' | 'accountId'>[];
   payslips: readonly Pick<Payslip, 'payDate' | 'pensionEmployee' | 'pensionEmployer'>[];
   today: string;
+  /** Both set, or neither. */
+  isaPaidIn?: number | null;
+  isaPaidInOn?: string | null;
 } & PensionMethod): UkTaxWrapperProgress {
-  const { accounts, allTransactions, payslips, today } = params;
+  const { accounts, allTransactions, payslips, today, isaPaidIn, isaPaidInOn } = params;
   const year = Number(today.slice(0, 4)) || 2026;
   const monthDay = today.slice(5, 10);
   const startYear = monthDay >= '04-06' ? year : year - 1;
@@ -281,16 +289,20 @@ export function computeUkTaxWrappers(params: {
     from.splice(best, 1);
     return true;
   };
-  let isaUsed = 0;
+  const typed = isaPaidIn != null && isaPaidInOn && isaPaidInOn >= taxYearStart && isaPaidInOn <= taxYearEnd
+    ? { amount: isaPaidIn, on: isaPaidInOn, day: epochDay(isaPaidInOn) ?? 0 } : null;
+  let isaUsed = typed?.amount ?? 0;
+  // Pairs are matched before this is asked, so half of one from before the typed day is not counted as new.
+  const isSince = (move: IsaMove) => typed === null || move.day > typed.day;
   for (const arrival of arrivals) {
     if (NOT_PAID_IN.test(arrival.name) || take(leavingIsa, arrival)) continue;
     take(leavingElsewhere, arrival);
-    isaUsed += arrival.pence / 100;
+    if (isSince(arrival)) isaUsed += arrival.pence / 100;
   }
   const towards = leavingElsewhere.filter(payment => towardsIsa(payment.name));
   for (const arrival of arrivingElsewhere) take(towards, arrival);
   for (const payment of towards) {
-    isaUsed += payment.pence / 100;
+    if (isSince(payment)) isaUsed += payment.pence / 100;
   }
 
   let pensionUsed = 0;
@@ -319,6 +331,7 @@ export function computeUkTaxWrappers(params: {
     isaUsed,
     isaLimit,
     isaRemaining: round2(Math.max(0, isaLimit - isaUsed)),
+    isaTypedOn: typed?.on ?? null,
     pensionUsed,
     pensionLimit,
     pensionRemaining: round2(Math.max(0, pensionLimit - pensionUsed)),

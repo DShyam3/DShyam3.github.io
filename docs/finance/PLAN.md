@@ -20,12 +20,11 @@ new one.
 
 ## Bugs
 
-Found by reading the code on 2026-12-25 and 26. The fixes are live, and two rows stay open for what needs a real file or the owner. "Suspected" needs a check first.
+Found by reading the code on 2026-12-25 and 26. The fixes are live, and one row stays open for what needs a real file. "Suspected" needs a check first.
 
 | ID | Pri | Size | What goes wrong | Where and how |
 |---|---|---|---|---|
 | FIN-B5 | P3 | S | **Check one real Trading 212 export.** The column choice no longer depends on order, but no real file was tried | `src/lib/finance/investment-import.ts:294`. Ticker, symbol and epic are read first, ISIN last |
-| FIN-B9 | P3 | S | **"ISA paid in" cannot be corrected by hand.** The counting itself is fixed; a typed figure to override it needs a column and is the owner's choice | `src/lib/finance/net-worth-history.ts` |
 
 ## Features
 
@@ -48,7 +47,7 @@ Found by reading the code on 2026-12-25 and 26. The fixes are live, and two rows
 | FIN-F15 | P2 | M | Things owned that are not accounts (property, car, watches, metals): name, value, date valued. Never estimated | a table |
 | FIN-F16 | P2 | S | Month in review, from the year review's sums, as Copilot Money does it | nothing |
 | FIN-F17 | P2 | M | Net worth and retirement milestones with a projected date | nothing |
-| FIN-F18 | P2 | M | A purchase linked to an Inventory item, or a trip's spending added up | a link table; `INV-F1` first |
+| FIN-F18 | P2 | M | A purchase linked to an Inventory item, or a trip's spending added up | a link table |
 | FIN-F27 | P2 | M | **Savings linked to goals**: a goal follows the balance of the accounts behind it (pension and stocks ISA for retirement), and a transfer into one counts as money added | a link table; owner: can one account serve two goals |
 | FIN-F28 | P2 | S | Goals grouped as short, medium and long term, with one bar for all of them | nothing |
 | FIN-F29 | P2 | M | **Joint accounts**: your share of an account, used for its balance, its spending and net worth | a share column; owner: is half the usual |

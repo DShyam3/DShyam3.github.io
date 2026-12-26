@@ -1130,7 +1130,7 @@ function useProvideFinanceData() {
           selfProfileRes,
           categoryRulesRes
         ] = await Promise.all([
-          scoped(supabase.from('finance_settings').select('id, is_default, gross_salary, pension_type, pension_type_before, pension_type_since, personal_pension_percent, employer_pension_percent, student_loan_plan, tax_code, personal_allowance, weekends, bank_holidays, work_holidays, working_hours_per_day, uk_region, pay_day_of_month, payday_schedule, payday_weekday, payday_biweekly_anchor, birthday_leave_enabled, birthday_leave_rule, birthday_month, birthday_day, package_benefits, leave_policy, updated_at')),
+          scoped(supabase.from('finance_settings').select('id, is_default, gross_salary, pension_type, pension_type_before, pension_type_since, isa_paid_in, isa_paid_in_on, personal_pension_percent, employer_pension_percent, student_loan_plan, tax_code, personal_allowance, weekends, bank_holidays, work_holidays, working_hours_per_day, uk_region, pay_day_of_month, payday_schedule, payday_weekday, payday_biweekly_anchor, birthday_leave_enabled, birthday_leave_rule, birthday_month, birthday_day, package_benefits, leave_policy, updated_at')),
           selectAllPages((from, to) => scoped(supabase.from('finance_user_holidays').select('id, is_default, start_date, end_date, occasion, count, type, half_day', { count: 'exact' }))
             .order('id').range(from, to), row => row.id),
           selectAllPages((from, to) => scoped(supabase.from('finance_goals').select('id, is_default, name, target_amount, current_amount, target_date, is_emergency_fund, monthly_contribution, start_date, status, emoji', { count: 'exact' }))
@@ -1301,6 +1301,8 @@ function useProvideFinanceData() {
             pensionType: asPensionType(activeSettings.pension_type),
             pensionTypeBefore: activeSettings.pension_type_before ? asPensionType(activeSettings.pension_type_before) : null,
             pensionTypeSince: activeSettings.pension_type_since,
+            isaPaidIn: activeSettings.isa_paid_in === null ? null : Number(activeSettings.isa_paid_in),
+            isaPaidInOn: activeSettings.isa_paid_in_on,
             personalPensionPercent: Number(activeSettings.personal_pension_percent) || 0,
             employerPensionPercent: Number(activeSettings.employer_pension_percent) || 0,
             studentLoanPlan: asStudentLoanPlan(activeSettings.student_loan_plan),
@@ -2212,6 +2214,8 @@ function useProvideFinanceData() {
           pension_type: settingsObj.pensionType,
           pension_type_before: settingsObj.pensionTypeBefore ?? null,
           pension_type_since: settingsObj.pensionTypeSince ?? null,
+          isa_paid_in: settingsObj.isaPaidIn ?? null,
+          isa_paid_in_on: settingsObj.isaPaidInOn ?? null,
           personal_pension_percent: settingsObj.personalPensionPercent,
           employer_pension_percent: settingsObj.employerPensionPercent,
           student_loan_plan: settingsObj.studentLoanPlan,

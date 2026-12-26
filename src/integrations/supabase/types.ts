@@ -2014,6 +2014,8 @@ export type Database = {
           gross_salary: number
           id: string
           is_default: boolean
+          isa_paid_in: number | null
+          isa_paid_in_on: string | null
           leave_policy: NonNullable<Json>
           package_benefits: NonNullable<Json>
           pay_day_of_month: number | null
@@ -2045,6 +2047,8 @@ export type Database = {
           gross_salary?: number
           id?: string
           is_default?: boolean
+          isa_paid_in?: number | null
+          isa_paid_in_on?: string | null
           leave_policy?: NonNullable<Json>
           package_benefits?: NonNullable<Json>
           pay_day_of_month?: number | null
@@ -2075,6 +2079,8 @@ export type Database = {
           gross_salary?: number
           id?: string
           is_default?: boolean
+          isa_paid_in?: number | null
+          isa_paid_in_on?: string | null
           leave_policy?: NonNullable<Json>
           package_benefits?: NonNullable<Json>
           pay_day_of_month?: number | null

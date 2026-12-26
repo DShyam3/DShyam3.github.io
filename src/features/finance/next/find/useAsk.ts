@@ -13,7 +13,7 @@ export function useAsk(): (question: string) => AskMoneyAnswer {
     mockTransactions, spendingLedger, categoryLedger, bankAccounts, debts, investmentHoldings, netWorthHistory, payslips, settings, dismissedSuggestions,
   } = useFinanceData();
   const { safe: safeToSpend, today } = useSafeToSpend();
-  const { pensionType, pensionTypeBefore, pensionTypeSince } = settings;
+  const { pensionType, pensionTypeBefore, pensionTypeSince, isaPaidIn, isaPaidInOn } = settings;
 
   return useMemo(() => {
     let known: AskMoneyContext | null = null;
@@ -28,12 +28,12 @@ export function useAsk(): (question: string) => AskMoneyAnswer {
         accounts: bankAccounts, allTransactions: mockTransactions, holdingsValue: holdingsMarketValue(investmentHoldings),
         debts, snapshots: netWorthHistory, includeStudentLoan: false, today,
       }),
-      taxWrappers: computeUkTaxWrappers({ accounts: bankAccounts, allTransactions: mockTransactions, payslips, pensionType, pensionTypeBefore, pensionTypeSince, today }),
+      taxWrappers: computeUkTaxWrappers({ accounts: bankAccounts, allTransactions: mockTransactions, payslips, pensionType, pensionTypeBefore, pensionTypeSince, isaPaidIn, isaPaidInOn, today }),
       safeToSpend,
       today,
     });
   }, [
     mockTransactions, spendingLedger, categoryLedger, bankAccounts, debts, investmentHoldings, netWorthHistory, payslips, dismissedSuggestions,
-    pensionType, pensionTypeBefore, pensionTypeSince, safeToSpend, today,
+    pensionType, pensionTypeBefore, pensionTypeSince, isaPaidIn, isaPaidInOn, safeToSpend, today,
   ]);
 }

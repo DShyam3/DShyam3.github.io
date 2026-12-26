@@ -344,11 +344,15 @@ CREATE TABLE IF NOT EXISTS "public"."finance_settings" (
     "package_benefits" "jsonb" DEFAULT '[]'::"jsonb" NOT NULL,
     "leave_policy" "jsonb" DEFAULT '{}'::"jsonb" NOT NULL,
     "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "isa_paid_in" numeric,
+    "isa_paid_in_on" "date",
     CONSTRAINT "finance_settings_leave_policy_object" CHECK (jsonb_typeof("leave_policy") = 'object'),
     CONSTRAINT "finance_settings_pension_type_before_check"
         CHECK ("pension_type_before" IN ('net_pay', 'salary_sacrifice', 'relief_at_source')),
     CONSTRAINT "finance_settings_pension_change_pair_check"
-        CHECK (("pension_type_before" IS NULL) = ("pension_type_since" IS NULL))
+        CHECK (("pension_type_before" IS NULL) = ("pension_type_since" IS NULL)),
+    CONSTRAINT "finance_settings_isa_paid_in_check"
+        CHECK (("isa_paid_in" IS NULL) = ("isa_paid_in_on" IS NULL) AND ("isa_paid_in" IS NULL OR "isa_paid_in" >= 0))
 );
 
 ALTER TABLE "public"."finance_settings" OWNER TO "postgres";
@@ -358,6 +362,9 @@ COMMENT ON COLUMN "public"."finance_settings"."leave_policy" IS
 
 COMMENT ON COLUMN "public"."finance_settings"."pension_type_since" IS
     'The first pay date on pension_type, where the method changed. Payslips paid before it use pension_type_before. NULL when one method applies throughout.';
+
+COMMENT ON COLUMN "public"."finance_settings"."isa_paid_in" IS
+    'Paid into every ISA since 6 April, as typed on isa_paid_in_on. Later payments are added to it. It lapses at the end of that tax year. NULL counts from payments alone.';
 
 COMMENT ON COLUMN "public"."finance_settings"."birthday_leave_enabled" IS
     'Whether the profile receives an extra paid Birthday Day Off benefit on top of standard work_holidays.';

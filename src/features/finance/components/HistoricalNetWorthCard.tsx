@@ -14,6 +14,7 @@ import { ShareBar } from '../next/links/pieces';
 import { CARD, FIGURE, Seg } from '../next/ui';
 import { SEG_BOX } from '@/components/shared/segments';
 import { formatWholeGBP } from '../utils/calculations';
+import { IsaPaidIn } from './IsaPaidIn';
 
 /** How many monthly points each range shows: the month or year before, and now. */
 const RANGES = [['1m', '1M', 2], ['1y', '1Y', 13], ['all', 'All', Infinity]] as const;
@@ -50,9 +51,11 @@ export function HistoricalNetWorthCard() {
       pensionType: settings.pensionType,
       pensionTypeBefore: settings.pensionTypeBefore,
       pensionTypeSince: settings.pensionTypeSince,
+      isaPaidIn: settings.isaPaidIn,
+      isaPaidInOn: settings.isaPaidInOn,
       today,
     }),
-    [bankAccounts, mockTransactions, payslips, settings.pensionType, settings.pensionTypeBefore, settings.pensionTypeSince, today],
+    [bankAccounts, mockTransactions, payslips, settings.pensionType, settings.pensionTypeBefore, settings.pensionTypeSince, settings.isaPaidIn, settings.isaPaidInOn, today],
   );
 
   const series = useMemo(() => nw.series.slice(-RANGES.find(([key]) => key === range)![2]), [nw.series, range]);
@@ -118,6 +121,7 @@ export function HistoricalNetWorthCard() {
           <Allowance name="ISA" used={allowances.isaUsed} limit={allowances.isaLimit} />
           <Allowance name="Pension" used={allowances.pensionUsed} limit={allowances.pensionLimit} note={pensionNote} />
         </div>
+        <IsaPaidIn used={allowances.isaUsed} since={allowances.isaTypedOn} />
       </div>
     </section>
   );

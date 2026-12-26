@@ -12,6 +12,7 @@ import {
 } from '@/lib/finance/retirement';
 import { UK_STATUTORY_PERSONAL_ALLOWANCE } from '@/lib/finance';
 import { cn } from '@/lib/utils';
+import { IsaPaidIn } from '../../components/IsaPaidIn';
 import { useFinanceData } from '../../FinanceDataContext';
 import { pathForTab } from '../../surfaces';
 import { formatGBP } from '../../utils/calculations';
@@ -56,10 +57,10 @@ export function PlanSettings({ now, later, pot, yearly, payEach, onSave }: {
   const [growth, setGrowth] = useState(String(now.pensionGrowthPercent));
   const [ni, setNi] = useState(String(now.niYears));
   const [open, setOpen] = useState<string | null>(null);
-  const { pensionType, pensionTypeBefore, pensionTypeSince } = settings;
+  const { pensionType, pensionTypeBefore, pensionTypeSince, isaPaidIn, isaPaidInOn } = settings;
   const used = useMemo(
-    () => computeUkTaxWrappers({ accounts: bankAccounts, allTransactions: mockTransactions, payslips, today, pensionType, pensionTypeBefore, pensionTypeSince }),
-    [bankAccounts, mockTransactions, payslips, today, pensionType, pensionTypeBefore, pensionTypeSince],
+    () => computeUkTaxWrappers({ accounts: bankAccounts, allTransactions: mockTransactions, payslips, today, pensionType, pensionTypeBefore, pensionTypeSince, isaPaidIn, isaPaidInOn }),
+    [bankAccounts, mockTransactions, payslips, today, pensionType, pensionTypeBefore, pensionTypeSince, isaPaidIn, isaPaidInOn],
   );
   const missing = missingEmployerPensionNote(used.payslipsWithoutEmployerPension);
   const pensions = bankAccounts.filter(a => !a.closedOn && isPensionAccount(a));
@@ -100,6 +101,7 @@ export function PlanSettings({ now, later, pot, yearly, payEach, onSave }: {
 
       <h3 className={heading}>Allowances, to 5 April</h3>
       <Allowance name="ISA" used={used.isaUsed} of={used.isaLimit}>{glance(used.isaRemaining)} left</Allowance>
+      <IsaPaidIn used={used.isaUsed} since={used.isaTypedOn} />
       <Allowance name="Pension" used={used.pensionUsed} of={used.pensionLimit}>{glance(used.pensionRemaining)} left{missing && `. ${missing}`}</Allowance>
       {later && <Allowance name="Tax-free cash, estimate" used={near(later.taxFree)} of={UK_PENSION_LUMP_SUM_ALLOWANCE}>A quarter of your pensions, up to this limit</Allowance>}
 

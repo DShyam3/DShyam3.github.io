@@ -22,6 +22,9 @@ export interface FinanceSettings {
   pensionTypeBefore?: FinanceSettings['pensionType'] | null;
   /** The first pay date, YYYY-MM-DD, on `pensionType`. */
   pensionTypeSince?: string | null;
+  /** Paid into every ISA by the end of `isaPaidInOn`, YYYY-MM-DD, as typed. Both are set, or neither: counted from payments. */
+  isaPaidIn?: number | null;
+  isaPaidInOn?: string | null;
   personalPensionPercent: number;
   employerPensionPercent: number;
   studentLoanPlan: 'none' | 'plan1' | 'plan2' | 'plan4' | 'plan5' | 'postgrad';
