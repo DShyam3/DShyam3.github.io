@@ -108,6 +108,15 @@ export async function completeBookMetadata(result: BookMetadataResult, signal?: 
   return { ...result, volumeInfo: { ...result.volumeInfo, description: typeof description === 'string' ? description : undefined } };
 }
 
+/** The blurb to save with a result. Open Library search results carry none, so read the work. */
+export async function bookDescription(result: BookMetadataResult): Promise<string> {
+  try {
+    return (await completeBookMetadata(result)).volumeInfo.description ?? '';
+  } catch {
+    return ''; // A missing blurb must not stop the book being added.
+  }
+}
+
 const normalized = (value: string) => value.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 /** Conservative automatic matching; edition choice remains available in the editor. */

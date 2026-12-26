@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useGoogleBooks, type GoogleBookResult } from './useGoogleBooks';
-import { bookshopLinks } from './book-metadata';
+import { bookDescription, bookshopLinks } from './book-metadata';
 import type { BookRow } from './books';
 import { BOOK_CATEGORY_OPTIONS } from './book-categories';
 import type { CollectionConfig, FormValues } from '@/collections/types';
@@ -43,13 +43,14 @@ export function BookSearchDialog({ config, books, onAdd }: BookSearchDialogProps
     search(value);
   };
 
-  const save = async (values: FormValues) => {
+  const save = async (values: FormValues, description?: () => Promise<string>) => {
     const key = bookKey(values.title, values.author);
     if (existing.has(key) || addedRef.current.has(key)) throw new Error('This book is already in your library.');
     if (pendingRef.current.has(key)) throw new Error('This book is already being added.');
     pendingRef.current.add(key);
     setPending(new Set(pendingRef.current));
     try {
+      if (description) values = { ...values, description: await description() };
       await onAdd({ ...values, genre: values.genre === 'Uncategorized' ? null : values.genre });
       addedRef.current.add(key);
       setAdded(new Set(addedRef.current));
@@ -65,12 +66,11 @@ export function BookSearchDialog({ config, books, onAdd }: BookSearchDialogProps
       await save({
         title: info.title,
         author: info.authors?.join(', ') || 'Unknown author',
-        description: info.description ?? '',
         cover_url: info.imageLinks?.thumbnail?.replace('http:', 'https:') ?? '',
         link: bookshopLinks(info.title, info.authors?.join(', ') || '').amazon,
         category: status,
         genre,
-      });
+      }, () => bookDescription(result));
     } catch {
       toast.error('Could not add this book. It may already be in your library; otherwise try again.');
     }
