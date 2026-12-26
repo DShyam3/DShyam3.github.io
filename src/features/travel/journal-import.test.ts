@@ -139,6 +139,16 @@ describe('portable travel metadata', () => {
     expect(JSON.parse(exported).media_manifest).toHaveLength(1);
     expect(JSON.parse(exported).media_note).toContain('Metadata only');
   });
+  it('keeps a recorded track, reads archives made before tracks were kept, and refuses a damaged one', () => {
+    const [flight] = parseTravelCsv(flighty()).rows;
+    const saved = (track_points: unknown): TravelJournal => ({ ...backup(), itinerary: [{ ...base, ...flight, id: memoryId, distance_km: 412.5, track_points } as TravelItinerary] });
+    const track = [[51.47, -0.4543], [54.2, -30], [40.6413, -73.7781]];
+    expect(validateTravelBackup(buildTravelBackup(saved(track))).itinerary[0]).toMatchObject({ track_points: track, distance_km: 412.5 });
+    expect(validateTravelBackup(buildTravelBackup(saved(undefined))).itinerary[0].track_points).toBeNull();
+    for (const bad of [[[51, 0]], [[51, 0], [91, 0]], [[51, 0], ['52', 1]], Array.from({ length: 501 }, () => [51, 0]), 'track']) {
+      expect(() => validateTravelBackup(buildTravelBackup(saved(bad)))).toThrow('recorded track');
+    }
+  });
   it('rejects broken relationships, foreign owners, bad photos and unsafe links', () => {
     const invalid = [
       (data: TravelJournal) => { data.trips = []; },

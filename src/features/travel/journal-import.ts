@@ -1,4 +1,5 @@
 import { parseDelimitedRows } from '@/lib/csv';
+import { isRecordedTrack } from './travel-routes';
 import { isMemoryLink, MAX_SORT_ORDER, MIN_SORT_ORDER, type JournalDraft, type TravelItinerary, type TravelJournal, type TravelMemory, type TravelTrip, type TravelVisit } from './journal-types';
 
 export const TRAVEL_IMPORT_MAX_BYTES = 5 * 1024 * 1024;
@@ -318,6 +319,10 @@ export function validateTravelBackup(text: string): TravelBackup {
       source_key: stringField(row, 'source_key', 500, true),
       source_name: stringField(row, 'source_name', 200, true),
     };
+    // Absent from archives made before tracks were kept; a damaged one is refused by name, never dropped unsaid.
+    const track = row.track_points ?? null;
+    if (track !== null && !isRecordedTrack(track)) throw new Error(`The recorded track of "${record.title}" is damaged. Replace or clear it, then make the backup again.`);
+    record.track_points = track;
     if ([record.start_time, record.end_time].some(value => value && !validTime(value)) || [record.time_zone, record.arrival_time_zone].some(value => value && !validZone(value))) throw new Error('Invalid itinerary time or zone.');
     if (record.kind === 'flight' && record.status !== 'completed' && record.is_public) throw new Error('Planned or cancelled flight records must remain private.');
     return record;
