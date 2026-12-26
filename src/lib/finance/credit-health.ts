@@ -71,13 +71,13 @@ export function creditHealth({ accounts, firstPayment, scores, today }: {
   const dated = aged.flatMap(a => {
     const opened = known(a.openedOn);
     const since = opened ?? known(firstPayment.get(a.id));
-    return since ? [{ name: a.name, months: wholeMonths(since, today), opened: opened !== null }] : [];
+    return since ? [{ id: a.id, name: a.name, months: wholeMonths(since, today), opened: opened !== null }] : [];
   });
   const oldest = [...dated].sort((a, b) => b.months - a.months || a.name.localeCompare(b.name))[0];
   const age = oldest
     ? {
       months: Math.floor(dated.reduce((sum, a) => sum + a.months, 0) / dated.length),
-      oldest: { name: oldest.name, months: oldest.months },
+      oldest: { id: oldest.id, name: oldest.name, months: oldest.months },
       counted: dated.length,
       atLeast: dated.some(a => !a.opened),
     }

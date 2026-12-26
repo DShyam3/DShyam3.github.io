@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { SheetTitle } from '@/components/ui/sheet';
 import { toISODate } from '@/lib/finance/dates';
+import { isPensionAccount } from '@/lib/finance/net-worth';
 import { computeUkTaxWrappers, missingEmployerPensionNote } from '@/lib/finance/net-worth-history';
 import {
   UK_NI_LOWER_EARNINGS_LIMIT, UK_PENSION_LSA_POT_EQUIVALENT, UK_PENSION_LUMP_SUM_ALLOWANCE, UK_PENSION_MPAA, UK_STATE_PENSION_ANNUAL,
@@ -15,7 +16,8 @@ import { useFinanceData } from '../../FinanceDataContext';
 import { pathForTab } from '../../surfaces';
 import { formatGBP } from '../../utils/calculations';
 import { pathForIncome } from '../income/paths';
-import { ShareBar } from '../links/pieces';
+import { ShareBar, ThingName } from '../links/pieces';
+import { keyOf } from '../links/things';
 import { glance } from '../spending/budgets-model';
 import { OpenRow } from '../ui';
 import { Line, TEXT_LINK } from './bits';
@@ -60,6 +62,7 @@ export function PlanSettings({ now, later, pot, yearly, payEach, onSave }: {
     [bankAccounts, mockTransactions, payslips, today, pensionType, pensionTypeBefore, pensionTypeSince],
   );
   const missing = missingEmployerPensionNote(used.payslipsWithoutEmployerPension);
+  const pensions = bankAccounts.filter(a => !a.closedOn && isPensionAccount(a));
   const current = bankAccounts.filter(a => a.type === 'checking' && !a.closedOn).map(a => a.name);
   const [access, state] = [ukPrivatePensionAccessAge(now.birthYear), ukStatePensionAge(now.birthYear)];
   const submit = (e: FormEvent) => {
@@ -86,7 +89,10 @@ export function PlanSettings({ now, later, pot, yearly, payEach, onSave }: {
 
       <h3 className={heading}>Counted from</h3>
       <dl className="-mt-2">
-        <Line label="In pensions"><Link to={pathForTab('accounts')} className={cn(TEXT_LINK, 'font-bold')}>{glance(pot)}</Link></Line>
+        <Line label="In pensions">{pensions.length === 1
+          ? <ThingName thing={keyOf('account', pensions[0]!.id)} className={cn(TEXT_LINK, 'font-bold')}>{glance(pot)}</ThingName>
+          : <b>{glance(pot)}</b>}</Line>
+        {pensions.length > 1 && <Line label=""><span className="flex flex-col items-end">{pensions.map(a => <ThingName key={a.id} thing={keyOf('account', a.id)} className={TEXT_LINK}>{a.name}</ThingName>)}</span></Line>}
         <Line label={`Paid in, ${settings.personalPensionPercent ?? 0}% you and ${settings.employerPensionPercent ?? 0}% employer`}><Link to={pathForIncome('')} className={cn(TEXT_LINK, 'font-bold')}>{glance(yearly / 12)}/mo</Link></Line>
         <Line label="Pay"><Link to={pathForIncome('')} className={cn(TEXT_LINK, 'font-bold')}>{payEach > 0 ? `${glance(payEach)} a payday` : 'Not set'}</Link></Line>
         {current.length > 0 && <Line label="Next 60 days"><Link to={pathForTab('accounts')} className={TEXT_LINK}>{current.join(', ')}</Link></Line>}

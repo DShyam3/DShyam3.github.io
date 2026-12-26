@@ -74,7 +74,7 @@ describe('age and new accounts', () => {
   const opened = (id: string, openedOn: string) => account(id, 'checking', 0, { openedOn });
   it('averages whole months and names the oldest', () => {
     const health = run([opened('a', '2020-12-20'), card('b', 0, 1000, { openedOn: '2024-12-21' })]);
-    expect(health.age).toEqual({ months: 47, oldest: { name: 'a', months: 72 }, counted: 2, atLeast: false });
+    expect(health.age).toEqual({ months: 47, oldest: { id: 'a', name: 'a', months: 72 }, counted: 2, atLeast: false });
     expect([ageWords(47), ageWords(72), ageWords(5)]).toEqual(['3y 11m', '6y', '5m']);
   });
   it('falls back to the first payment, and ignores dates after today', () => {

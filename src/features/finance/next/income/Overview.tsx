@@ -14,9 +14,11 @@ import { fmtDays } from './leave-model';
 import { formatGBP } from '../../utils/calculations';
 import { formatGBPNoPence, PENSION_TYPE_LABEL } from '../../surfaces/tax-income-helpers';
 import { pathForIncome } from './paths';
-import { MonthBars } from '../links/pieces';
-import { monthName } from '../links/things';
-import { CARD, FIGURE, Label, LINK, STACK, Tile } from '../ui';
+import { pathForTab } from '../../surfaces';
+import { useThings } from '../links/context';
+import { MonthBars, PRESS } from '../links/pieces';
+import { dayKey, monthName } from '../links/things';
+import { CARD, FIGURE, Label, Leading, LINK, Press, STACK, Tile, type Leads } from '../ui';
 import { EmployerMark, useEmployerOrgs } from './EmployerMark';
 import { taxYearLabel } from './payslips-model';
 import {
@@ -24,6 +26,11 @@ import {
 } from './overview-model';
 
 const SHARE_COLOUR = { net: 'bg-positive', tax: 'bg-chart-5', ni: 'bg-chart-4', pension: 'bg-chart-2', loan: 'bg-muted-foreground', other: 'bg-chart-3' } as const;
+/** Where each part of the pay can be read in full. */
+const SHARE_TO = {
+  net: pathForIncome('payslips'), tax: pathForIncome('tax-years'), ni: pathForIncome('tax-years'),
+  pension: pathForTab('retirement'), loan: pathForTab('student-loan'), other: pathForIncome('payslips'),
+} as const;
 const REGION: Record<string, string> = { 'england-and-wales': 'England & Wales', scotland: 'Scotland', 'northern-ireland': 'Northern Ireland' };
 
 const paydayFormat = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -35,6 +42,7 @@ const dayOf = (iso: string): Date => new Date(Number(iso.slice(0, 4)), Number(is
 export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => void; onOpenPayslip: (p: Payslip) => void }) {
   const { payslips, received, settings, bankHolidaysList, fetchedBankHolidays, fetchedBankHolidaysMap, holidayDefaults } = useFinanceData();
   const { results, breakdownRates } = useFinanceTotals();
+  const { openThing } = useThings();
 
   const today = useMemo(() => new Date(), []);
   const todayIso = toISODate(today);
@@ -101,19 +109,22 @@ export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => vo
       </p>
 
       <div className="grid grid-cols-2 gap-4 lg:gap-6 [@container(min-width:56rem)]:grid-cols-4">
-        <Tile label="Take-home so far" value={hasPay ? formatGBPNoPence(totals.net) : '–'} detail={hasPay ? `from ${formatGBPNoPence(totals.gross)} earned` : noPay} />
+        <Tile label="Take-home so far" value={hasPay ? formatGBPNoPence(totals.net) : '–'} detail={hasPay ? `from ${formatGBPNoPence(totals.gross)} earned` : noPay} to={pathForIncome('payslips')} />
         <Tile
           label="Tax & NI paid"
+          to={pathForIncome('tax-years')}
           value={hasPay ? formatGBPNoPence(taxNi) : '–'}
           detail={hasPay ? `${taxNiPct === null ? '' : `${taxNiPct}% of `}${formatGBPNoPence(totals.gross)} earned` : noPay}
         />
         <Tile
           label="Into pension"
+          to={pathForTab('retirement')}
           value={hasPay ? formatGBPNoPence(totals.pensionEmployee) : '–'}
           detail={hasPay ? `+ ${formatGBPNoPence(totals.pensionEmployer)} from employer` : noPay}
         />
         <Tile
           label="Next payday"
+          onOpen={payday && (hasSalary || hasPay) ? () => openThing(dayKey(toISODate(payday.date))) : onEditSetup}
           value={payday && (hasSalary || hasPay) ? paydayFormat.format(payday.date) : '–'}
           detail={payday && (hasSalary || hasPay)
             ? `${daysUntilText(payday.daysRemaining)}${move ? ` · ${move}` : ''}`
@@ -158,20 +169,20 @@ export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => vo
             <Link to={pathForIncome('tax-years')} className={LINK}>Tax by year →</Link>
           </div>
           {shares.length ? (
-            <ul className="flex flex-col gap-4 text-sm">
+            <ul className="flex flex-col gap-1 text-sm">
               {shares.map(row => (
-                <li key={row.key} className="flex flex-col gap-2">
-                  <div className="flex justify-between gap-2">
-                    <span className="min-w-0 truncate">{row.label}</span>
+                <li key={row.key}><Press to={SHARE_TO[row.key]} className={cn('-mx-2 flex min-h-11 flex-col gap-2 rounded-xl p-2', PRESS)}>
+                  <span className="flex justify-between gap-2">
+                    <span className="flex min-w-0 items-center gap-1"><span className="truncate">{row.label}</span><Leading /></span>
                     <span className="flex shrink-0 items-baseline gap-2 tabular-nums">
                       <span className="text-xs text-muted-foreground">{row.share}</span>
                       <b>{formatGBPNoPence(row.amount)}</b>
                     </span>
-                  </div>
-                  <div aria-hidden="true" className="h-2 rounded-full bg-muted">
-                    <div className={cn('h-full rounded-full', SHARE_COLOUR[row.key])} style={{ width: `${row.pct}%` }} />
-                  </div>
-                </li>
+                  </span>
+                  <span aria-hidden="true" className="block h-2 rounded-full bg-muted">
+                    <span className={cn('block h-full rounded-full', SHARE_COLOUR[row.key])} style={{ width: `${row.pct}%` }} />
+                  </span>
+                </Press></li>
               ))}
             </ul>
           ) : (
@@ -262,22 +273,20 @@ export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => vo
         <section aria-label="Your setup" className={cn(CARD, 'flex min-w-0 flex-[1_1_320px] flex-col gap-2 p-4 sm:p-6 text-sm')}>
           <h2 className="text-base font-bold">Your setup</h2>
           {!hasSalary && <p className="text-muted-foreground">No salary set yet. Edit your setup to add one.</p>}
-          <SetupRow label="Salary" value={hasSalary ? formatGBPNoPence(settings.grossSalary) : 'Not set'} />
-          <SetupRow label="Tax code" value={settings.taxCode || 'Not set'} />
-          <SetupRow label="Region" value={REGION[settings.ukRegion] ?? 'England & Wales'} />
+          <SetupRow onOpen={onEditSetup} label="Salary" value={hasSalary ? formatGBPNoPence(settings.grossSalary) : 'Not set'} />
+          <SetupRow onOpen={onEditSetup} label="Tax code" value={settings.taxCode || 'Not set'} />
+          <SetupRow onOpen={onEditSetup} label="Region" value={REGION[settings.ukRegion] ?? 'England & Wales'} />
           <SetupRow
+            onOpen={onEditSetup}
             label="Pension"
             value={settings.personalPensionPercent > 0 ? `${settings.personalPensionPercent}% ${PENSION_TYPE_LABEL[settings.pensionType].toLowerCase()}` : 'None'}
           />
-          <SetupRow label="Student loan" value={getPlanName(settings.studentLoanPlan) ?? 'None'} />
+          <SetupRow {...(settings.studentLoanPlan === 'none' ? { onOpen: onEditSetup } : { to: pathForTab('student-loan') })} label="Student loan" value={getPlanName(settings.studentLoanPlan) ?? 'None'} />
           <SetupRow
+            to={pathForIncome('leave')}
             label="Leave left"
             last
-            value={
-              <Link to={pathForIncome('leave')} className="inline-flex min-h-11 items-center font-bold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                {leave ? `${fmtDays(leave.remaining)} of ${fmtDays(leave.allowance)} days` : 'Open leave'}
-              </Link>
-            }
+            value={leave ? `${fmtDays(leave.remaining)} of ${fmtDays(leave.allowance)} days` : 'Not set'}
           />
           <button type="button" onClick={onEditSetup} className={cn(LINK, 'self-start')}>Edit setup</button>
         </section>
@@ -286,11 +295,13 @@ export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => vo
   );
 }
 
-function SetupRow({ label, value, last }: { label: string; value: ReactNode; last?: boolean }) {
+function SetupRow({ label, value, last, ...leads }: Leads & { label: string; value: ReactNode; last?: boolean }) {
   return (
-    <div className={cn('flex items-center justify-between gap-3 py-2', !last && 'border-b border-border')}>
-      <span className="shrink-0 text-muted-foreground">{label}</span>
-      <b className="min-w-0 break-words text-right">{value}</b>
+    <div className={cn(!last && 'border-b border-border')}>
+      <Press {...leads} className={cn('-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center justify-between gap-3 rounded-xl px-2 py-2', PRESS)}>
+        <span className="flex shrink-0 items-center gap-1 text-muted-foreground">{label}<Leading /></span>
+        <b className="min-w-0 break-words text-right">{value}</b>
+      </Press>
     </div>
   );
 }

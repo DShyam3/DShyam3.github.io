@@ -15,7 +15,7 @@ import { StudentLoanLedger } from '../../components/StudentLoanLedger';
 import { StudentLoanTimeline } from '../../components/StudentLoanTimeline';
 import { useDebtMutations } from '../../useDebtMutations';
 import { pathForIncome } from '../income/paths';
-import { CARD, FIGURE, LINK, ROW } from '../ui';
+import { CARD, FIGURE, Leading, LINK, Press, ROW } from '../ui';
 import { Est, HALVES, Line, LINES, PAGE, STAYS, VERDICT } from './bits';
 import { BuildUp } from './BuildUp';
 import { awayFrom, monthName, percent, roughly, signed, taxYearLabel, verdictOf } from './loan-model';
@@ -75,10 +75,13 @@ function Borrowed({ mine }: { mine: Mine }) {
   );
 }
 
-const Fact = ({ label, children }: { label: ReactNode; children: ReactNode }) => (
+/** A figure at the top, and the row under the picture that explains it. */
+const Fact = ({ label, onOpen, children }: { label: ReactNode; onOpen?: () => void; children: ReactNode }) => (
   <div className="min-w-0 last:text-right [@container(min-width:34rem)]:flex [@container(min-width:34rem)]:items-baseline [@container(min-width:34rem)]:justify-between">
     <dt className="whitespace-nowrap text-xs text-muted-foreground [@container(min-width:34rem)]:text-sm">{label}</dt>
-    <dd className={cn(FIGURE, 'm-0 whitespace-nowrap text-[clamp(0.875rem,5cqi,1.5rem)] [@container(min-width:34rem)]:text-xl')}>{children}</dd>
+    <dd className={cn(FIGURE, 'm-0 whitespace-nowrap text-[clamp(0.875rem,5cqi,1.5rem)] [@container(min-width:34rem)]:text-xl')}>
+      <Press onOpen={onOpen} className={cn(LINK, 'my-0 text-[length:inherit] tracking-[inherit] text-foreground')}>{children}{onOpen && <><span className="sr-only">, show how</span><Leading className="size-3" /></>}</Press>
+    </dd>
   </div>
 );
 
@@ -93,7 +96,7 @@ export function MyLoan({ loan, guesses, real, onReal, onEdit, simulatorRef }: {
 }) {
   const mine = useMyLoan(loan, guesses);
   const { saveDebt } = useDebtMutations();
-  const { open, toggle, tab, setTab, ratesRef, addRates } = useLoanRows('now');
+  const { open, toggle, show, tab, setTab, ratesRef, addRates } = useLoanRows('now');
   const cardRef = useRef<HTMLElement>(null);
   const { result, today, ledgerNow, pairs, latestReading, firstDue } = mine;
   const running = result.months.length > 0;
@@ -196,9 +199,9 @@ export function MyLoan({ loan, guesses, real, onReal, onEdit, simulatorRef }: {
             <p className="m-0 text-sm">Add the balance SLC shows, or what you borrowed, to see when it ends.</p>
           )}
           <dl className="m-0 mt-4 flex flex-wrap justify-between gap-x-3 gap-y-2 [@container(min-width:34rem)]:mt-1 [@container(min-width:34rem)]:flex-col [@container(min-width:34rem)]:gap-1">
-            <Fact label={<>Owed{mine.estimated && <Est />}</>}>{formatWholeGBP(mine.owed)}</Fact>
-            <Fact label={<>{firstDue > today ? `From ${firstDue.slice(0, 4)}` : 'From pay'}{!mine.ended && <Est />}</>}>{formatWholeGBP(mine.ended ? 0 : mine.monthly)}<small className="text-xs font-normal text-muted-foreground">/mo</small></Fact>
-            <Fact label={<>Interest{(!mine.ratesPublished || mine.rateByIncome) && <Est />}</>}>{percent(mine.rate.rate)}</Fact>
+            <Fact onOpen={() => show('balances')} label={<>Owed{mine.estimated && <Est />}</>}>{formatWholeGBP(mine.owed)}</Fact>
+            <Fact onOpen={running ? () => show('ledger') : undefined} label={<>{firstDue > today ? `From ${firstDue.slice(0, 4)}` : 'From pay'}{!mine.ended && <Est />}</>}>{formatWholeGBP(mine.ended ? 0 : mine.monthly)}<small className="text-xs font-normal text-muted-foreground">/mo</small></Fact>
+            <Fact onOpen={() => show('rates')} label={<>Interest{(!mine.ratesPublished || mine.rateByIncome) && <Est />}</>}>{percent(mine.rate.rate)}</Fact>
           </dl>
         </div>
 

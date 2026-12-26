@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { SEG_OFF, SEG_ON } from '@/components/shared/segments';
 
@@ -20,15 +21,54 @@ export function Label({ children }: { children: string }) {
   return <span className="text-sm text-muted-foreground">{children}</span>;
 }
 
-/** One headline figure, sized by the tile it is in: -£100,000.00 stays on one line however many tiles share a row. */
-export function Tile({ label, value, detail, positive, tone }: { label: string; value: string; detail: ReactNode; positive?: boolean; tone?: string }) {
+/** Where something leads: an address, or something to do on this page. Neither, and it is not pressable. */
+export interface Leads {
+  to?: string;
+  /** Handed to the page it opens: words that may not be in an address. */
+  state?: unknown;
+  onOpen?: () => void;
+}
+
+/** A link, a button or plain words, by where it leads. What it holds must be phrasing content. */
+export function Press({ to, state, onOpen, plain, className, children }: Leads & {
+  /** Worn when it leads nowhere. */
+  plain?: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  if (to) return <Link to={to} state={state} className={className}>{children}</Link>;
+  if (onOpen) return <button type="button" onClick={onOpen} className={className}>{children}</button>;
+  return <span className={plain}>{children}</span>;
+}
+
+/** The small sign beside a name that leads somewhere. */
+export const Leading = ({ className }: { className?: string }) => <ChevronRight aria-hidden="true" className={cn('size-4 shrink-0 text-muted-foreground', className)} />;
+
+/** A heading's own words, leading to what they stand for. Goes inside the heading. */
+export function TitleLink({ opens, className, children, ...leads }: Leads & {
+  /** Said to a screen reader after the title, where the title alone does not name what opens. */
+  opens?: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  if (!leads.to && !leads.onOpen) return <>{children}</>;
   return (
-    <div className={cn(CARD, 'flex min-w-0 flex-col gap-1 p-4 [container-type:inline-size] sm:p-6')}>
-      <Label>{label}</Label>
+    <Press {...leads} className={cn(LINK, 'gap-1 text-left text-base font-bold text-foreground', className)}>
+      <span className="min-w-0">{children}</span>{opens && <span className="sr-only">, open {opens}</span>}<Leading />
+    </Press>
+  );
+}
+
+/** One headline figure, sized by the tile it is in: -£100,000.00 stays on one line however many tiles share a row. */
+export function Tile({ label, value, detail, positive, tone, ...leads }: Leads & { label: string; value: string; detail: ReactNode; positive?: boolean; tone?: string }) {
+  const box = cn(CARD, 'flex min-w-0 flex-col gap-1 p-4 [container-type:inline-size] sm:p-6');
+  return (
+    <Press {...leads} plain={box} className={cn(box, 'text-left transition-shadow duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring')}>
+      <span className="flex items-center justify-between gap-1"><Label>{label}</Label>{(leads.to || leads.onOpen) && <Leading />}</span>
       {/* A browser may break a line after a minus sign. Words, such as "Same every month", still wrap. */}
       <span className={cn(FIGURE, 'text-[clamp(0.875rem,13cqi,1.75rem)]', /^[-+]?£/.test(value) && 'whitespace-nowrap', tone)}>{value}</span>
       <span className={cn('text-xs', positive ? 'font-medium text-positive' : 'text-muted-foreground')}>{detail}</span>
-    </div>
+    </Press>
   );
 }
 

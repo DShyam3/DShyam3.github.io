@@ -1,16 +1,18 @@
 import { dialMarks } from '@/lib/finance/month-money';
 import type { SafeToSpendUntilPayday } from '@/lib/finance/pacing';
 import { cn } from '@/lib/utils';
+import { CREDIT_PATH, pathForTab } from '../../surfaces';
 import { formatGBP } from '../../utils/calculations';
 import { useThings } from '../links/context';
-import { FOCUS } from '../links/pieces';
+import { FOCUS, PRESS } from '../links/pieces';
 import { money } from '../links/things';
-import { CARD, FIGURE } from '../ui';
+import { CARD, FIGURE, Leading, Press } from '../ui';
 import { untilLabel } from './today-model';
 
 const TICKS = 45;
+const LINE = 'flex min-h-11 items-center justify-between gap-3 px-2';
 
-/** What the current accounts hold as a ring, shared between what is needed before payday and what is left. Pressing it opens the sums. */
+/** What the current accounts hold as a ring, shared between what is needed before payday and what is left. Pressing it opens the sums, and a line under it what the line is made of. */
 export function Dial({ safe, why, today }: { safe: SafeToSpendUntilPayday | null; why: string | null; today: string }) {
   const { openThing } = useThings();
   if (!safe) {
@@ -25,21 +27,19 @@ export function Dial({ safe, why, today }: { safe: SafeToSpendUntilPayday | null
   const marks = dialMarks({ held: safe.startBalance, bills: safe.billsBeforePayday, cards: safe.cardDebtCounted }, TICKS);
   const figure = money(Math.abs(safe.safeToSpend));
   const until = untilLabel(safe.until, today);
+  const sums = () => openThing('safe:now');
   const parts = [
-    { key: 'bills', label: `Bills until ${until}`, amount: safe.billsBeforePayday, marks: marks.bills, line: 'stroke-muted-foreground/45', dot: 'bg-muted-foreground/45' },
-    { key: 'cards', label: 'Owed on cards', amount: safe.cardDebtCounted, marks: marks.cards, line: 'stroke-chart-5', dot: 'bg-chart-5' },
-    { key: 'left', label: 'Yours to spend', amount: safe.safeToSpend, marks: marks.left, line: 'stroke-positive', dot: 'bg-positive' },
-    { key: 'short', label: 'Still to find', amount: -safe.safeToSpend, marks: marks.short, line: 'stroke-destructive', dot: 'bg-destructive' },
+    { key: 'bills', label: `Bills until ${until}`, amount: safe.billsBeforePayday, marks: marks.bills, line: 'stroke-muted-foreground/45', dot: 'bg-muted-foreground/45', to: pathForTab('recurrings'), onOpen: undefined },
+    { key: 'cards', label: 'Owed on cards', amount: safe.cardDebtCounted, marks: marks.cards, line: 'stroke-chart-5', dot: 'bg-chart-5', to: CREDIT_PATH, onOpen: undefined },
+    { key: 'left', onOpen: sums, label: 'Yours to spend', amount: safe.safeToSpend, marks: marks.left, line: 'stroke-positive', dot: 'bg-positive' },
+    { key: 'short', onOpen: sums, label: 'Still to find', amount: -safe.safeToSpend, marks: marks.short, line: 'stroke-destructive', dot: 'bg-destructive' },
   ].filter(part => part.amount > 0);
   const lines = parts.flatMap(part => Array.from({ length: part.marks }, () => part.line));
   return (
-    <button
-      type="button"
-      onClick={() => openThing('safe:now')}
-      className={cn(CARD, 'flex w-full flex-1 flex-col justify-between gap-4 p-4 sm:p-6 text-left transition-shadow duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-raised', FOCUS)}
-    >
+    <section aria-label="Safe to spend" className={cn(CARD, 'flex w-full flex-1 flex-col justify-between gap-2 p-4 sm:p-6')}>
+    <button type="button" onClick={sums} className={cn('flex w-full flex-1 flex-col justify-between gap-4 rounded-xl text-left', FOCUS)}>
       <span className="text-base font-bold">{short ? 'Short' : 'Safe to spend'} until {until}</span>
-      <span className="relative mx-auto block w-full max-w-60 [@container(min-width:56rem)]:max-w-72">
+      <span className="relative m-auto block w-full max-w-60 [@container(min-width:56rem)]:max-w-72">
         <svg viewBox="0 0 200 162" className="block w-full" aria-hidden="true">
           {Array.from({ length: TICKS }, (_, i) => {
             const angle = ((-225 + (i * 270) / (TICKS - 1)) * Math.PI) / 180;
@@ -59,17 +59,18 @@ export function Dial({ safe, why, today }: { safe: SafeToSpendUntilPayday | null
           <span className="text-sm text-muted-foreground">{short ? 'more than' : 'left of'} {money(safe.startBalance)}</span>
         </span>
       </span>
-      <span className="flex flex-col gap-2 text-sm">
+    </button>
+      <ul className="-mx-2 flex flex-col text-sm">
         {parts.map(part => (
-          <span key={part.key} className="flex items-baseline justify-between gap-3">
-            <span className="flex min-w-0 items-center gap-2 text-muted-foreground"><span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', part.dot)} />{part.label}</span>
+          <li key={part.key}><Press to={part.to} onOpen={part.onOpen} className={cn(LINE, 'rounded-xl', PRESS)}>
+            <span className="flex min-w-0 items-center gap-2 text-muted-foreground"><span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', part.dot)} />{part.label}{part.to && <Leading />}</span>
             <span className={cn('shrink-0 text-right tabular-nums', part.key === 'left' && 'font-bold')}>
               {formatGBP(part.amount)}
               {part.key === 'left' && safe.perDay !== null && <span className="block text-xs font-normal text-muted-foreground">{formatGBP(safe.perDay)} a day</span>}
             </span>
-          </span>
+          </Press></li>
         ))}
-      </span>
-    </button>
+      </ul>
+    </section>
   );
 }

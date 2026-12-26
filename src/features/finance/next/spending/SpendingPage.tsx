@@ -13,22 +13,22 @@ import { useThings } from '../links/context';
 import { MonthBars, PRESS, ShareBar, ThingFace, ThingName } from '../links/pieces';
 import { categoryKey, keyOf, monthName } from '../links/things';
 import { PageHead } from '../PageHead';
-import { CARD, FIGURE, LINK, Seg, STACK } from '../ui';
+import { CARD, FIGURE, Leading, LINK, Press, Seg, STACK } from '../ui';
 import { SEG_BOX } from '@/components/shared/segments';
 import {
   ADDRESS_PARTS, filterAddress, filterPayments, guessedCategories, monthRange, paymentMonths, wholeMonth, wholeYear, yearRange,
-  type PaymentFilter,
+  type PaymentFilter, type PaymentWords,
 } from './activity-model';
 import { yearBefore } from './cash-flow-model';
 import { KINDS, PaymentList, SORTS } from './PaymentList';
 import {
-  carryText, categoryGroups, changeText, justThis, leftText, samePick, spendingView, spends, spentByYear,
+  carryText, categoryGroups, changeText, groupPick, justThis, leftText, samePick, spendingView, spends, spentByYear,
   type CategoryGroup, type CategoryPick, type Shop, type YearSpend,
 } from './spending-model';
 
 /** The parts of a link that are somebody's words. They are kept with the Back step, and taken out of the address. */
 const WORD_PARTS = ['q', 'category', 'shop'];
-type Words = Pick<PaymentFilter, 'query' | 'category' | 'shop'> & { profile: string | null };
+type Words = PaymentWords;
 
 const SHOPS = 6;
 const MORE_SHOPS = 20;
@@ -146,6 +146,9 @@ export default function SpendingPage({ possibleTransfers, toReview }: {
   // A budget is for everything in it, so a shop's or a search's share of it is not measured against it.
   const whole = shop === null && within === null;
   const budgeted = category && budgetCategories.find(c => samePick(category, { label: c.name, names: budgets.namesOf(c.id) }));
+  /** All of Needs, and all of Wants. */
+  const wholes = useMemo(() => (['needs', 'wants'] as const).map(key => groupPick(key, budgetCategories, budgets)).filter(pick => pick.names.length > 0), [budgetCategories, budgets]);
+  const isGroup = category !== null && wholes.some(pick => pick.label === category.label && samePick(category, pick));
   const budgetIn = !whole ? null : !category ? budgets.spending
     : budgeted && !budgets.isSavings(budgeted.id) ? (m: string) => ({ ...budgets.of(budgeted.id, m), spent: budgets.spent(budgeted.id, m) }) : null;
   const budget = month ? budgetIn?.(month) : undefined;
@@ -193,8 +196,9 @@ export default function SpendingPage({ possibleTransfers, toReview }: {
               <p className="flex flex-wrap items-baseline gap-x-3 text-sm text-muted-foreground [overflow-wrap:anywhere] [@media(pointer:coarse)]:gap-y-6">
                 <span>
                   {saved ? 'put away' : 'spent'}
-                  {category && <> on {shop ? <span className="font-medium text-foreground">{category.label}</span> : <ThingName thing={categoryKey(category.label)} className={NAME}>{category.label}</ThingName>}</>}
-                  {shopName && <> at <ThingName thing={keyOf('shop', shop)} className={NAME}>{shopName}</ThingName></>} {when}
+                  {category && <> on {shop || isGroup ? <span className="font-medium text-foreground">{category.label}</span> : <ThingName thing={categoryKey(category.label)} className={NAME}>{category.label}</ThingName>}</>}
+                  {shopName && <> at <ThingName thing={keyOf('shop', shop)} className={NAME}>{shopName}</ThingName></>} {/* One name to press on the line. */}
+                  {month && !category && !shop ? <>in <ThingName thing={keyOf('month', month)} className={NAME}>{monthName(month, today)}</ThingName></> : when}
                 </span>
                 {(category || shop) && <button type="button" onClick={showAll} className={cn(LINK, '-my-3 underline')}>Show all</button>}
               </p>
@@ -226,7 +230,7 @@ export default function SpendingPage({ possibleTransfers, toReview }: {
 
         {anySpent && (
           <div className="grid min-w-0 gap-4 lg:gap-6 [@container(min-width:60rem)]:row-span-2">
-            <Categories groups={groups} picked={category} onPick={pick} />
+            <Categories groups={groups} wholes={wholes} picked={category} onPick={pick} />
             <Shops shops={view.shops} total={view.shops.reduce((sum, s) => sum + s.amount, 0)} picked={shop} onPick={next => change({ shop: next })} />
             {profiles.length > 1 && <Link to={pathForTab('transfers')} className={cn(LINK, 'px-4 sm:px-6')}>Money between profiles →</Link>}
           </div>
@@ -288,7 +292,7 @@ const Amount = ({ amount, share }: { amount: number; share: number | null }) => 
   </>
 );
 
-function Categories({ groups, picked, onPick }: { groups: readonly CategoryGroup[]; picked: CategoryPick | null; onPick: (pick: CategoryPick | null) => void }) {
+function Categories({ groups, wholes, picked, onPick }: { groups: readonly CategoryGroup[]; wholes: readonly CategoryPick[]; picked: CategoryPick | null; onPick: (pick: CategoryPick | null) => void }) {
   return (
     <section aria-label="Categories" className={cn(CARD, 'flex min-w-0 flex-col gap-4 p-4 sm:p-6')}>
       <div className="flex items-center justify-between gap-3">
@@ -298,9 +302,11 @@ function Categories({ groups, picked, onPick }: { groups: readonly CategoryGroup
       {groups.length === 0 && <p className="text-sm text-muted-foreground">Nothing spent here.</p>}
       {groups.map(group => (
         <div key={group.key} className="-mx-2 flex min-w-0 flex-col">
-          <h3 className="flex items-center gap-3 border-b border-border px-2 pb-1 text-xs text-muted-foreground">
-            <span className="flex-1">{group.label}</span>
-            <Amount amount={group.spent} share={group.share} />
+          <h3 className="border-b border-border text-xs text-muted-foreground">
+            <Group group={group} all={wholes.find(whole => whole.label === group.label)} picked={picked} onPick={onPick}>
+              <span className="flex flex-1 items-center gap-1">{group.label}{group.key === 'savings' && <Leading />}</span>
+              <Amount amount={group.spent} share={group.share} />
+            </Group>
           </h3>
           <ul>
             {group.rows.map(row => {
@@ -347,6 +353,16 @@ function Categories({ groups, picked, onPick }: { groups: readonly CategoryGroup
       ))}
     </section>
   );
+}
+
+/** A group's heading narrows the page to everything in it. What is put away is a goal's, so that heading opens Goals. */
+function Group({ group, all, picked, onPick, children }: { group: CategoryGroup; all: CategoryPick | undefined; picked: CategoryPick | null; onPick: (pick: CategoryPick | null) => void; children: ReactNode }) {
+  const look = cn('flex min-h-11 w-full items-center gap-3 rounded-xl px-2', PRESS);
+  if (group.key === 'savings') return <Press to={pathForTab('goals')} className={look}>{children}</Press>;
+  // Money with no budget is other names every month, so there is no one thing to pick.
+  if (!all) return <span className="flex min-h-11 items-center gap-3 px-2">{children}</span>;
+  const on = samePick(picked, all);
+  return <button type="button" aria-pressed={on} onClick={() => onPick(on ? null : all)} className={cn(look, on && 'bg-muted text-foreground')}>{children}</button>;
 }
 
 function Shops({ shops, total, picked, onPick }: { shops: readonly Shop[]; total: number; picked: string | null; onPick: (slug: string | null) => void }) {
