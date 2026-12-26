@@ -27,16 +27,17 @@ export function Dial({ safe, why, today }: { safe: SafeToSpendUntilPayday | null
   const marks = dialMarks({ held: safe.startBalance, bills: safe.billsBeforePayday, cards: safe.cardDebtCounted }, TICKS);
   const figure = money(Math.abs(safe.safeToSpend));
   const until = untilLabel(safe.until, today);
+  const sums = () => openThing('safe:now');
   const parts = [
-    { key: 'bills', label: `Bills until ${until}`, amount: safe.billsBeforePayday, marks: marks.bills, line: 'stroke-muted-foreground/45', dot: 'bg-muted-foreground/45', to: pathForTab('recurrings') },
-    { key: 'cards', label: 'Owed on cards', amount: safe.cardDebtCounted, marks: marks.cards, line: 'stroke-chart-5', dot: 'bg-chart-5', to: CREDIT_PATH },
-    { key: 'left', to: undefined, label: 'Yours to spend', amount: safe.safeToSpend, marks: marks.left, line: 'stroke-positive', dot: 'bg-positive' },
-    { key: 'short', to: undefined, label: 'Still to find', amount: -safe.safeToSpend, marks: marks.short, line: 'stroke-destructive', dot: 'bg-destructive' },
+    { key: 'bills', label: `Bills until ${until}`, amount: safe.billsBeforePayday, marks: marks.bills, line: 'stroke-muted-foreground/45', dot: 'bg-muted-foreground/45', to: pathForTab('recurrings'), onOpen: undefined },
+    { key: 'cards', label: 'Owed on cards', amount: safe.cardDebtCounted, marks: marks.cards, line: 'stroke-chart-5', dot: 'bg-chart-5', to: CREDIT_PATH, onOpen: undefined },
+    { key: 'left', onOpen: sums, label: 'Yours to spend', amount: safe.safeToSpend, marks: marks.left, line: 'stroke-positive', dot: 'bg-positive' },
+    { key: 'short', onOpen: sums, label: 'Still to find', amount: -safe.safeToSpend, marks: marks.short, line: 'stroke-destructive', dot: 'bg-destructive' },
   ].filter(part => part.amount > 0);
   const lines = parts.flatMap(part => Array.from({ length: part.marks }, () => part.line));
   return (
     <section aria-label="Safe to spend" className={cn(CARD, 'flex w-full flex-1 flex-col justify-between gap-2 p-4 sm:p-6')}>
-    <button type="button" onClick={() => openThing('safe:now')} className={cn('flex w-full flex-1 flex-col justify-between gap-4 rounded-xl text-left', FOCUS)}>
+    <button type="button" onClick={sums} className={cn('flex w-full flex-1 flex-col justify-between gap-4 rounded-xl text-left', FOCUS)}>
       <span className="text-base font-bold">{short ? 'Short' : 'Safe to spend'} until {until}</span>
       <span className="relative m-auto block w-full max-w-60 [@container(min-width:56rem)]:max-w-72">
         <svg viewBox="0 0 200 162" className="block w-full" aria-hidden="true">
@@ -61,7 +62,7 @@ export function Dial({ safe, why, today }: { safe: SafeToSpendUntilPayday | null
     </button>
       <ul className="-mx-2 flex flex-col text-sm">
         {parts.map(part => (
-          <li key={part.key}><Press to={part.to} plain={LINE} className={cn(LINE, 'rounded-xl', PRESS)}>
+          <li key={part.key}><Press to={part.to} onOpen={part.onOpen} className={cn(LINE, 'rounded-xl', PRESS)}>
             <span className="flex min-w-0 items-center gap-2 text-muted-foreground"><span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', part.dot)} />{part.label}{part.to && <Leading />}</span>
             <span className={cn('shrink-0 text-right tabular-nums', part.key === 'left' && 'font-bold')}>
               {formatGBP(part.amount)}

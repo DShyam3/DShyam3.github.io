@@ -231,7 +231,7 @@ export default function BudgetsPage() {
           opens={key === 'savings' ? 'Goals' : 'its payments'}
           {...(key === 'savings' ? { to: pathForTab('goals') } : group.length > 0 && {
             to: `${pathForTab('transactions')}?${new URLSearchParams({ ...(inYear ? yearRange(year) : monthRange(month)) })}`,
-            state: { words: { query: '', category: groupPick(label, group.map(row => ({ label: row.category.name, names: budgets.namesOf(row.category.id) }))), shop: null, profile: profileId } satisfies PaymentWords },
+            state: { words: { query: '', category: groupPick(key, budgetCategories, budgets), shop: null, profile: profileId } satisfies PaymentWords },
           })}
         >{label}</TitleLink><span className="text-sm font-normal tabular-nums text-muted-foreground">{groupNote(key, group)}</span></h2>
         <ul className="-mb-3 mt-1">

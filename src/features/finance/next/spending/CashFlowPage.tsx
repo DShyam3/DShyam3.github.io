@@ -28,6 +28,9 @@ import { YearCard } from './YearCard';
 // Lazy because it carries recharts.
 const CashFlowSankey = lazy(() => import('../../components/CashFlowSankey').then(m => ({ default: m.CashFlowSankey })));
 
+/** The tables whose totals are the first two tiles. */
+const [WENT, CAME_FROM] = ['cash-went', 'cash-came-from'];
+const WHOLE_MONTH = /^(19|20)\d{2}-(0[1-9]|1[0-2])$/;
 const MODES: readonly RangeMode[] = ['month', '3m', '12m', 'custom'];
 
 /** A row of choices too long for a phone, which then scrolls. */
@@ -91,8 +94,12 @@ export default function CashFlowPage() {
   const askedYear = Number(asked);
   const mode = MODES.find(option => option === asked) ?? 'year';
   const year = Number.isInteger(askedYear) && askedYear > 1900 && askedYear <= thisYear ? askedYear : thisYear;
-  const custom = { start: params.get('from') ?? `${thisYear}-01`, end: params.get('to') ?? today.slice(0, 7) };
-  const show = (range: string, dates: { from?: string; to?: string } = {}) => setParams({ range, ...dates }, { replace: true, preventScrollReset: true });
+  // Kept here as they are typed: a half-typed year is no address, and one written back late would undo the next key.
+  const [custom, setCustom] = useState(() => ({ start: params.get('from') ?? `${thisYear}-01`, end: params.get('to') ?? today.slice(0, 7) }));
+  const show = (range: string, { start, end } = custom) => setParams(
+    { range, ...(range === 'custom' && WHOLE_MONTH.test(start) && WHOLE_MONTH.test(end) && { from: start, to: end }) },
+    { replace: true, preventScrollReset: true },
+  );
   const [view, setView] = useState<'table' | 'flow'>('table');
   const [allShown, setAllShown] = useState(false);
   // The bar scrolls on a phone, and the page opens on the year, which is past its edge.
@@ -124,6 +131,8 @@ export default function CashFlowPage() {
     [transferLinks, autoTransferLinks],
   );
   const columns = useMemo(() => chartColumns(months, summary.byYear), [months, summary]);
+  /** The one month there is to show, when a range has no more. */
+  const begun = months.filter(m => !m.isFuture)[0]?.key;
   const causes = useMemo(() => (columns[0]?.month == null ? [] : monthCauses(months, rows)), [columns, months, rows]);
   const payers = useMemo(() => foldPayers(payerShares(months, rows)), [months, rows]);
   const before = yearBefore(from, to);
@@ -148,7 +157,7 @@ export default function CashFlowPage() {
           <Seg on={mode === '3m'} onClick={() => show('3m')}>3 months</Seg>
           <Seg on={mode === '12m'} onClick={() => show('12m')}>12 months</Seg>
           {/* No value while another range is on, so picking the year already named still switches to it. */}
-          <Select value={mode === 'year' ? String(year) : ''} onValueChange={show}>
+          <Select value={mode === 'year' ? String(year) : ''} onValueChange={v => show(v)}>
             <SelectTrigger
               aria-label="Year"
               className={cn('h-11 w-auto shrink-0 rounded-full border-0 px-4 py-0 text-sm font-medium', mode === 'year' ? SEG_ON : 'bg-transparent text-muted-foreground')}
@@ -168,7 +177,7 @@ export default function CashFlowPage() {
           {(['start', 'end'] as const).map(edge => (
             <label key={edge} className="flex items-center gap-2 text-sm text-muted-foreground">
               {edge === 'start' ? 'From' : 'To'}
-              <input type="month" value={custom[edge]} onChange={e => show('custom', { from: custom.start, to: custom.end, [edge === 'start' ? 'from' : 'to']: e.target.value })} className={cn(MONTH_INPUT, 'text-foreground')} />
+              <input type="month" value={custom[edge]} onChange={e => { const next = { ...custom, [edge]: e.target.value }; setCustom(next); show('custom', next); }} className={cn(MONTH_INPUT, 'text-foreground')} />
             </label>
           ))}
         </div>
@@ -194,11 +203,11 @@ export default function CashFlowPage() {
       ) : (
         <>
           <div className="grid grid-cols-2 gap-4 lg:gap-6 [@container(min-width:56rem)]:grid-cols-4">
-            <Tile label="In" value={formatGBP(summary.income)} detail={`${formatGBP(summary.avgMonthlyIncome)} a month`} to={activityLink({ kind: 'in', ...span })} />
-            <Tile label="Out" value={formatGBP(summary.spend)} detail={`${formatGBP(summary.avgMonthlySpend)} a month`} to={activityLink({ kind: 'out', ...span })} />
+            <Tile label="In" value={formatGBP(summary.income)} detail={`${formatGBP(summary.avgMonthlyIncome)} a month`} onOpen={summary.income > 0 ? () => goTo(CAME_FROM) : undefined} />
+            <Tile label="Out" value={formatGBP(summary.spend)} detail={`${formatGBP(summary.avgMonthlySpend)} a month`} onOpen={() => goTo(WENT)} />
             <Tile
               label="Kept"
-              onOpen={startMonth === endMonth ? () => openThing(keyOf('month', startMonth)) : columns.length > 1 ? () => goTo(IN_OUT) : undefined}
+              onOpen={columns.length > 1 ? () => goTo(IN_OUT) : begun ? () => openThing(keyOf('month', begun)) : undefined}
               value={formatGBP(summary.net)}
               positive={summary.net >= 0}
               detail={summary.net < 0
@@ -219,7 +228,7 @@ export default function CashFlowPage() {
             {/* The flow draws its own card and heading. */}
             <section aria-label="Where it went" className={cn('flex min-w-0 flex-col gap-2 [container-type:inline-size]', view === 'table' && cn(CARD, 'p-4 sm:p-6'))}>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className={cn('text-base font-bold', view === 'flow' && 'sr-only')}>Where it went</h2>
+                <h2 id={WENT} tabIndex={-1} className={cn('text-base font-bold outline-none', view === 'flow' && 'sr-only')}>Where it went</h2>
                 <div className={cn(SEG_BOX, SCROLL, 'ml-auto')} role="group" aria-label="Show as">
                   <Seg on={view === 'table'} onClick={() => setView('table')}>Table</Seg>
                   <Seg on={view === 'flow'} onClick={() => setView('flow')}>Flow</Seg>
@@ -273,7 +282,7 @@ export default function CashFlowPage() {
             <div className="flex min-w-0 flex-col gap-4 sm:gap-6">
               {summary.income > 0 && (
                 <section aria-label="Where it came from" className={cn(CARD, 'flex min-w-0 flex-col gap-2 p-4 sm:p-6')}>
-                  <h2 className="text-base font-bold">Where it came from</h2>
+                  <h2 id={CAME_FROM} tabIndex={-1} className="text-base font-bold outline-none">Where it came from</h2>
                   <table className="w-full table-fixed text-sm tabular-nums">
                     <thead>
                       <tr className="text-right text-xs text-muted-foreground">

@@ -123,9 +123,10 @@ describe('changeText', () => {
 });
 
 describe('groupPick', () => {
-  it('takes everything in a few categories, each name once, however they are ordered', () => {
-    const needs = groupPick('Needs', [{ label: 'Food', names: ['food', 'groceries'] }, { label: 'Home', names: ['home', 'food'] }]);
-    expect(needs).toEqual({ label: 'Needs', names: ['food', 'groceries', 'home'] });
-    expect(samePick(needs, groupPick('Needs', [{ label: 'Home', names: ['home', 'food'] }, { label: 'Food', names: ['groceries'] }]))).toBe(true);
+  it('is every name in the group, whatever was spent, and the same from any page', () => {
+    const needs = groupPick('needs', categories, budgets);
+    expect(needs.label).toBe('Needs');
+    expect(samePick(needs, { label: 'Food', names: budgets.namesOf('food') })).toBe(true);
+    expect(samePick(needs, groupPick('wants', categories, budgets))).toBe(false);
   });
 });

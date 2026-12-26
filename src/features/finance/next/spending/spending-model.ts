@@ -12,8 +12,11 @@ const pence = (n: number): number => Math.round(n * 100);
 export interface CategoryPick { label: string; names: readonly string[] }
 export const justThis = (name: string): CategoryPick => ({ label: name, names: [categoryName(name)] });
 
-/** Everything in a few categories at once, such as all of Needs. */
-export const groupPick = (label: string, picks: readonly CategoryPick[]): CategoryPick => ({ label, names: [...new Set(picks.flatMap(pick => pick.names))] });
+/** Everything in Needs, or in Wants, whether or not there was any in the dates being looked at. */
+export const groupPick = (key: 'needs' | 'wants', categories: readonly BudgetCategory[], budgets: Pick<Budgets, 'namesOf'>): CategoryPick => ({
+  label: key === 'needs' ? 'Needs' : 'Wants',
+  names: [...new Set(categories.filter(c => c.group === key).flatMap(c => budgets.namesOf(c.id)))],
+});
 
 /** Money out, one row a payment or a part of a split one. */
 export interface Spend {

@@ -92,7 +92,7 @@ export function NeedsYou({ items, bills, review, today, incomplete }: {
     return {
       title: item.title,
       // Payments are listed under it, each with its own card.
-      ...(!payment && (things[0] ? { about: things[0] } : { to: item.to })),
+      ...(!payment && { about: things[0], to: item.to }),
       detail: item.detail,
       body: shown.length > 0 && <div className="grid max-h-80 gap-2 overflow-y-auto">{shown.map(thing => <ThingLink key={thing} thing={thing} />)}</div>,
       answers: (
@@ -186,7 +186,7 @@ export function NeedsYou({ items, bills, review, today, incomplete }: {
         <h2 ref={title} tabIndex={-1} className="flex min-w-0 items-center gap-2 text-base font-bold outline-none [overflow-wrap:anywhere]">
           {!question && !incomplete && <Check className="size-4 shrink-0 text-positive" aria-hidden="true" />}
           {question ? (
-            <TitleLink to={question.to} onOpen={question.about && links().brief(question.about) ? () => openThing(question.about!) : undefined}>{question.title}</TitleLink>
+            <TitleLink {...(question.about && links().brief(question.about) ? { onOpen: () => openThing(question.about!) } : { to: question.to })}>{question.title}</TitleLink>
           ) : incomplete ? 'Not everything loaded' : 'All caught up'}
         </h2>
         {questions.length > 1 && (

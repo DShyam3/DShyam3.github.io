@@ -77,6 +77,8 @@ export function MoneyCalendar({ today, only, unavailable }: {
   };
   const cards = useMemo(() => new Set(allRecurrings.filter(bill => bill.paysAccountId).map(bill => bill.id)), [allRecurrings]);
   const total = monthTotal(own, month, today, only, cards);
+  // What is still to pay is on Bills. What was spent is that month's payments. A month ahead has no page of its own.
+  const totalTo = only || month > thisMonth ? undefined : month < thisMonth ? links().view(keyOf('month', month))?.page.to : pathForTab('recurrings');
   const paymentOf = useMemo(() => { const byId = new Map(spendingLedger.map(tx => [tx.id, tx])); return (id: string) => byId.get(id); }, [spendingLedger]);
   const cells = new Map(own.map(d => {
     const cell = cellOf(d, today, only);
@@ -183,10 +185,9 @@ export function MoneyCalendar({ today, only, unavailable }: {
             </MonthHead>
             {/* On a phone the words have a line of their own, one long, so longer ones do not push the month down. */}
             <p className="flex flex-col items-start [@container(min-width:40rem)]:flex-row [@container(min-width:40rem)]:items-baseline [@container(min-width:40rem)]:gap-2">
-              {/* What is still to pay is on Bills. What was spent is that month's payments. */}
-              <Press to={only ? undefined : month < thisMonth ? links().view(keyOf('month', month))?.page.to : pathForTab('recurrings')} className={cn(LINK, 'gap-1 text-foreground')}>
+              <Press to={totalTo} className={cn(LINK, 'gap-1 text-foreground')}>
                 <AnimatedNumber value={total.amount} format={GBP} className={cn(FIGURE, 'text-2xl')} />
-                {!only && <><span className="sr-only">, open {month < thisMonth ? 'its payments' : 'Bills'}</span><Leading /></>}
+                {totalTo && <><span className="sr-only">, open {month < thisMonth ? 'its payments' : 'Bills'}</span><Leading /></>}
               </Press>
               <span aria-live="polite" className="text-xs text-muted-foreground [@container(min-width:19rem)]:text-sm">{total.words}</span>
             </p>
