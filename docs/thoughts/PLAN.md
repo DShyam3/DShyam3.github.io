@@ -13,14 +13,6 @@ App folder: `src/features/thoughts/`.
 2. **THO-F2 and THO-F3**, drafts and formatting.
 3. Money Hub's browser checks, under *Not checked*.
 
-## Bugs
-
-Found by reading the code on 2026-12-25. None is fixed.
-
-| ID | Pri | Size | What goes wrong | Where and how |
-|---|---|---|---|---|
-| THO-B1 | P3 | S | Year in hours: working days dragged from 5 to 2 and back leaves the commute at 2 days | `YearInHours.tsx` |
-
 ## Features
 
 | ID | Pri | Size | What | Needs |

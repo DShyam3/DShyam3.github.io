@@ -13,6 +13,8 @@ import { useChoice } from '@/hooks/useChoice';
 import { cn } from '@/lib/utils';
 import {
   AVERAGE_YEAR_HOURS_INPUT,
+  changeYearInput,
+  commuteDaysOf,
   DHYAN_YEAR_HOURS_INPUT,
   HOURS_IN_YEAR,
   hoursIn,
@@ -233,20 +235,8 @@ export function YearInHours() {
   const inUnit = (hours: number) => `${amount(hoursIn(hours, unit))} ${unit}`;
 
   const set = (key: keyof YearHoursInput) => (value: number) =>
-    setInput((prev) => {
-      const next = { ...prev, [key]: value };
-      next.commuteDaysPerWeek = Math.min(next.commuteDaysPerWeek, next.workingDaysPerWeek);
-      // The time sliders appear only once there are days to spend them on,
-      // and start above zero. Give them a value to match, or the thumb would
-      // sit at its minimum while the sums used 0.
-      if (key === 'commuteDaysPerWeek' && value > 0 && prev.commuteHoursPerDay === 0) {
-        next.commuteHoursPerDay = 1;
-      }
-      if (key === 'exerciseDaysPerWeek' && value > 0 && prev.exerciseMinutesPerDay === 0) {
-        next.exerciseMinutesPerDay = 60;
-      }
-      return next;
-    });
+    setInput((prev) => changeYearInput(prev, key, value));
+  const commuteDays = commuteDaysOf(input);
 
   const byKey = (key: YearActivityKey) => {
     const found = result.activities.find((a) => a.key === key);
@@ -580,8 +570,8 @@ export function YearInHours() {
               <SliderRow
                 label="Commute days"
                 emoji="🚗"
-                display={`${count(input.commuteDaysPerWeek, 'day')} / working week`}
-                value={input.commuteDaysPerWeek}
+                display={`${count(commuteDays, 'day')} / working week`}
+                value={commuteDays}
                 min={0}
                 max={Math.max(1, input.workingDaysPerWeek)}
                 disabled={input.workingDaysPerWeek === 0}
@@ -601,12 +591,12 @@ export function YearInHours() {
                       ...(input.workingDaysPerWeek > 3 ? [{ value: '3', label: 'Hybrid · 3 days' }] : []),
                       { value: '0', label: 'Remote · 0 days' },
                     ].filter((option, index, all) => all.findIndex((o) => o.value === option.value) === index)}
-                    isSelected={(value) => input.commuteDaysPerWeek === Number(value)}
+                    isSelected={(value) => commuteDays === Number(value)}
                     onSelect={(value) => set('commuteDaysPerWeek')(Number(value))}
                   />
                 </div>
               )}
-              {input.commuteDaysPerWeek > 0 && (
+              {commuteDays > 0 && (
                 <SliderRow
                   nested
                   label="Round trip"
