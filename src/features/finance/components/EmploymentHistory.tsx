@@ -27,9 +27,10 @@ import {
 } from '@/lib/finance/employment-history';
 import { formatIsoMonthYear } from '@/lib/finance/account-spend';
 import { toISODate } from '@/lib/finance/dates';
-import type { Education, Experience } from '@/hooks/useResume';
+import type { Education } from '@/hooks/useResume';
 import { formatGBP, formatWholeGBP } from '@/features/finance/utils/calculations';
 import { employerLogo, matchEmployerOrg } from '../employer-logo';
+import type { PaidRole } from '../usePaidRoles';
 
 type Org = { name: string; aliases?: readonly string[]; logoUrl?: string | null };
 
@@ -45,7 +46,7 @@ const normalize = (employer: string | undefined) => (employer ?? '').trim().toLo
 export interface CareerJob {
   record: EmploymentRecord;
   /** About-page roles at this employer, newest first. */
-  roles: Experience[];
+  roles: PaidRole[];
   /** The payroll name, when it matched a role only through the role's aliases (an agency). */
   via: string | null;
 }
@@ -54,11 +55,11 @@ export interface CareerGap {
   to: string;
   study: Education[];
   /** About-page roles in the gap with no payslips behind them. */
-  roles: Experience[];
+  roles: PaidRole[];
 }
 
 /** Jobs keyed by normalised employer, and the gaps between them. */
-export function useCareer(payslips: readonly Payslip[], experience: readonly Experience[], education: readonly Education[]) {
+export function useCareer(payslips: readonly Payslip[], experience: readonly PaidRole[], education: readonly Education[]) {
   return useMemo(() => {
     const today = toISODate(new Date());
     const thisMonth = today.slice(0, 7);

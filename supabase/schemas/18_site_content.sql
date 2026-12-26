@@ -12,6 +12,10 @@ ALTER TABLE "public"."site_content" OWNER TO "postgres";
 ALTER TABLE ONLY "public"."site_content"
     ADD CONSTRAINT "site_content_pkey" PRIMARY KEY ("key");
 
+-- Public rows. The names a role is paid under live in finance_payroll_names.
+ALTER TABLE ONLY "public"."site_content"
+    ADD CONSTRAINT "site_content_no_payroll_names" CHECK (NOT ("metadata" ? 'aliases'));
+
 CREATE POLICY "Admin delete" ON "public"."site_content" FOR DELETE TO "authenticated" USING ((SELECT "public"."is_admin"()));
 
 CREATE POLICY "Admin insert" ON "public"."site_content" FOR INSERT TO "authenticated" WITH CHECK ((SELECT "public"."is_admin"()));

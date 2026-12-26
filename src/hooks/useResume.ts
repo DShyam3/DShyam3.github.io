@@ -12,8 +12,6 @@ export interface Experience {
   description?: string;
   /** How the role was held -- 'Full-time', 'Contract', 'Internship', ... */
   employment_type?: string;
-  /** Other names for the same role -- e.g. the payroll or agency company on contract payslips. */
-  aliases?: string[];
   order: number;
 }
 
