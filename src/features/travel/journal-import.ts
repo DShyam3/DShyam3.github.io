@@ -1,6 +1,6 @@
 import { parseDelimitedRows } from '@/lib/csv';
 import { FLIGHTY_NOTES } from './journal-flights';
-import { isRecordedTrack } from './travel-routes';
+import { isRecordedTrack, isTransportKind } from './travel-routes';
 import { isMemoryLink, MAX_SORT_ORDER, MIN_SORT_ORDER, type JournalDraft, type TravelItinerary, type TravelJournal, type TravelMemory, type TravelTrip, type TravelVisit } from './journal-types';
 
 export const TRAVEL_IMPORT_MAX_BYTES = 5 * 1024 * 1024;
@@ -140,7 +140,7 @@ export function parseTravelCsv(text: string, mapping?: TravelColumnMapping, sour
     }
     const sourceId = get('sourceId');
     const provider = headers.some(header => normalize(header).includes('flighty')) ? 'flighty' : 'csv';
-    row.source_key = sourceId ? `${provider}:${sourceId}` : `csv:${JSON.stringify([row.start_date, airline, flight, row.origin, row.destination, journey ? '' : row.title])}`;
+    row.source_key = sourceId ? `${provider}:${sourceId}` : `csv:${JSON.stringify([row.start_date, airline, flight, row.origin, row.destination, journey && isTransportKind(row.kind) ? '' : row.title])}`;
     if (row.source_key.length > 500) { issue('Source identity is too long.'); return; }
     if (seen.has(row.source_key)) { issue('Duplicate source record in this file; review the first occurrence.'); return; }
     seen.add(row.source_key);
@@ -394,10 +394,12 @@ export function enrichmentPatch(
   return changed ? patch : null;
 }
 
+const titleRoute = /\b([A-Z]{3})\s*(?:→|->|–|—|-|\bto\b)\s*([A-Z]{3})\b/;
+// The route goes first, or the time or date after it ("LHR → JFK 22:30") would read as a number.
 const flightNumber = (row: JournalDraft<TravelItinerary>) =>
-  (/(\d{1,4})\s*$/.exec(row.service_number ?? '') ?? /\b(?:[A-Z][A-Z\d]|\d[A-Z]|[A-Z]{3})\s?(\d{1,4})\b/.exec(row.title))?.[1].replace(/^0+(?=\d)/, '') ?? null;
+  (/(\d{1,4})\s*$/.exec(row.service_number ?? '') ?? /\b(?:[A-Z][A-Z\d]|\d[A-Z]|[A-Z]{3})\s?(\d{1,4})\b(?!:)/.exec(row.title.replace(titleRoute, '|')))?.[1].replace(/^0+(?=\d)/, '') ?? null;
 const flightRoute = (row: JournalDraft<TravelItinerary>) =>
-  row.origin && row.destination ? `${row.origin}-${row.destination}` : /\b([A-Z]{3})\s*(?:→|->|–|—|-|\bto\b)\s*([A-Z]{3})\b/.exec(row.title)?.slice(1).join('-') ?? null;
+  row.origin && row.destination ? `${row.origin}-${row.destination}` : titleRoute.exec(row.title)?.slice(1).join('-') ?? null;
 const sourceOf = (row: JournalDraft<TravelItinerary>) => row.source_key?.split(':', 1)[0] ?? null;
 
 /**

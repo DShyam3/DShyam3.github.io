@@ -5,23 +5,26 @@ import type { TravelItinerary, TravelTrip } from './journal-types';
 
 // Synthetic codes only; the table under test is a made-up two-country one.
 const airports = airportLookup({ AA: 'AAAAAB', BB: 'BBB' });
-const flight = (id: string, changes: Partial<TravelItinerary> = {}): TravelItinerary => ({
+const flight = base;
+function base(id: string, changes: Partial<TravelItinerary> = {}): TravelItinerary { return {
   id, owner_id: 'owner', created_at: '', updated_at: '', is_public: false, trip_id: null, kind: 'flight',
   title: id, start_date: '2026-01-01', end_date: null, start_time: null, end_time: null, time_zone: null,
   arrival_time_zone: null, origin: 'AAA', destination: 'BBB', notes: '', source_key: null, source_name: null,
   status: 'completed', ...changes,
-});
+}; }
 
 describe('publishing flights together', () => {
-  it('holds back own notes and private trips, and leaves out what is not a completed private flight', () => {
+  it('holds back own titles, own notes and private trips, and leaves out what is not a completed private flight', () => {
     const trips = [{ id: 'open', is_public: true }, { id: 'closed', is_public: false }] as TravelTrip[];
+    const flight = (id: string, changes: Partial<TravelItinerary> = {}) => ({ ...base(id, changes), title: changes.title ?? 'ZZ 123 AAA → BBB' });
     const { ready, held } = flightsToPublish([
       flight('plain'), flight('imported', { notes: FLIGHTY_NOTES }), flight('on public trip', { trip_id: 'open' }),
       flight('own notes', { notes: 'Sat next to an old friend' }), flight('on private trip', { trip_id: 'closed' }), flight('trip unknown', { trip_id: 'gone' }),
+      flight('own title', { title: 'Flying home with Example Person' }), flight('own words after', { title: 'ZZ 123 AAA → BBB with Example Person' }),
       flight('planned', { status: 'planned' }), flight('cancelled', { status: 'cancelled' }), flight('already public', { is_public: true }), flight('train', { kind: 'train' }),
     ], trips);
     expect(ready.map(row => row.id)).toEqual(['plain', 'imported', 'on public trip']);
-    expect(held.map(row => row.id)).toEqual(['own notes', 'on private trip', 'trip unknown']);
+    expect(held.map(row => row.id)).toEqual(['own notes', 'on private trip', 'trip unknown', 'own title', 'own words after']);
   });
 });
 

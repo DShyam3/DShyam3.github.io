@@ -78,6 +78,7 @@ describe('travel CSV import', () => {
     const kinds = (csv: string) => parseTravelCsv(csv).rows.map(row => row.kind);
     expect(kinds('Date,Type,From,To\n2026-01-01,Train,London,Paris\n2026-01-02,coach,Paris,Lyon\n2026-01-03,Flight,Lyon,London')).toEqual(['train', 'bus', 'flight']);
     expect(kinds('Date,Type,Title\n2026-01-01,Hotel,Example Inn')).toEqual(['stay']);
+    expect(kinds('Date,Type,Title,From\n2026-01-01,activity,Museum,Paris\n2026-01-01,activity,Dinner,Paris')).toHaveLength(2);
     const unclear = parseTravelCsv('Date,Carrier,Number,From,To\n2026-01-01,Example Rail,9024,London,Paris');
     expect(unclear.rows).toEqual([]);
     expect(unclear.issues[0].message).toContain('Type column');
@@ -149,7 +150,8 @@ describe('one flight from two sources', () => {
   const [saved] = parseTravelCsv(flighty()).rows;
   const event = (summary: string, start = ';TZID=Europe/London:20261001T223000') => parseTravelIcs(calendar(`UID:f\r\nDTSTART${start}\r\nSUMMARY:${summary}`)).rows[0];
   it('recognises a calendar copy by number, route or departure time, whichever was saved first', () => {
-    for (const row of [event('Flight ZZ 0123', ';VALUE=DATE:20261001'), event('✈ AAA → BBB', ';VALUE=DATE:20261001'), event('Flight to Exampleton'), event('✈ AAA-BBB ZZ123', ':20261002T053000Z')]) {
+    for (const row of [event('Flight ZZ 0123', ';VALUE=DATE:20261001'), event('✈ AAA → BBB', ';VALUE=DATE:20261001'), event('Flight to Exampleton'), event('✈ AAA-BBB ZZ123', ':20261002T053000Z'),
+      event('Flight AAA → BBB 22:30'), event('Flight AAA-BBB 1 Oct'), event('Flight AAA to BBB, T5 10:30')]) {
       expect(looksLikeSameFlight(saved, row)).toBe(true);
       expect(looksLikeSameFlight(row, saved)).toBe(true);
     }

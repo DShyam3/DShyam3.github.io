@@ -58,8 +58,8 @@ export function airportCountry(place: string | null, airports: AirportCountries 
 
 /** What the Flighty import writes in a flight's notes. */
 export const FLIGHTY_NOTES = 'Scheduled local airport times from Flighty. Time zones were not included in the export.';
-/** Notes the owner did not write. Any other text is theirs, so publishing in bulk leaves that flight out. */
-export const SHAREABLE_NOTES: readonly string[] = ['', FLIGHTY_NOTES];
+/** A title an import built from codes and numbers, such as "ZZ 123 AAA → BBB". Any other may hold the owner's words. */
+const BUILT_TITLE = /^(?:[A-Z\d]{2,3} )?(?:[A-Z\d]{1,6} )?[A-Z]{3} → [A-Z]{3}$/;
 
 /** Completed flights not public yet: those safe to publish together, and those to publish one at a time. */
 export function flightsToPublish(itinerary: TravelItinerary[], trips: TravelTrip[]): { ready: TravelItinerary[]; held: TravelItinerary[] } {
@@ -67,7 +67,7 @@ export function flightsToPublish(itinerary: TravelItinerary[], trips: TravelTrip
   const ready: TravelItinerary[] = [], held: TravelItinerary[] = [];
   for (const item of itinerary) {
     if (item.kind !== 'flight' || item.status !== 'completed' || item.is_public) continue;
-    const safe = SHAREABLE_NOTES.includes(item.notes) && (!item.trip_id || publicTrips.has(item.trip_id));
+    const safe = BUILT_TITLE.test(item.title) && (!item.notes || item.notes === FLIGHTY_NOTES) && (!item.trip_id || publicTrips.has(item.trip_id));
     (safe ? ready : held).push(item);
   }
   return { ready, held };

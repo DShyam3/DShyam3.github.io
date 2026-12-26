@@ -4,7 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import type { Database, Json } from '@/integrations/supabase/types';
 import { selectAllPages } from '@/integrations/supabase/select-all-pages';
-import { SHAREABLE_NOTES } from './journal-flights';
+import { flightsToPublish } from './journal-flights';
 import { EMPTY_JOURNAL, type JournalDraft, type JournalRows, type JournalTable, type TravelItinerary, type TravelJournal, type TravelMemory } from './journal-types';
 
 type PublicTables = Database['public']['Tables'];
@@ -241,33 +241,35 @@ export function useTravelJournal() {
     });
   }, [mutateAsync, patchCache, userId]);
 
-  /** Publishes these completed flights; one whose notes changed meanwhile is left private. */
+  /** Publishes these flights and returns the ids that went public; `complete` is false if some could not. */
   const publishFlights = useCallback(async (flights: TravelItinerary[]) => {
+    const published: string[] = [];
+    let complete = true;
     await mutateAsync(async () => {
       if (!userId) throw new Error('Sign in as the owner to edit travel.');
-      try {
-        for (const notes of SHAREABLE_NOTES) {
-          const ids = flights.filter(flight => flight.notes === notes).map(flight => flight.id);
-          // A hundred at a time: the ids travel in the address, which has a length limit.
-          for (let at = 0; at < ids.length; at += 100) {
-            const { error } = await supabase
-              .from('travel_itinerary')
-              .update({ is_public: true })
-              .eq('owner_id', userId)
-              .eq('kind', 'flight')
-              .eq('status', 'completed')
-              .eq('notes', notes)
-              .in('id', ids.slice(at, at + 100));
-            if (error) throw new Error('Could not publish every flight. Check which are public, then try again.');
-          }
-        }
-      } finally {
-        // Each row has a new timestamp, and the old one would refuse its next edit.
-        await refresh();
+      // Notes, a title or a trip may have changed in another tab since the button was drawn.
+      const fresh = await client.fetchQuery({ ...travelJournalQuery(userId, isAdmin), staleTime: 0 });
+      const wanted = new Set(flights.map(flight => flight.id));
+      const ids = flightsToPublish(fresh.itinerary, fresh.trips).ready.map(flight => flight.id).filter(id => wanted.has(id));
+      // A hundred at a time: the ids travel in the address, which has a length limit.
+      for (let at = 0; at < ids.length && complete; at += 100) {
+        const { data, error } = await supabase
+          .from('travel_itinerary')
+          .update({ is_public: true })
+          .eq('owner_id', userId)
+          .eq('kind', 'flight')
+          .eq('status', 'completed')
+          .in('id', ids.slice(at, at + 100))
+          .select('id');
+        if (error) complete = false;
+        else published.push(...data.map(row => row.id));
       }
+      // Each row has a new timestamp, and the old one would refuse its next edit.
+      await refresh();
       return false;
     });
-  }, [mutateAsync, refresh, userId]);
+    return { published, complete };
+  }, [client, isAdmin, mutateAsync, refresh, userId]);
 
   /** Makes completed flights private: all of them, or only those in `ids`. */
   const unpublishFlights = useCallback(async (ids?: string[]) => {

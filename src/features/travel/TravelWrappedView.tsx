@@ -26,7 +26,7 @@ interface TravelWrappedViewProps {
   isAdmin: boolean;
   busy?: boolean;
   onOpenImport?: () => void;
-  onPublishFlights: (flights: TravelItinerary[]) => Promise<void>;
+  onPublishFlights: (flights: TravelItinerary[]) => Promise<{ published: string[]; complete: boolean }>;
   onUnpublishFlights: (ids?: string[]) => Promise<void>;
 }
 
@@ -80,17 +80,24 @@ export function TravelWrappedView({
 
   const { ready, held } = useMemo(() => flightsToPublish(itinerary, trips), [itinerary, trips]);
   const publicFlights = useMemo(() => itinerary.filter(item => item.kind === 'flight' && item.is_public).length, [itinerary]);
-  const heldNote = held.length === 0 ? '' : `${count(held.length)} with your own notes or on a private trip ${held.length === 1 ? 'stays' : 'stay'} private. Publish ${held.length === 1 ? 'it' : 'them'} from ${held.length === 1 ? 'its' : 'their'} own details.`;
-  const run = async (change: () => Promise<void>, done: () => void) => {
-    try { await change(); done(); }
-    catch (failure) { toast({ title: failure instanceof Error ? failure.message : 'Could not change who sees your flights.', variant: 'destructive' }); }
+  const heldNote = held.length === 0 ? '' : `${count(held.length)} with your own title or notes, or on a private trip, ${held.length === 1 ? 'stays' : 'stay'} private. Publish ${held.length === 1 ? 'it' : 'them'} from ${held.length === 1 ? 'its' : 'their'} own details.`;
+  const sayFailed = (failure: unknown) => { toast({ title: failure instanceof Error ? failure.message : 'Could not change who sees your flights.', variant: 'destructive' }); };
+  const unpublish = async (ids?: string[]) => {
+    try {
+      await onUnpublishFlights(ids);
+      toast({ title: ids ? `${count(ids.length)} private again.` : 'All flights are private.' });
+    } catch (failure) { sayFailed(failure); }
   };
-  const unpublish = (ids?: string[]) => run(() => onUnpublishFlights(ids), () => { toast({ title: ids ? `${count(ids.length)} private again.` : 'All flights are private.' }); });
-  const publish = () => {
-    const ids = ready.map(flight => flight.id);
-    return run(() => onPublishFlights(ready), () => {
-      toast({ title: `${count(ids.length)} published.`, description: heldNote || undefined, action: { label: 'Undo', onClick: () => { void unpublish(ids); } } });
-    });
+  const publish = async () => {
+    try {
+      const { published, complete } = await onPublishFlights(ready);
+      toast({
+        title: complete ? `${count(published.length)} published.` : `Could not publish every flight. ${published.length} went public.`,
+        description: heldNote || undefined,
+        variant: complete ? undefined : 'destructive',
+        action: published.length ? { label: 'Undo', onClick: () => { void unpublish(published); } } : undefined,
+      });
+    } catch (failure) { sayFailed(failure); }
   };
   const { longestLeg, shortestLeg, delays, extremes } = summary;
   const flightsOnly = summary.modeCounts.flight === summary.totalLegs;
