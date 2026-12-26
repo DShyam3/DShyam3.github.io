@@ -10,3 +10,6 @@ interface ImportMetaEnv {
 interface ImportMeta {
     readonly env: ImportMetaEnv
 }
+
+/** Replaced at build time: see `define` in vite.config.ts. */
+declare const __BUILD__: { commit: string; runId: string; repository: string; builtAt: string }

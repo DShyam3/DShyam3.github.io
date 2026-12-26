@@ -14,7 +14,7 @@ import { spawn, execSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { rowsFor, USER } from './layout-check-rows.mjs';
+import { rowsFor, rpcRowsFor, USER } from './layout-check-rows.mjs';
 
 const LARGER = process.argv.includes('--larger');
 // A port each, so the two sizes can run side by side.
@@ -108,6 +108,8 @@ const answer = route => {
   if (method === 'OPTIONS') return route.fulfill({ status: 200, headers: CORS });
   if (url.pathname.startsWith('/auth/')) return send(200, table === 'user' ? user : session);
   if (table === 'is_admin') return send(200, true);
+  // Read-only functions with invented answers; they are called with POST.
+  if (url.pathname.includes('/rpc/') && rpcRowsFor(table)) return send(200, rpcRowsFor(table));
   if (method !== 'GET' && method !== 'HEAD') return send(403, { message: 'The layout check saves nothing.' });
   if (!url.pathname.startsWith('/rest/') || url.pathname.includes('/rpc/')) return send(404, { code: 'PGRST202', message: 'Not in the layout check.' });
   if (table === 'watchlist_tv_library') return send(404, { code: 'PGRST205', message: `Could not find the table 'public.${table}' in the schema cache` });

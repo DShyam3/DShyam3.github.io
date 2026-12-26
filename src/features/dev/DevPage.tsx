@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, History, RefreshCw } from 'lucide-react';
 import { LoadingPanel } from './LoadingPanel';
+import { ScheduledJobs } from './ScheduledJobs';
+import { RoomLeft } from './RoomLeft';
+import { BuildInfo } from './BuildInfo';
 import { AppShell } from '@/components/layout/AppShell';
 import { NotOwner } from '@/components/layout/NotOwner';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
@@ -474,6 +477,8 @@ export default function Dev() {
           </section>
         )}
 
+        <ScheduledJobs nowMs={nowMs} />
+
         {/* Full-width Inline Traffic & Errors Chart */}
         <TrafficChartSection
           inlineRange={inlineRange}
@@ -494,6 +499,8 @@ export default function Dev() {
           recentQuery={recentLogQuery}
           nowMs={nowMs}
         />
+
+        <RoomLeft />
 
         <LoadingPanel />
 
@@ -541,6 +548,8 @@ export default function Dev() {
             </section>
           )}
         </div>
+
+        <BuildInfo />
       </div>
 
       <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>

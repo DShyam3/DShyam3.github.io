@@ -4399,6 +4399,27 @@ export type Database = {
         Args: { p_groups: Json }
         Returns: Omit<Database["public"]["Tables"]["api_usage_events"]["Row"], "error_message" | "trace_id">[]
       }
+      get_scheduled_jobs: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          active: boolean
+          duration_ms: number | null
+          evidence: string | null
+          items: number | null
+          job: string
+          outcome: string | null
+          schedule: string
+          started_at: string | null
+        }[]
+      }
+      run_scheduled_job: {
+        Args: { p_job: string }
+        Returns: number
+      }
+      get_storage_usage: {
+        Args: Record<PropertyKey, never>
+        Returns: { bytes: number; items: number | null; kind: string; name: string }[]
+      }
       get_active_rate_limits: {
         Args: Record<PropertyKey, never>
         Returns: {
