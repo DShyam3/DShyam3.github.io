@@ -395,7 +395,15 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
   fields: [
     { name: 'name', label: 'Name', type: 'text', required: true },
     { name: 'brand', label: 'Brand', type: 'text' },
-    { name: 'category', label: 'Category', type: 'select', defaultValue: 'tech' },
+    {
+      name: 'category',
+      label: 'Category',
+      type: 'select',
+      // EDC is a view of flagged items, not a place to keep one: an item filed
+      // under it with the flag off would show nowhere.
+      options: CATEGORIES.filter((category) => category.key !== 'edc'),
+      defaultValue: 'tech',
+    },
     {
       name: 'subcategory',
       label: 'Subcategory (wardrobe and homelab only)',
