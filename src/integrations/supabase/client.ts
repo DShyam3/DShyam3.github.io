@@ -20,7 +20,7 @@ if (typeof window !== 'undefined') observeExternalResourceLoads(window.location.
 
 export const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {
-    storage: localStorage,
+    // No `storage`: supabase-js uses localStorage by itself, and memory where the browser blocks it.
     persistSession: true,
     autoRefreshToken: true,
   },

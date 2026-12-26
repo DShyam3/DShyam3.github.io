@@ -29,7 +29,6 @@ Found by reading the code on 2026-12-25. None is fixed.
 | DEV-F2 | P2 | S | Run a job now | DEV-F1; keep each job's cooldown |
 | DEV-F3 | P2 | S | Which version is live, when it was built, a link to the run | the commit id added at build |
 | DEV-F4 | P3 | S | Rows per app, storage used, room left on the free plan | nothing |
-| DEV-F5 | P2 | S | Include the public `photos` bucket in Review private files | with SIT-B2 |
 
 ## Where it is going
 

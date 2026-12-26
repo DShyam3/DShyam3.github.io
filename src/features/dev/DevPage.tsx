@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Navigate } from 'react-router-dom';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, History, RefreshCw } from 'lucide-react';
 import { LoadingPanel } from './LoadingPanel';
 import { AppShell } from '@/components/layout/AppShell';
+import { NotOwner } from '@/components/layout/NotOwner';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { CategoryBar } from '@/components/ui/bar-list';
 import { Button } from '@/components/ui/button';
@@ -339,7 +339,7 @@ export default function Dev() {
   }
 
   if (!isAdmin) {
-    return <Navigate to="/" replace />;
+    return <NotOwner />;
   }
 
   const historyTitle = historyTab === 'session'

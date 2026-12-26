@@ -33,6 +33,9 @@ import type {
   FieldDef,
   FormValues,
 } from '../types';
+import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
+import { formChanged } from '../form-changed';
+import { removeUnusedFiles } from '../stored-files';
 
 /** Where a `fillFrom` read stands; each but idle names the config's line for it. */
 type FillStatus = 'idle' | 'pending' | 'failed' | 'filled' | 'nothing';
@@ -87,6 +90,8 @@ function FileField<T extends CollectionRow>({
         className="hidden"
         onChange={(e) => {
           const file = e.target.files?.[0];
+          // The browser reports no change when the same file is picked twice.
+          e.target.value = '';
           if (file) onPick(file);
         }}
       />
@@ -124,6 +129,8 @@ function ImageUploadButton({
         className="hidden"
         onChange={(e) => {
           const file = e.target.files?.[0];
+          // The browser reports no change when the same file is picked twice.
+          e.target.value = '';
           if (file) onPick(file);
         }}
       />
@@ -182,6 +189,8 @@ export function EntityFormDialog<T extends CollectionRow>({
   const [files, setFiles] = useState<Record<string, File>>({});
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const uploadedFiles = useRef(new WeakMap<File, string>());
+  // Uploads no saved record holds yet; deleted when the form closes.
+  const unsavedUploads = useRef<string[]>([]);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
@@ -199,14 +208,19 @@ export function EntityFormDialog<T extends CollectionRow>({
   }, [values]);
 
   const wasOpen = useRef(false);
+  // What the form opened with, to tell whether closing it would lose anything.
+  const opened = useRef(values);
+  const { askDelete, deleteDialog } = useDeleteConfirm();
   // Re-seed on open so an edit dialog never shows a stale row, and an add
   // dialog starts clean after a previous submit.
   useEffect(() => {
     const opening = open && !wasOpen.current;
+    if (!open && wasOpen.current) void removeUnusedFiles(unsavedUploads.current.splice(0));
     wasOpen.current = open;
     if (opening) {
       const initial = initialValues(config.fields, item);
       setValues(initial);
+      opened.current = initial;
       // An edit dialog has its row's value already; only a new one is read.
       fillSource.current = config.fillFrom ? initial[config.fillFrom.field]?.trim() || null : null;
       fillRun.current += 1;
@@ -343,8 +357,10 @@ export function EntityFormDialog<T extends CollectionRow>({
       setUploading(true);
       try {
         for (const [name, file] of staged) {
-          uploaded[name] = uploadedFiles.current.get(file) ?? await config.uploadFile(file);
+          const earlier = uploadedFiles.current.get(file);
+          uploaded[name] = earlier ?? await config.uploadFile(file);
           uploadedFiles.current.set(file, uploaded[name]);
+          if (!earlier) unsavedUploads.current.push(uploaded[name]);
         }
       } catch (error) {
         console.error('Upload error:', error);
@@ -368,6 +384,7 @@ export function EntityFormDialog<T extends CollectionRow>({
         ...uploaded,
       });
 
+      unsavedUploads.current = unsavedUploads.current.filter((url) => !Object.values(uploaded).includes(url));
       confirmed?.();
       setOpen(false);
     } catch {
@@ -375,6 +392,19 @@ export function EntityFormDialog<T extends CollectionRow>({
     } finally {
       setSaving(false);
     }
+  };
+
+  // Cancel closes at once; a stray tap outside, Escape or the corner button asks first.
+  const requestClose = () => {
+    if (saving || uploading) return;
+    if (!formChanged(opened.current, values, Object.keys(files).length)) return setOpen(false);
+    askDelete({
+      title: 'Discard your changes?',
+      description: 'What you entered has not been saved.',
+      confirmLabel: 'Discard',
+      cancelLabel: 'Keep editing',
+      onConfirm: () => setOpen(false),
+    });
   };
 
   const optionsFor = (field: FieldDef<T>) =>
@@ -436,7 +466,8 @@ export function EntityFormDialog<T extends CollectionRow>({
             <Input
               id={id}
               {...fieldA11y}
-              type="url"
+              // Not type="url": the browser refuses a picture at a site address (/image.png).
+              inputMode="url"
               value={files[field.name] ? files[field.name].name : value}
               readOnly={Boolean(files[field.name])}
               onChange={(e) => {
@@ -535,7 +566,8 @@ export function EntityFormDialog<T extends CollectionRow>({
   };
 
   return (
-    <Dialog open={open} onOpenChange={(next) => { if (!saving && !uploading) setOpen(next); }}>
+    <>
+    <Dialog open={open} onOpenChange={(next) => { if (next) setOpen(true); else requestClose(); }}>
       <DialogTrigger asChild>
         {trigger ?? (mode === 'add' ? (
           <ActionButton icon={Plus} label={`Add ${config.noun.singular}`} />
@@ -610,5 +642,7 @@ export function EntityFormDialog<T extends CollectionRow>({
         </div>
       </DialogContent>
     </Dialog>
+    {deleteDialog}
+    </>
   );
 }

@@ -3,6 +3,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { putInAddress, useChoice, useSearchText } from '@/hooks/useChoice';
 import { supabaseTableQuery, useSupabaseTable, type TableReadOptions } from '@/hooks/useSupabaseTable';
 import type { CollectionConfig, CollectionRow } from './types';
+import { pictureFields, removeUnusedFiles } from './stored-files';
+import { matchesWords } from './record-search';
 import { ALL, countFilters, filtersIn, filtersOut, nextFilters, revealFilters } from './facets';
 
 
@@ -83,11 +85,8 @@ export function useCollection<T extends CollectionRow>(config: CollectionConfig<
 
   const searched = useMemo(() => {
     const fields = config.searchFields;
-    const query = search.trim().toLowerCase();
-    if (!fields?.length || !query) return data;
-    return data.filter((item) =>
-      fields.some((field) => String(item[field] ?? '').toLowerCase().includes(query)),
-    );
+    if (!fields?.length || !search.trim()) return data;
+    return data.filter((item) => matchesWords(item, fields, search));
   }, [data, search, config.searchFields]);
 
   const faceted = useMemo(() => applyFacets(searched), [searched, applyFacets]);
@@ -145,6 +144,11 @@ export function useCollection<T extends CollectionRow>(config: CollectionConfig<
     [config.facets, searched, applyFacets, filters],
   );
 
+  const picturesOf = (id: string) => {
+    const row = data.find((item) => item.id === id);
+    return pictureFields(config).flatMap((field) => (row?.[field] ? [String(row[field])] : []));
+  };
+
   return {
     items,
     groups,
@@ -162,7 +166,16 @@ export function useCollection<T extends CollectionRow>(config: CollectionConfig<
     reveal,
     countFor,
     addItem,
-    updateItem: (id: string, updates: Partial<T>) => updateItem({ id, updates }),
-    removeItem,
+    updateItem: async (id: string, updates: Partial<T>) => {
+      const before = picturesOf(id);
+      const saved = await updateItem({ id, updates });
+      void removeUnusedFiles(before.filter((url) => !pictureFields(config).some((field) => saved[field] === url)));
+      return saved;
+    },
+    removeItem: async (id: string) => {
+      const before = picturesOf(id);
+      await removeItem(id);
+      void removeUnusedFiles(before);
+    },
   };
 }

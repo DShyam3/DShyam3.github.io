@@ -12,7 +12,7 @@ On every page, the header keeps the owner identity (avatar, name, and role plus
 expanding social links from 700px wide) on the left and returns to Home. On the
 right, Home shows the site title and tagline, while any other app shows that
 app's coloured icon badge (from 640px wide) alongside the page title and
-subtitle; clicking the title opens sign-in. On a phone, below 768px, the header
+subtitle. The page title is a keyboard-reachable button that opens sign-in, or sign-out when signed in. On a phone, below 768px, the header
 and footer are each one row: the header keeps the avatar, the page title, a
 search button, the App Switcher menu, and the theme toggle; social links sit
 inside the menu panel below 700px.
@@ -23,8 +23,7 @@ or `Larger`), Wide layout (`Auto` or `Centered` on ultrawide displays), and
 Search buttons alongside an interactive dot-matrix sphere that opens Search on
 click. The rail's own arrow collapses it into a compact icon-only strip, while
 the header's grid button hides the sidebar completely into standalone focus mode
-(both remembered in the browser), and any app URL accepts `?standalone=1` (or
-`?standalone=0`) to open directly with the sidebar hidden (or shown). A search
+(both remembered in the browser), `?standalone=1` on any app URL hides the sidebar on opening (`?standalone=0` shows it), and once the sidebar is shown it stays shown. A search
 bar sits above the footer. The theme toggle pairs custom 9×9 dot-matrix sun and moon
 icons with a brass pull-cord dangling directly underneath — pulling down spins the icon
 faster the farther you pull (gliding over the page on the top layer), and letting go (or
@@ -40,8 +39,8 @@ page, as tall as its content. On a phone it opens as a drawer from the bottom.
 
 **Search** opens with ⌘K (Ctrl+K elsewhere) or any search button. It lists the
 `Apps` with their coloured icons and provides quick actions to switch between
-Light and Dark themes, switch between Standard and Larger reading sizes, and
-show or hide the apps sidebar (standalone mode). From two characters it also
+Light and Dark themes, switch between Standard and Larger reading sizes,
+show or hide the apps sidebar (standalone mode), and sign in or out. Dev Status is listed for the owner. From two characters it also
 lists records, matched on the fields that each collection's own search box uses,
 and only in collections the visitor can open. Photos and Beliefs have no search
 box, so they are not searched. Picking a record opens its collection with the
@@ -78,10 +77,16 @@ swipe-to-dismiss bottom drawer.
 **Install.** The site has a home-screen icon on iOS. Its web manifest gives
 installable icons at 192px and 512px, and a maskable 512px icon.
 
+With browser storage blocked, the site opens and keeps nothing.
+
+## Addresses
+
+Each public page answers at its own address, with its own title and link preview. A private address opens through the not-found page. The site map is made from the app list and leaves out private pages.
+
 ## Collections
 
 A failed list load offers a retry. The site confirms edits and removals against
-the saved record. Retrying a failed form submission reuses the uploaded picture
+the saved record. A changed add or edit form asks "Discard your changes?" (Keep editing or Discard) when a tap outside, Escape or its corner button would close it. Cancel closes it at once, and an untouched form just closes. Deleting a record, or replacing its picture, deletes the uploaded file and its smaller copy unless another record names it; an upload from a form that closes without saving is deleted too. Retrying a failed form submission reuses the uploaded picture
 while the same file stays selected. Photos keeps downloadable originals and
 uses smaller previews where available.
 
@@ -95,9 +100,9 @@ Each collection has a title pill, item count and admin actions in the same
 compact toolbar as the Watchlist Library. Categories use a dropdown with counts;
 search fills the available space and has a clear button. Additional filters
 open from Filters, and collections with multiple sort orders have a sort
-dropdown. Search and filters appear where the collection supports them. Admins
+dropdown. Search takes words in any order and across fields, as ⌘K does. Search and filters appear where the collection supports them. Admins
 can add, edit and remove items; Inventory’s EDC view keeps its Edit EDC action. Emptying
-an optional field in the edit form removes its value.
+an optional field in the edit form removes its value. An empty list tells only the owner to add one.
 
 Media cards show the category badge on the artwork, truncating rather than overlaying text. Admin edit and delete buttons sit in a row beneath the card text, shown on hover or focus with a mouse and always on touch.
 
@@ -109,7 +114,7 @@ A collection card's detail, and an EDC card's, opens in the workspace inspector
 and the details scroll within the inspector. Admins edit and delete a collection
 record from its detail as well as from the card.
 
-A link field in an admin form takes only an `http`, `https` or `mailto` address, and the form refuses any other value. A saved address of another kind shows without a link. Images uploaded to a collection must be JPEG, PNG, GIF, WebP or HEIC files, judged by their contents rather than their name.
+A link field in an admin form takes only an `http`, `https` or `mailto` address, and the form refuses any other value. A saved address of another kind shows without a link. Images uploaded to a collection must be JPEG, PNG, GIF, WebP or HEIC files, judged by their contents rather than their name. A picture address may start with `https://`, `/` (a file on this site, such as `/image.png`) or `data:image/`.
 
 A stored image that stops loading shows the collection's placeholder tile, the
 same as a record that never had one. An admin also sees "Image no longer loads.
@@ -135,9 +140,13 @@ With a verified authenticator, the database gives admin rights only to a session
 that has passed the code step. Finance and every admin write depend on those
 rights, so a password alone reaches neither.
 
+If the owner check fails, it is tried twice more. Then a notice offers Try again, and Finance, Dev and Beliefs say "Could not check that this is you" instead of going Home.
+
+Signing out also removes the owner's remembered Finance views, page-visit counts and saved streaming services from this browser. The leave planner's choices and Watchlist marks not yet sent stay, because this browser may hold the only copy.
+
 ## Interactions
 
-The theme toggle switches between light and dark mode. The sun and moon each
+The theme toggle switches between light and dark mode. A theme picked from the toggle or ⌘K is kept for that tab's session, and other tabs, open or new, follow it until the next 7am or 7pm. The sun and moon each
 rise from the right and set to the left over 700ms. Supported browsers crossfade
 the page between palettes over 350ms; other browsers switch the palette immediately.
 The moon rises smoothly into place without overshooting. Reduced-motion

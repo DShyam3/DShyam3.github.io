@@ -255,6 +255,7 @@ attack surface of this site is Supabase, and it was audited separately
   (2026-10-24, roles simulated inside a rolled-back transaction) anon and a
   non-admin read none of the bucket's objects and cannot upload to it; the
   administrator reads all of them and can.
+- Photos, documents and site-assets follow the same storage rules as `merchant-logos` from migration `20261226190000`.
 - **The calendar link** (`calendar-feeds`, migration `20261226100000`): a public
   bucket, because a calendar app cannot sign in. The file's random name is the
   secret, only the administrator can list or write the bucket, and the file is

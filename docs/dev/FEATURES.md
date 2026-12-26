@@ -13,8 +13,8 @@ to confirmation, including uploads and time spent waiting in a queue. It covers
 manual Leave bookings, Finance Setup, Travel journal entries, Inventory forms
 and online Watchlist ratings. Reloading or signing out clears the tab's counters.
 
-**Review private files** compares documents with payslips
-and credit reports, and photos with Travel memories. It lists missing files
+**Stored files**, behind the Review files button, compares documents with payslips
+and credit reports, photos with Travel memories, and uploaded pictures with the lists that show them. It lists missing files
 and unmatched files at least seven days old. It counts newer or undated files
 separately. The review never deletes anything.
 
