@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { enrichmentPatch, inferTravelColumns, importedRowMatches, parseTravelCsv, parseTravelIcs, planImportChoice, TRAVEL_IMPORT_MAX_BYTES, type TravelColumn, type TravelColumnMapping } from './journal-import';
+import { enrichmentPatch, inferTravelColumns, importedRowMatches, looksLikeSameFlight, parseTravelCsv, parseTravelIcs, planImportChoice, TRAVEL_IMPORT_MAX_BYTES, type TravelColumn, type TravelColumnMapping } from './journal-import';
 import type { ImportLeftOut } from './useTravelJournal';
 import type { JournalDraft, TravelItinerary, TravelTrip } from './journal-types';
 import { compareItineraryStart } from './journal-summary';
@@ -23,7 +23,7 @@ interface TravelImportDialogProps {
 const NONE = '__none';
 const NO_KEYS: ReadonlySet<string> = new Set();
 const fields: [TravelColumn, string][] = [
-  ['date', 'Departure / start date'], ['title', 'Title'], ['origin', 'From'], ['destination', 'To'],
+  ['date', 'Departure / start date'], ['kind', 'Type (flight, train, bus…)'], ['title', 'Title'], ['origin', 'From'], ['destination', 'To'],
   ['airline', 'Airline'], ['flightNumber', 'Flight number'], ['aircraft', 'Aircraft / vehicle'],
   ['cabin', 'Cabin class'], ['seat', 'Seat (private)'], ['endDate', 'Arrival / end date'],
   ['startTime', 'Departure / start time'], ['endTime', 'Arrival / end time'], ['timeZone', 'Departure time zone'],
@@ -56,7 +56,12 @@ export function TravelImportDialog({ open, onOpenChange, existing, trips, declin
   // Preview in date order; `index` stays the row's position in the file, which keys selection and status.
   const ordered = rows.map((row, index) => ({ row, index })).sort((a, b) => compareItineraryStart(a.row, b.row));
   const savedKeys = useMemo(() => new Set(bySource.keys()), [bySource]);
-  const { available, leftOut, chosen, decline, undecline } = planImportChoice(ordered, savedKeys, declined.keys ?? NO_KEYS, choices);
+  // The same flight saved from another source, such as a calendar: offered, but not ticked.
+  const lookalikes = new Map<number, string>(ordered.filter(({ row }) => row.kind === 'flight' && !savedKeys.has(row.source_key)).flatMap(({ row, index }) => {
+    const twin = existing.find(saved => looksLikeSameFlight(saved, row));
+    return twin ? [[index, twin.title] as const] : [];
+  }));
+  const { available, leftOut, chosen, decline, undecline } = planImportChoice(ordered, savedKeys, declined.keys ?? NO_KEYS, choices, lookalikes);
   const chosenAt = new Set(chosen.map(({ index }) => index));
   // Saving before the left-out list arrives would offer those journeys as new.
   const checkingLeftOut = !!parsed.result && !declined.keys;
@@ -76,7 +81,7 @@ export function TravelImportDialog({ open, onOpenChange, existing, trips, declin
   const changedCount = rows.length - available.length - unchanged.size;
   const shown = ordered.filter(({ index }) => (showSaved || !unchanged.has(index)) && (showLeftOut || !leftOut.has(index) || choices.get(index) === true));
   const shownAt = new Set(shown.map(({ index }) => index));
-  const offered = available.filter(({ index }) => shownAt.has(index));
+  const offered = available.filter(({ index }) => shownAt.has(index) && !lookalikes.has(index));
   const setTicked = (items: typeof available, ticked: boolean) => setChoices(current => {
     const next = new Map(current);
     for (const { index } of items) next.set(index, ticked);
@@ -192,6 +197,7 @@ export function TravelImportDialog({ open, onOpenChange, existing, trips, declin
                     <td className="p-2 align-top"><input type="checkbox" aria-label={`Import ${row.title}`} checked={!previous && chosenAt.has(index)} disabled={Boolean(previous)} onChange={event => setTicked([{ row, index }], event.target.checked)} /></td>
                     <td className="p-2 min-w-40"><p>{row.title}</p><p className="text-xs text-muted-foreground">{row.start_date}{row.start_time ? ` · ${row.start_time}` : ''}{row.time_zone ? ` ${row.time_zone}` : row.start_time ? ' · local time, zone unknown' : ''}</p>{row.end_date && <p className="text-xs text-muted-foreground">Until {row.end_date}{row.end_time ? ` · ${row.end_time}` : ''}{row.arrival_time_zone ? ` ${row.arrival_time_zone}` : ''}</p>}
                       {!previous && leftOut.has(index) && <p className="text-xs text-muted-foreground">Left out of an earlier import</p>}
+                      {lookalikes.has(index) && <p className="text-xs text-muted-foreground">Looks like “{lookalikes.get(index)}”, already saved. Tick it only if it is a different flight.</p>}
                       {previous && <p className="text-xs text-muted-foreground">{unchanged.has(index) ? 'Already imported — skipped' : row.status === 'cancelled' && previous.status !== 'cancelled' ? 'Cancelled at source — skipped; review the saved item' : 'Changed since import — skipped; review the saved item'}</p>}
                     </td>
                     <td className="p-2 align-top"><Select disabled={Boolean(previous)} value={previous ? previous.status : statuses[index] ?? row.status} onValueChange={value => setStatuses(current => ({ ...current, [index]: value as TravelItinerary['status'] }))}><SelectTrigger aria-label={`Status for ${row.title}`} className="min-h-8 w-auto px-2 py-1 text-xs [@media(pointer:coarse)]:min-h-11"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="planned">Planned / unconfirmed</SelectItem><SelectItem value="completed">Completed</SelectItem><SelectItem value="cancelled">Cancelled</SelectItem></SelectContent></Select></td>

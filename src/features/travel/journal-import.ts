@@ -6,7 +6,7 @@ import { isMemoryLink, MAX_SORT_ORDER, MIN_SORT_ORDER, type JournalDraft, type T
 export const TRAVEL_IMPORT_MAX_BYTES = 5 * 1024 * 1024;
 export const TRAVEL_IMPORT_MAX_ROWS = 2000;
 export const TRAVEL_BACKUP_MAX_RECORDS = 10000;
-export type TravelColumn = 'date' | 'title' | 'origin' | 'destination' | 'flightNumber' | 'airline' | 'aircraft' | 'cabin' | 'seat' | 'endDate' | 'startTime' | 'endTime' | 'timeZone' | 'arrivalTimeZone' | 'status' | 'sourceId';
+export type TravelColumn = 'kind' | 'date' | 'title' | 'origin' | 'destination' | 'flightNumber' | 'airline' | 'aircraft' | 'cabin' | 'seat' | 'endDate' | 'startTime' | 'endTime' | 'timeZone' | 'arrivalTimeZone' | 'status' | 'sourceId';
 export type TravelColumnMapping = Partial<Record<TravelColumn, string>>;
 export interface TravelImportResult {
   headers: string[];
@@ -16,6 +16,7 @@ export interface TravelImportResult {
 export interface TravelBackup extends TravelJournal { version: 1 }
 
 const aliases: Record<TravelColumn, string[]> = {
+  kind: ['type', 'kind', 'mode', 'transport', 'transporttype', 'transportmode'],
   date: ['date', 'startdate', 'departuredate'], title: ['title', 'summary', 'activity'],
   origin: ['from', 'origin', 'departureairport'], destination: ['to', 'destination', 'arrivalairport'],
   flightNumber: ['flightnumber', 'flight', 'number'], airline: ['airline', 'carrier'],
@@ -24,6 +25,11 @@ const aliases: Record<TravelColumn, string[]> = {
   timeZone: ['timezone', 'departuretimezone'], arrivalTimeZone: ['arrivaltimezone'],
   status: ['status'], sourceId: ['flightflightyid', 'sourceid', 'id'],
 };
+const kindWords: Record<TravelItinerary['kind'], string[]> = {
+  flight: ['flight', 'plane', 'air'], train: ['train', 'rail'], ferry: ['ferry', 'boat', 'ship'], bus: ['bus', 'coach'],
+  drive: ['drive', 'car', 'road'], stay: ['stay', 'hotel', 'accommodation', 'lodging'], activity: ['activity', 'event'],
+};
+const kindOf = (word: string) => (Object.keys(kindWords) as TravelItinerary['kind'][]).find(kind => kindWords[kind].includes(word.toLowerCase()));
 const normalize = (value: string) => value.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
 export function inferTravelColumns(headers: string[]): TravelColumnMapping {
   return Object.fromEntries(Object.entries(aliases).map(([field, names]) => [field, headers.find(header => names.includes(normalize(header))) ?? '']));
@@ -77,7 +83,18 @@ export function parseTravelCsv(text: string, mapping?: TravelColumnMapping, sour
     if (!validDate(row.start_date) || (row.end_date && !validDate(row.end_date))) { issue('Use ISO dates (YYYY-MM-DD); dates were not guessed.'); return; }
     row.origin = get('origin') || null; row.destination = get('destination') || null;
     const flight = get('flightNumber'), airline = get('airline');
-    row.kind = row.origin || row.destination || flight ? 'flight' : 'activity';
+    const journey = Boolean(row.origin || row.destination || flight), type = get('kind');
+    if (type) {
+      const kind = kindOf(type);
+      if (!kind) { issue(`Unrecognised type "${type.slice(0, 40)}"; use flight, train, ferry, bus, drive, stay or activity, or set Type to Not provided.`); return; }
+      row.kind = kind;
+    } else if (journey) {
+      // From and To alone could be a train or a bus, so a flight needs a sign of its own.
+      const flightColumn = [flight && columns.flightNumber, airline && columns.airline, row.origin && columns.origin].some(header => header && /flight|airline|airport/i.test(header));
+      const codes = [row.origin, row.destination].every(place => /^[A-Z]{3}$/.test(place ?? ''));
+      if (!flighty && !flightColumn && !codes && !isFlightLikeSummary(get('title'))) { issue('Cannot tell a flight from a train or bus. Add a Type column with flight, train, ferry, bus or drive.'); return; }
+      row.kind = 'flight';
+    }
     row.carrier = airline ? airline.slice(0, 120) : null;
     row.service_number = (airline && flight ? `${airline} ${flight}` : flight) ? (airline && flight ? `${airline} ${flight}` : flight).slice(0, 40) : null;
     const aircraft = get('aircraft'), cabin = get('cabin'), seat = get('seat');
@@ -123,7 +140,7 @@ export function parseTravelCsv(text: string, mapping?: TravelColumnMapping, sour
     }
     const sourceId = get('sourceId');
     const provider = headers.some(header => normalize(header).includes('flighty')) ? 'flighty' : 'csv';
-    row.source_key = sourceId ? `${provider}:${sourceId}` : `csv:${JSON.stringify([row.start_date, airline, flight, row.origin, row.destination, row.kind === 'activity' ? row.title : ''])}`;
+    row.source_key = sourceId ? `${provider}:${sourceId}` : `csv:${JSON.stringify([row.start_date, airline, flight, row.origin, row.destination, journey ? '' : row.title])}`;
     if (row.source_key.length > 500) { issue('Source identity is too long.'); return; }
     if (seen.has(row.source_key)) { issue('Duplicate source record in this file; review the first occurrence.'); return; }
     seen.add(row.source_key);
@@ -377,6 +394,27 @@ export function enrichmentPatch(
   return changed ? patch : null;
 }
 
+const flightNumber = (row: JournalDraft<TravelItinerary>) =>
+  (/(\d{1,4})\s*$/.exec(row.service_number ?? '') ?? /\b(?:[A-Z][A-Z\d]|\d[A-Z]|[A-Z]{3})\s?(\d{1,4})\b/.exec(row.title))?.[1].replace(/^0+(?=\d)/, '') ?? null;
+const flightRoute = (row: JournalDraft<TravelItinerary>) =>
+  row.origin && row.destination ? `${row.origin}-${row.destination}` : /\b([A-Z]{3})\s*(?:→|->|–|—|-|\bto\b)\s*([A-Z]{3})\b/.exec(row.title)?.slice(1).join('-') ?? null;
+const sourceOf = (row: JournalDraft<TravelItinerary>) => row.source_key?.split(':', 1)[0] ?? null;
+
+/**
+ * Whether two rows from different sources look like one flight. Each source names a flight its own
+ * way, so this compares the day, number, route and time; a number or a route that differs rules it out.
+ */
+export function looksLikeSameFlight(a: JournalDraft<TravelItinerary>, b: JournalDraft<TravelItinerary>): boolean {
+  if (a.kind !== 'flight' || b.kind !== 'flight' || !a.start_date || !b.start_date || sourceOf(a) === sourceOf(b)) return false;
+  // A calendar may hold UTC, where a late or early flight falls on the day before or after.
+  const days = Math.abs(Date.parse(a.start_date) - Date.parse(b.start_date)) / 86_400_000;
+  if (days > ((a.time_zone === 'UTC') !== (b.time_zone === 'UTC') ? 1 : 0)) return false;
+  const numbers = [flightNumber(a), flightNumber(b)], routes = [flightRoute(a), flightRoute(b)];
+  const known = [numbers, routes].filter(([one, other]) => one && other);
+  if (known.some(([one, other]) => one !== other)) return false;
+  return known.length > 0 || (days === 0 && !!a.start_time && a.start_time === b.start_time);
+}
+
 /** What the import preview offers and what saving it records, given rows in display order. */
 export interface ImportChoice<T> {
   /** Rows not saved yet: the only ones that can be ticked. */
@@ -391,7 +429,8 @@ export interface ImportChoice<T> {
 }
 
 /**
- * A row starts ticked if it is new, unticked if it was left out before. `choices`
+ * A row starts ticked if it is new, unticked if it was left out before or is at a
+ * position in `lookalikes`, already saved from another source. `choices`
  * holds the owner's own ticks by file position, kept as given so a reloaded
  * left-out list cannot turn them over.
  */
@@ -400,11 +439,12 @@ export function planImportChoice<T extends { row: JournalDraft<TravelItinerary>;
   saved: ReadonlySet<string | null>,
   declined: ReadonlySet<string>,
   choices: ReadonlyMap<number, boolean>,
+  lookalikes: { has: (index: number) => boolean } = new Set<number>(),
 ): ImportChoice<T> {
   const available = ordered.filter(({ row }) => !saved.has(row.source_key));
   const wasDeclined = ({ row }: T) => row.source_key != null && declined.has(row.source_key);
   const leftOut = new Set(available.filter(wasDeclined).map(({ index }) => index));
-  const chosen = available.filter(({ index }) => choices.get(index) ?? !leftOut.has(index));
+  const chosen = available.filter(({ index }) => choices.get(index) ?? !(leftOut.has(index) || lookalikes.has(index)));
   const chosenAt = new Set(chosen.map(({ index }) => index));
   const keys = (items: T[]) => items.map(({ row }) => row.source_key).filter((key): key is string => !!key);
   return {
