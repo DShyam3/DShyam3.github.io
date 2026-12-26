@@ -19,6 +19,7 @@ FIN-F53 is on `main` and live since the same day. It has no migration and no fun
 - Suspected: a year-to-date block naming a postgraduate loan could be added to a payslip.
 - Followed savings: after a payment is edited, deleted or imported, the savings balance on screen is the old one until a reload or a sync. One rate since the typed day (FIN-F51).
 - Past months' "spent" on the calendar can exceed the total heading Spending's page when money was filed under a savings category. The payments listed do include it.
+- Two settings saves within a moment of each other, on a slow connection: the later one writes the whole row and can put the first one's change back. Seen in review, never reproduced; the ISA figure is saved the same way.
 - Saving faster than a load finishes keeps it loading until a pause.
 - `FinanceDataContext.tsx` (about 2,740 lines) keeps its load and save core whole on purpose.
 

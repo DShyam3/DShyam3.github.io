@@ -102,6 +102,11 @@ describe('computeUkTaxWrappers', () => {
     // Last tax year's figure has lapsed.
     expect(wrappers({ isaPaidIn: 4000, isaPaidInOn: '2026-04-05' })).toMatchObject({ isaUsed: 1575.5, isaTypedOn: null });
     expect(wrappers({ isaPaidIn: 4000, isaPaidInOn: '2026-06-10' }, '2027-04-06')).toMatchObject({ isaUsed: 0, isaTypedOn: null });
+    // Left before the typed day and reached the ISA after it: the provider's total did not have it yet.
+    expect(computeUkTaxWrappers({
+      accounts, allTransactions: [tx('Cash ISA', 500, '2026-06-09', 'now'), tx('From Current', -500, '2026-06-11', 'isa1')],
+      payslips: [], pensionType: 'net_pay', today: '2026-12-09', isaPaidIn: 500, isaPaidInOn: '2026-06-10',
+    }).isaUsed).toBe(1000);
     // Past the limit there is nothing left, not less than nothing.
     expect(wrappers({ isaPaidIn: 20000, isaPaidInOn: '2026-06-10' })).toMatchObject({ isaUsed: 20350.5, isaRemaining: 0 });
   });

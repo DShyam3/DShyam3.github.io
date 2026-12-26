@@ -292,7 +292,8 @@ export function computeUkTaxWrappers(params: {
   const typed = isaPaidIn != null && isaPaidInOn && isaPaidInOn >= taxYearStart && isaPaidInOn <= taxYearEnd
     ? { amount: isaPaidIn, on: isaPaidInOn, day: epochDay(isaPaidInOn) ?? 0 } : null;
   let isaUsed = typed?.amount ?? 0;
-  // Pairs are matched before this is asked, so half of one from before the typed day is not counted as new.
+  // Asked after pairs are matched, so money moved between ISAs is never new. Money seen arriving goes by the day the
+  // ISA itself gives it, which is the day the provider's own total took it in, not the day it left.
   const isSince = (move: IsaMove) => typed === null || move.day > typed.day;
   for (const arrival of arrivals) {
     if (NOT_PAID_IN.test(arrival.name) || take(leavingIsa, arrival)) continue;

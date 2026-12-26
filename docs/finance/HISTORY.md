@@ -2232,4 +2232,4 @@ Reason: Spending leaves out money filed under savings, so a Cash flow "Out" that
 
 Decision: what the owner types as "paid into all your ISAs" is kept with its day. Payments after that day are added to it, and it lapses when the tax year ends.
 
-Reason: a figure that simply replaced the count would be right for one day and too low after the next payment, with nothing to say so. This is how a followed savings balance already works. Payments on the typed day are taken to be in the figure, since it is read from the provider that day.
+Reason: a figure that simply replaced the count would be right for one day and too low after the next payment, with nothing to say so. This is how a followed savings balance already works. Payments on the typed day are taken to be in the figure, since it is read from the provider that day. One still on its way that day counts when the ISA shows it arriving, because the provider's total did not have it; if it did, the figure reads high rather than low, which cannot lead to paying in too much.

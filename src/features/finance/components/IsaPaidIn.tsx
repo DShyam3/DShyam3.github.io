@@ -63,8 +63,8 @@ export function IsaPaidIn({ used, since }: { used: number; since: string | null 
             {refused ? 'Type an amount, such as 4,000.' : 'Payments after today are added to it.'}
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" className="h-11" disabled={saving}>Save</Button>
-            {since && <Button type="button" variant="outline" className="h-11" disabled={saving} onClick={() => void save(null)}>Count it from payments</Button>}
+            <Button type="submit" className="h-11" aria-disabled={saving}>Save</Button>
+            {since && <Button type="button" variant="outline" className="h-11" aria-disabled={saving} onClick={() => void save(null)}>Count it from payments</Button>}
           </div>
         </form>
       )}
