@@ -353,6 +353,9 @@ export function EntityFormDialog<T extends CollectionRow>({
       return;
     }
 
+    const changesOnly = mode === 'edit' && config.savesChangesOnly;
+    if (changesOnly && !formChanged(opened.current, values, Object.keys(files).length)) return setOpen(false);
+
     // Upload any staged files first; the public URL becomes the column value.
     const uploaded: FormValues = {};
     const staged = Object.entries(files);
@@ -394,7 +397,7 @@ export function EntityFormDialog<T extends CollectionRow>({
     try {
       await onSubmit({
         ...(Object.fromEntries(
-          config.fields.map((f) => {
+          config.fields.filter((f) => !changesOnly || settled[f.name] !== opened.current[f.name]).map((f) => {
             const value = settled[f.name]?.trim() ?? '';
             return [f.name, toSavedValue(f.clean ? f.clean(value, settled) : value, f.emptyOption, empty)];
           }),
@@ -616,12 +619,14 @@ export function EntityFormDialog<T extends CollectionRow>({
         <form
           id={`${mode}-${config.table}-form`}
           onSubmit={handleSubmit}
+          // A browser keeps what one-line fields held, past sign-out.
+          autoComplete={config.adminOnly ? 'off' : undefined}
           className="min-w-0 space-y-4 px-4 pb-1 sm:px-6"
         >
           <fieldset disabled={saving || uploading} className="min-w-0 space-y-4">
           {saveError && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{saveError}</p>}
           <div className={config.formLayout === 'wide' ? 'grid grid-cols-1 gap-4 sm:grid-cols-2' : 'space-y-4'}>
-            {config.fields.filter((field) => !field.advanced).map(renderField)}
+            {config.fields.filter((field) => !field.advanced && (mode === 'edit' || !field.editOnly)).map(renderField)}
           </div>
           {config.formEnhancement?.({ values, onChange: (picked) => setValues((prev) => ({ ...prev, ...picked })), mode })}
           {config.fields.some((field) => field.advanced) && (

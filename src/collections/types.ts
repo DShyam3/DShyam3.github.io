@@ -119,6 +119,8 @@ export interface FieldDef<T> {
   placeholder?: string;
   /** Group optional metadata below the main fields. */
   advanced?: boolean;
+  /** Asked only when changing a saved row, e.g. what made you change it. */
+  editOnly?: boolean;
   /** Rows for `textarea`. */
   rows?: number;
   /** Options for `select`. Defaults to the matching facet's options. */
@@ -246,6 +248,11 @@ export interface CollectionConfig<T extends CollectionRow> {
   /** Drives both the add and the edit dialog. */
   fields: FieldDef<T>[];
   formLayout?: 'wide';
+  /**
+   * An edit saves only the fields that were changed, so a tab left open since
+   * before another edit does not put its old values back over it.
+   */
+  savesChangesOnly?: boolean;
   formEnhancement?: (context: {
     values: FormValues;
     onChange: (values: FormValues) => void;

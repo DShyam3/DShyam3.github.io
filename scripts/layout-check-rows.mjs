@@ -101,10 +101,14 @@ const travel = {
   visited_countries: [['PT', 'Portugal'], ['FR', 'France'], ['CH', 'Switzerland']].map(([country_code, country_name], i) => ({ id: i + 1, country_code, country_name, flag_url: null, created_at: NOW.toISOString() })),
 };
 
+// One saved before earlier wordings were kept, one never answered, and three old enough to look at again.
+const beliefs = times(6, i => ({ id: uuid(), quote: i ? `An invented belief, number ${i}.` : `An invented belief ${LONG}, and Anextremelylongwordthatdoesnotbreakanywhereatall.`, author: i % 2 ? null : 'Ann Example', why: i % 3 ? 'An invented reason, long enough to take more than one line on a phone.' : null, certainty: [null, 'exploring', 'working', 'firm'][i % 4], change_note: null, created_at: new Date(NOW.getTime() - i * 60 * 864e5).toISOString(), worded_at: i ? new Date(NOW.getTime() - i * 60 * 864e5).toISOString() : null, reviewed_at: null }));
+
 const EDC = ['Tech', 'Wardrobe'];
 /** Every table the check answers for. One not named here gets `plainRows`, or none under Finance and settings. */
 const ROWS = {
-  ...finance, ...travel,
+  ...finance, ...travel, beliefs,
+  belief_revisions: beliefs.slice(0, 2).flatMap(({ id }) => times(2, i => ({ id: uuid(), belief_id: id, author: 'Ann Example', quote: `An earlier invented wording ${LONG}.`, why: 'An invented earlier reason.', certainty: 'exploring', worded_at: i ? null : NOW.toISOString(), replaced_at: NOW.toISOString(), change_note: i ? null : 'An invented conversation.' }))),
   movies: times(12, film), tv_shows: shows, tv_show_episodes: episodes,
   tv_show_seasons: shows.flatMap(row => row.tv_show_seasons.map(season => ({ ...season, tv_shows: row }))),
   inventory_items: plainRows('inventory_items', 9).map((row, i) => ({ ...row, category: EDC[i % 2], is_edc: true, is_wishlist: false, price: 1299.99 })),

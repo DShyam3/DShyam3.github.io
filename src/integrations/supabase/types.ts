@@ -278,25 +278,85 @@ export type Database = {
         }
         Relationships: []
       }
-      beliefs: {
+      belief_revisions: {
         Row: {
           author: string | null
-          created_at: string
+          belief_id: string
+          certainty: string | null
+          change_note: string | null
           id: string
           quote: string
+          replaced_at: string
+          why: string | null
+          worded_at: string | null
         }
         ComputedFields: never
         Insert: {
           author?: string | null
-          created_at?: string
+          belief_id: string
+          certainty?: string | null
+          change_note?: string | null
           id?: string
           quote: string
+          replaced_at?: string
+          why?: string | null
+          worded_at?: string | null
         }
         Update: {
           author?: string | null
+          belief_id?: string
+          certainty?: string | null
+          change_note?: string | null
+          id?: string
+          quote?: string
+          replaced_at?: string
+          why?: string | null
+          worded_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "belief_revisions_belief_id_fkey"
+            columns: ["belief_id"]
+            isOneToOne: false
+            referencedRelation: "beliefs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      beliefs: {
+        Row: {
+          author: string | null
+          certainty: string | null
+          change_note: string | null
+          created_at: string
+          id: string
+          quote: string
+          reviewed_at: string | null
+          why: string | null
+          worded_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          author?: string | null
+          certainty?: string | null
+          change_note?: string | null
+          created_at?: string
+          id?: string
+          quote: string
+          reviewed_at?: string | null
+          why?: string | null
+          worded_at?: string | null
+        }
+        Update: {
+          author?: string | null
+          certainty?: string | null
+          change_note?: string | null
           created_at?: string
           id?: string
           quote?: string
+          reviewed_at?: string | null
+          why?: string | null
+          worded_at?: string | null
         }
         Relationships: []
       }
