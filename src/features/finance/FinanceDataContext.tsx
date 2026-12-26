@@ -110,9 +110,7 @@ import {
   createDefaultFinanceSettings,
   currentTaxYear,
   DEFAULT_BIWEEKLY_ANCHOR,
-  DEFAULT_BUDGET_CATEGORIES,
   DEFAULT_RECURRING_TEMPLATES,
-  mergeMissingDefaultCategories,
   makeBudgetMath,
 } from './finance-defaults';
 import { createListReads } from './finance-list-reads';
@@ -125,7 +123,6 @@ import {
   latestOwnRow,
   latestSavedList,
   listGenerationOf,
-  materialiseBudgetForProfile,
   materialiseRecurringsForProfile,
   planRowDeletes,
   planRowWrites,
@@ -267,8 +264,7 @@ function useProvideFinanceData() {
   });
 
   const [budgetCategories, setBudgetCategories] = useState<BudgetCategory[]>(() => {
-    const list = DEFAULT_BUDGET_CATEGORIES;
-    return sanitizeBudgetCategories(mergeMissingDefaultCategories(list, DEFAULT_BUDGET_CATEGORIES));
+    return [];
   });
 
   /** The rows as loaded, before pay is filed. `mockTransactions` is what every page reads. */
@@ -775,13 +771,13 @@ function useProvideFinanceData() {
   });
 
   /* ---- Debt Observations (7.N) ------------------------------------------- */
-  const addDebtObservation = async (observation: Omit<DebtObservation, 'id' | 'createdAt'>) => {
-    if (!isAdmin || !profileId) return;
+  const addDebtObservation = async (observation: Omit<DebtObservation, 'id' | 'createdAt'>, among: Debt[] = debts): Promise<boolean> => {
+    if (!isAdmin || !profileId) return false;
     // A debt shown from the shared defaults is not yet a row of this
     // profile's, and an observation's debt_id must name one: save the debts
     // first, which inserts this profile's copies.
     if (!storedRowsRef.current.get('finance_debts')?.has(observation.debtId)) {
-      if (!(await saveDataToSupabase('accounts', { debts }))) return;
+      if (!(await saveDataToSupabase('accounts', { debts: among }))) return false;
     }
     const id = 'dobs_' + Date.now();
     const created: DebtObservation = {
@@ -803,13 +799,13 @@ function useProvideFinanceData() {
 
     if (error) {
       toast({ title: 'Could not record balance', description: error.message, variant: 'destructive' });
-      return;
+      return false;
     }
 
     const nextObs = [created, ...debtObservations];
     setDebtObservations(nextObs);
 
-    const updatedDebts = debts.map(d => {
+    const updatedDebts = among.map(d => {
       if (d.id === observation.debtId) {
         const obs = [created, ...(d.observations || [])].sort(oldestReadingFirst);
         return {
@@ -830,10 +826,11 @@ function useProvideFinanceData() {
     });
     if (!saved) {
       toast({ title: 'Balance not updated', description: 'The reading was saved, but the debt\'s stored balance was not updated. Reload to check.', variant: 'destructive' });
-      return;
+      return true;
     }
 
     toast({ title: 'Balance Recorded', description: `Recorded balance of £${observation.balance}.` });
+    return true;
   };
 
   const deleteDebtObservation = async (id: string, debtId: string) => {
@@ -1472,11 +1469,9 @@ function useProvideFinanceData() {
         }
 
         const userBudgetCats = budgetCategoriesRes.data?.filter(d => !d.is_default && !d.is_template) || [];
-        const defaultBudgetCats = budgetCategoriesRes.data?.filter(d => d.is_default && !d.is_template) || [];
-        const activeBudgetCats = userBudgetCats.length > 0 ? userBudgetCats : defaultBudgetCats;
         const budgetItems = budgetItemsRes.data || [];
 
-        const mappedBudgetCategories: BudgetCategory[] = activeBudgetCats.map(cat => {
+        const mappedBudgetCategories: BudgetCategory[] = userBudgetCats.map(cat => {
           const catItems = budgetItems
             .filter(item => item.category_id === cat.id && item.is_default === cat.is_default && item.is_template === cat.is_template)
             .map(item => ({
@@ -1500,22 +1495,15 @@ function useProvideFinanceData() {
           };
         });
 
-        // Anything this profile does not own as a row -- the shared defaults,
-        // the code defaults merged in -- gets an id of its own before a save
-        // can reach it (save-safety.ts). Either table failing leaves the
-        // budget as it was: categories without their items would save as
-        // "delete every item".
-        const ownBudgetCatIds = new Set(userBudgetCats.length > 0 ? userBudgetCats.map(c => c.id) : []);
-        const loadedBudget = materialiseBudgetForProfile(
-          sanitizeBudgetCategories(mergeMissingDefaultCategories(mappedBudgetCategories, DEFAULT_BUDGET_CATEGORIES)),
-          ownBudgetCatIds,
-          profileId,
-        );
+        // Only what this profile saved. The ready-made categories are offered
+        // when one is added; put in by themselves, a deleted one came back.
+        // Either table failing leaves the budget as it was: categories without
+        // their items would save as "delete every item".
+        const loadedBudget = sanitizeBudgetCategories(mappedBudgetCategories);
         const budgetLoaded = !budgetCategoriesRes.error && !budgetItemsRes.error;
         if (budgetLoaded) {
-          const owned = loadedBudget.filter(c => ownBudgetCatIds.has(c.id));
-          rememberStoredRows('finance_budget_categories', owned, c => budgetCategoryRow(c, profileId), profileId, true);
-          rememberStoredRows('finance_budget_items', budgetItemsOf(owned), i => budgetItemRow(i, profileId), profileId, true);
+          rememberStoredRows('finance_budget_categories', loadedBudget, c => budgetCategoryRow(c, profileId), profileId, true);
+          rememberStoredRows('finance_budget_items', budgetItemsOf(loadedBudget), i => budgetItemRow(i, profileId), profileId, true);
           markLoaded('finance_budget_categories', loadedBudget);
           markLoaded('finance_budget_items', budgetItemsOf(loadedBudget).map(i => i.item));
           setBudgetCategories(loadedBudget);

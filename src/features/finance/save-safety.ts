@@ -80,23 +80,6 @@ export const unscopedId = (id: string): string => {
 };
 
 /**
- * Gives every category this profile did not load as its own row -- a shared
- * default, or a code default merged in -- and its items an id scoped to the
- * profile, so saving it writes a new row rather than taking over an existing
- * one. The profile's own categories keep their ids.
- */
-export const materialiseBudgetForProfile = (
-  categories: BudgetCategory[],
-  ownCategoryIds: ReadonlySet<string>,
-  profileId: string,
-): BudgetCategory[] =>
-  categories.map(cat => ownCategoryIds.has(cat.id) ? cat : {
-    ...cat,
-    id: profileScopedId(cat.id, profileId),
-    items: cat.items.map(item => ({ ...item, id: profileScopedId(item.id, profileId) })),
-  });
-
-/**
  * Rows a profile was shown from the shared defaults (it had none of its own),
  * given ids of its own: its first save then inserts copies rather than taking
  * the shared rows over. `owned` rows keep their ids.
