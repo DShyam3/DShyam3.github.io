@@ -3,6 +3,7 @@ import { ExternalLink, Trash2, CalendarDays, Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { openAndDownload } from '@/lib/download';
+import { photoDisplayUrl } from '@/lib/storage';
 import { safeHref } from '@/lib/safe-url';
 import { plateProps, reportImageError, shownImageClass, useShownImage } from '@/lib/images/image-cache';
 import { useWorkspaceInspector } from '@/contexts/WorkspaceInspectorContext';
@@ -94,7 +95,8 @@ export function CardDetailDialog({
             // inheriting the last one's failure.
             <DetailImage
               key={imageUrl}
-              src={imageUrl}
+              src={imageIsContent ? photoDisplayUrl(imageUrl) : imageUrl}
+              original={imageUrl}
               alt={title}
               logo={Boolean(imageIsLogo)}
               clean={Boolean(cleanImage)}
@@ -225,12 +227,15 @@ export function CardDetailDialog({
  */
 function DetailImage({
   src: source,
+  original,
   alt,
   logo,
   clean,
   canEdit,
 }: {
   src: string;
+  /** Shown if `src` will not load: a photo stored before it had a display copy. */
+  original: string;
   alt: string;
   logo: boolean;
   clean: boolean;
@@ -238,8 +243,9 @@ function DetailImage({
 }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const shown = useShownImage(source, clean);
+  const [copyFailed, setCopyFailed] = useState(false);
   if (shown.pending || !shown.image) return null;
-  const { src } = shown.image;
+  const src = copyFailed ? original : shown.image.src;
   const cutout = shownImageClass(shown.image, logo);
   const plate = plateProps(shown.image);
 
@@ -264,6 +270,7 @@ function DetailImage({
         alt={alt}
         onError={() => {
           reportImageError(src);
+          if (source !== original && !copyFailed) return setCopyFailed(true);
           setFailedSrc(src);
         }}
         className={cn('max-h-56 w-auto object-contain rounded-lg', logo && 'no-outline', cutout)}

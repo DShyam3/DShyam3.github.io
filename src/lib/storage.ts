@@ -8,8 +8,20 @@ const DOCUMENTS_BUCKET = 'documents';
 // A failed original upload can reuse the preview while this file remains staged.
 const galleryPreviews = new WeakMap<File, { id: string; ext: string }>();
 
+const GALLERY_ORIGINAL = /\/photos\/gallery\/(webp|png)\/([a-f0-9-]{36})\.([a-z]+)$/;
+
 export function photoPreviewUrl(source: string): string {
-  return source.replace(/\/photos\/gallery\/(webp|png)\/([a-f0-9-]{36})\.[a-z]+$/, '/photos/previews/$2.$1');
+  return source.replace(GALLERY_ORIGINAL, '/photos/previews/$2.$1');
+}
+
+/** Camera formats have no transparency, so their display copy is a JPEG; the rest match the preview. */
+const isOpaque = (originalExt: string) => originalExt === 'jpg' || originalExt === 'heic';
+const displayExt = (previewExt: string, originalExt: string) => (isOpaque(originalExt) ? 'jpg' : previewExt);
+
+/** The copy an opened photo shows. A GIF shows its original, which may move. */
+export function photoDisplayUrl(source: string): string {
+  return source.replace(GALLERY_ORIGINAL, (whole, previewExt: string, id: string, ext: string) =>
+    ext === 'gif' ? whole : `/photos/display/${id}.${displayExt(previewExt, ext)}`);
 }
 
 /** The same picture with its place, date and device taken out (`strip-metadata.ts`). */
@@ -30,20 +42,18 @@ export async function uploadPhoto(file: File, keepOriginal = false): Promise<str
   const options = { cacheControl: '31536000', upsert: false };
   let preview = keepOriginal ? galleryPreviews.get(file) : undefined;
   if (!preview) {
-    const { cleanImage } = await import('@/lib/images/raster');
-    const cleaned = await cleanImage(original, { keepBackground: true }).catch(error => {
-      // A browser without a HEIC decoder can still archive a verified original.
-      if (keepOriginal && signature.ext === 'heic') return null;
+    const { cleanImage, displayCopy } = await import('@/lib/images/raster');
+    const { blob, ext } = await cleanImage(original, { keepBackground: true }).catch(error => {
+      // Stored without copies, it would be blank for everyone outside Safari.
+      if (signature.kind === 'heic') throw new Error('This browser cannot read HEIC photos. Add it from an iPhone or Safari, or save it as a JPEG first.');
       throw error;
     });
-    if (!cleaned) {
-      const path = crypto.randomUUID() + '.' + signature.ext;
-      const { error } = await bucket.upload(path, published, options);
-      if (error) throw error;
-      return bucket.getPublicUrl(path).data.publicUrl;
-    }
-    const { blob, ext } = cleaned;
     const id = crypto.randomUUID();
+    if (keepOriginal && signature.kind !== 'gif') {
+      const copy = await displayCopy(original, isOpaque(signature.ext));
+      const { error } = await bucket.upload(`display/${id}.${displayExt(ext, signature.ext)}`, copy, options);
+      if (error) throw error;
+    }
     const path = `${keepOriginal ? 'previews/' : ''}${id}.${ext}`;
     const { error } = await bucket.upload(path, blob, options);
     if (error) throw error;
