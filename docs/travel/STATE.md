@@ -2,13 +2,12 @@
 Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md).
 
 ## Now
-- Branch `claude/fix-travel-bugs`: TRA-B1 to TRA-B10 are fixed and pushed. The branch is not merged to main, so **nothing is live**. It waits for the owner to agree to merge.
+- TRA-B1 to TRA-B10 are fixed, on `main` and live since 2026-12-26. TRA-B11 is open.
 - Tried in the real app on a phone-size screen, with invented trips and a stand-in database: publish, undo, unpublish, a failed publish, clearing a track, the import match, removing a country and a failed removal.
 - The reviewer (Opus) found six points on 2026-12-26. Five are fixed. The sixth is TRA-B11. The fixes were not reviewed again.
 
 ## Next
-1. Merge `claude/fix-travel-bugs` to main, once the owner agrees.
-2. TRA-F1 and TRA-F2, then TRA-F3.
+1. TRA-F1 and TRA-F2, then TRA-F3.
 - Open: TRA-B11 (a CSV with no Type column, trains listed by station code, still read as flights).
 
 ## Checks, 2026-12-26

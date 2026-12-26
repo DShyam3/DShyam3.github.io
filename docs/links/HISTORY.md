@@ -42,4 +42,4 @@ Two decisions, each with its reason:
 
 2. **`mailto:` links are not checked.** There is no page to open, so `links-check` records a neutral row for them (`skippedRow`) and they never read as failing or overdue. Every other non-web address is still checked and flagged, and the address rules are unchanged.
 
-Closure: not shipped. The work is on branch `claude/fix-links-bugs`, not merged into `main`; the `links-check` function is not deployed.
+Closure: live on 2026-12-26, with `links-check` deployed the same day.

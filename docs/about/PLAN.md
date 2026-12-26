@@ -45,3 +45,9 @@ None known. The book card can say "Last finished" once books hold a finish date
 
 `src/features/about/`; the timeline is read through `src/hooks/useResume.ts`, shared with Finance. Table:
 `supabase/schemas/18_site_content.sql`.
+
+## Not checked
+
+- Real payslips against the private table of names, and a real phone.
+- A save whose answer is lost after it landed can still be added twice when Save is pressed again.
+- If the names fail to load, a payslip imported then keeps the employer name printed on it.

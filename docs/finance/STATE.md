@@ -1,16 +1,11 @@
 # Finance state
 Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md).
 
-Branch `claude/fix-finance-bugs`, pushed, with the other apps' fixes (`claude/elegant-mccarthy-x2jil7`) merged in. **Not merged** to `main`. Nothing here is live: the migration is not applied to hosted and `truelayer-sync` is not deployed.
+On `main` and live since 2026-12-26, with its migrations on hosted and `truelayer-sync` deployed. **No bank sync has run on the new code yet:** the first is the daily one at 05:00 UTC on 2026-12-27.
 
 ## Now
-- FIN-B1 to FIN-B24 are fixed on the branch, except what PLAN keeps: FIN-B5 (one real Trading 212 export not tried) and FIN-B9 (a typed ISA figure, the owner's choice).
-- Next: FIN-F1, FIN-F2 and FIN-F3.
-
-## Live steps, in order (none done)
-1. Apply `supabase/migrations/20261226160000_finance_deleted_bank_payments.sql` to hosted with `supabase db push --remote`, after `--dry-run`.
-2. Deploy `truelayer-sync`. It fails every run until step 1 is in.
-3. Merge `claude/fix-finance-bugs` into `main` (the site).
+- FIN-B1 to FIN-B24 are fixed, except what PLAN keeps: FIN-B5 (one real Trading 212 export not tried) and FIN-B9 (a typed ISA figure, the owner's choice).
+- Next: read that first sync's result, then FIN-F1, FIN-F2 and FIN-F3.
 
 ## Known limits
 - Payments deleted or misdated before this change can come back, or stay misdated.
@@ -29,12 +24,8 @@ Branch `claude/fix-finance-bugs`, pushed, with the other apps' fixes (`claude/el
 - Give one real Trading 212 export for FIN-B5.
 - The questions in `PLAN.md`, *Owner decides*.
 
-## On main
-- Followed savings, the Trading 212 update and the calendar link were built on `main` in earlier sessions. Their migrations `20261226100000` and `20261226150000` are on hosted, per the earlier check.
-
 ## Not checked
-- Real bank, statement, broker and payslip files, and a real sync. Trading 212 was tried only against a stand-in.
-- The read-only count of transaction id kinds was not run: the owner has not allowed it, and nothing depends on it.
+- Real bank, statement, broker and payslip files, and a real sync on this code. Trading 212 was tried only against a stand-in.
 - The import guards of `20261221205705` were not tried on hosted.
 - A real iPhone or iPad, Safari, a screen reader.
 - Tests only, never pressed live: "Payment added" after an import; the "Pays off a card" dialog; a category set during a real bank sync; Sync after a profile switch.

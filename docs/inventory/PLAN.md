@@ -70,3 +70,7 @@ build parts included. An access rule cannot hide one column, so they live in a s
 | Page and settings | `InventoryPage.tsx`, `inventory.tsx`, `edc/` in `src/features/inventory/` |
 | Functions | `supabase/functions/item-image` |
 | Tables | `supabase/schemas/17_inventory.sql`, `22_image_cache.sql` |
+
+## Not checked
+
+- The live site signed in, and a real phone.

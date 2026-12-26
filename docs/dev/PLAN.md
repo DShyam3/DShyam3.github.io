@@ -13,11 +13,7 @@ App folder: `src/features/dev/`.
 
 ## Bugs
 
-Found by reading the code on 2026-12-25. DEV-B1 and DEV-B2 are fixed in the tree and not yet merged or deployed.
-
-| ID | Pri | Size | What goes wrong | Where and how |
-|---|---|---|---|---|
-| DEV-B3 | P1 | S | Fixed in the tree, migration not applied. The database groups at most 12 services; there are 13 now and the live database takes 12, so the live status cards all fail | Migration `supabase/migrations/20261227010000_dev_api_status_more_services.sql` raises the bound to 20. Schema `supabase/schemas/03_api_usage.sql:113` |
+None is open.
 
 ## Features
 
@@ -37,3 +33,8 @@ Found by reading the code on 2026-12-25. DEV-B1 and DEV-B2 are fixed in the tree
 
 `src/features/dev/`; calls are counted in `supabase/functions/_shared/api-usage.ts`. Table:
 `supabase/schemas/03_api_usage.sql`.
+
+## Not checked
+
+- The status cards signed in on the live page since their migration was applied on 2026-12-26.
+- The note at the 5,000-record cut-off has not been seen rendered.

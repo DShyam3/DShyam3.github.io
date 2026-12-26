@@ -28,7 +28,7 @@ App folder: `src/features/news/`.
 | NEW-F5 | P2 | S | Mark the best-value models on the score and price chart | nothing |
 | NEW-F6 | P2 | M | A badge when a model takes first place, or best open model | keep yesterday's rank |
 | NEW-F7 | P2 | S | Search | nothing |
-| NEW-F8 | P3 | M | Rank and price over time | a history table |
+| NEW-F8 | P3 | M | Rank and price over time. Scores and prices are written over at each sync, so the history starts on the day the table is added | a history table |
 | NEW-F9 | P3 | S | Choose the feeds; links to OpenRouter and Hugging Face; save a tool to Links | nothing |
 
 ## Cleanups
@@ -55,3 +55,9 @@ App folder: `src/features/news/`.
 | Page | `src/features/news/` |
 | Function | `supabase/functions/news-sync`, every two hours |
 | Tables | `supabase/schemas/50_news.sql` |
+
+## Not checked
+
+- A real iPhone or Safari.
+- Headlines stored before 2026-12-26 keep the titles they were saved with; only new ones keep their tags.
+- Google AI's feed timed out in the run of 2026-12-26 14:56 UTC, the only failure in a day of runs. If it repeats, it is a bug.

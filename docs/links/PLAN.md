@@ -46,3 +46,7 @@ App folder: `src/features/links/`.
 `src/features/links/`, on the shared collection system in `src/collections/` (`link-icons.ts` is there
 because Recipes uses it too). Functions: `links-check`, `links-metadata`. Table:
 `supabase/schemas/11_links.sql`.
+
+## Not checked
+
+- The edit form signed in or on a real phone, and a nightly run of `links-check` since its deploy on 2026-12-26.

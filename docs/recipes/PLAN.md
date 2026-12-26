@@ -38,3 +38,7 @@ every saved recipe would need converting.
 
 `src/features/recipes/`, on the shared collection system in `src/collections/`. Function:
 `supabase/functions/links-metadata` (shared with Links). Table: `supabase/schemas/13_recipes.sql`.
+
+## Not checked
+
+- The importer, deployed on 2026-12-26, against a real recipe page.

@@ -36,3 +36,9 @@ A photo is up to three files, `gallery/`, `previews/` and `display/`; deleting i
 storage bucket. Table: `supabase/schemas/15_photos.sql`. Camera and date table: `photo_camera_details`, created by
 `supabase/migrations/20261226220000_photo_camera_details.sql`. Details are removed in the browser by
 `src/lib/images/strip-metadata.ts`.
+
+## Not checked
+
+- A real iPhone photo or HEIC in Safari, and an upload to the real storage.
+- Lens, aperture, shutter and ISO are not kept, so PHO-F2 as written cannot show them yet.
+- A photo is up to three files, `gallery/`, `previews/` and `display/`. Any clean-up must take all three.

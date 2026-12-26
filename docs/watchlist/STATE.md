@@ -2,10 +2,8 @@
 Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md).
 
 ## Now
-- WAT-B1 to WAT-B11 are fixed on branch `claude/fix-watchlist-bugs`. Pushed. **Not merged to main, not live.**
-- WAT-B4 also needs the `watchlist-cron-sync` edge function deployed. **It is not deployed.** Until it is, the
-  nightly sync still has the old fallback.
-- No migration in this batch.
+- WAT-B1 to WAT-B11 are fixed, on `main` and live since 2026-12-26, with `watchlist-cron-sync` deployed.
+  **Its nightly run on the new code has not happened yet:** the first is 06:00 to 06:20 UTC on 2026-12-27.
 - Next: WAT-F1 with WAT-F2 (mark the next episode from Today; undo for "Season complete"), then WAT-F3.
 
 ## Not checked
@@ -24,7 +22,7 @@ Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md).
   Favourites takes three lines at 320px, in the larger size, and with two or more languages.
 - Discover's Series can reach twelve before later pages load.
 
-## Checks (branch `claude/fix-watchlist-bugs`, 2026-12-26)
+## Checks (2026-12-26, before publishing)
 | Check | Result |
 |---|---|
 | `npm run lint` | 0 errors, 0 warnings |

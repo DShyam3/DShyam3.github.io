@@ -14,7 +14,7 @@ different apps can be worked on at the same time.
 | 2 | **SIT-F1** in [Site](site/PLAN.md), one copy of everything | Nothing else protects what has been typed in |
 | 3 | A review of what exists: what to change, merge or remove, and what each app should look like (**SIT-F26**) | The owner asked for it before more is built, 2026-12-26 |
 
-The bugs found on 2026-12-25 are fixed. A small one left in an app is a B row in its plan.
+The bugs found on 2026-12-25 are fixed and live. A small one left in an app is a B row in its plan.
 
 Then the features, in the order they pay back:
 

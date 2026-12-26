@@ -15,8 +15,7 @@ App folder: `src/features/watchlist/`.
 
 ## Bugs
 
-None is open. The eleven found by reading the code on 2026-12-25 (WAT-B1 to WAT-B11) are fixed on branch
-`claude/fix-watchlist-bugs`: pushed, not merged to main, not live. WAT-B4 also needs `watchlist-cron-sync` deployed.
+None is open.
 Discover's scoring was read but not hunted for bugs.
 
 ## Features

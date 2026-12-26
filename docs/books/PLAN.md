@@ -81,3 +81,8 @@ How ours works:
 
 `src/features/books/`, on the shared collection system in `src/collections/`. Table:
 `supabase/schemas/10_books.sql`.
+
+## Not checked
+
+- Fetching a description from the live Open Library, and any of it signed in on the live site.
+- Books saved without a description before 2026-12-26 were not filled in.

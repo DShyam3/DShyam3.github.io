@@ -20,7 +20,7 @@ new one.
 
 ## Bugs
 
-Found by reading the code on 2026-12-25 and 26. The fixes are on `claude/fix-finance-bugs`, pushed and not merged, and two rows stay open for what needs a real file or the owner. "Suspected" needs a check first.
+Found by reading the code on 2026-12-25 and 26. The fixes are live, and two rows stay open for what needs a real file or the owner. "Suspected" needs a check first.
 
 | ID | Pri | Size | What goes wrong | Where and how |
 |---|---|---|---|---|
