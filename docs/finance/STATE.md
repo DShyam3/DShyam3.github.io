@@ -51,11 +51,11 @@ Updated 2026-12-25. Everything below is on `main`.
 - Not yet tried: real payslip and broker files through Add; a half or sick day from the new calendar; a statement import; a transfer on Between profiles.
 
 ## Next (`REHAUL_PLAN.md`, Finance redesign, in order)
-a. Investment prices (8.H): the owner picks the price source.
+a. Investment prices (8.H): sources compared 2026-12-26 in `PLAN.md`, the owner picks. Hosted holds no holdings or trades yet, so they have to come in first.
 
 ## Checks
 | Check | Date | Result |
 |---|---|---|
+| The calendar link and People's one save | 2026-12-25 | Lint 0 errors, 0 warnings; typecheck; 4,832 tests; build; Impeccable 0 issues (3 advisories); ship-check 93/100 (before the last change to names); `check:layout` on `/finance`, 22 pages at 5 widths and both display sizes, 0 faults; the link tried in Chromium on a local stack; reviewer (Opus) twice, its last two findings fixed but not reviewed again. typecheck:functions not run, no function changed |
 | The small points left over | 2026-12-25 | Lint 0 errors, 0 warnings; typecheck; typecheck:functions; 4,797 tests; build; Impeccable 0 issues (3 advisories); `check:layout` on `/finance` (before the merge), Library, Finished and Favourites at 5 widths and both display sizes, through a stand-in for Playwright, 0 faults; migration tried on the local database and undone; reviewer (Opus) found two bugs and four risks, all fixed; the fixes and the merge with the other chat not reviewed again; floorplan and ship-check not run |
-| Tidy-up, merged with the small fixes | 2026-12-25 | See `docs/site/STATE.md` |
 | The small fixes | 2026-12-25 | Lint 0 errors, 0 warnings; typecheck; typecheck:functions; 4,793 tests; build; Impeccable 0 issues (3 advisories); `check:layout` on `/finance` at 5 widths and both display sizes, through a stand-in for Playwright, 0 faults; adding a payment and the calendar presses tried in Chrome; reviewer (Opus) found no bug and four tidy-ups, done but not reviewed again |

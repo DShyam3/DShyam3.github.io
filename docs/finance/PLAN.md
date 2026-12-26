@@ -146,11 +146,26 @@ products' feature sets. It needs a table and a data source.
   source behind an Edge Function (key server-side, fixed URLs, never one the
   client names) writing a dated `finance_prices(symbol, date, close, currency,
   source)` cache, so a missing price shows as missing rather than guessed.
-  Kraken's public market data covers crypto; equities and funds need a
-  provider whose terms allow personal use — not chosen. Performance against a
+  The choice of source is open; see the table below. Performance against a
   benchmark and allocation by account and holding are then arithmetic over
   holdings × prices, converted to GBP. Allocation by asset class or sector
   needs per-holding metadata nothing supplies today
+
+  Sources, compared 2026-12-26 from search results (the vendors' own pages were
+  not reachable, so confirm before building):
+
+  | Source | Cost | UK funds | How fresh | Catch |
+  |---|---|---|---|---|
+  | Trading 212's own API | Free | Only what is held there | When asked | Beta. Gives the shares as well as the price. Read-only key |
+  | Kraken's public prices | Free, no key | No, crypto only | When asked | Its terms for the data were not found |
+  | EODHD | Free: 20 calls a day. $19.99 a month or $199 a year | Yes, by ISIN (`.EUFUND`) | Once a day | Its pages disagree on whether the free plan reaches beyond the US |
+  | Twelve Data | From about $99 a month for fund prices | Yes | Once a day | Dear |
+  | Alpha Vantage | Free: 25 calls a day | Not found | Once a day | London shares only |
+  | Yahoo, FT, a fund company's site | Free | Yes | Once a day | No official API; breaks without notice |
+
+  Recommended: a broker's own prices where it has an API, Kraken for crypto,
+  EODHD's free key for funds held elsewhere, and a price typed by hand where
+  none answers (a workplace pension has no public price).
 
 Order within these: category rules go with the review queue; splitting
 and prices stand alone. Splitting touches the most figures, so it
