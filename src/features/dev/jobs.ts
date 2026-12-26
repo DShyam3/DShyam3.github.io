@@ -12,7 +12,7 @@ export interface ScheduledJob {
   active: boolean;
   started_at: string | null;
   outcome: string | null;
-  /** What the outcome rests on: the function's own record, its answer's status code, or the scheduler. */
+  /** What the outcome rests on: the function's own record, its answer, the scheduler, or 'none' recorded. */
   evidence: string | null;
   duration_ms: number | null;
   items: number | null;
@@ -90,13 +90,22 @@ const MISSED_AFTER_MS = 60 * 60 * 1000;
 
 export function jobState(job: ScheduledJob, nowMs: number): JobState {
   if (!job.active) return 'off';
-  if (!job.started_at) return 'never';
+  // A run that failed to start has no time.
+  if (!job.started_at) return job.outcome === 'failed' ? 'failed' : 'never';
   const due = nextRun(job.schedule, Date.parse(job.started_at));
   if (due != null && nowMs - due > MISSED_AFTER_MS) return 'missed';
   return job.outcome === 'worked' || job.outcome === 'partly' || job.outcome === 'failed' || job.outcome === 'running'
     ? job.outcome
     : 'unknown';
 }
+
+/** A line under a job whose label alone would mislead. */
+export const evidenceNote = (job: ScheduledJob) =>
+  job.outcome === 'failed' && job.evidence === 'none'
+    ? 'It recorded nothing, so it did not finish its work.'
+    : job.outcome === 'unknown' && job.evidence === 'answer'
+      ? 'It answered, but keeps no record of the result.'
+      : null;
 
 export const STATE_LABELS: Record<JobState, string> = {
   worked: 'Worked',

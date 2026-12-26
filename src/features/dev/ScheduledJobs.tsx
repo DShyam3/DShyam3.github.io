@@ -9,7 +9,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { formatRelativeTime } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 import { formatDuration } from './api-status';
-import { JOBS, NEEDS_ATTENTION, STATE_LABELS, canRun, formatWait, jobName, jobState, nextRun, sortJobs, type JobState, type ScheduledJob } from './jobs';
+import { JOBS, NEEDS_ATTENTION, STATE_LABELS, canRun, evidenceNote, formatWait, jobName, jobState, nextRun, sortJobs, type JobState, type ScheduledJob } from './jobs';
 
 const STATE_TONE: Record<JobState, string> = {
   worked: 'bg-positive/10 text-positive',
@@ -67,8 +67,8 @@ export function ScheduledJobs({ nowMs }: { nowMs: number }) {
           </h2>
           <InfoTip title="Scheduled jobs">
             <p>
-              Worked and Failed come from what each job recorded, or the answer it sent back. Unknown means it was
-              started and nothing shows how it went. Last and next run are the schedule's own: a run you start here
+              Worked comes from what each job recorded. Failed also covers an error answer, or nothing recorded.
+              Unknown means nothing shows how it went. Last and next run are the schedule's own: a run you start here
               is not listed as the last run.
             </p>
           </InfoTip>
@@ -98,7 +98,7 @@ export function ScheduledJobs({ nowMs }: { nowMs: number }) {
               unit && row.items != null && row.items > 0 && `${row.items.toLocaleString()} ${unit}`,
               next != null && `next ${formatDue(next, nowMs)}`,
             ].filter(Boolean).join(' · ');
-            const note = notes[row.job] ?? JOBS[row.job]?.noRun;
+            const note = notes[row.job] ?? evidenceNote(row) ?? JOBS[row.job]?.noRun;
             return (
               <li key={row.job} className="flex items-center gap-3 px-3 py-3">
                 <div className="min-w-0 grow space-y-1">

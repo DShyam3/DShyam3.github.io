@@ -34,23 +34,41 @@ SELECT pg_temp.assert_refused('SELECT * FROM public.get_scheduled_jobs()', '4250
 SELECT pg_temp.assert_refused($$SELECT public.run_scheduled_job('api-usage-rollup')$$, '42501', 'anon has no grant to run');
 RESET ROLE;
 
--- One HTTP job whose run the scheduler called a success, with nothing else to
--- show for it, long enough ago that it is no longer running.
-DELETE FROM cron.job_run_details;
-INSERT INTO cron.job_run_details (jobid, status, start_time, end_time)
-SELECT jobid, 'succeeded', now() - interval '1 day', now() - interval '1 day' FROM cron.job WHERE jobname = 'news-sync';
-DELETE FROM public.news_sync_status;
-
 -- The owner: is_admin() stubbed for this transaction only.
 CREATE OR REPLACE FUNCTION public.is_admin() RETURNS boolean LANGUAGE sql AS 'SELECT true';
 
-SELECT pg_temp.assert_true(
-  (SELECT outcome FROM public.get_scheduled_jobs() WHERE job = 'news-sync') = 'unknown',
-  'a sent request with no record is unknown, not worked');
-INSERT INTO public.news_sync_status (source, synced_at) VALUES ('models', now() - interval '1 day' + interval '1 minute');
-SELECT pg_temp.assert_true(
-  (SELECT outcome = 'worked' AND items = 1 FROM public.get_scheduled_jobs() WHERE job = 'news-sync'),
-  'a source updated just after the run counts as worked');
+DELETE FROM cron.job_run_details;
+DELETE FROM public.dev_job_presses;
+DELETE FROM public.news_sync_status;
+DELETE FROM net._http_response;
+
+-- One news run a day ago that the scheduler called a success.
+CREATE FUNCTION pg_temp.news() RETURNS text LANGUAGE sql AS
+  $$ SELECT outcome FROM public.get_scheduled_jobs() WHERE job = 'news-sync' $$;
+CREATE FUNCTION pg_temp.ran() RETURNS timestamptz LANGUAGE sql STABLE AS $$ SELECT now() - interval '1 day' $$;
+INSERT INTO cron.job_run_details (jobid, status, start_time, end_time)
+SELECT jobid, 'succeeded', pg_temp.ran(), pg_temp.ran() FROM cron.job WHERE jobname = 'news-sync';
+
+SELECT pg_temp.assert_true(pg_temp.news() = 'failed', 'sent, nothing recorded: not worked');
+INSERT INTO net._http_response (id, status_code, created) VALUES (990000001, 200, pg_temp.ran() + interval '20 seconds');
+SELECT pg_temp.assert_true(pg_temp.news() = 'failed', 'a 200 answer alone never proves it worked');
+
+INSERT INTO public.news_sync_status (source, synced_at) VALUES ('models', pg_temp.ran() + interval '1 minute');
+SELECT pg_temp.assert_true(pg_temp.news() = 'worked', 'a source updated just after the run');
+INSERT INTO public.news_sync_status (source, synced_at) VALUES ('arena:x', pg_temp.ran() - interval '2 hours');
+SELECT pg_temp.assert_true(pg_temp.news() = 'partly', 'one source it used to update was missed');
+
+UPDATE net._http_response SET status_code = 500 WHERE id = 990000001;
+SELECT pg_temp.assert_true(pg_temp.news() = 'failed', 'an error answer outweighs a record');
+UPDATE net._http_response SET status_code = NULL WHERE id = 990000001;
+SELECT pg_temp.assert_true(pg_temp.news() = 'partly', 'a timed-out wait proves nothing');
+
+UPDATE public.news_sync_status SET synced_at = now();
+SELECT pg_temp.assert_true(pg_temp.news() = 'unknown', 'a later run wrote over the record');
+
+UPDATE public.news_sync_status SET synced_at = pg_temp.ran() + interval '6 minutes';
+INSERT INTO public.dev_job_presses (job, pressed_at) VALUES ('news-sync', pg_temp.ran() + interval '5 minutes');
+SELECT pg_temp.assert_true(pg_temp.news() = 'unknown', 'what a press wrote is not the scheduled run''s');
 
 SELECT pg_temp.assert_refused($$SELECT public.run_scheduled_job('truelayer-daily-sync')$$, '22023', 'the bank sync is not run from here');
 SELECT pg_temp.assert_refused($$SELECT public.run_scheduled_job('https://example.com')$$, '22023', 'only a named job runs');

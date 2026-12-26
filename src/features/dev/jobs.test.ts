@@ -41,6 +41,7 @@ describe('jobState', () => {
     expect(jobState(job({ active: false }), NOW)).toBe('off');
     expect(jobState(job({ started_at: null, outcome: null }), NOW)).toBe('never');
     expect(jobState(job({ started_at: '2026-02-27T05:00:00Z' }), NOW)).toBe('missed');
+    expect(jobState(job({ started_at: null, outcome: 'failed' }), NOW)).toBe('failed');
   });
 
   it('puts the jobs needing attention first', () => {

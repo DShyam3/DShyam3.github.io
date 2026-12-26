@@ -1,8 +1,22 @@
 -- DEV-F1, F2 and F4: see supabase/schemas/92_dev.sql.
 
+-- When the owner pressed Run. It keeps the cooldown, and stops a run started by
+-- hand being read as the scheduled one. Only the two functions below touch it.
+CREATE TABLE IF NOT EXISTS "public"."dev_job_presses" (
+    "job" "text" NOT NULL,
+    "pressed_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "dev_job_presses_pkey" PRIMARY KEY ("job", "pressed_at")
+);
+
+ALTER TABLE "public"."dev_job_presses" OWNER TO "postgres";
+ALTER TABLE "public"."dev_job_presses" ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE "public"."dev_job_presses" FROM "anon", "authenticated";
+GRANT ALL ON TABLE "public"."dev_job_presses" TO "service_role";
+
 -- Every scheduled job and how its latest run went. pg_cron only knows that an
--- HTTP job's request was sent, so the outcome comes from what the function
--- recorded, or failing that the status code of its answer (kept six hours).
+-- HTTP job's request was sent, so "worked" needs something the function
+-- recorded. An answer's status code (kept six hours) can prove a failure, never
+-- a success: these functions answer 200 when the work inside them failed.
 CREATE OR REPLACE FUNCTION "public"."get_scheduled_jobs"()
     RETURNS TABLE (
         job text, schedule text, active boolean, started_at timestamptz,
@@ -12,14 +26,23 @@ CREATE OR REPLACE FUNCTION "public"."get_scheduled_jobs"()
     SET search_path = ''
     AS $$
 DECLARE
-    -- How long after a run starts its record or answer can still belong to it.
+    -- How long after a run starts its record can still belong to it.
     c_window constant interval := interval '15 minutes';
+    -- How far apart two requests must be for an answer to be only one of theirs.
+    c_near constant interval := interval '3 minutes';
     v_job record;
     v_run record;
     v_until timestamptz;
+    v_pressed timestamptz;
     v_status text;
     v_code integer;
+    v_answers integer;
     v_http boolean;
+    -- Whether a run that did its work leaves a record, and whether a later run
+    -- has since written over it.
+    v_records boolean;
+    v_overwritten boolean;
+    v_missed integer;
 BEGIN
     IF (SELECT public.is_admin()) IS NOT TRUE THEN
         RAISE EXCEPTION 'Forbidden' USING ERRCODE = '42501';
@@ -31,35 +54,48 @@ BEGIN
         active := v_job.active;
         started_at := NULL; outcome := NULL; evidence := NULL; duration_ms := NULL; items := NULL;
 
+        -- By runid: a run that failed to start has no start_time.
         SELECT d.status, d.start_time, d.end_time INTO v_run
         FROM cron.job_run_details d
-        WHERE d.jobid = v_job.jobid AND d.start_time IS NOT NULL
-        ORDER BY d.start_time DESC LIMIT 1;
+        WHERE d.jobid = v_job.jobid
+        ORDER BY d.runid DESC LIMIT 1;
 
         IF NOT FOUND THEN
             RETURN NEXT;
             CONTINUE;
         END IF;
 
-        started_at := v_run.start_time;
-        v_until := v_run.start_time + c_window;
+        started_at := coalesce(v_run.start_time, v_run.end_time);
         v_http := v_job.command ILIKE '%net.http_post%';
 
         IF v_run.status <> 'succeeded' THEN
             outcome := CASE WHEN v_run.status = 'failed' THEN 'failed' ELSE 'running' END;
             evidence := 'scheduler';
-        ELSIF NOT v_http THEN
+            RETURN NEXT;
+            CONTINUE;
+        END IF;
+        IF NOT v_http THEN
             outcome := 'worked';
             evidence := 'scheduler';
             duration_ms := round(extract(epoch FROM v_run.end_time - v_run.start_time) * 1000);
-        ELSIF v_job.jobname = 'truelayer-daily-sync' THEN
+            RETURN NEXT;
+            CONTINUE;
+        END IF;
+
+        -- A press inside the window ends it: what follows is that run's.
+        SELECT min(p.pressed_at) INTO v_pressed FROM public.dev_job_presses p
+        WHERE p.job = v_job.jobname AND p.pressed_at >= started_at AND p.pressed_at < started_at + c_window;
+        v_until := coalesce(v_pressed, started_at + c_window);
+        v_records := v_job.jobname <> 'merchant-logo-nightly';
+        v_overwritten := false;
+
+        IF v_job.jobname = 'truelayer-daily-sync' THEN
             SELECT l.status, l.duration_ms, l.transactions_new INTO v_status, duration_ms, items
             FROM public.finance_sync_log l
             WHERE l.trigger = 'scheduled' AND l.synced_at >= started_at AND l.synced_at < v_until
             ORDER BY l.synced_at LIMIT 1;
             IF FOUND THEN
                 outcome := CASE v_status WHEN 'success' THEN 'worked' WHEN 'partial' THEN 'partly' ELSE 'failed' END;
-                evidence := 'record';
             END IF;
         ELSIF v_job.jobname ~ '^watchlist-daily-sync-[0-9]$' THEN
             SELECT l.status, l.duration_ms, l.items_synced INTO v_status, duration_ms, items
@@ -70,44 +106,72 @@ BEGIN
             IF FOUND THEN
                 -- 'error' covers one title failing among many that synced.
                 outcome := CASE WHEN v_status = 'success' THEN 'worked' WHEN items > 0 THEN 'partly' ELSE 'failed' END;
-                evidence := 'record';
             END IF;
         ELSIF v_job.jobname = 'news-sync' THEN
-            SELECT count(*) INTO items FROM public.news_sync_status s
-            WHERE s.synced_at >= started_at AND s.synced_at < v_until;
+            SELECT count(*) FILTER (WHERE s.synced_at >= started_at AND s.synced_at < v_until),
+                   -- Sources that were updating until this run and did not in it.
+                   count(*) FILTER (WHERE s.synced_at < started_at AND s.synced_at > started_at - interval '3 days'),
+                   coalesce(bool_or(s.synced_at >= v_until), false)
+            INTO items, v_missed, v_overwritten
+            FROM public.news_sync_status s;
+            IF items > 0 THEN
+                outcome := CASE WHEN v_missed > 0 AND NOT v_overwritten THEN 'partly' ELSE 'worked' END;
+            END IF;
         ELSIF v_job.jobname = 'links-daily-check' THEN
-            SELECT count(*) INTO items FROM public.link_checks c
-            WHERE c.checked_at >= started_at AND c.checked_at < v_until;
+            -- A mailto: link is stamped without being checked, so it proves nothing.
+            SELECT count(*) FILTER (WHERE c.checked_at < v_until AND (c.check_status IS NOT NULL OR c.check_error IS NOT NULL)),
+                   coalesce(bool_or(c.checked_at >= v_until), false)
+            INTO items, v_overwritten
+            FROM public.link_checks c WHERE c.checked_at >= started_at;
+            IF items > 0 THEN
+                outcome := 'worked';
+            END IF;
         ELSIF v_job.jobname = 'uk-bank-holidays-quarterly-sync' THEN
-            SELECT count(*) INTO items FROM public.uk_bank_holidays h
-            WHERE h.updated_at >= started_at AND h.updated_at < v_until;
+            SELECT count(*) FILTER (WHERE h.updated_at < v_until), coalesce(bool_or(h.updated_at >= v_until), false)
+            INTO items, v_overwritten
+            FROM public.uk_bank_holidays h WHERE h.updated_at >= started_at;
+            IF items > 0 THEN
+                outcome := 'worked';
+            END IF;
+        ELSE
+            v_records := false;
         END IF;
-
-        -- These three record only what succeeded, so none means nothing yet.
-        IF outcome IS NULL AND items > 0 THEN
-            outcome := 'worked';
+        IF outcome IS NOT NULL THEN
             evidence := 'record';
         END IF;
 
-        -- No record: the answer's status code, but only when it can be no other
-        -- job's (no other HTTP job started close by, and there is just one).
-        IF outcome IS NULL AND NOT EXISTS (
+        -- The answer, only when it can be no other request's: no other job or
+        -- press close by, and just one answer.
+        v_answers := 0;
+        IF NOT EXISTS (
             SELECT 1 FROM cron.job_run_details o JOIN cron.job oj ON oj.jobid = o.jobid
             WHERE o.jobid <> v_job.jobid AND oj.command ILIKE '%net.http_post%'
-              AND o.start_time > started_at - interval '3 minutes'
-              AND o.start_time < started_at + interval '3 minutes'
+              AND o.start_time > started_at - c_near AND o.start_time < started_at + c_near
+        ) AND NOT EXISTS (
+            SELECT 1 FROM public.dev_job_presses p
+            WHERE p.pressed_at > started_at - c_near AND p.pressed_at < started_at + c_near
         ) THEN
-            SELECT CASE WHEN count(*) = 1 THEN coalesce(max(r.status_code), 0) END INTO v_code
+            SELECT count(*), max(r.status_code) INTO v_answers, v_code
             FROM net._http_response r
-            WHERE r.created >= started_at AND r.created < started_at + interval '3 minutes';
-            IF v_code IS NOT NULL THEN
-                outcome := CASE WHEN v_code BETWEEN 200 AND 299 THEN 'worked' ELSE 'failed' END;
-                evidence := 'answer';
-            END IF;
+            WHERE r.created >= started_at AND r.created < started_at + c_near;
+        END IF;
+
+        -- No status code means the wait ran out, which the job may outlive.
+        IF v_answers = 1 AND v_code NOT BETWEEN 200 AND 299 THEN
+            outcome := 'failed';
+            evidence := 'answer';
         END IF;
 
         IF outcome IS NULL THEN
-            outcome := CASE WHEN now() < v_until THEN 'running' ELSE 'unknown' END;
+            IF now() < started_at + c_window THEN
+                outcome := 'running';
+            ELSIF v_records AND v_pressed IS NULL AND NOT v_overwritten THEN
+                outcome := 'failed';
+                evidence := 'none';
+            ELSE
+                outcome := 'unknown';
+                evidence := CASE WHEN v_answers = 1 AND v_code IS NOT NULL THEN 'answer' END;
+            END IF;
         END IF;
         RETURN NEXT;
     END LOOP;
@@ -122,8 +186,7 @@ GRANT EXECUTE ON FUNCTION "public"."get_scheduled_jobs"() TO "authenticated";
 -- an address. Returns 0 when started, else the seconds still to wait.
 -- truelayer-daily-sync is left out on purpose: run this way it counts as an
 -- unattended bank read, which banks limit each day. Finance's Sync button is the
--- way to do that one. A cooldown over an hour would not survive the sweep of
--- rate_limits.
+-- way to do that one.
 CREATE OR REPLACE FUNCTION "public"."run_scheduled_job"("p_job" text)
     RETURNS integer
     LANGUAGE plpgsql SECURITY DEFINER
@@ -132,7 +195,6 @@ CREATE OR REPLACE FUNCTION "public"."run_scheduled_job"("p_job" text)
 DECLARE
     v_cooldown integer;
     v_command text;
-    v_key text := 'run-job:' || p_job;
     v_last timestamptz;
     v_wait integer;
 BEGIN
@@ -157,16 +219,23 @@ BEGIN
     END IF;
 
     -- One claim at a time for a job, so two presses cannot both start it.
-    PERFORM pg_advisory_xact_lock(hashtextextended(v_key, 0));
-    SELECT max(r.window_start) INTO v_last FROM public.rate_limits r
-    -- The Watchlist's own Sync button holds 'watchlist-sync:full'.
-    WHERE r.key = v_key OR (p_job LIKE 'watchlist-daily-sync-%' AND r.key = 'watchlist-sync:full');
+    PERFORM pg_advisory_xact_lock(hashtextextended('run-job:' || p_job, 0));
+    -- The cooldown counts from any run: a press, the schedule's own, or for the
+    -- Watchlist its Sync button ('watchlist-sync:full').
+    -- shortcut: that button does not look at presses; teach watchlist-cron-sync
+    -- to if the two are ever run over each other.
+    SELECT greatest(
+        (SELECT max(p.pressed_at) FROM public.dev_job_presses p WHERE p.job = p_job),
+        (SELECT max(d.start_time) FROM cron.job_run_details d JOIN cron.job j ON j.jobid = d.jobid WHERE j.jobname = p_job),
+        (SELECT max(r.window_start) FROM public.rate_limits r
+         WHERE p_job LIKE 'watchlist-daily-sync-%' AND r.key = 'watchlist-sync:full')
+    ) INTO v_last;
     v_wait := ceil(extract(epoch FROM v_last + make_interval(secs => v_cooldown) - clock_timestamp()));
     IF v_wait > 0 THEN
         RETURN v_wait;
     END IF;
 
-    INSERT INTO public.rate_limits (key, window_start, count) VALUES (v_key, clock_timestamp(), 1);
+    INSERT INTO public.dev_job_presses (job, pressed_at) VALUES (p_job, clock_timestamp());
     EXECUTE v_command;
     RETURN 0;
 END;
