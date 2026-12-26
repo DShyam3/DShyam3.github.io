@@ -1,7 +1,7 @@
 import { dialMarks } from '@/lib/finance/month-money';
 import type { SafeToSpendUntilPayday } from '@/lib/finance/pacing';
 import { cn } from '@/lib/utils';
-import { CREDIT_PATH, pathForTab } from '../../surfaces';
+import { CREDIT_PATH } from '../../surfaces';
 import { formatGBP } from '../../utils/calculations';
 import { useThings } from '../links/context';
 import { FOCUS, PRESS } from '../links/pieces';
@@ -29,7 +29,7 @@ export function Dial({ safe, why, today }: { safe: SafeToSpendUntilPayday | null
   const until = untilLabel(safe.until, today);
   const sums = () => openThing('safe:now');
   const parts = [
-    { key: 'bills', label: `Bills until ${until}`, amount: safe.billsBeforePayday, marks: marks.bills, line: 'stroke-muted-foreground/45', dot: 'bg-muted-foreground/45', to: pathForTab('recurrings'), onOpen: undefined },
+    { key: 'bills', label: `Bills until ${until}`, amount: safe.billsBeforePayday, marks: marks.bills, line: 'stroke-muted-foreground/45', dot: 'bg-muted-foreground/45', onOpen: sums },
     { key: 'cards', label: 'Owed on cards', amount: safe.cardDebtCounted, marks: marks.cards, line: 'stroke-chart-5', dot: 'bg-chart-5', to: CREDIT_PATH, onOpen: undefined },
     { key: 'left', onOpen: sums, label: 'Yours to spend', amount: safe.safeToSpend, marks: marks.left, line: 'stroke-positive', dot: 'bg-positive' },
     { key: 'short', onOpen: sums, label: 'Still to find', amount: -safe.safeToSpend, marks: marks.short, line: 'stroke-destructive', dot: 'bg-destructive' },

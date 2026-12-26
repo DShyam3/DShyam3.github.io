@@ -107,7 +107,8 @@ BEGIN
   IF v_other.id IS NOT NULL THEN
     -- What only the title itself holds, to come back if the two are parted.
     v_was := pg_catalog.jsonb_build_object(
-      'library_state', v_other.library_state, 'pinned', v_other.pinned,
+      'library_state', v_other.library_state, 'into_state', v_show.library_state,
+      'last_activity_at', v_other.last_activity_at, 'pinned', v_other.pinned,
       'franchise', v_other.franchise, 'additional_franchises', v_other.additional_franchises,
       'status', v_other.status, 'tmdb_status', v_other.tmdb_status,
       'platform', v_other.platform, 'platforms', v_other.platforms,
@@ -148,7 +149,8 @@ BEGIN
     'title', COALESCE(v_other.title, v_title),
     'first_season', v_first,
     'was', v_was
-  )))
+  ))),
+    last_activity_at = GREATEST(t.last_activity_at, v_other.last_activity_at)
   WHERE t.id = p_id;
 END;
 $$;
@@ -213,7 +215,8 @@ BEGIN
       -- would report a change to News from anything else.
       v_part ->> 'title', COALESCE(v_was ->> 'platform', v_show.platform), p_tmdb_id,
       -- Hidden or stopped since the join, it stays so.
-      CASE WHEN v_show.library_state IN ('hidden', 'stopped') THEN v_show.library_state
+      CASE WHEN v_show.library_state IN ('hidden', 'stopped') AND v_show.library_state IS DISTINCT FROM v_was ->> 'into_state'
+          THEN v_show.library_state
         ELSE COALESCE(v_was ->> 'library_state', v_show.library_state) END,
       COALESCE((v_was ->> 'pinned')::boolean, false),
       v_was ->> 'franchise',
@@ -226,6 +229,10 @@ BEGIN
     UPDATE public.tv_show_seasons s
     SET tv_show_id = v_new, season_number = s.season_number - v_first + 1
     WHERE s.id = ANY (v_seasons);
+    -- Adding the row dated it today, which would put an old show first in Discover.
+    UPDATE public.tv_shows t SET last_activity_at = GREATEST((v_was ->> 'last_activity_at')::timestamptz,
+      (SELECT max(e.watched_at) FROM public.tv_show_episodes e WHERE e.season_id = ANY (v_seasons)))
+    WHERE t.id = v_new AND v_was IS NOT NULL;
     -- As it stands now: changed or cleared since the join, it stays so.
     UPDATE public.watchlist_ratings r SET season_id = NULL, tv_show_id = v_new
     FROM public.tv_show_seasons s

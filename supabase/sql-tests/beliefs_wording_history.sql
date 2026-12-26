@@ -5,6 +5,7 @@ CREATE FUNCTION pg_temp.assert_true(value boolean, description text) RETURNS voi
 LANGUAGE plpgsql AS $$ BEGIN
   IF value IS DISTINCT FROM true THEN RAISE EXCEPTION 'Assertion failed: %', description; END IF;
 END $$;
+GRANT EXECUTE ON FUNCTION pg_temp.assert_true(boolean, text) TO PUBLIC;
 
 CREATE FUNCTION pg_temp.is_refused(statement text) RETURNS boolean
 LANGUAGE plpgsql AS $$ BEGIN
@@ -12,6 +13,7 @@ LANGUAGE plpgsql AS $$ BEGIN
   RETURN false;
 EXCEPTION WHEN insufficient_privilege OR check_violation THEN RETURN true;
 END $$;
+GRANT EXECUTE ON FUNCTION pg_temp.is_refused(text) TO PUBLIC;
 
 INSERT INTO auth.users (id, email) VALUES
   ('00000000-0000-4000-8000-0000000000b1', 'beliefs-owner@example.com'),

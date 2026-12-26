@@ -101,7 +101,7 @@ export function LibraryFiltersPopover({
 
         <PlatformSwitches
           off={off}
-          onChange={(next) => onPlatformChange(platformsOffParam(next))}
+          onChange={(next) => onPlatformChange(platformsOffParam(next, subscribedPlatforms))}
           counts={platformCounts}
           subscribed={subscribedPlatforms}
         />

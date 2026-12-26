@@ -120,6 +120,16 @@ describe('platform switches', () => {
   it('counts only the services off that have something on the shelf', () => {
     expect(countPlatformsOff(new Set(['Netflix', 'NOW']), { Netflix: 3, NOW: 0, ITVX: 2 })).toBe(1);
   });
+  it('keeps My services as that, so a service taken up later shows', () => {
+    const kept = platformsOffParam(allButMine(mine), mine);
+    expect(platformsOff(kept, new Set([...mine, 'NOW'])).has('NOW')).toBe(false);
+    expect(platformsOffParam(new Set(['Netflix']), mine)).toBe('-Netflix');
+  });
+  it('counts a service without a switch as none', () => {
+    const unknown = { streaming_platforms: ['Betamax'] };
+    expect(matchesPlatformFilter(unknown, platformsOff('Netflix', null))).toBe(false);
+    expect(matchesPlatformFilter(unknown, platformsOff('-Netflix', null))).toBe(true);
+  });
   it('writes an address that reads back the same', () => {
     expect(platformsOffParam(new Set())).toBeNull();
     for (const off of [new Set(['ITVX']), new Set(['Netflix', 'Disney+']), allButMine(mine), allButMine(new Set(['NOW']))]) {

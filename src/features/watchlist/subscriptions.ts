@@ -39,8 +39,9 @@ export const NO_SERVICE = 'Online';
 /** Every switch in the platform filter, in the order it shows them. */
 export const PLATFORM_SWITCHES: readonly string[] = [...TRACKED_PLATFORMS, NO_SERVICE];
 
-/** Two choices older links can hold. Both now set the switches. */
-const OLD_MY_SUBSCRIPTIONS = '__subscribed__';
+/** The owner's own services, whichever they are on the day. */
+const MY_SUBSCRIPTIONS = '__subscribed__';
+/** A choice older links can hold. It now sets the switches. */
 const OLD_WATCH_ONLINE = '__watch_online__';
 
 export interface PlatformAwareItem {
@@ -122,6 +123,7 @@ const allBut = (on: Iterable<string>): Set<string> => {
  * The services an address turns off. `-Netflix,ITVX` names them, `Netflix`
  * alone leaves only that one on, and nothing leaves every service on. Nothing
  * known, or everything off, counts as nothing off.
+ * My services is kept as that, so it follows a service taken up or dropped.
  */
 export function platformsOff(value: string | null, subscribed: ReadonlySet<string> | null | undefined): ReadonlySet<string> {
   const mine = subscribed && subscribed.size > 0 ? subscribed : null;
@@ -129,14 +131,15 @@ export function platformsOff(value: string | null, subscribed: ReadonlySet<strin
   if (value?.startsWith('-')) {
     const named = value.slice(1).split(',');
     off = new Set(PLATFORM_SWITCHES.filter((platform) => named.includes(platform)));
-  } else if (value === OLD_MY_SUBSCRIPTIONS) off = mine ? allBut(mine) : off;
+  } else if (value === MY_SUBSCRIPTIONS) off = mine ? allBut(mine) : off;
   else if (value === OLD_WATCH_ONLINE) off = new Set(mine);
   else if (value && PLATFORM_SWITCHES.includes(value)) off = allBut([value]);
   return off.size < PLATFORM_SWITCHES.length ? off : new Set();
 }
 
 /** The address for a set of services turned off; null when every one is on. */
-export function platformsOffParam(off: ReadonlySet<string>): string | null {
+export function platformsOffParam(off: ReadonlySet<string>, subscribed?: ReadonlySet<string> | null): string | null {
+  if (isOnlyMine(off, subscribed)) return MY_SUBSCRIPTIONS;
   const on = PLATFORM_SWITCHES.filter((platform) => !off.has(platform));
   if (on.length === PLATFORM_SWITCHES.length || on.length === 0) return null;
   return on.length === 1 ? on[0] : `-${PLATFORM_SWITCHES.filter((platform) => off.has(platform)).join(',')}`;
@@ -144,6 +147,13 @@ export function platformsOffParam(off: ReadonlySet<string>): string | null {
 
 /** The services to turn off so that only the owner's own stay on. */
 export const allButMine = (subscribed: ReadonlySet<string>): ReadonlySet<string> => allBut(subscribed);
+
+/** Whether exactly the owner's own services are on. */
+export function isOnlyMine(off: ReadonlySet<string>, subscribed?: ReadonlySet<string> | null): boolean {
+  if (!subscribed || subscribed.size === 0) return false;
+  const others = allButMine(subscribed);
+  return others.size === off.size && [...others].every((platform) => off.has(platform));
+}
 
 /**
  * How many services are off among those with a title in `counts`. One with
@@ -155,6 +165,7 @@ export const countPlatformsOff = (off: ReadonlySet<string>, counts: Record<strin
 /** Whether a title shows with these services off: it does if any service it is on is still on. */
 export function matchesPlatformFilter(item: PlatformAwareItem, off: ReadonlySet<string>): boolean {
   if (off.size === 0) return true;
-  const platforms = itemPlatforms(item);
+  // A service with no switch yet counts as none, or nothing could turn its titles off.
+  const platforms = itemPlatforms(item).filter((platform) => PLATFORM_SWITCHES.includes(platform));
   return platforms.length > 0 ? platforms.some((platform) => !off.has(platform)) : !off.has(NO_SERVICE);
 }

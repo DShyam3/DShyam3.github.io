@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { allButMine, NO_SERVICE, PLATFORM_SWITCHES } from '../subscriptions';
+import { allButMine, isOnlyMine, NO_SERVICE, PLATFORM_SWITCHES } from '../subscriptions';
 import { hasPlatformLogo, PlatformLogo } from './PlatformLogo';
 
 /**
@@ -18,7 +18,7 @@ export function PlatformSwitches({ off, onChange, counts, subscribed }: {
   const shown = PLATFORM_SWITCHES.filter((platform) => counts[platform] > 0);
   const on = shown.filter((platform) => !off.has(platform));
   const mine = subscribed && subscribed.size > 0 ? allButMine(subscribed) : null;
-  const onlyMine = mine !== null && mine.size === off.size && [...mine].every((platform) => off.has(platform));
+  const onlyMine = isOnlyMine(off, subscribed);
 
   const toggle = (platform: string) => {
     const next = new Set(off);
