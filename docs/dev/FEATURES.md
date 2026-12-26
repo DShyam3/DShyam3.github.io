@@ -58,3 +58,11 @@ so they reach back as far as the totals do. Those windows cover whole London
 calendar days, so they can run up to a day past 7 or 30 days. The 1h and 24h
 windows, and Call log, read individual calls, which are kept for 30 days, plus each
 API's newest 50.
+
+**Scheduled jobs** lists every scheduled job with its state: Worked, Partly worked, Failed, Running, Unknown, Missed, Off, or Not run yet. Each job shows its last run, how long it took, the count it recorded where it records one, and its next run. Jobs that need attention are listed first. A job reads Worked only when what it recorded says so. An error answer, or no record of a finished run, reads Failed. A job that answers but keeps no record of its result reads Unknown, unless it errored; merchant logos is one of these. A job whose next run is more than an hour overdue, with nothing started, reads Missed.
+
+**Run now** is a button on each job that can be run from this page. A job can be pressed again only after its cooldown, and the page says how long to wait. Bank sync has no button; its line points to Sync in Finance. A run started from this page is not shown as the job's last run, which stays the schedule's own record.
+
+The line at the foot of the page gives the version the site is running: the commit it was built from (or "local" when there is none), the build time, and a link to the GitHub Actions run.
+
+**Room left** shows the database size against the free plan's 500 MB, and file storage against its 1 GB. Below that, rows and size for each app, and files and size for each storage bucket.

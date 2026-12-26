@@ -111,4 +111,24 @@ const ROWS = {
   books: plainRows('books').map(row => ({ ...row, category: 'completed', genre: 'Example genre' })),
   links: plainRows('links').map(row => ({ ...row, category: 'Websites' })),
 };
+/** Invented answers for the database functions a page needs to draw its rows. */
+const ago = hours => new Date(Date.now() - hours * 3600e3).toISOString();
+const job = (name, schedule, hours, outcome, extra = {}) => ({ job: name, schedule, active: true, started_at: ago(hours), outcome, evidence: 'record', duration_ms: 4200, items: 1234, ...extra });
+const RPC = {
+  get_scheduled_jobs: [
+    job('news-sync', '15 */2 * * *', 1, 'worked'),
+    job('truelayer-daily-sync', '0 5 * * *', 3, 'partly'),
+    job('watchlist-daily-sync-0', '0 6 * * *', 2, 'failed'),
+    job('uk-bank-holidays-quarterly-sync', '0 5 1 1,4,7,10 *', 900, 'unknown', { duration_ms: null, items: null }),
+    job('an-invented-job-with-a-very-long-unbroken-name-and-no-friendly-one', '0 5 * * *', 100, 'worked'),
+  ],
+  get_storage_usage: [
+    { kind: 'database', name: 'database', items: null, bytes: 412_000_000 },
+    { kind: 'table', name: 'finance_transactions', items: 123456, bytes: 210_000_000 },
+    { kind: 'table', name: 'books', items: 120, bytes: 90_000 },
+    { kind: 'bucket', name: 'an-invented-bucket-with-a-long-name', items: 4321, bytes: 987_000_000 },
+  ],
+};
+export const rpcRowsFor = name => RPC[name];
+
 export const rowsFor = table => ROWS[table] ?? (/^(finance_|admin_|site_|sync_|rate_|image_|link_checks|uk_|weekly_|watchlist_|viewing_|favourites|api_)/.test(table) ? [] : plainRows(table));

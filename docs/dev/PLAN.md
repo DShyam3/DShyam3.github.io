@@ -8,21 +8,23 @@ App folder: `src/features/dev/`.
 
 ## Next, in order
 
-1. **DEV-F1**, scheduled jobs. A sync that quietly stops is found by luck today.
-2. **DEV-F2** to **DEV-F4**.
+1. **Apply the migration** `supabase/migrations/20261227100000_dev_jobs_and_storage.sql` to hosted (`supabase db push --remote`, after `--dry-run`), then publish from the main chat. DEV-F1, DEV-F2 and DEV-F4 are built and wait on it.
+2. **Check the live page** once it is applied: the jobs list, a Run press and its cooldown, and Room left. Confirm the hosted grants let the function read the scheduler, `net` and storage (see `STATE.md`).
+3. **Decide the known limit** below: whether it becomes a row.
 
 ## Bugs
 
 None is open.
 
+Known limit, not yet a row: the Watchlist Sync button can start a full sync while a part run started from Dev is still going.
+
 ## Features
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
-| DEV-F1 | P1 | M | Every scheduled job: last run, how it went, how long, next run | read the scheduler's history through an owner-only function |
-| DEV-F2 | P2 | S | Run a job now | DEV-F1; keep each job's cooldown |
-| DEV-F3 | P2 | S | Which version is live, when it was built, a link to the run | the commit id added at build |
-| DEV-F4 | P3 | S | Rows per app, storage used, room left on the free plan | nothing |
+| DEV-F1 | P1 | M | Built, migration not applied. Every scheduled job: last run, how it went, how long, next run | read the scheduler's history through an owner-only function; the migration above |
+| DEV-F2 | P2 | S | Built, migration not applied. Run a job now, with each job's cooldown | DEV-F1; the migration above |
+| DEV-F4 | P3 | S | Built, migration not applied. Rows per app, storage used, room left on the free plan | the migration above |
 
 ## Where it is going
 
@@ -31,10 +33,12 @@ None is open.
 
 ## Where it lives
 
-`src/features/dev/`; calls are counted in `supabase/functions/_shared/api-usage.ts`. Table:
-`supabase/schemas/03_api_usage.sql`.
+`src/features/dev/`; calls are counted in `supabase/functions/_shared/api-usage.ts`. Tables:
+`supabase/schemas/03_api_usage.sql`, and `supabase/schemas/92_dev.sql` (`dev_job_presses`, the record of each Run press
+that keeps the cooldown). The migration above carries both.
 
 ## Not checked
 
 - The status cards signed in on the live page since their migration was applied on 2026-12-26.
 - The note at the 5,000-record cut-off has not been seen rendered.
+- The scheduled jobs list, Run and Room left have not been run against the live database or seen signed in.

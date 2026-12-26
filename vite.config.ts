@@ -233,6 +233,15 @@ export default defineConfig(({ mode }) => {
 
   return {
     base: "/",
+    // Which build is live, shown on /dev. GitHub Actions sets these; a local build has none.
+    define: {
+      __BUILD__: JSON.stringify({
+        commit: process.env.GITHUB_SHA ?? "",
+        runId: process.env.GITHUB_RUN_ID ?? "",
+        repository: process.env.GITHUB_REPOSITORY ?? "",
+        builtAt: new Date().toISOString(),
+      }),
+    },
     server: {
       host: "::",
       port: 8080,

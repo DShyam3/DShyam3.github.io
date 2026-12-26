@@ -159,7 +159,8 @@ export function classifySupabaseRequest(
 
   const path = url.pathname;
   // Never track telemetry writes/reads themselves.
-  if (path.includes('/api_usage_') || path.includes('/rpc/get_active_rate_limits') || path.includes('/rpc/get_api_status')) {
+  if (path.includes('/api_usage_') || path.includes('/rpc/get_active_rate_limits') || path.includes('/rpc/get_api_status')
+    || path.includes('/rpc/get_scheduled_jobs') || path.includes('/rpc/get_storage_usage')) {
     return null;
   }
 
