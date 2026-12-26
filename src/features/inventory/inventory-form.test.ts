@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { inventoryCollection, specsTotalLabel } from './inventory';
+import { inventoryCollection, ownedValue, specsTotalLabel } from './inventory';
+import type { InventoryRow } from './types';
 
 vi.mock('@/integrations/supabase/client', () => ({ supabase: {} }));
 
@@ -36,4 +37,14 @@ describe('parts table', () => {
   it("keeps Total for the item's own price, shown when no part has one", () => {
     expect(specsTotalLabel([{ price: null }])).toBe('Total');
   });
+});
+
+it('adds up everything owned, and nothing on the wishlist', () => {
+  const rows = [
+    { category: 'tech', price: 10, is_wishlist: false },
+    { category: 'kitchen', price: 5.5, is_wishlist: null },
+    { category: 'tech', price: null, is_wishlist: false },
+    { category: 'tech', price: 100, is_wishlist: true },
+  ] as InventoryRow[];
+  expect(ownedValue(rows)).toBe(15.5);
 });

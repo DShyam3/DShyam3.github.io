@@ -258,6 +258,10 @@ const SpecTable = ({
   );
 };
 
+/** Everything owned, whatever category, search or filter is on screen. */
+export const ownedValue = (all: InventoryRow[]) =>
+  all.reduce((sum, item) => (item.is_wishlist ? sum : sum + Number(item.price ?? 0)), 0);
+
 export const inventoryCollection: CollectionConfig<InventoryRow> = {
   table: 'inventory_items',
   columns: 'id, name, brand, category, subcategory, price, image, link, is_new, is_wishlist, description, specs, created_at, is_edc, edc_slot, edc_order',
@@ -327,12 +331,9 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
     },
   ],
 
-  summary: (items, isAdmin) => {
+  summary: (_items, isAdmin, all) => {
     if (!isAdmin) return null;
-    const total = items.reduce(
-      (sum, item) => (item.is_wishlist ? sum : sum + Number(item.price ?? 0)),
-      0,
-    );
+    const total = ownedValue(all);
     return (
       // Dot matrix, like the item count beside the collection title, so the
       // figures the toolbar reports share one face.
