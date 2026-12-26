@@ -262,7 +262,8 @@ attack surface of this site is Supabase, and it was audited separately
   given the address can read those until the owner replaces or stops it.
 - **Camera details in published photos (removed in the browser)**: a Photos
   original is public, so `src/lib/images/strip-metadata.ts` takes everything but
-  the picture, its colour profile and a JPEG's orientation out of it before it is
+  the picture (with a HEIC's own thumbnail and depth pictures), its colour
+  profile and a JPEG's orientation out of it before it is
   uploaded, and a file it cannot follow is refused. Covers in other lists are
   redrawn, which has the same effect. The camera and date are kept in
   `photo_camera_details`, which only the administrator can read; the place is not

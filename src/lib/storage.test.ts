@@ -15,7 +15,7 @@ vi.mock('@/lib/images/raster', () => ({
   },
   displayCopy: async (_file: Blob, opaque: boolean) => new Blob(['display'], { type: opaque ? 'image/jpeg' : 'image/webp' }),
 }));
-vi.mock('@/lib/images/strip-metadata', () => ({ stripMetadata: () => new TextEncoder().encode('stripped') }));
+vi.mock('@/lib/images/strip-metadata', () => ({ isAnimated: () => false, stripMetadata: () => new TextEncoder().encode('stripped') }));
 
 it('uploads only a display copy for a cover and preserves old paths', async () => {
   upload.mockResolvedValue({ error: null });

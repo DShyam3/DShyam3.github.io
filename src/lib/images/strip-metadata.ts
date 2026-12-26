@@ -1,8 +1,9 @@
 import type { FileKind } from '@/lib/file-signature';
 
 /**
- * Takes the camera details (place, date, device, embedded thumbnails) out of a
- * photo without touching its pixels, so a published original is safe to keep.
+ * Takes the camera details (place, date, device) out of a photo without touching
+ * its pixels, so a published original is safe to keep. A HEIC's own smaller
+ * pictures (thumbnail, depth) are part of how it is drawn, and stay.
  *
  * Each format keeps a named list of the parts needed to draw it and loses the
  * rest: a denylist would leak whatever a camera adds next. A file whose
@@ -35,13 +36,15 @@ function stripJpeg(bytes: Uint8Array, orientation?: number): Uint8Array<ArrayBuf
   if (orientation && orientation > 1 && orientation <= 8) parts.push(orientationSegment(orientation));
   let at = 2;
   let scanned = false;
+  let ended = false;
   while (at < bytes.length) {
-    const start = at;
-    if (bytes[at++] !== 0xff) refuse();
+    // Stray bytes between parts are skipped, as a browser does, and so dropped.
+    if (bytes[at] !== 0xff) { at++; continue; }
+    const start = at++;
     while (bytes[at] === 0xff) at++;
     const marker = bytes[at++];
     // Anything after the end marker goes: phones hang a second picture there, with its own details.
-    if (marker === 0xd9) break;
+    if (marker === 0xd9) { ended = true; break; }
     if (at + 2 > bytes.length) refuse();
     const end = at + bytes[at] * 256 + bytes[at + 1];
     if (end < at + 2 || end > bytes.length) refuse();
@@ -63,7 +66,8 @@ function stripJpeg(bytes: Uint8Array, orientation?: number): Uint8Array<ArrayBuf
     }
     if (drawing || colour) parts.push(bytes.subarray(start, at));
   }
-  if (!scanned) refuse();
+  // With no end marker, anything added to the file would pass as picture data.
+  if (!scanned || !ended) refuse();
   parts.push(new Uint8Array([0xff, 0xd9]));
   return join(parts);
 }
@@ -87,25 +91,36 @@ function stripPng(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
 
 const WEBP_KEPT = new Set(['VP8 ', 'VP8L', 'VP8X', 'ALPH', 'ANIM', 'ANMF', 'ICCP']);
 
-function stripWebp(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
+/** The chunks from `at` to `last` that draw the picture, each frame's own chunks included. */
+function webpChunks(bytes: Uint8Array, from: number, last: number): Uint8Array[] {
   const data = view(bytes);
-  const parts = [bytes.subarray(0, 12)];
-  const last = Math.min(bytes.length, 8 + data.getUint32(4, true));
-  let at = 12;
+  const parts: Uint8Array[] = [];
+  let at = from;
   while (at + 8 <= last) {
-    const size = data.getUint32(at + 4, true);
-    const end = at + 8 + size + (size % 2);
-    if (at + 8 + size > bytes.length) refuse();
+    const body = at + 8;
+    const end = body + data.getUint32(at + 4, true);
+    if (end > last) refuse();
     const type = text(bytes, at);
-    if (WEBP_KEPT.has(type)) {
-      const chunk = bytes.slice(at, end);
+    if (type === 'ANMF') {
+      const frame = join([bytes.subarray(at, body + 16), ...webpChunks(bytes, body + 16, end)]);
+      view(frame).setUint32(4, frame.length - 8, true);
+      parts.push(frame);
+    } else if (WEBP_KEPT.has(type)) {
+      const chunk = new Uint8Array(end - at + (end - at) % 2);
+      chunk.set(bytes.subarray(at, end));
       if (type === 'VP8X') chunk[8] &= ~0x0c; // no longer has EXIF or XMP
       parts.push(chunk);
     }
-    at = end;
+    at = end + (end - at) % 2;
   }
-  if (parts.length < 2) refuse();
-  const out = join(parts);
+  return parts;
+}
+
+function stripWebp(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
+  const data = view(bytes);
+  const parts = webpChunks(bytes, 12, Math.min(bytes.length, 8 + data.getUint32(4, true)));
+  if (!parts.length) refuse();
+  const out = join([bytes.subarray(0, 12), ...parts]);
   view(out).setUint32(4, out.length - 8, true);
   return out;
 }
@@ -161,8 +176,8 @@ function boxes(bytes: Uint8Array, from: number, to: number): Box[] {
 }
 
 const HEIC_META = new Set(['hdlr', 'pitm', 'iinf', 'iloc', 'iref', 'iprp', 'idat', 'dinf', 'grpl']);
-/** The kinds of item that are picture data; EXIF, XMP and anything unnamed are not. */
-const HEIC_PICTURES = new Set(['hvc1', 'grid', 'iovl', 'iden', 'tmap', 'jpeg', 'av01']);
+/** The kinds of item that are picture data; EXIF, XMP and anything unnamed are not, nor a whole JPEG, which has details of its own. */
+const HEIC_PICTURES = new Set(['hvc1', 'grid', 'iovl', 'iden', 'tmap', 'av01']);
 /** Properties that are words or dates. The rest say how to draw, and are found by position, so none is removed. */
 const HEIC_WORDS = new Set(['udes', 'crtt', 'mdft', 'uuid']);
 
@@ -187,6 +202,7 @@ function stripHeic(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
   const inside = boxes(bytes, meta.body + 4, meta.end);
   for (const box of inside) {
     if (!HEIC_META.has(box.type)) blank(box);
+    if (box.type === 'hdlr') out.fill(0, box.body + 24, box.end); // a free-text name
     if (box.type !== 'iprp') continue;
     for (const list of boxes(bytes, box.body, box.end).filter(child => child.type === 'ipco')) {
       for (const property of boxes(bytes, list.body, list.end)) if (HEIC_WORDS.has(property.type)) blank(property);
@@ -198,14 +214,18 @@ function stripHeic(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
 
   const pictures = new Set<number>();
   const exif = new Set<number>();
+  const derived = new Set<number>(); // drawn from another item, with no data of its own
   for (const entry of boxes(bytes, iinf.body + (bytes[iinf.body] === 0 ? 6 : 8), iinf.end)) {
     const version = bytes[entry.body];
     if (entry.type !== 'infe' || version < 2) refuse();
     const wide = version > 2;
     const id = wide ? data.getUint32(entry.body + 4) : data.getUint16(entry.body + 4);
-    const type = text(bytes, entry.body + (wide ? 10 : 8));
+    const typeAt = entry.body + (wide ? 10 : 8);
+    const type = text(bytes, typeAt);
+    out.fill(0, typeAt + 4, entry.end); // its free-text name
     if (HEIC_PICTURES.has(type)) pictures.add(id);
     if (type === 'Exif') exif.add(id);
+    if (type === 'iden') derived.add(id);
   }
   if (!pictures.size) refuse();
 
@@ -235,7 +255,7 @@ function stripHeic(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
       const start = method === 1 && idat ? idat.body + offset : offset;
       const stored = areas.some(area => start >= area.body && start + length <= area.end);
       if (exif.has(id) && stored && length >= EMPTY_EXIF.length) out.set(EMPTY_EXIF, start);
-      if (!pictures.has(id)) continue;
+      if (!pictures.has(id) || (!length && derived.has(id))) continue;
       // Length 0 means "to the end of the file", which would keep everything.
       if (elsewhere || method > 1 || !length || (method === 1 && !idat) || !stored) refuse();
       out.set(bytes.subarray(start, start + length), start);
@@ -243,6 +263,11 @@ function stripHeic(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
   }
   return out;
 }
+
+/** Whether a WebP or PNG moves, from its first bytes: a copy drawn from it would hold still. */
+export const isAnimated = (start: Uint8Array, kind: FileKind): boolean =>
+  (kind === 'webp' && text(start, 12) === 'VP8X' && (start[20] & 2) !== 0) ||
+  (kind === 'png' && new TextDecoder('latin1').decode(start).includes('acTL'));
 
 /** `orientation` is the EXIF value, 1 to 8. Only a JPEG needs it back: a HEIC keeps its own, and phones write no other format turned. */
 export function stripMetadata(bytes: Uint8Array, kind: FileKind, orientation?: number): Uint8Array<ArrayBuffer> {

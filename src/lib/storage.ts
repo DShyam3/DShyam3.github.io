@@ -1,6 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
 import { asTypedBlob, readFileSignature, type FileSignature } from '@/lib/file-signature';
-import { stripMetadata } from '@/lib/images/strip-metadata';
+import { isAnimated, stripMetadata } from '@/lib/images/strip-metadata';
 
 const PHOTOS_BUCKET = 'photos';
 const DOCUMENTS_BUCKET = 'documents';
@@ -18,7 +18,7 @@ export function photoPreviewUrl(source: string): string {
 const isOpaque = (originalExt: string) => originalExt === 'jpg' || originalExt === 'heic';
 const displayExt = (previewExt: string, originalExt: string) => (isOpaque(originalExt) ? 'jpg' : previewExt);
 
-/** The copy an opened photo shows. A GIF shows its original, which may move. */
+/** The copy an opened photo shows. A GIF shows its original, which may move; a moving WebP or PNG has no copy, and the page falls back to it. */
 export function photoDisplayUrl(source: string): string {
   return source.replace(GALLERY_ORIGINAL, (whole, previewExt: string, id: string, ext: string) =>
     ext === 'gif' ? whole : `/photos/display/${id}.${displayExt(previewExt, ext)}`);
@@ -49,7 +49,8 @@ export async function uploadPhoto(file: File, keepOriginal = false): Promise<str
       throw error;
     });
     const id = crypto.randomUUID();
-    if (keepOriginal && signature.kind !== 'gif') {
+    const moves = signature.kind === 'gif' || isAnimated(new Uint8Array(await published.slice(0, 65536).arrayBuffer()), signature.kind);
+    if (keepOriginal && !moves) {
       const copy = await displayCopy(original, isOpaque(signature.ext));
       const { error } = await bucket.upload(`display/${id}.${displayExt(ext, signature.ext)}`, copy, options);
       if (error) throw error;
