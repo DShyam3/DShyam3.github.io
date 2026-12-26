@@ -139,8 +139,9 @@ export function FactCards({ onOpenExperience }: FactCardsProps) {
       .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
     const reading = newest('reading');
     if (reading) return { row: reading, kicker: 'Reading now' };
+    // The book added last, not the one finished last: books hold no finish date yet (BOO-F2).
     const finished = newest('completed');
-    return finished ? { row: finished, kicker: 'Last finished' } : null;
+    return finished ? { row: finished, kicker: 'A book I finished' } : null;
   }, [books.data]);
   const project = useMemo(() => {
     const rows = [...((projects.data ?? []) as ProjectRow[])].sort((a, b) => b.created_at.localeCompare(a.created_at));
