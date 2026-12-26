@@ -93,7 +93,7 @@ export interface SortOptionDef<T> {
 export type ImageFit = 'cover' | 'contain' | 'logo';
 
 /** Field types the generated add/edit form knows how to render. */
-export type FieldType = 'text' | 'textarea' | 'url' | 'select' | 'image' | 'file';
+export type FieldType = 'text' | 'textarea' | 'url' | 'select' | 'image' | 'file' | 'date' | 'number';
 
 /**
  * Card face shapes.
@@ -246,6 +246,8 @@ export interface CollectionConfig<T extends CollectionRow> {
   /** Drives both the add and the edit dialog. */
   fields: FieldDef<T>[];
   formLayout?: 'wide';
+  /** Heading over the `advanced` fields. */
+  advancedLabel?: string;
   formEnhancement?: (context: {
     values: FormValues;
     onChange: (values: FormValues) => void;
@@ -335,6 +337,22 @@ export interface CollectionConfig<T extends CollectionRow> {
 
   /** Custom toolbar actions next to the summary/add button (e.g. EDC Curate button). Return null for standard add button. */
   customToolbarActions?: (context: CollectionToolbarContext<T>) => ReactNode | null;
+}
+
+/**
+ * Details of each row that only the owner may read, kept in a second table
+ * because an access rule cannot hide one column of a public one. The page's own
+ * app reads and writes them; useCollection lays them over the public rows.
+ */
+export interface OwnerDetails<T extends CollectionRow> {
+  /** False until they are read. Nothing is edited before then: the form would show blanks, and save them. */
+  ready: boolean;
+  failed: boolean;
+  retry: () => void;
+  /** Must keep its identity while its answer would not change. */
+  attach: (rows: T[]) => T[];
+  add: (values: Record<string, unknown>) => Promise<unknown>;
+  update: (id: string, updates: Partial<T>, saveItem: (updates: Partial<T>) => Promise<T>) => Promise<T>;
 }
 
 export interface CollectionViewContext<T extends CollectionRow> {

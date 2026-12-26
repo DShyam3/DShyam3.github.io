@@ -8,6 +8,8 @@ import { EdcToolbarButton, EdcShowcase } from '@/features/inventory/edc/EdcShowc
 import { isInEdc } from '@/features/inventory/edc/categories';
 import { priceOf } from '@/lib/price';
 import { safeHref } from '@/lib/safe-url';
+import { formatDate } from '@/lib/format-date';
+import { priceLeftIn, TRAILING_PRICE, withoutPrices } from './private-details';
 import type { InventoryRow } from './types';
 import type { CollectionConfig } from '@/collections/types';
 
@@ -86,8 +88,6 @@ interface SpecLine {
   price: string | null;
 }
 
-/** "(£372.00)" or "($42)" at the end of a line. */
-const TRAILING_PRICE = /\s*\(\s*([£$€]\s*[\d,]+(?:\.\d+)?)\s*\)\s*$/;
 /** Markdown link: [text](url). */
 const MARKDOWN_LINK = /\[([^\]]+)\]\(([^)\s]+)\)/g;
 
@@ -262,9 +262,19 @@ const SpecTable = ({
 export const ownedValue = (all: InventoryRow[]) =>
   all.reduce((sum, item) => (item.is_wishlist ? sum : sum + Number(item.price ?? 0)), 0);
 
+/** What the owner noted about an item, for its details. Its price alone is on the card already. */
+const privateLines = (item: InventoryRow): [string, string][] => {
+  const noted = ([
+    ['Bought', [item.purchased_on && formatDate(item.purchased_on), item.bought_from].filter(Boolean).join(' · ')],
+    ['Warranty ends', item.warranty_ends_on ? formatDate(item.warranty_ends_on) : ''],
+    ['Notes', item.notes ?? ''],
+  ] as [string, string][]).filter(([, value]) => value);
+  return noted.length && item.price != null ? [['Price', formatPrice(Number(item.price))], ...noted] : noted;
+};
+
 export const inventoryCollection: CollectionConfig<InventoryRow> = {
   table: 'inventory_items',
-  columns: 'id, name, brand, category, subcategory, price, image, link, is_new, is_wishlist, description, specs, created_at, is_edc, edc_slot, edc_order',
+  columns: 'id, name, brand, category, subcategory, image, link, is_new, is_wishlist, description, specs, created_at, is_edc, edc_slot, edc_order',
   path: '/inventory',
   title: 'Inventory',
   subtitle: 'Things I own',
@@ -359,7 +369,7 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
     // the title linking straight to where you'd buy it. The exceptions are the
     // homelab boxes, where the specs and the notes are the whole point -- those
     // open, the rest stay flat.
-    openable: (item) => Boolean(item.specs || item.description),
+    openable: (item) => Boolean(item.specs || item.description || privateLines(item).length),
     title: (item) => item.name,
     subtitle: (item) => {
       const origin =
@@ -398,6 +408,7 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
   // bucket, which avoids depending on a third-party URL staying alive.
   uploadFile: uploadPhoto,
 
+  advancedLabel: 'Only you see these · optional',
   fields: [
     { name: 'name', label: 'Name', type: 'text', required: true },
     { name: 'brand', label: 'Brand', type: 'text' },
@@ -431,13 +442,6 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
       ],
       defaultValue: 'false',
     },
-    {
-      name: 'price',
-      label: 'Price',
-      type: 'text',
-      placeholder: '0.00',
-      clean: (value) => String(priceOf(value) ?? ''),
-    },
     { name: 'image', label: 'Image URL', type: 'image' },
     { name: 'link', label: 'Link', type: 'url' },
     { name: 'description', label: 'Description', type: 'textarea' },
@@ -446,8 +450,20 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
       label: 'Specs',
       type: 'textarea',
       rows: 6,
-      placeholder: 'One per line, e.g.\nCPU: Ryzen 9 5950X\nRAM: 128GB DDR4\nStorage: 2x 4TB NVMe',
+      placeholder: 'One per line, e.g.\nCPU: Ryzen 9 5950X\nRAM: 128GB DDR4 (£90)\nStorage: 2x 4TB NVMe',
     },
+    {
+      name: 'price',
+      label: 'Price',
+      type: 'number',
+      advanced: true,
+      placeholder: '0.00',
+      clean: (value) => String(priceOf(value) ?? ''),
+    },
+    { name: 'purchased_on', label: 'Date bought', type: 'date', advanced: true },
+    { name: 'bought_from', label: 'Where bought', type: 'text', advanced: true },
+    { name: 'warranty_ends_on', label: 'Warranty ends', type: 'date', advanced: true },
+    { name: 'notes', label: 'Private notes', type: 'textarea', advanced: true },
   ],
 
   validate: (values) => {
@@ -459,6 +475,11 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
     // A lone "£" reads as blank, and would clear the stored price.
     if (values.price?.trim() && priceOf(values.price) == null) {
       errors.price = 'Enter a price in pounds, such as 1,299.00';
+    }
+    // Everyone can read these two, so a price in one has to be where it can be taken out.
+    for (const field of ['specs', 'description']) {
+      const left = priceLeftIn(values[field] ?? '');
+      if (left) errors[field] = `Everyone can read this. To keep ${left} private, put it in brackets at the end of its line, or in Private notes`;
     }
     return Object.keys(errors).length ? errors : null;
   },
@@ -492,8 +513,11 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
   },
 
   renderDetail: (item) => {
-    const specs = item.specs ? parseSpecs(item.specs) : [];
-    const description = item.description ?? '';
+    // The public rows hold no line prices; taken out again here for a copy from before that.
+    const shown = (text: string | null) => (item.forOwner ? text : text && withoutPrices(text)) ?? '';
+    const specs = parseSpecs(shown(item.specs));
+    const description = shown(item.description);
+    const own = privateLines(item);
     return (
       <>
         {specs.length > 0 && (
@@ -508,6 +532,18 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
             ) : (
               <p className="whitespace-pre-wrap">{description}</p>
             )}
+          </DetailSection>
+        )}
+        {own.length > 0 && (
+          <DetailSection label="Only you see this">
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+              {own.map(([label, value]) => (
+                <Fragment key={label}>
+                  <dt className="text-muted-foreground whitespace-nowrap">{label}</dt>
+                  <dd className="min-w-0 whitespace-pre-wrap break-words">{value}</dd>
+                </Fragment>
+              ))}
+            </dl>
           </DetailSection>
         )}
       </>

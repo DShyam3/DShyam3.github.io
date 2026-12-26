@@ -2,7 +2,7 @@ import { useMemo, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { putInAddress, useChoice, useSearchText } from '@/hooks/useChoice';
 import { supabaseTableQuery, useSupabaseTable, type TableReadOptions } from '@/hooks/useSupabaseTable';
-import type { CollectionConfig, CollectionRow } from './types';
+import type { CollectionConfig, CollectionRow, OwnerDetails } from './types';
 import { pictureFields, removeUnusedFiles } from './stored-files';
 import { matchesWords } from './record-search';
 import { ALL, countFilters, filtersIn, filtersOut, nextFilters, revealFilters } from './facets';
@@ -37,11 +37,14 @@ export const collectionQuery = <T extends CollectionRow>(config: CollectionConfi
  * noun. The facet model also covers the watchlist's six filters, so that page
  * does not need its own copy either.
  */
-export function useCollection<T extends CollectionRow>(config: CollectionConfig<T>) {
-  const { data, loading, error, refresh, addItem, updateItem, removeItem } = useSupabaseTable<T>(
+export function useCollection<T extends CollectionRow>(config: CollectionConfig<T>, details?: OwnerDetails<T>) {
+  const { data: stored, loading, error, refresh, addItem, updateItem, removeItem } = useSupabaseTable<T>(
     config.table,
     collectionRead(config),
   );
+
+  const attach = details?.attach;
+  const data = useMemo(() => attach?.(stored) ?? stored, [attach, stored]);
 
   // One entry per facet, read from the address. Most start at ALL (no filter); a facet that opts out
   // of the All option starts on its declared default, or its first option.
@@ -139,6 +142,8 @@ export function useCollection<T extends CollectionRow>(config: CollectionConfig<
     items,
     groups,
     all: data,
+    /** The rows as the table holds them, without any owner's details. */
+    stored,
     loading,
     error,
     refresh,
@@ -151,10 +156,11 @@ export function useCollection<T extends CollectionRow>(config: CollectionConfig<
     setSearch,
     reveal,
     countFor,
-    addItem,
+    addItem: details?.add ?? addItem,
     updateItem: async (id: string, updates: Partial<T>) => {
       const before = picturesOf(id);
-      const saved = await updateItem({ id, updates });
+      const save = (changes: Partial<T>) => updateItem({ id, updates: changes });
+      const saved = await (details ? details.update(id, updates, save) : save(updates));
       void removeUnusedFiles(before.filter((url) => !pictureFields(config).some((field) => saved[field] === url)));
       return saved;
     },

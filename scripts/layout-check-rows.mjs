@@ -102,12 +102,14 @@ const travel = {
 };
 
 const EDC = ['Tech', 'Wardrobe'];
+const inventory = plainRows('inventory_items', 9).map((row, i) => ({ ...row, category: EDC[i % 2], is_edc: true, is_wishlist: false }));
 /** Every table the check answers for. One not named here gets `plainRows`, or none under Finance and settings. */
 const ROWS = {
   ...finance, ...travel,
   movies: times(12, film), tv_shows: shows, tv_show_episodes: episodes,
   tv_show_seasons: shows.flatMap(row => row.tv_show_seasons.map(season => ({ ...season, tv_shows: row }))),
-  inventory_items: plainRows('inventory_items', 9).map((row, i) => ({ ...row, category: EDC[i % 2], is_edc: true, is_wishlist: false, price: 1299.99 })),
+  inventory_items: inventory,
+  inventory_private: inventory.map((row, i) => ({ item_id: row.id, price: 1299.99, purchased_on: day(400), warranty_ends_on: day(-300), bought_from: `Example shop ${LONG}`, notes: `Example note ${LONG}`, specs: i % 2 ? null : 'CPU: Example chip (£372.00)\nRAM: 64GB', description: null })),
   books: plainRows('books').map(row => ({ ...row, category: 'completed', genre: 'Example genre' })),
   links: plainRows('links').map(row => ({ ...row, category: 'Websites' })),
 };

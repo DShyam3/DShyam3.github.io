@@ -1,6 +1,7 @@
 import { CollectionPage } from '@/collections/components/CollectionPage';
 import { inventoryCollection } from './inventory';
+import { usePrivateDetails } from './usePrivateDetails';
 
-const Inventory = () => <CollectionPage config={inventoryCollection} />;
+const Inventory = () => <CollectionPage config={inventoryCollection} details={usePrivateDetails()} />;
 
 export default Inventory;

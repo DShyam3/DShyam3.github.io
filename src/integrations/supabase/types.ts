@@ -2642,7 +2642,6 @@ export type Database = {
           is_wishlist: boolean | null
           link: string | null
           name: string
-          price: number | null
           specs: string | null
           subcategory: string | null
         }
@@ -2661,7 +2660,6 @@ export type Database = {
           is_wishlist?: boolean | null
           link?: string | null
           name: string
-          price?: number | null
           specs?: string | null
           subcategory?: string | null
         }
@@ -2679,11 +2677,52 @@ export type Database = {
           is_wishlist?: boolean | null
           link?: string | null
           name?: string
-          price?: number | null
           specs?: string | null
           subcategory?: string | null
         }
         Relationships: []
+      }
+      inventory_private: {
+        Row: {
+          bought_from: string | null
+          description: string | null
+          item_id: string
+          notes: string | null
+          price: number | null
+          purchased_on: string | null
+          specs: string | null
+          warranty_ends_on: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          bought_from?: string | null
+          description?: string | null
+          item_id: string
+          notes?: string | null
+          price?: number | null
+          purchased_on?: string | null
+          specs?: string | null
+          warranty_ends_on?: string | null
+        }
+        Update: {
+          bought_from?: string | null
+          description?: string | null
+          item_id?: string
+          notes?: string | null
+          price?: number | null
+          purchased_on?: string | null
+          specs?: string | null
+          warranty_ends_on?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_private_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: true
+            referencedRelation: "inventory_items"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       link_checks: {
         Row: {
@@ -4433,6 +4472,16 @@ export type Database = {
           p_transaction_id: string
         }
         Returns: undefined
+      }
+      save_inventory_item: {
+        Args: { p_details: Json; p_id: string; p_item: Json }
+        Returns: Database["public"]["Tables"]["inventory_items"]["Row"]
+        SetofOptions: {
+          from: "*"
+          to: "inventory_items"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       set_critic_links: {
         Args: { p_movies: Json; p_shows: Json }

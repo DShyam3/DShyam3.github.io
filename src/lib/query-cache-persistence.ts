@@ -112,6 +112,8 @@ export function isPersistablePublicQueryKey(queryKey: QueryKey): boolean {
   const [root, second, third] = queryKey;
   if (typeof root !== 'string') return false;
 
+  // A copy saved while the public table still held prices: refused here, it is deleted on the next visit.
+  if (root === 'inventory_items' && typeof second === 'string' && /\bprice\b/.test(second)) return false;
   if (PUBLIC_COLLECTION_TABLES.has(root)) return true;
   if (root === 'favourites' && second === 'titles') return true;
   if (root === 'travel' && (second === 'visited-countries' || second === 'visited-cities')) return true;
