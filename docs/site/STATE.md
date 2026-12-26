@@ -1,28 +1,18 @@
 # Site state
 Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md); the index of every app is [docs/README.md](../README.md).
 
-## Last closed: every app's bug fixes, published together on 2026-12-26
-- `main` at `e3ef08a` is live on GitHub Pages: the bug fixes for all thirteen apps, and every app in its own folder.
-- Hosted has all eight migrations, `20261226160000` to `20261227010000`, each run with `execute_sql` and recorded at its file's version. Both advisors show only the notices already accepted.
-- Deployed: `truelayer-sync`, `news-sync`, `watchlist-cron-sync`, `links-check`, `links-metadata`. All five start and refuse a caller with no sign-in. `news-sync` was run once and worked.
-- Those five were deployed without the CLI, as one line importing the function from this repository at `e3ef08a`. The dashboard shows only that line. `supabase functions deploy <name>` puts the full files back; do it at the next change.
-- Public pictures and the CV still open, and none of the new private tables can be read signed out.
+## Last closed: Dev, Beliefs, About, Inventory, Watchlist, Finance and record links, published 2026-12-26
+- `main` at `3aa3442` is live on GitHub Pages: prices private, a public switch on each belief, joined seasons, several platforms, the printed CV, Dev's jobs and storage, everything named in Finance opens, and an address for every record.
+- Hosted has `20261227100000`, `20261227110000`, `20261227111000`, `20261227130000` and `20261227170000`, each run with `execute_sql` and recorded at its file's version. `20261227131000` (removes the old public prices) is **not applied yet**. Both advisors show only notices of the kinds already accepted.
+- `watchlist-cron-sync` (version 62) is deployed from that commit. It starts, and refuses a caller with no sign-in.
+- Asked signed out on the live database: a belief's date, earlier versions, Inventory's private details and the owner's functions are refused.
+- The five functions deployed on 2026-12-26 are each one line importing the function from this repository at a fixed commit, so the dashboard shows only that line. `supabase functions deploy <name>` puts the full files back; do it at the next change.
 
 ## Still open, same as what closed
 - **Not seen running yet:** the bank sync, the Watchlist sync and `links-check` on the new code. First runs: 04:40 to 06:20 UTC on 2026-12-27.
-- **The live pages were not opened from here** (the address is blocked in the container): the new page files, including `/watchlist` and `/thoughts`, which are both a file and a folder.
-- Not run on the joined code: ship-check, graphify, floorplan.
+- **The live pages were not opened from here** (the address is blocked in the container), and nothing was tried signed in.
+- The owner joins Jury Duty: open it, "+ Season", "Jury Duty Presents: Company Retreat" (TMDB 312697).
 - A bug left on a list: FIN-B5, FIN-B9, NEW-B9, TRA-B11. None loses data.
-
-## Built, not live: `claude/elegant-mccarthy-x2jil7`
-Dev, Beliefs, About, Inventory (private prices, new look), Watchlist (joined seasons, several platforms), Finance (everything named opens) and an address for every record. Joined on 2026-12-26, waiting for the owner's yes. In this order:
-1. Apply `20261227100000`, `20261227110000`, `20261227111000`, `20261227130000` and `20261227170000`. Then both advisors.
-2. Deploy `watchlist-cron-sync` from the commit to be published. It needs `20261227170000`.
-3. Look for a role on hosted with a saved description the owner has not seen: publishing shows it.
-4. Push `main`, and wait for the site to be live.
-5. Reload open tabs, wait ten minutes, apply `20261227131000`. Then both advisors.
-6. Signed out: `worded_at` on `beliefs`, any read of `belief_revisions` and Inventory's private details are refused, and no belief is public until the owner makes one so.
-7. The owner joins Jury Duty: open it, "+ Season", "Jury Duty Presents: Company Retreat" (TMDB 312697).
 
 ## Next
 1. Read the results of the first nightly runs.
@@ -51,4 +41,4 @@ Dev, Beliefs, About, Inventory (private prices, new look), Watchlist (joined sea
 | Check | Date | Result |
 |---|---|---|
 | All thirteen apps joined, `e3ef08a` | 2026-12-26 | Lint 0 errors, 0 warnings; typecheck; 4,967 tests; build; Impeccable 0 issues (3 advisories); `check:layout` on 235 page views at each display size, 0 faults, run before one last small fix to deleting stored files; `typecheck:functions` in CI, green; reviewer (Opus) on the whole join, no blocker, that last fix not reviewed again |
-| Everything above, joined | 2026-12-26 | Lint 0/0, typecheck, 5,008 tests, build, Impeccable 0 issues (3 advisories); `check:layout` on 235 page views, 0 faults, and at the larger size, 0 faults, both before the last small fixes; ship-check 93, 0 blockers; `typecheck:functions` in CI. All six migrations run in the order above on a throwaway Postgres 16 with the live site's schema files, then the SQL tests for Dev, Beliefs, Inventory and Watchlist, passed. Two reviews (Opus) of the whole join: no blocker, 9 findings, 8 fixed, 1 comment-level point left; the fixes were not reviewed again. Not run: graphify, floorplan |
+| This publish, joined, `3aa3442` | 2026-12-26 | Lint 0/0, typecheck, 5,008 tests, build, Impeccable 0 issues (3 advisories); `check:layout` on 235 page views, 0 faults, and at the larger size, 0 faults, both before the last small fixes; ship-check 93, 0 blockers; `typecheck:functions` in CI. All six migrations run in the order above on a throwaway Postgres 16 with the live site's schema files, then the SQL tests for Dev, Beliefs, Inventory and Watchlist, passed. Two reviews (Opus) of the whole join: no blocker, 9 findings, 8 fixed, 1 comment-level point left; the fixes were not reviewed again. Not run: graphify, floorplan |

@@ -103,7 +103,7 @@ Simkl's Netflix coverage needs an extension holding a logged-in session. File im
   airing "watched so far", a date changed in the Diary, and watch dates after Resync. Also a real failed
   episode-group call from TMDB.
 - **Joining and parting a real show, signed in.** Built and tested with invented data. The first real join is
-  Jury Duty, once the migration, the function and the site are live (see `STATE.md`).
+  Jury Duty (see `STATE.md`).
 - **The sync against real TMDB with a joined show.** The seven sync cases ran against an invented TMDB and database.
 - **The platform switches on a real phone.**
 - `npm run test:functions` in the deploy workflow has not been seen to run in CI.

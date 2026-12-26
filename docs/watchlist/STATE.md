@@ -2,16 +2,11 @@
 Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md).
 
 ## Now
-- WAT-F20 and WAT-F22 are built and joined on `claude/elegant-mccarthy-x2jil7`. Not on `main`, not live.
+- WAT-F20 and WAT-F22 are on `main` and live since 2026-12-26, with `20261227170000_watchlist_joined_shows` on hosted
+  and `watchlist-cron-sync` deployed again. Nothing is joined yet.
 - WAT-B1 to WAT-B11 are fixed, on `main` and live since 2026-12-26, with `watchlist-cron-sync` deployed.
   **Its first nightly run on the new code is 06:00 to 06:20 UTC on 2026-12-27.**
-- WAT-F20 ships in this order, because the function and the site both read the new column:
-  1. Migration `20261227170000_watchlist_joined_shows.sql`: not applied to hosted. Use `supabase db push --remote`, dry run first.
-  2. Deploy `watchlist-cron-sync`.
-  3. The site: merge and Pages deploy.
-  4. The owner, or the main chat after their yes, joins Jury Duty: open it, press "+ Season", pick
-     "Jury Duty Presents: Company Retreat" (TMDB 312697).
-- WAT-F22 needs only the site.
+- The owner joins Jury Duty: open it, press "+ Season", pick "Jury Duty Presents: Company Retreat" (TMDB 312697).
 - Next: WAT-F1 with WAT-F2 (mark the next episode from Today; undo for "Season complete"), then WAT-F3.
 
 ## Not checked

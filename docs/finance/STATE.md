@@ -3,11 +3,10 @@ Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md).
 
 On `main` and live since 2026-12-26, with its migrations on hosted and `truelayer-sync` deployed. **No bank sync has run on the new code yet:** the first is the daily one at 05:00 UTC on 2026-12-27.
 
-FIN-F53 is joined on `claude/elegant-mccarthy-x2jil7`, **not merged to `main` and not live**. It has no migration and no function change.
+FIN-F53 is on `main` and live since the same day. It has no migration and no function change.
 
 ## Now
 - FIN-B1 to FIN-B24 are fixed, except what PLAN keeps: FIN-B5 (one real Trading 212 export not tried) and FIN-B9 (a typed ISA figure, the owner's choice).
-- FIN-F53 (everything named opens) is built, not on `main`. Its row is gone from PLAN; FEATURES and HISTORY hold the result.
 - Next: read that first sync's result, then FIN-F1, FIN-F2 and FIN-F3. FIN-F52 waits for the owner to agree it.
 
 ## Known limits
@@ -39,6 +38,6 @@ FIN-F53 is joined on `claude/elegant-mccarthy-x2jil7`, **not merged to `main` an
 ## Checks
 | Check | Date | Result |
 |---|---|---|
-| FIN-F53, on the branch, not merged | 2026-12-26 | Lint 0 errors, 0 warnings; typecheck; 4,995 tests; build; ship-check 93, 0 blockers; Impeccable 0; most new links pressed in Chromium at 402px on invented rows, with Back tried (not a Needs you title, a refund in Review, or a past month's calendar total). Reviewer (Opus) 12 findings: 11 fixed, 1 left as Known, not reviewed again. `check:layout` on `/finance` at 5 widths and both sizes, 0 faults. Functions and SQL not run; nothing changed there. graphify and floorplan not installed here |
+| FIN-F53, on its own branch before the join | 2026-12-26 | Lint 0 errors, 0 warnings; typecheck; 4,995 tests; build; ship-check 93, 0 blockers; Impeccable 0; most new links pressed in Chromium at 402px on invented rows, with Back tried (not a Needs you title, a refund in Review, or a past month's calendar total). Reviewer (Opus) 12 findings: 11 fixed, 1 left as Known, not reviewed again. `check:layout` on `/finance` at 5 widths and both sizes, 0 faults. Functions and SQL not run; nothing changed there. graphify and floorplan not installed here |
 | FIN-B1 to FIN-B24, with the other apps' fixes merged in | 2026-12-26 | Lint 0 errors, 0 warnings; typecheck; 4,967 tests; 117 server tests; `deno check` of every function, with stand-ins for two hosts this machine cannot reach; build; Impeccable 0; `check:layout` on `/finance` at 5 widths and both sizes, 0 faults. Before that merge: SQL tests for the deleted-payments table and followed savings on a throwaway Postgres 16; ship-check 93, 0 blockers; the broker import opened in Chromium at phone width on invented rows. Reviewer (Opus) 12 findings, all fixed, not reviewed again. graphify and floorplan not run (not installed here) |
 | Followed savings, Trading 212 update, calendar link (on `main`) | 2026-12-25 and 2026-12-26 | Checked in their own sessions: lint, typecheck, tests, build, ship-check 93, `check:layout` 0 faults. Not repeated here |

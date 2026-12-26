@@ -8,9 +8,8 @@ App folder: `src/features/dev/`.
 
 ## Next, in order
 
-1. **Apply the migration** `supabase/migrations/20261227100000_dev_jobs_and_storage.sql` to hosted (`supabase db push --remote`, after `--dry-run`), then publish from the main chat. DEV-F1, DEV-F2 and DEV-F4 are built and wait on it.
-2. **Check the live page** once it is applied: the jobs list, a Run press and its cooldown, and Room left. Confirm the hosted grants let the function read the scheduler, `net` and storage (see `STATE.md`).
-3. **Decide the known limit** below: whether it becomes a row.
+1. **Check the live page** signed in: the jobs list, a Run press and its cooldown, and Room left.
+2. **Decide the known limit** below: whether it becomes a row.
 
 ## Bugs
 
@@ -22,9 +21,6 @@ Known limit, not yet a row: the Watchlist Sync button can start a full sync whil
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
-| DEV-F1 | P1 | M | Built, migration not applied. Every scheduled job: last run, how it went, how long, next run | read the scheduler's history through an owner-only function; the migration above |
-| DEV-F2 | P2 | S | Built, migration not applied. Run a job now, with each job's cooldown | DEV-F1; the migration above |
-| DEV-F4 | P3 | S | Built, migration not applied. Rows per app, storage used, room left on the free plan | the migration above |
 | DEV-F6 | P2 | M | **Show less at once.** First: what is wrong, or one line saying all is well. A healthy service or job is folded into that line. Today each failing service is listed twice, and the logs, traffic and storage are always open | the owner agrees; built with this app's look. The rule is *Show what is needed now* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction) |
 | DEV-F7 | P3 | S | A service's name in a job or a call opens that service, and the bank sync row opens Finance | the rule *What stands for something opens it* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction); `?service=` exists |
 

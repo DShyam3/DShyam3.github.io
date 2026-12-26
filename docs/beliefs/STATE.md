@@ -2,15 +2,13 @@
 Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md).
 
 ## Now
-- Built on `claude/build-beliefs`, from `claude/elegant-mccarthy-x2jil7` at `89a6691`: the commonplace book, a public
-  switch on each belief, a visitor's page, "I no longer believe this", history for reasons and how sure.
-  **Not live**: not on `main`, not published.
-- **Two migrations are not applied to hosted**, in this order: `20261227110000_beliefs_wording_history.sql`, then
-  `20261227111000_beliefs_public_and_retired.sql`. Both go before the site: without them the page cannot load.
+- On `main` and live since 2026-12-26: the commonplace book, a public switch on each belief, a visitor's page,
+  "I no longer believe this", history for reasons and how sure. Both migrations are on hosted.
+- No belief was saved on hosted that day, so nothing is public. Signed out, the live database refuses a belief's date
+  and every earlier version.
 
 ## Next
-1. Apply both, publish, then signed in: reword one, open it, make one public, look signed out, switch it back.
-2. Signed out, ask the live database for a date (`select=worded_at`) and for `belief_revisions`: both must be refused.
+1. Signed in on the live site: add one, reword it, open it, make it public, look signed out, switch it back.
 - Open: BEL-C2, and BEL-F4, waiting for SIT-F9.
 
 ## Checks, 2026-12-26
@@ -25,7 +23,7 @@ Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md).
 | Pressed through at 402px (light) and 1512px (dark) | pretend server, invented beliefs, signed in and out |
 
 ## Not checked
-- The real database, the real page signed in, a real phone, Safari, a screen reader.
+- The real page signed in, a real phone, Safari, a screen reader.
 - The page while the sign-in code is still to be entered: read in the code only.
 - The full chain of migrations from empty.
 - `src/integrations/supabase/types.ts` was edited by hand, not generated.
