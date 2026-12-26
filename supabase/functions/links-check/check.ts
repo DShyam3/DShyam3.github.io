@@ -76,6 +76,13 @@ export async function checkLink(url: string, deps: CheckDeps): Promise<LinkCheck
   return { status: result.response.status, error: null }
 }
 
+/**
+ * A `mailto:` link has no page to open, so there is nothing to check. Every
+ * other address is still checked, and held to the same rules: one that is
+ * not a web address is a mistake worth flagging.
+ */
+export const isMailLink = (url: string): boolean => /^\s*mailto:/i.test(url)
+
 /** A `link_checks` row, less its key. */
 export interface CheckRow {
   /** The URL this result is for; a link whose URL has changed starts afresh. */

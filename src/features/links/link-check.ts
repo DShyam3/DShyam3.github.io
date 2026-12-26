@@ -50,6 +50,9 @@ export const STALE_AFTER_MS = 2 * 24 * 60 * 60 * 1000;
 export const isFailing = (check: Pick<LinkCheck, 'check_failures'>): boolean =>
   check.check_failures >= FAILING_AFTER;
 
+/** The check skips `mailto:` links, so they are neither failing nor overdue, whatever an old result says. */
+export const isMailLink = (link: Pick<CheckedLink, 'url'>) => /^\s*mailto:/i.test(link.url);
+
 /** Each failing link with its check, in the links' order. Results for a URL since changed are ignored. */
 export function failingLinks<L extends CheckedLink>(
   links: L[],
@@ -58,7 +61,7 @@ export function failingLinks<L extends CheckedLink>(
   const byLink = new Map(checks.map((check) => [check.link_id, check]));
   return links.flatMap((link) => {
     const check = byLink.get(link.id);
-    return check && check.url === link.url && isFailing(check) ? [{ link, check }] : [];
+    return check && !isMailLink(link) && check.url === link.url && isFailing(check) ? [{ link, check }] : [];
   });
 }
 
@@ -106,6 +109,6 @@ export function overdueLinks<L extends CheckedLink>(
 ): L[] {
   const lastFor = new Map(checks.map((check) => [check.link_id, check.checked_at]));
   return links.filter(
-    (link) => now - Date.parse(lastFor.get(link.id) ?? link.created_at) > STALE_AFTER_MS,
+    (link) => !isMailLink(link) && now - Date.parse(lastFor.get(link.id) ?? link.created_at) > STALE_AFTER_MS,
   );
 }

@@ -6,7 +6,7 @@ import { createUsageBatcher } from '../_shared/api-usage.ts'
 import { corsOriginHeader } from '../_shared/site-origins.ts'
 import { resolveWithDns } from '../_shared/public-address.ts'
 import { selectAllPages } from '../_shared/select-all-pages.ts'
-import { checkLink, nextCheckRow } from './check.ts'
+import { checkLink, isMailLink, nextCheckRow } from './check.ts'
 
 // Checks every saved link and records what it found in `link_checks`, which
 // only the owner can read, so the Links page can show them which links have
@@ -94,7 +94,9 @@ serve(async (req) => {
     // Least recently checked first, so a run cut short by the budget still
     // reaches every link over successive days.
     const lastRun = (link: LinkRow) => previous.get(link.id)?.checked_at ?? ''
-    const links = ((linksResult.data ?? []) as LinkRow[]).sort((a, b) => lastRun(a).localeCompare(lastRun(b)))
+    const links = ((linksResult.data ?? []) as LinkRow[])
+      .filter((link) => !isMailLink(link.url))
+      .sort((a, b) => lastRun(a).localeCompare(lastRun(b)))
 
     const startedAt = Date.now()
     const queue = [...links]

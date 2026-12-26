@@ -131,3 +131,13 @@ describe('lastChecked and overdueLinks', () => {
     expect(overdueLinks([edited], checks, now)).toEqual([]);
   });
 });
+
+describe('mailto links', () => {
+  const links = [{ id: 'a', name: 'A', url: 'mailto:a@example.com', created_at: '2026-11-01T00:00:00Z' }];
+
+  it('are never failing or overdue, whatever an old result says', () => {
+    const old = [check({ url: 'mailto:a@example.com', check_failures: 9, check_error: 'bad_url' })];
+    expect(failingLinks(links, old)).toEqual([]);
+    expect(overdueLinks(links, old, Date.parse('2026-12-20T00:00:00Z'))).toEqual([]);
+  });
+});
