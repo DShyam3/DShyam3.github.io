@@ -8,21 +8,13 @@ App folder: `src/features/about/`.
 
 ## Next, in order
 
-1. **ABO-B4**, a small privacy fix.
-2. **ABO-F1**, the row of what is active now. Most of its data is already on the page.
-3. **ABO-B1 to ABO-B3**, small and quick.
-4. **ABO-F2** waits for the Today view in [ideas](../ideas/PLAN.md).
+1. **ABO-F1**, the row of what is active now. Most of its data is already on the page.
+2. **ABO-F2** waits for the Today view in [ideas](../ideas/PLAN.md).
 
 ## Bugs
 
-Found by reading the code on 2026-12-25. None is fixed.
-
-| ID | Pri | Size | What goes wrong | Where and how |
-|---|---|---|---|---|
-| ABO-B1 | P3 | S | "Carrying N things" counts every inventory row, wishlist included | `FactCards.tsx:308`, `AboutPage.tsx:107`. Count EDC items that are owned |
-| ABO-B2 | P3 | S | "Last finished" shows the book added last, not the one finished last | `FactCards.tsx:133`. Needs a finish date, BOO-F2 |
-| ABO-B3 | P3 | S | Pressing Save twice on a role or a degree adds it twice | `ResumeDialogs.tsx:51,162` |
-| ABO-B4 | P2 | S | **Privacy.** The names kept to match payslips to a role belong in a private Finance table, not beside the public CV | `src/hooks/useResume.ts`, and Payslips in Finance |
+None known. The book card can say "Last finished" once books hold a finish date
+(`BOO-F2` in [Books](../books/PLAN.md)).
 
 ## Features
 
@@ -46,7 +38,7 @@ Found by reading the code on 2026-12-25. None is fixed.
 ## Where it is going
 
 - Reads from Travel, Watchlist, Books, Projects, Inventory and Thoughts; keeps no copy.
-- Roles from the timeline already feed Finance's Payslips.
+- Roles from the timeline already feed Finance's Payslips. Nothing private is stored on a role: its row is public.
 - **For taste:** Read.cv, Derek Sivers' "now" page, bento.me.
 
 ## Where it lives

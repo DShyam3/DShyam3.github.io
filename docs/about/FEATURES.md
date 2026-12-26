@@ -11,11 +11,12 @@ interleaved by start date. Entries fill two compact, content-sized columns from 
 card is wide enough, and one column in narrower cards. Both are editable in place when signed in as admin,
 skeleton-loaded otherwise. The CV is a PDF in public storage, served from one
 fixed address that a new upload replaces; a file that is not a PDF is refused.
-Admins also get Add experience, Add education and Upload CV buttons.
+Admins also get Add experience, Add education and Upload CV buttons. The forms' Save button waits
+while it saves, so pressing it twice adds one entry.
 
 The Overview shows a 3D constellation of the sections, which can be dragged to
 rotate and paused, with a button per section beneath it. Both name the sections
-only; the counts are on the fact cards. Selecting a section shows its summary and
+only; the counts are on the fact cards. The Inventory count is what is owned, without the wishlist. Selecting a section shows its summary and
 counts in the inspector. Finance is in the constellation for an admin only. It stops animating while it is scrolled out of view.
 
 Fact cards each give one specific fact and open the section it comes from. They
@@ -23,8 +24,8 @@ show every country and territory visited, out of 250 (the ISO list plus Kosovo),
 with the UN states visited out of 195 beneath it, then cities and the
 continents with a UN state visited (opens the Travel map); a favourite film and
 a favourite series (opens Watchlist Favourites); the
-book being read now, or the last one finished; the current role (opens Experience
-& CV); the latest project, when there are projects; and the inventory count. When
+book being read now, or one already finished; the current role (opens Experience
+& CV); the latest project, when there are projects; and how many things are carried every day (opens Inventory). When
 signed in as admin, the admin picks the film and the series from their favourites,
 and can return either to the daily pick. Otherwise the favourite changes each day,
 labelled as today's pick. A card with nothing to show is left out. On a phone the
