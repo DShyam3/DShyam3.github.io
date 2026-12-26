@@ -43,7 +43,7 @@ describe('answerFinanceQuestion', () => {
   });
 
   it('finds a name whatever its punctuation', () => {
-    const spendingLedger = [{ id: 'p', name: "McDonald's", category: 'Eating out', amount: 7, date: '2026-05-10' }, { id: 'q', name: 'M&S', category: 'Groceries', amount: 9, date: '2026-05-11' }];
+    const spendingLedger = [{ id: 'p', name: "McDonald's", category: 'Eating out', amount: 7, date: '2026-05-10' }, { id: 'q', name: 'M&S', category: 'Groceries', amount: 9, date: '2026-05-11' }, { id: 'r', name: 'Gym Subscription', category: 'Fitness', amount: 40, date: '2026-05-12' }];
     const ask = (q: string) => answerFinanceQuestion(q, { ...ctx, spendingLedger }).headline;
     expect(ask("How much at McDonald's?")).toContain('£7.00');
     expect(ask('mcdonalds')).toContain('£7.00');

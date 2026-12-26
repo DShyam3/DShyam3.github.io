@@ -932,23 +932,26 @@ export type Database = {
       }
       finance_deleted_bank_payments: {
         Row: {
-          account_id: string
+          account_id: string | null
           deleted_at: string
           profile_id: string
           provider_transaction_id: string
+          transaction_id: string
         }
         ComputedFields: never
         Insert: {
-          account_id: string
+          account_id?: string | null
           deleted_at?: string
           profile_id: string
           provider_transaction_id: string
+          transaction_id: string
         }
         Update: {
-          account_id?: string
+          account_id?: string | null
           deleted_at?: string
           profile_id?: string
           provider_transaction_id?: string
+          transaction_id?: string
         }
         Relationships: [
           {

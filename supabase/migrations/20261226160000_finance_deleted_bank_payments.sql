@@ -4,12 +4,14 @@
 -- before this is applied are not known.
 CREATE TABLE IF NOT EXISTS "public"."finance_deleted_bank_payments" (
     "profile_id" "uuid" NOT NULL,
-    -- No foreign key: a linked account can be removed and come back under the same id.
-    "account_id" "text" NOT NULL,
+    "transaction_id" "text" NOT NULL,
+    -- The account the row was under, which is not always the one its bank sent it
+    -- from. No foreign key: a linked account can be removed and come back under the same id.
+    "account_id" "text",
     "provider_transaction_id" "text" NOT NULL,
     "deleted_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     CONSTRAINT "finance_deleted_bank_payments_pkey"
-        PRIMARY KEY ("profile_id", "account_id", "provider_transaction_id"),
+        PRIMARY KEY ("profile_id", "transaction_id"),
     CONSTRAINT "finance_deleted_bank_payments_profile_id_fkey"
         FOREIGN KEY ("profile_id") REFERENCES "public"."finance_profiles"("id") ON DELETE CASCADE
 );
@@ -30,7 +32,7 @@ GRANT SELECT, INSERT, DELETE ON TABLE "public"."finance_deleted_bank_payments" T
 GRANT ALL ON TABLE "public"."finance_deleted_bank_payments" TO "service_role";
 
 COMMENT ON TABLE "public"."finance_deleted_bank_payments" IS
-    'Bank payments the owner deleted, keyed as the bank sync keys them, so a sync does not insert them again.';
+    'Bank payments the owner deleted, by row id and as the bank names them, so a sync does not insert them again.';
 
 CREATE OR REPLACE FUNCTION "public"."finance_remember_deleted_payments"()
     RETURNS trigger
@@ -38,10 +40,10 @@ CREATE OR REPLACE FUNCTION "public"."finance_remember_deleted_payments"()
     SET search_path = ''
     AS $$
 BEGIN
-    INSERT INTO public.finance_deleted_bank_payments (profile_id, account_id, provider_transaction_id)
-    SELECT d.profile_id, d.account_id, d.provider_transaction_id
+    INSERT INTO public.finance_deleted_bank_payments (profile_id, transaction_id, account_id, provider_transaction_id)
+    SELECT d.profile_id, d.id, d.account_id, d.provider_transaction_id
     FROM old_rows AS d
-    WHERE d.provider_transaction_id IS NOT NULL AND d.account_id IS NOT NULL
+    WHERE d.provider_transaction_id IS NOT NULL
       -- Deleting a profile cascades to its payments, and its row is already gone.
       AND EXISTS (SELECT 1 FROM public.finance_profiles AS p WHERE p.id = d.profile_id)
     ON CONFLICT DO NOTHING;

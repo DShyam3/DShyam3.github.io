@@ -187,7 +187,8 @@ export function answerFinanceQuestion(rawQuery: string, ctx: AskMoneyContext): A
     for (const tx of rows) {
       if (tx.amount <= 0) continue;
       if (within && !tx.date.startsWith(`${within}-`)) continue;
-      if (plain(`${tx.merchant ?? ''} ${tx.name} ${tx.category ?? ''}`).includes(keyword)) {
+      // From the start of a word: "m s" is M&S, not the middle of "gym subscription".
+      if (` ${plain(`${tx.merchant ?? ''} ${tx.name} ${tx.category ?? ''}`)}`.includes(` ${keyword}`)) {
         spend += tx.amount;
         payments.add(tx.partOf ?? tx.id);
       }

@@ -1,4 +1,4 @@
-import { buildTrueLayerTransactionQuery, cardBalance, cursorToStore, formatTrueLayerDate, isHistoryBoundary, isHistoryBoundaryStatus, isListFailure, londonDate, recentWindowStart } from './truelayer-transaction-query.ts'
+import { buildTrueLayerTransactionQuery, cardBalance, cursorToStore, formatTrueLayerDate, isHistoryBoundary, isHistoryBoundaryStatus, isListFailure, londonDate, needsHistoryAgain, recentWindowStart } from './truelayer-transaction-query.ts'
 import { assertEquals, assertJsonEquals } from './test-assert.ts'
 
 Deno.test('formats Data API v1 transaction dates without a time component', () => {
@@ -78,7 +78,7 @@ Deno.test('the recent window starts a week before the source last succeeded, how
   const now = new Date('2026-12-20T05:00:00.000Z')
   assertJsonEquals(
     ['2026-12-19T05:00:00.000Z', '2026-11-20T05:00:00.000Z', null, '2027-01-01T00:00:00.000Z']
-      .map(last => recentWindowStart(last, now, 7).toISOString().slice(0, 10)),
+      .map(last => recentWindowStart(last, now, 7, 90).toISOString().slice(0, 10)),
     ['2026-12-12', '2026-11-13', '2026-12-13', '2026-12-13'],
   )
 })
@@ -100,8 +100,9 @@ Deno.test('a card is in credit only when more than its limit is left to spend', 
       cardBalance(40, 1040, 1000),
       cardBalance(120, undefined, 1000), // nothing to tell by, so owed
       cardBalance(120, 880, NaN),
+      cardBalance(500, 2000, 0), // a charge card, with no limit
     ],
-    [-120, -120, 40, 40, -120, -120],
+    [-120, -120, 40, 40, -120, -120, -500],
   )
 })
 
@@ -109,5 +110,14 @@ Deno.test('a refused list is a fault unless the bank has none', () => {
   assertJsonEquals(
     [isListFailure(200, true), isListFailure(501, false), isListFailure(403, false), isListFailure(403, true), isListFailure(503, false), isListFailure(429, false)],
     [false, false, false, true, true, true],
+  )
+})
+
+Deno.test('a gap longer than one window asks for the newest window and walks the history again', () => {
+  const now = new Date('2026-12-20T05:00:00.000Z')
+  assertEquals(recentWindowStart('2026-08-01T05:00:00.000Z', now, 7, 90).toISOString().slice(0, 10), '2026-09-21')
+  assertJsonEquals(
+    ['2026-08-01T05:00:00.000Z', '2026-12-01T05:00:00.000Z', null].map(last => needsHistoryAgain(last, now, 7, 90)),
+    [true, false, false],
   )
 })

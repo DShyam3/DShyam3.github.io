@@ -1,6 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.8'
-import { buildTrueLayerTransactionQuery, cardBalance, cursorToStore, isHistoryBoundary, isHistoryBoundaryStatus, isListFailure, londonDate, recentWindowStart } from '../_shared/truelayer-transaction-query.ts'
+import { buildTrueLayerTransactionQuery, cardBalance, cursorToStore, isHistoryBoundary, isHistoryBoundaryStatus, isListFailure, londonDate, needsHistoryAgain, recentWindowStart } from '../_shared/truelayer-transaction-query.ts'
 import { requireAdmin } from '../_shared/require-admin.ts'
 import { isServiceRoleRequest } from '../_shared/service-role.ts'
 import { claimCooldown, cooldownResponse, releaseCooldown } from '../_shared/cooldown.ts'
@@ -1079,7 +1079,13 @@ serve(async (req) => {
           const sourceStates = sources.map(source => {
             const state = statesBySource.get(sourceKey(source.kind, source.raw.account_id))
             if (!state) throw new Error('Could not initialise TrueLayer source history state')
-            return { ...source, state }
+            // Too long a gap for one recent window: start its history over from today.
+            return {
+              ...source,
+              state: needsHistoryAgain(state.last_synced_at, now, OVERLAP_DAYS, BACKFILL_WINDOW_DAYS)
+                ? { ...state, backfilled_from: null, backfill_complete: false }
+                : state,
+            }
           })
 
           const fetchSourceRange = async (
@@ -1143,7 +1149,7 @@ serve(async (req) => {
           // history cursor then walks backward from today without assuming a
           // fixed age for a newly authorised account or card.
           const recentResults = await Promise.all(sourceStates.map(source =>
-            fetchSourceRange(source, recentWindowStart(source.state.last_synced_at, now, OVERLAP_DAYS), now, 'current transactions'),
+            fetchSourceRange(source, recentWindowStart(source.state.last_synced_at, now, OVERLAP_DAYS, BACKFILL_WINDOW_DAYS), now, 'current transactions'),
           ))
           if (recentResults.some(result => result.failed)) {
             const status = recentResults.find(result => result.failed)?.status
@@ -1371,13 +1377,14 @@ serve(async (req) => {
 
       // Payments the owner deleted. The bank still lists them, so without this
       // the next run would add them again.
-      const deletedSources = new Set<string>()
+      // Known by the bank's identity, or by the row's id, which still says so when
+      // its account was changed or removed before it was deleted.
+      const deletedPayments = new Set<string>()
       for (const batch of chunk(providerTransactionIds, 100)) {
         const { data, error } = await supabaseAdmin
           .from('finance_deleted_bank_payments')
-          .select('account_id, provider_transaction_id')
+          .select('transaction_id, account_id, provider_transaction_id')
           .eq('profile_id', selfProfileId)
-          .in('account_id', syncedAccountIds)
           .in('provider_transaction_id', batch)
         if (error) {
           console.error('Failed to look up deleted bank payments:', error)
@@ -1388,23 +1395,24 @@ serve(async (req) => {
           })
         }
         for (const row of data ?? []) {
-          deletedSources.add(transactionSourceKey(row.account_id, row.provider_transaction_id))
+          deletedPayments.add(row.transaction_id)
+          if (row.account_id) deletedPayments.add(transactionSourceKey(row.account_id, row.provider_transaction_id))
         }
       }
 
       // A stored row is the owner's and is never rewritten (planSyncedTransactions).
-      const { inserts, fills: categoryFills } = planSyncedTransactions(
-        await Promise.all(deduped.map(async tx => {
-          const source = transactionSourceKey(tx.account_id, tx.provider_transaction_id)
-          const stored = existingBySource.get(source)
-          return {
-            id: stored?.id ?? `tl_tx_${await sha256Hex(source)}`,
-            tx: { ...tx, profile_id: selfProfileId },
-            stored,
-            deleted: deletedSources.has(source),
-          }
-        })),
-      )
+      const planned = await Promise.all(deduped.map(async tx => {
+        const source = transactionSourceKey(tx.account_id, tx.provider_transaction_id)
+        const stored = existingBySource.get(source)
+        const id = stored?.id ?? `tl_tx_${await sha256Hex(source)}`
+        return {
+          id,
+          tx: { ...tx, profile_id: selfProfileId },
+          stored,
+          deleted: !stored && (deletedPayments.has(source) || deletedPayments.has(id)),
+        }
+      }))
+      const { inserts, fills: categoryFills } = planSyncedTransactions(planned)
 
       let insertedCount = 0
       for (const batch of chunk(inserts)) {
@@ -1442,10 +1450,7 @@ serve(async (req) => {
         }
       }
 
-      const transactionCount = deduped.filter(tx => {
-        const source = transactionSourceKey(tx.account_id, tx.provider_transaction_id)
-        return existingBySource.has(source) || !deletedSources.has(source)
-      }).length
+      const transactionCount = planned.filter(row => !row.deleted).length
       written.transactions = transactionCount
 
       // Only where the row still has none: see planSyncedTransactions. Small

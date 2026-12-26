@@ -71,6 +71,10 @@ describe('computeUkTaxWrappers', () => {
     expect(used([tx('Gross interest', -12.34, '03', 'isa1'), tx('LISA bonus', -250, '03', 'isa1')])).toBe(0);
     // From one ISA to another.
     expect(used([tx('Withdrawal', 900, '04', 'isa1'), tx('Deposit', -900, '06', 'isa2')])).toBe(0);
+    // Taken out again: the allowance stays used.
+    expect(used([tx('Deposit', -1000, '01', 'isa1'), tx('Withdrawal', 1000, '03', 'isa1')])).toBe(1000);
+    // Seen arriving in an account that is not an ISA.
+    expect(used([tx('TRADING 212', 300, '01', 'now'), { ...tx('Deposit', -300, '02', 'invest') }])).toBe(0);
     // To an ISA with no feed, though another ISA is named.
     expect(used([tx('MONEYBOX LISA', 100, '07', 'now'), tx('TRADING 212', 50, '07', 'now'), tx('VANGUARD', 70, '07', 'now')])).toBe(150);
   });

@@ -36,6 +36,7 @@ INSERT INTO public.finance_transactions (id, profile_id, account_id, provider_tr
   ('dp-hand', '20000000-0000-4000-8000-0000000000da', 'tl_acc_dp_main', NULL, 'Market stall', -6, CURRENT_DATE - 4),
   ('dp-move', '20000000-0000-4000-8000-0000000000da', 'tl_acc_dp_main', 'dp-p2', 'To Rainy Day account', 120, CURRENT_DATE - 3),
   ('dp-stays', '20000000-0000-4000-8000-0000000000da', 'tl_acc_dp_main', 'dp-p3', 'To Rainy Day account', 30, CURRENT_DATE - 2),
+  ('dp-loose', '20000000-0000-4000-8000-0000000000da', NULL, 'dp-p5', 'Kiosk', -2, CURRENT_DATE - 2),
   ('dp-last', '20000000-0000-4000-8000-0000000000da', 'tl_acc_dp_main', 'dp-p4', 'Bakery', -3, CURRENT_DATE - 2);
 INSERT INTO public.finance_bank_accounts
     (id, profile_id, name, type, issuer, balance, balance_typed, balance_typed_on) VALUES
@@ -51,6 +52,12 @@ SELECT pg_temp.assert_true(
   (SELECT count(*) = 1 FROM public.finance_deleted_bank_payments
     WHERE profile_id = '20000000-0000-4000-8000-0000000000da'),
   'a hand-added payment is not remembered');
+
+DELETE FROM public.finance_transactions WHERE id = 'dp-loose';
+SELECT pg_temp.assert_true(
+  (SELECT transaction_id = 'dp-loose' AND account_id IS NULL FROM public.finance_deleted_bank_payments
+    WHERE provider_transaction_id = 'dp-p5'),
+  'one whose account is gone is remembered by its row id');
 
 INSERT INTO public.finance_transactions (id, profile_id, account_id, provider_transaction_id, name, amount, date) VALUES
   ('dp-bank', '20000000-0000-4000-8000-0000000000da', 'tl_acc_dp_main', 'dp-p1', 'Corner shop', -4, CURRENT_DATE - 4);

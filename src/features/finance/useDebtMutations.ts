@@ -38,7 +38,9 @@ export function useDebtMutations() {
     const before = debts.find(d => d.id === debt.id);
     const updated = before ? debts.map(d => (d.id === debt.id ? debt : d)) : [...debts, debt];
     if (!(await write(updated))) return false;
-    if (!before?.observations?.length || before.balance === debt.balance) return true;
+    // Against the reading, not the old balance: a first try can have saved the debt and not its reading.
+    const latest = before?.observations?.at(-1);
+    if (!latest || latest.balance === debt.balance) return true;
     return addDebtObservation({ debtId: debt.id, balance: debt.balance, observedOn: toISODate(new Date()), source: 'manual' }, updated);
   };
 

@@ -11,8 +11,8 @@ const saved = (t: ImportedInvestmentActivity): InvestmentActivity => ({ ...t, id
 const row = (o: Partial<ImportedInvestmentHolding> = {}): ImportedInvestmentHolding =>
   ({ name: 'Example Fund', ticker: 'EXMP', shares: 3, avgPrice: 2, currentPrice: 0, costBasisKnown: true, currentPriceKnown: false, category: 'Stock', sourceRows: [1], ...o });
 
-const after = (holdings: InvestmentHolding[], before: ImportedInvestmentActivity[], trades: ImportedInvestmentActivity[], imported: ImportedInvestmentHolding[] = []) =>
-  applyHoldingChanges(holdings, planInvestmentImport({ holdings, saved: before.map(saved), imported, trades, tradeId: t => t.sourceReference, accountId: 'isa' }));
+const after = (holdings: InvestmentHolding[], before: ImportedInvestmentActivity[], trades: ImportedInvestmentActivity[], imported: ImportedInvestmentHolding[] = [], includesHeld = false) =>
+  applyHoldingChanges(holdings, planInvestmentImport({ holdings, saved: before.map(saved), imported, trades, tradeId: t => t.sourceReference, accountId: 'isa', includesHeld }));
 
 describe('a file of trades', () => {
   it('adds to a holding typed by hand, and keeps its price', () => {
@@ -26,7 +26,7 @@ describe('a file of trades', () => {
     expect(after(holdings, [trade('a', 'buy', 10)], [trade('a', 'buy', 10)])).toEqual(holdings);
   });
   it('does not count a typed holding twice when the file holds all its trades', () => {
-    expect(after([held()], [], [trade('a', 'buy', 10), trade('b', 'buy', 2)])).toMatchObject([{ shares: 12 }]);
+    expect(after([held()], [], [trade('a', 'buy', 10), trade('b', 'buy', 2)], [], true)).toMatchObject([{ shares: 12 }]);
   });
   it('takes away a holding the file sells out of, and sells from a typed one', () => {
     expect(after([held()], [trade('a', 'buy', 10)], [trade('b', 'sell', 10, '2026-06-01')])).toEqual([]);
@@ -37,6 +37,25 @@ describe('a file of trades', () => {
   });
   it('keeps a known cost when a new trade has no price in pounds', () => {
     expect(after([held()], [], [{ ...trade('b', 'buy', 2), unitPriceGbp: undefined }])).toMatchObject([{ shares: 12, avgPrice: 100, costBasisKnown: true }]);
+  });
+  it('adds however much is bought, and to a figure the owner corrected', () => {
+    expect(after([held()], [], [trade('b', 'buy', 12)])).toMatchObject([{ shares: 22 }]);
+    expect(after([held({ shares: 6 })], [trade('a', 'buy', 10)], [trade('b', 'buy', 2, '2026-06-01')])).toMatchObject([{ shares: 8 }]);
+  });
+  it('asks only where the saved trades do not come to what is held', () => {
+    const unsure = (shares: number) => planInvestmentImport({
+      holdings: [held({ shares })], saved: [saved(trade('a', 'buy', 10))], imported: [], trades: [trade('b', 'buy', 2)], tradeId: t => t.sourceReference, accountId: 'isa', includesHeld: false,
+    })[0]!.unsure;
+    expect([unsure(10), unsure(12)]).toEqual([false, true]);
+  });
+  it('leaves a holding as it is when the file sells more than it bought', () => {
+    const holdings = [held({ shares: 4 })];
+    expect(after(holdings, [], [trade('a', 'buy', 12), trade('b', 'sell', 13, '2026-06-01')], [], true)).toEqual(holdings);
+  });
+  it('gives the same answer when the same change is saved again', () => {
+    const changes = planInvestmentImport({ holdings: [], saved: [], imported: [row()], trades: [trade('b', 'buy', 3)], tradeId: t => t.sourceReference, accountId: 'isa', includesHeld: false });
+    const once = applyHoldingChanges([], changes);
+    expect(applyHoldingChanges(once, changes)).toEqual(once);
   });
   it('leaves another account alone and adds a new position', () => {
     const other = held({ id: 'o', accountId: 'other' });

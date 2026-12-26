@@ -6,6 +6,12 @@ export interface HoldingChange {
   before?: InvestmentHolding;
   /** Null when everything held has been sold. */
   after: InvestmentHolding | null;
+  /** The trades it comes from: see `tradedAsset`. */
+  asset: string;
+  /** The saved trades do not explain what is held, so whether the file's are already in it has to be asked. */
+  unsure?: boolean;
+  /** The trades sell more than there was, so what is left is unknown and the holding is left as it is. */
+  short?: boolean;
 }
 
 type Trade = Pick<InvestmentActivity, 'activityType' | 'occurredOn' | 'quantity' | 'unitPriceGbp'>;
@@ -13,42 +19,43 @@ interface Position { shares: number; cost: number; costKnown: boolean }
 
 const EPSILON = 1e-8;
 
-const assetOf = (item: { ticker?: string; name: string }) =>
+/** What a trade or a holding is of, as the import tells them apart. */
+export const tradedAsset = (item: { ticker?: string; name: string }) =>
   (item.ticker?.trim() || item.name).trim().toUpperCase().replace(/[^A-Z0-9.-]/g, '');
 
-/** Trades in date order on top of an opening position, and the most ever held. A saved trade has a day but no time, so a day's buys come first. */
-const replay = (trades: readonly Trade[], opening: Position = { shares: 0, cost: 0, costKnown: true }): Position & { peak: number } => {
+/** Trades in date order on top of an opening position. A saved trade has a day but no time, so a day's buys come first. */
+const replay = (trades: readonly Trade[], opening: Position = { shares: 0, cost: 0, costKnown: true }): Position & { short: boolean } => {
   let { shares, cost, costKnown } = opening;
-  let peak = shares;
+  let short = false;
   const ordered = [...trades].sort((a, b) => a.occurredOn.localeCompare(b.occurredOn) || a.activityType.localeCompare(b.activityType));
   for (const trade of ordered) {
     if (trade.activityType === 'buy') {
       shares += trade.quantity;
       if (trade.unitPriceGbp === undefined) costKnown = false;
       else cost += trade.quantity * trade.unitPriceGbp;
-      peak = Math.max(peak, shares);
     } else if (trade.quantity > shares + EPSILON) {
       // Sold more than the rows ever bought: what was bought before them is unknown.
-      shares = 0; cost = 0; costKnown = false;
+      shares = 0; cost = 0; costKnown = false; short = true;
     } else {
       cost -= shares > EPSILON ? (cost / shares) * trade.quantity : 0;
       shares -= trade.quantity;
       if (shares <= EPSILON) { shares = 0; cost = 0; costKnown = true; }
     }
   }
-  return { shares, cost, costKnown, peak };
+  return { shares, cost, costKnown, short };
 };
 
 /**
  * What a broker's file changes in one account.
  *
  * A file of trades is added to the trades already saved, so a file of one
- * month does not replace years of buying. When those trades together never
- * reach what is held, part of it came from elsewhere (typed, or bought before
- * the first file) and is kept underneath them. A file of balances is taken as
- * it is. A known price is never replaced by an unknown one.
+ * month does not replace years of buying. Where the saved trades do not come to
+ * what is held (typed, corrected or synced), nothing in the file says whether
+ * its trades are already in that figure: the change is `unsure`, and
+ * `includesHeld` is the answer. A file of balances is taken as it is. A known
+ * price is never replaced by an unknown one.
  */
-export function planInvestmentImport({ holdings, saved, imported, trades, tradeId, accountId }: {
+export function planInvestmentImport({ holdings, saved, imported, trades, tradeId, accountId, includesHeld }: {
   holdings: readonly InvestmentHolding[];
   saved: readonly InvestmentActivity[];
   imported: readonly ImportedInvestmentHolding[];
@@ -56,19 +63,23 @@ export function planInvestmentImport({ holdings, saved, imported, trades, tradeI
   /** The id a trade is, or would be, saved under. */
   tradeId: (trade: ImportedInvestmentActivity) => string;
   accountId: string;
+  /** The file has every trade behind what is held, rather than trades made since. */
+  includesHeld: boolean;
 }): HoldingChange[] {
   const here = holdings.filter(holding => holding.accountId === accountId);
   // The category is guessed from the name, so it tells two apart only when neither has a ticker.
   const heldAs = (item: { ticker?: string; name: string; category?: string }) => here.find(holding =>
-    assetOf(holding) === assetOf(item) && Boolean(holding.ticker?.trim()) === Boolean(item.ticker?.trim())
+    tradedAsset(holding) === tradedAsset(item) && Boolean(holding.ticker?.trim()) === Boolean(item.ticker?.trim())
     && (Boolean(item.ticker?.trim()) || item.category === undefined || holding.category === item.category));
 
   const settle = (before: InvestmentHolding | undefined, next: ImportedInvestmentHolding): HoldingChange => {
     const { sourceRows: _rows, ...facts } = next;
-    if (!before) return { after: { ...facts, accountId, id: `h_import_${crypto.randomUUID()}` } };
+    const asset = tradedAsset(next);
+    if (!before) return { asset, after: { ...facts, accountId, id: `h_import_${crypto.randomUUID()}` } };
     const keepCost = !facts.costBasisKnown && before.costBasisKnown !== false;
     const keepPrice = !facts.currentPriceKnown && before.currentPriceKnown !== false;
     return {
+      asset,
       before,
       after: {
         ...before, ...facts, category: before.category,
@@ -88,25 +99,26 @@ export function planInvestmentImport({ holdings, saved, imported, trades, tradeI
     const id = tradeId(trade);
     if (savedIds.has(id) || seen.has(id)) continue;
     seen.add(id);
-    newByAsset.set(assetOf(trade), [...(newByAsset.get(assetOf(trade)) ?? []), trade]);
+    newByAsset.set(tradedAsset(trade), [...(newByAsset.get(tradedAsset(trade)) ?? []), trade]);
   }
 
   return [...newByAsset].flatMap(([asset, added]): HoldingChange[] => {
-    const inFile = imported.find(item => assetOf(item) === asset);
+    const inFile = imported.find(item => tradedAsset(item) === asset);
     const before = heldAs(inFile ?? added[0]!);
-    const earlier = savedHere.filter(trade => assetOf(trade) === asset);
+    const earlier = savedHere.filter(trade => tradedAsset(trade) === asset);
     if (!before && earlier.length === 0) return inFile ? [settle(undefined, inFile)] : [];
 
-    let now = replay([...earlier, ...added]);
-    if (before && now.peak < before.shares - EPSILON) {
-      const known = replay(earlier);
-      const extra = Math.max(0, before.shares - known.shares);
-      const costKnown = before.costBasisKnown !== false;
-      now = replay([...earlier, ...added], { shares: extra, cost: costKnown ? extra * before.avgPrice : 0, costKnown });
-    }
-    if (now.shares <= EPSILON) return before ? [{ before, after: null }] : [];
+    const known = replay(earlier).shares;
+    const held = before?.shares ?? 0;
+    const unsure = Math.abs(known - held) > EPSILON;
+    const costKnown = before?.costBasisKnown !== false;
+    const now = unsure && !includesHeld
+      ? replay(added, { shares: held, cost: costKnown ? held * (before?.avgPrice ?? 0) : 0, costKnown })
+      : replay([...earlier, ...added]);
+    if (now.short) return before ? [{ asset, before, after: before, unsure, short: true }] : [];
+    if (now.shares <= EPSILON) return before ? [{ asset, before, after: null, unsure }] : [];
     const name = added[0]!;
-    return [settle(before, {
+    return [{ ...settle(before, {
       name: before?.name ?? name.name,
       ticker: before?.ticker ?? name.ticker,
       shares: Math.round(now.shares * 1e8) / 1e8,
@@ -116,19 +128,24 @@ export function planInvestmentImport({ holdings, saved, imported, trades, tradeI
       currentPriceKnown: false,
       category: before?.category ?? inFile?.category ?? 'Other',
       sourceRows: [],
-    })];
+    }), asset, unsure }];
   });
 }
 
 /** Every holding of the profile once `changes` are saved. */
 export function applyHoldingChanges(holdings: readonly InvestmentHolding[], changes: readonly HoldingChange[]): InvestmentHolding[] {
-  const byId = new Map(changes.flatMap(change => (change.before ? [[change.before.id, change.after] as const] : [])));
+  // A new holding has its id already, so trying again after a failed save replaces it rather than adding another.
+  const byId = new Map(changes.flatMap(change => {
+    const id = change.before?.id ?? change.after?.id;
+    return id === undefined ? [] : [[id, change.after] as const];
+  }));
+  const there = new Set(holdings.map(holding => holding.id));
   return [
     ...holdings.flatMap(holding => {
       const next = byId.get(holding.id);
       return next === undefined ? [holding] : next ? [next] : [];
     }),
-    ...changes.flatMap(change => (!change.before && change.after ? [change.after] : [])),
+    ...changes.flatMap(change => (!change.before && change.after && !there.has(change.after.id) ? [change.after] : [])),
   ];
 }
 

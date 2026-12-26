@@ -210,7 +210,7 @@ export const missingEmployerPensionNote = (payslips: number): string | null =>
     ? `${payslips === 1 ? '1 payslip has' : `${payslips} payslips have`} no employer pension, so this may read low. Edit a payslip to add it.`
     : null;
 
-interface IsaMove { day: number; pence: number; name: string }
+interface IsaMove { day: number; pence: number; name: string; account: string }
 
 /** Days between money leaving one account and arriving in another. */
 const ISA_MOVE_DAYS = 5;
@@ -224,8 +224,8 @@ const NOT_PAID_IN = /\b(interest|dividends?|bonus|cashback|tax relief|isa transf
  *
  * Paid into an ISA is new money only. Interest, dividends and a Lifetime ISA's
  * bonus are not, nor is money moved from another ISA. A payment towards an ISA
- * counts where it leaves, unless it is seen arriving in an ISA with a feed,
- * where it counts once.
+ * counts where it leaves, unless it is seen arriving: in an ISA with a feed it
+ * counts once, and in another of the owner's accounts not at all.
  */
 export function computeUkTaxWrappers(params: {
   accounts: readonly Pick<BankAccount, 'id' | 'name' | 'type'>[];
@@ -247,30 +247,35 @@ export function computeUkTaxWrappers(params: {
       .map(a => a.id),
   );
 
-  // A broker's name alone says ISA only where an ISA there is named, or none is.
-  const isaNames = accounts.filter(a => isaAccountIds.has(a.id)).map(a => a.name.toLowerCase());
+  // A broker's name alone says ISA only where an ISA is the one account there, or no ISA is named at all.
+  const namesOf = (isa: boolean) => accounts.filter(a => isaAccountIds.has(a.id) === isa).map(a => a.name.toLowerCase().replace(/\s+/g, ' '));
+  const isaNames = namesOf(true);
+  const otherNames = namesOf(false);
   const towardsIsa = (name: string) => {
     if (/\b(isa|lisa)\b/i.test(name)) return true;
     const broker = /\b(trading\s*212|vanguard|moneybox)\b/i.exec(name)?.[1]?.toLowerCase().replace(/\s+/g, ' ');
-    return broker !== undefined && (isaNames.length === 0 || isaNames.some(n => n.replace(/\s+/g, ' ').includes(broker)));
+    return broker !== undefined && (isaNames.length === 0 || (isaNames.some(n => n.includes(broker)) && !otherNames.some(n => n.includes(broker))));
   };
   const arrivals: IsaMove[] = [];
   const leavingIsa: IsaMove[] = [];
   const leavingElsewhere: IsaMove[] = [];
+  const arrivingElsewhere: IsaMove[] = [];
   for (const tx of allTransactions) {
     const day = epochDay(tx.date.slice(0, 10));
     if (day === undefined || tx.date < taxYearStart || tx.date > taxYearEnd) continue;
     const accId = tx.bankAccountId || tx.accountId;
-    const move = { day, pence: Math.round(Math.abs(tx.amount) * 100), name: tx.name };
+    const move = { day, pence: Math.round(Math.abs(tx.amount) * 100), name: tx.name, account: accId ?? '' };
     if (accId && isaAccountIds.has(accId)) (tx.amount < 0 ? arrivals : leavingIsa).push(move);
-    else if (tx.amount > 0) leavingElsewhere.push(move);
+    else (tx.amount > 0 ? leavingElsewhere : arrivingElsewhere).push(move);
   }
-  // The nearest movement of the same amount within a few days, taken so it answers once.
+  // The nearest payment of the same amount that left another account for this
+  // arrival, taken so it answers once. Banks can date the two a day out of order.
   const take = (from: IsaMove[], move: IsaMove): boolean => {
     let best = -1;
     from.forEach((other, i) => {
-      const apart = Math.abs(other.day - move.day);
-      if (other.pence === move.pence && apart <= ISA_MOVE_DAYS && (best < 0 || apart < Math.abs(from[best]!.day - move.day))) best = i;
+      const waited = move.day - other.day;
+      const apart = Math.abs(waited);
+      if (other.pence === move.pence && other.account !== move.account && waited >= -1 && waited <= ISA_MOVE_DAYS && (best < 0 || apart < Math.abs(from[best]!.day - move.day))) best = i;
     });
     if (best < 0) return false;
     from.splice(best, 1);
@@ -282,8 +287,10 @@ export function computeUkTaxWrappers(params: {
     take(leavingElsewhere, arrival);
     isaUsed += arrival.pence / 100;
   }
-  for (const payment of leavingElsewhere) {
-    if (towardsIsa(payment.name)) isaUsed += payment.pence / 100;
+  const towards = leavingElsewhere.filter(payment => towardsIsa(payment.name));
+  for (const arrival of arrivingElsewhere) take(towards, arrival);
+  for (const payment of towards) {
+    isaUsed += payment.pence / 100;
   }
 
   let pensionUsed = 0;

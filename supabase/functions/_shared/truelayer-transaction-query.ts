@@ -61,10 +61,20 @@ export function cursorToStore(frontier: Date, now: Date, stored: string | null):
  * Where a source's recent window starts: `overlapDays` before its own last
  * success, or before now for one never read. Its history import covers what is
  * older than that the first time.
+ *
+ * Never more than `windowDays` back, which is as far as every bank answers. Past
+ * that, `needsHistoryAgain` says to walk the source's history again for the rest.
  */
-export function recentWindowStart(lastSyncedAt: string | null, now: Date, overlapDays: number): Date {
+export function recentWindowStart(lastSyncedAt: string | null, now: Date, overlapDays: number, windowDays: number): Date {
   const last = lastSyncedAt ? new Date(lastSyncedAt).getTime() : NaN
-  return new Date((last < now.getTime() ? last : now.getTime()) - overlapDays * DAY_MS)
+  const from = (last < now.getTime() ? last : now.getTime()) - overlapDays * DAY_MS
+  return new Date(Math.max(from, now.getTime() - windowDays * DAY_MS))
+}
+
+/** Whether a source's last success is further back than one recent window covers. */
+export function needsHistoryAgain(lastSyncedAt: string | null, now: Date, overlapDays: number, windowDays: number): boolean {
+  if (!lastSyncedAt) return false
+  return new Date(lastSyncedAt).getTime() - overlapDays * DAY_MS < now.getTime() - windowDays * DAY_MS
 }
 
 const LONDON_DAY = new Intl.DateTimeFormat('en-CA', {
@@ -87,12 +97,13 @@ export function londonDate(timestamp: string): string {
  * A card's balance as the ledger keeps it: owed is negative, in credit positive.
  *
  * Providers do not agree on the sign of `current`, so it is not used. More left
- * to spend than the limit can only mean the card has been overpaid.
+ * to spend than the limit can only mean the card has been overpaid. A limit of
+ * nought is a card with none, which says nothing.
  */
 export function cardBalance(current: number, available: unknown, limit: number): number {
   const size = Math.abs(current)
   const spare = typeof available === 'number' ? available : NaN
-  return size > 0 && spare - limit >= 0.005 ? size : -size
+  return size > 0 && limit > 0 && spare - limit >= 0.005 ? size : -size
 }
 
 /**

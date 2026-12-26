@@ -217,7 +217,7 @@ const activityHistory = (
       sourceRow: activity.sourceRow,
     });
   });
-  if (undated > 0) issues.push({ message: `${undated} trade row${undated === 1 ? '' : 's'} had no ISO-like date, so it was used for the position but not retained in activity history.` });
+  if (undated > 0) issues.push({ message: `${undated} trade row${undated === 1 ? '' : 's'} had a date that could not be read.` });
   return history;
 };
 
