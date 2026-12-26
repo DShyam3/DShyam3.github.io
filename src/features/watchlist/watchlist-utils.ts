@@ -107,31 +107,6 @@ export const daysUntil = (
     return Math.round(diffMs / 86_400_000);
 };
 
-/**
- * Total minutes watched: `sum(runtime) where watched`, over every episode of
- * every show. An episode with no stored runtime -- TMDB does not always have
- * one -- contributes zero rather than making the total `NaN`.
- */
-export const totalWatchedRuntime = (
-    watchlist: Pick<WatchlistItem, 'seasons'>[],
-): number =>
-    watchlist.reduce((total, item) => {
-        if (!item.seasons) return total;
-        return (
-            total +
-            item.seasons.reduce(
-                (seasonTotal, season) =>
-                    seasonTotal +
-                    season.episodes.reduce(
-                        (episodeTotal, episode) =>
-                            episodeTotal + (episode.watched ? episode.runtime || 0 : 0),
-                        0,
-                    ),
-                0,
-            )
-        );
-    }, 0);
-
 // ─── The News page (docs/watchlist/HISTORY.md 8.A-C) ────────────────────────────────
 //
 // Grouping, premiere detection, sentence building and day-count formatting

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Calendar, Clock, Film, Flame, Sparkles, Star, Tv } from 'lucide-react';
 import type { YearReview } from '@/features/watchlist/year-review';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { MetricTile } from '@/components/ui/metric-tile';
+import { MetricTile } from '@/features/watchlist/components/metric-tile';
 import { BarList, CategoryBar } from '@/components/ui/bar-list';
 import { InfoTip } from '@/components/ui/info-tip';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';

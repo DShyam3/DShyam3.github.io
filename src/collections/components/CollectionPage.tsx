@@ -23,8 +23,8 @@ import { EntityCard, CARD_LAYOUT } from './EntityCard';
 import { EntityFormDialog } from './EntityFormDialog';
 import type { CollectionConfig, CollectionRow } from '../types';
 
-interface CollectionPageProps<T extends CollectionRow, R> {
-  config: CollectionConfig<T, R>;
+interface CollectionPageProps<T extends CollectionRow> {
+  config: CollectionConfig<T>;
 }
 
 /**
@@ -37,9 +37,9 @@ interface CollectionPageProps<T extends CollectionRow, R> {
  * being read, nobody is an admin yet: redirecting then sent a signed-in admin
  * home on every reload of the page.
  */
-export function CollectionPage<T extends CollectionRow, R>({
+export function CollectionPage<T extends CollectionRow>({
   config,
-}: CollectionPageProps<T, R>) {
+}: CollectionPageProps<T>) {
   const { isAdmin, isAuthLoading } = useAuth();
   if (config.adminOnly && !isAdmin) {
     return isAuthLoading ? null : <Navigate to="/" replace />;
@@ -47,9 +47,9 @@ export function CollectionPage<T extends CollectionRow, R>({
   return <CollectionPageView config={config} />;
 }
 
-function CollectionPageView<T extends CollectionRow, R>({
+function CollectionPageView<T extends CollectionRow>({
   config,
-}: CollectionPageProps<T, R>) {
+}: CollectionPageProps<T>) {
   const { isAdmin } = useAuth();
   const {
     items,

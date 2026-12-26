@@ -22,7 +22,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { InfoTip } from '@/components/ui/info-tip';
 import { Input } from '@/components/ui/input';
-import { MetricTile } from '@/components/ui/metric-tile';
+import { MetricTile } from '@/features/watchlist/components/metric-tile';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { WatchlistNav } from '@/features/watchlist/components/WatchlistNav';
 import { SegmentedControl } from '@/components/shared/SegmentedControl';

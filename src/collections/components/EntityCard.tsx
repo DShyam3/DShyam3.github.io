@@ -265,9 +265,9 @@ const DEFAULT_FALLBACK: Record<CardVariant, LucideIcon> = {
   text: Quote,
 };
 
-interface EntityCardProps<T extends CollectionRow, R> {
+interface EntityCardProps<T extends CollectionRow> {
   item: T;
-  config: CollectionConfig<T, R>;
+  config: CollectionConfig<T>;
   index: number;
   onUpdate?: (id: string, updates: Partial<T>) => void;
   onRemove?: (id: string) => void;
@@ -281,13 +281,13 @@ interface EntityCardProps<T extends CollectionRow, R> {
  * seven call sites. This applies the same idea to the face, which had been
  * copy-pasted into BookCard, LinkCard, ItemCard and CreatorCard.
  */
-export function EntityCard<T extends CollectionRow, R>({
+export function EntityCard<T extends CollectionRow>({
   item,
   config,
   index,
   onUpdate,
   onRemove,
-}: EntityCardProps<T, R>) {
+}: EntityCardProps<T>) {
   const [detailOpen, setDetailOpen] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
 

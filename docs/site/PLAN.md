@@ -7,6 +7,21 @@ handoff in [STATE.md](STATE.md). Priorities and sizes are explained in the
 
 Code: `src/components/`, `src/collections/`, `src/apps/`, `src/hooks/`, `src/theme/`, `src/lib/`.
 
+## What belongs here
+
+Anything about the whole site, or that two apps share. An idea for one app goes in that app's plan.
+
+| Area | How it is done today | Open items |
+|---|---|---|
+| Look and theme: colours, fonts, cards, light and dark | `DESIGN_SYSTEM.md`, `src/theme/README.md`, `src/theme/`, `src/index.css` | SIT-B4, SIT-B7, SIT-C2 |
+| Layout and navigation: sidebar, header, ⌘K, phone and tablet | `src/components/layout/`, `src/apps/` | SIT-B8, SIT-B11, SIT-F3, SIT-F4 |
+| Movement and touch | `src/theme/motion.css`, `src/lib/motion/` | none |
+| Lists and forms | `src/collections/` | SIT-B1, SIT-B12, SIT-F5 to SIT-F7 |
+| Search and links between apps | `src/collections/record-search.ts` | SIT-F2, SIT-F9, SIT-F13 |
+| Sign-in, privacy, safety | `SECURITY.md`, `security/` | SIT-B2, SIT-B3, SIT-B9, SIT-F11, SIT-C6 |
+| Tests and checks | *Checks before shipping* in `AGENTS.md`, `.github/workflows/`, `scripts/layout-check.mjs` | SIT-C5, and *Not checked* below |
+| Speed, offline, backups, hosting | `performance/`, `src/lib/service-worker.ts`, *Hosting portability* below | SIT-B5, SIT-B10, SIT-F1, SIT-F10 |
+
 ## Next, in order
 
 1. **SIT-B1 and SIT-B2**, text lost from forms and files that outlive their record.
@@ -55,13 +70,11 @@ Found by reading the code on 2026-12-25. None is fixed.
 
 | ID | Size | What |
 |---|---|---|
-| SIT-C1 | S | Delete what nothing imports: `calendar`, `chart`, `dust-delete`, `morph-island`, `stat-spark-card` and `swipe-deck` in `src/components/ui/`; `externalSearch` in the shared form; `collectionByPath`, `APP_GROUP_LABELS`, `FONT_STACKS` and unused easings. Look at each first: some may be waiting for a page |
 | SIT-C2 | S | `data-inspector="open"` rules in `src/theme/responsive.css` never match |
 | SIT-C3 | S | Four one-off generators nothing refers to: `backfill-books.mjs`, `build-city-map.mjs`, `generate-atlas-labels.mjs`, `generate-dot-map.py`. Owner: keep or delete |
 | SIT-C4 | S | `README.md` lists 6 of the 11 server functions |
 | SIT-C5 | S | Run `test:sql`, `check:layout` and the check that hosted matches the schema files in CI; all three are run by hand |
 | SIT-C6 | S | The function files load `supabase-js` 2.39.8, which matches a low-severity notice (GHSA-8r88-6cj9-9fh5). No function calls the part concerned; raise it at the next deploy of all eleven |
-| SIT-C7 | S | Move what one app alone uses into its folder: from `src/components/ui/`, `checkbox`, `pill-card` and `tracker` (Finance), `hold-button` and `metric-tile` (Watchlist), `breakdown-meter` (Thoughts) |
 
 ## Owner's own steps, outside the code
 
@@ -82,8 +95,10 @@ makes something easier to find. Judged by finding, not by line count.
 ### One app, one folder
 
 Each app is one folder in `src/features/`, named by its id in `src/apps/manifests.ts`, and one folder in
-`docs/`. Shared code stays shared only while two apps use it. Three things are outside on purpose:
+`docs/`. Shared code stays shared only while two apps use it. Four things are outside on purpose:
 
+- `src/components/ui/`: the plain building blocks (button, dialog, checkbox, the card a pill opens into) stay
+  there even when one app is the only user today, because `DESIGN_SYSTEM.md` offers them to every app.
 - `src/lib/finance/`: pure sums, also used by Money Hub, and written to run on a server later (7.I).
 - `supabase/functions/` and `supabase/schemas/`: the Supabase tools fix their place. Each app's plan names its own.
 - `src/hooks/useResume.ts`: Home and Finance both read it.

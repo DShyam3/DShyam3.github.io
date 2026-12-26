@@ -176,18 +176,6 @@ export function useSchedule() {
     }
   };
 
-  const getScheduleForDay = (day: (typeof DAYS)[number]) => {
-    // Local month: the UTC one is still last month for the first hour of the
-    // 1st in BST.
-    const now = new Date();
-    const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-    return schedule.filter((item) =>
-      item.mode !== 'date'
-        ? item.day === day
-        : item.day === day && item.scheduledDate?.startsWith(monthKey),
-    );
-  };
-
   const isInSchedule = (ref: TitleRef) => {
     return schedule.some((item) => isScheduleFor(item, ref));
   };
@@ -206,7 +194,6 @@ export function useSchedule() {
     removeFromSchedule,
     removeFromScheduleByWatchlistId,
     updateScheduleDay,
-    getScheduleForDay,
     isInSchedule,
     DAYS,
   };

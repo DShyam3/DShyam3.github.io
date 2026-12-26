@@ -4,7 +4,7 @@ import type { CollectionConfig, CollectionRow } from './types';
 export interface RecordSearchSource {
   // Row types differ per collection, so the list of sources is heterogeneous.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  config: CollectionConfig<any, any>;
+  config: CollectionConfig<any>;
   rows: CollectionRow[] | undefined;
 }
 

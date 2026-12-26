@@ -8,7 +8,7 @@ For the design direction, component recipes and future page work, see
 
 | What | Where |
 |---|---|
-| Font stacks and the self-hosted font imports | `src/theme/fonts.ts` |
+| The self-hosted font files | `src/theme/fonts.ts` |
 | Colour tokens, shadows, radii (light + dark) | `src/index.css`, the `:root` and `.dark` blocks |
 | Tailwind's view of those tokens | `tailwind.config.ts` |
 | The card look: rounder corners and softer shadows on cards, dialogs and tooltips | `src/theme/cards.css` |
@@ -27,11 +27,12 @@ Two families, and they do different jobs:
 Both are self-hosted: `src/theme/fonts.ts` imports the `@fontsource` files and
 Vite bundles them, so nothing is fetched from Google Fonts.
 
-A font is named in three places and they have to agree:
+A font is named in two places and they have to agree:
 
 1. `src/index.css` — `--font-matrix`, `--font-body`
 2. `tailwind.config.ts` — so `font-serif` / `font-sans` resolve
-3. `src/theme/fonts.ts` — for TypeScript, and as the written record
+
+`src/theme/fonts.ts` imports the files, so a new font is added there too.
 
 Changing one without the others is the failure mode this folder exists to
 prevent. It had already happened once: `--font-serif` named JetBrains Mono for

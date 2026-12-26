@@ -31,10 +31,3 @@ import '@fontsource/space-mono/400.css';
 import '@fontsource/space-mono/700.css';
 import '@fontsource/space-mono/400-italic.css';
 import '@fontsource/space-mono/700-italic.css';
-
-export const FONT_STACKS = {
-  /** Dot-matrix display face. */
-  matrix: "'Doto', monospace",
-  /** Body and UI text. */
-  body: "'Space Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
-} as const;

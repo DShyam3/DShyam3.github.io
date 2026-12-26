@@ -7,8 +7,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { ALL } from '../facets';
 import type { CollectionConfig, CollectionRow, FacetDef } from '../types';
 
-interface FilterBarProps<T extends CollectionRow, R> {
-  config: CollectionConfig<T, R>;
+interface FilterBarProps<T extends CollectionRow> {
+  config: CollectionConfig<T>;
   filters: Record<string, string>;
   setFilter: (key: string, value: string) => void;
   countFor: (facetKey: string, optionKey: string) => number;
@@ -18,7 +18,7 @@ interface FilterBarProps<T extends CollectionRow, R> {
 }
 
 /** Collection controls use the same compact rows as the watchlist library. */
-export function FilterBar<T extends CollectionRow, R>({
+export function FilterBar<T extends CollectionRow>({
   config,
   filters,
   setFilter,
@@ -26,7 +26,7 @@ export function FilterBar<T extends CollectionRow, R>({
   search,
   setSearch,
   sortControl,
-}: FilterBarProps<T, R>) {
+}: FilterBarProps<T>) {
   const showSearch = Boolean(config.searchFields?.length);
   const [primaryFacet, ...extraFacets] = config.facets.filter((facet) => !facet.hiddenWhen?.(filters));
   const activeFilterCount = extraFacets.filter(

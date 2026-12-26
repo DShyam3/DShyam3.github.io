@@ -94,7 +94,7 @@ export function CommandDock() {
   );
   const results = useQueries({
     queries: searchable.map((config) => ({
-      ...collectionQuery<CollectionRow, unknown>(config),
+      ...collectionQuery<CollectionRow>(config),
       enabled: searching,
     })),
   });

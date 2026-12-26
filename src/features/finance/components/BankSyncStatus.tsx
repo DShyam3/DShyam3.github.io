@@ -15,7 +15,7 @@ import { SyncHistoryIcon } from '@/components/shared/SyncHistoryIcon';
 import { Button } from '@/components/ui/button';
 import { PillCardContent } from '@/components/ui/pill-card';
 import { Sheet, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
-import { Tracker } from '@/components/ui/tracker';
+import { Tracker } from './tracker';
 import { cn } from '@/lib/utils';
 import { formatRelativeTime } from '@/lib/format-date';
 import { CooldownCountdown } from '@/components/shared/CooldownCountdown';

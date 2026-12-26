@@ -8,7 +8,7 @@ import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { CountLabel } from '@/components/shared/CountLabel';
 import { Button } from '@/components/ui/button';
 import { InfoTip } from '@/components/ui/info-tip';
-import { MetricTile } from '@/components/ui/metric-tile';
+import { MetricTile } from '@/features/watchlist/components/metric-tile';
 import {
   CATEGORIES,
   FranchisesToolbar,

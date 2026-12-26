@@ -7,7 +7,7 @@ import { ALL, countFilters, filtersIn, filtersOut, nextFilters, revealFilters } 
 
 
 /** The read a collection's page makes. One function, so the warm-up asks for the same key. */
-function collectionRead<T extends CollectionRow, R>(config: CollectionConfig<T, R>): TableReadOptions {
+function collectionRead<T extends CollectionRow>(config: CollectionConfig<T>): TableReadOptions {
   return {
     columns: config.columns,
     collection: true,
@@ -23,7 +23,7 @@ function collectionRead<T extends CollectionRow, R>(config: CollectionConfig<T, 
 }
 
 /** A collection's rows as query options, for fetching them before its page mounts. */
-export const collectionQuery = <T extends CollectionRow, R>(config: CollectionConfig<T, R>) =>
+export const collectionQuery = <T extends CollectionRow>(config: CollectionConfig<T>) =>
   supabaseTableQuery<T>(config.table, collectionRead(config));
 
 /**
@@ -34,7 +34,7 @@ export const collectionQuery = <T extends CollectionRow, R>(config: CollectionCo
  * noun. The facet model also covers the watchlist's six filters, so that page
  * does not need its own copy either.
  */
-export function useCollection<T extends CollectionRow, R>(config: CollectionConfig<T, R>) {
+export function useCollection<T extends CollectionRow>(config: CollectionConfig<T>) {
   const { data, loading, error, refresh, addItem, updateItem, removeItem } = useSupabaseTable<T>(
     config.table,
     collectionRead(config),

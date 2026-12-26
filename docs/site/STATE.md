@@ -26,4 +26,5 @@ Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md); the index of every ap
 ## Checks
 | Check | Date | Result |
 |---|---|---|
+| Unused code removed, four parts moved to their apps | 2026-12-26 | Lint 0 errors, 0 warnings; typecheck; 4,830 tests (11 went with the code they tested); build; Impeccable 0 issues (3 advisories); `check:layout` at both sizes and the review were still running when this was written |
 | Every app in its own folder | 2026-12-26 | Lint 0 errors, 0 warnings; typecheck; 4,798 tests, then 4,841 with `main` (to `3067918`) merged in; build; Impeccable 0 issues (3 advisories); the built stylesheet holds the same 2,012 rules as before, with the theme in the same order; computed styles compared before and after on Home, Travel, News, Watchlist and Money Hub, 0 differences; `check:layout` on 235 page views at each display size, 0 failures; reviewer (Opus) found one changed style order and some lost open items, all fixed, the fixes not reviewed again; graphify, floorplan, ship-check and typecheck:functions not run (not installed there; no function was changed) |

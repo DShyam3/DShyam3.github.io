@@ -307,10 +307,9 @@ export default defineConfig(({ mode }) => {
             ) {
               return "vendor-ui";
             }
-            // No catch-all bucket. Anything not named above (date-fns,
-            // react-day-picker, sonner, ...) is reachable from only some
-            // routes, and a catch-all would make the entry chunk eagerly
-            // pull it on every page load.
+            // No catch-all bucket. Anything not named above (sonner, ...)
+            // is reachable from only some routes, and a catch-all would make
+            // the entry chunk eagerly pull it on every page load.
             return undefined;
           },
         },

@@ -25,7 +25,6 @@ import {
   releasedEpisodeSentence,
   seasonPremiereSentence,
   statusChangeSentence,
-  totalWatchedRuntime,
   type AnnouncementCandidate,
   type RecentEpisodeCandidate,
   type SeasonEpisodeCandidate,
@@ -180,61 +179,6 @@ describe('daysUntil', () => {
   it('returns null for a null or missing date', () => {
     expect(daysUntil(null, today)).toBeNull();
     expect(daysUntil(undefined, today)).toBeNull();
-  });
-});
-
-describe('totalWatchedRuntime', () => {
-  it('sums runtime across watched episodes only', () => {
-    const watchlist = [
-      {
-        seasons: [
-          season([
-            episode({ episode_number: 1, runtime: 45, watched: true }),
-            episode({ episode_number: 2, runtime: 50, watched: false }),
-          ]),
-        ],
-      },
-    ];
-    expect(totalWatchedRuntime(watchlist)).toBe(45);
-  });
-
-  it('sums across every season and every show', () => {
-    const watchlist = [
-      {
-        seasons: [
-          season([episode({ runtime: 30, watched: true })]),
-          season([episode({ runtime: 40, watched: true })]),
-        ],
-      },
-      {
-        seasons: [season([episode({ runtime: 25, watched: true })])],
-      },
-    ];
-    expect(totalWatchedRuntime(watchlist)).toBe(95);
-  });
-
-  // A watched episode with no stored runtime must contribute zero, not NaN.
-  it('treats a missing runtime on a watched episode as zero', () => {
-    const watchlist = [
-      {
-        seasons: [
-          season([
-            episode({ runtime: undefined, watched: true }),
-            episode({ episode_number: 2, runtime: 20, watched: true }),
-          ]),
-        ],
-      },
-    ];
-    expect(totalWatchedRuntime(watchlist)).toBe(20);
-    expect(Number.isNaN(totalWatchedRuntime(watchlist))).toBe(false);
-  });
-
-  it('returns zero for items with no seasons at all, e.g. movies', () => {
-    expect(totalWatchedRuntime([{ seasons: undefined }])).toBe(0);
-  });
-
-  it('returns zero for an empty watchlist', () => {
-    expect(totalWatchedRuntime([])).toBe(0);
   });
 });
 

@@ -25,8 +25,8 @@ import type { CollectionConfig, CollectionRow } from './types';
  * collection left out of this list loads cold on its first visit.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any -- the registry holds
-   configs with different row and search-result types. */
-export const collections: CollectionConfig<any, any>[] = [
+   configs with different row types. */
+export const collections: CollectionConfig<any>[] = [
   projectsCollection,
   linksCollection,
   booksCollection,
@@ -38,9 +38,3 @@ export const collections: CollectionConfig<any, any>[] = [
   beliefsCollection,
   thoughtsCollection,
 ];
-
-export function collectionByPath(
-  path: string,
-): CollectionConfig<CollectionRow, any> | undefined {
-  return collections.find((c) => c.path === path);
-}

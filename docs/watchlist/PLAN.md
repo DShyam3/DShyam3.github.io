@@ -54,7 +54,6 @@ Found by reading the code on 2026-12-25. None is fixed. Discover's scoring was r
 
 | ID | Size | What |
 |---|---|---|
-| WAT-C1 | S | Delete what nothing uses: `components/TitleScores.tsx`; `WeekStrip` in `components/YourWeek.tsx`, `getScheduleForDay` in `useSchedule.ts`; the test-only `totalWatchedRuntime`, `summarizeExternalScores`, `libraryCollectionsQueryOptions` |
 | WAT-C2 | S | One copy of the favourite rules (`WatchlistDetailDialog.tsx`, `watchlist-shelves.ts`) and of "today as a local day" (five copies) |
 | WAT-C3 | M | Split `watchlist-cron-sync/index.ts` (about 2,270 lines) and `WatchlistContext.tsx` (about 1,080) |
 | WAT-C4 | S | Test the sync handler, not only its helpers in `_shared/owner-data.ts` |

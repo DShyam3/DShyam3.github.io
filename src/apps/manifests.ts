@@ -236,13 +236,6 @@ export const CORE_APP_MANIFESTS: readonly AppManifest[] = [
   }),
 ];
 
-/** Ordered group headings used in the sidebar page list. */
-export const APP_GROUP_LABELS: Record<Exclude<AppGroup, 'system'>, string> = {
-  hub: 'Hub',
-  app: 'Apps',
-  collection: 'Collections',
-};
-
 const normalizePath = (pathname: string): string => {
   if (!pathname || pathname === '/') return '/';
   return pathname.endsWith('/') ? pathname.slice(0, -1) : pathname;

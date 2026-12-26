@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { HoldButton } from '@/components/ui/hold-button';
+import { HoldButton } from './hold-button';
 import { InfoTip } from '@/components/ui/info-tip';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { useAuth } from '@/contexts/AuthContext';

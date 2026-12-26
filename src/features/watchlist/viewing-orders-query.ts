@@ -1,6 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
-import { selectAllPages } from '@/integrations/supabase/select-all-pages';
 import type { OrderEntryInput } from './franchise';
 
 /** An entry as stored: the pure `OrderEntryInput` plus its row id. */
@@ -45,44 +44,6 @@ export const viewingOrdersQueryOptions = queryOptions({
         note: e.note,
       })),
     }));
-  },
-  retry: false,
-});
-
-/** A library film that belongs to a TMDB collection. */
-export interface LibraryCollectionRow {
-  id: string;
-  tmdbId: number | null;
-  collectionId: number;
-  collectionName: string | null;
-}
-
-/** Read here, not with the library, so the site-wide warm-up stays small. */
-export const libraryCollectionsQueryOptions = queryOptions({
-  queryKey: ['watchlist', 'library-collections'],
-  staleTime: 5 * 60 * 1000,
-  queryFn: async (): Promise<LibraryCollectionRow[]> => {
-    const { data, error } = await selectAllPages(
-      (from, to) =>
-        supabase
-          .from('movies')
-          .select('id, tmdb_id, collection_id, collection_name', { count: 'exact' })
-          .not('collection_id', 'is', null)
-          .order('id', { ascending: true })
-          .range(from, to),
-      (row) => String(row.id),
-    );
-    if (error) throw error;
-    return data.flatMap((row) =>
-      row.collection_id == null
-        ? []
-        : [{
-            id: String(row.id),
-            tmdbId: row.tmdb_id,
-            collectionId: row.collection_id,
-            collectionName: row.collection_name,
-          }],
-    );
   },
   retry: false,
 });

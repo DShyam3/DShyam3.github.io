@@ -133,36 +133,7 @@ export interface FieldDef<T> {
 /** Values the form holds while being edited -- every input is a string. */
 export type FormValues = Record<string, string>;
 
-/**
- * An optional lookup step at the top of the add dialog: search an external
- * source, pick a result, and have the form prefilled from it.
- *
- * Books searches Google Books; the watchlist will search TMDB. Same shape.
- */
-export interface ExternalSearch<R> {
-  placeholder: string;
-  /** Any hook returning debounced results, e.g. useGoogleBooks. */
-  useSearch: () => {
-    results: R[];
-    loading: boolean;
-    search: (query: string) => void;
-  };
-  /** A row in the results dropdown. */
-  renderResult: (result: R) => ReactNode;
-  /** Stable key for the result list. */
-  resultKey: (result: R) => string;
-  /** Form values to apply when a result is picked. */
-  toValues: (result: R) => FormValues;
-  /** Toast shown after picking, e.g. `Selected "Dune"`. */
-  pickedMessage?: (result: R) => string;
-}
-
-/**
- * `R` is the external search result type, only used by collections that
- * declare `externalSearch`. It defaults to `never` so the common case stays
- * `CollectionConfig<SomeRow>`.
- */
-export interface CollectionConfig<T extends CollectionRow, R = never> {
+export interface CollectionConfig<T extends CollectionRow> {
   /** Supabase table name. */
   table: string;
   /** Route path, e.g. '/links'. */
@@ -276,9 +247,6 @@ export interface CollectionConfig<T extends CollectionRow, R = never> {
     onChange: (values: FormValues) => void;
     mode: 'add' | 'edit';
   }) => ReactNode;
-
-  /** Optional lookup step at the top of the add dialog. */
-  externalSearch?: ExternalSearch<R>;
 
   /**
    * Required when any field has type 'file'. Uploads the chosen file and
