@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { NetWorthHistoryPoint } from '@/lib/finance/net-worth-history';
-import type { BankAccount, TrueLayerConnection } from '../../finance-types';
+import { toISODate } from '@/lib/finance/dates';
+import type { BankAccount, MockTransaction, TrueLayerConnection } from '../../finance-types';
 import { priceOf } from '../../utils/calculations';
-import { accountTail, bankLink, compact, datedPoints, feedOf, linkNote, linksByBank, linkSentence, milestoneLabel, pounds, rateOf, spacedMilestones, splitWords, typedBalance, wholeCash } from './accounts-model';
+import { accountTail, bankLink, compact, datedPoints, feedOf, followedAccounts, linkNote, linksByBank, linkSentence, milestoneLabel, pounds, rateOf, spacedMilestones, splitWords, stampTyped, typedBalance, wholeCash } from './accounts-model';
 
 const NOW = Date.parse('2026-12-23T12:00:00Z');
 const connection = (id: string, provider_name: string, consent_expires_at: string | null, created_at?: string): TrueLayerConnection => ({
@@ -76,6 +77,7 @@ describe('feedOf', () => {
     const [ok, soon, stopped] = ['2027-03-01T00:00:00Z', '2026-12-30T00:00:00Z', '2026-12-01T00:00:00Z'].map(link);
     expect([ok, soon, stopped, undefined].map(l => feedOf(account('tl_1'), l))).toEqual(['linked', 'linked', 'stopped', 'stopped']);
     expect(feedOf(account('a_1'), ok)).toBe('hand');
+    expect(feedOf(account('a_1'), ok, true)).toBe('payments');
   });
 });
 
@@ -105,5 +107,42 @@ describe('net worth words', () => {
     expect(milestoneLabel({ month: '2026-03', kind: 'new_level', level: -10_000, netWorth: 0 })).toBe('−£10k Mar 2026');
     expect(milestoneLabel({ month: '2026-03', kind: 'crossed_zero', level: 0, netWorth: 0 })).toBe('Above £0 Mar 2026');
     expect(milestoneLabel({ month: '2026-03', kind: 'largest_rise', level: 4210, netWorth: 0 })).toBe('+£4.2k Mar 2026');
+  });
+});
+
+describe('a balance typed by hand', () => {
+  const account = { type: 'savings' as BankAccount['type'], balance: 250 };
+  const today = toISODate(new Date());
+  it('is remembered with its day, 0 included', () => {
+    expect(stampTyped(account, undefined)).toEqual({ ...account, balanceTyped: 250, balanceTypedOn: today });
+    expect(stampTyped({ ...account, balance: 0 }, 'a_1', 250)).toMatchObject({ balanceTyped: 0, balanceTypedOn: today });
+    expect(stampTyped(account, 'a_1')).toMatchObject({ balanceTyped: 250 });
+  });
+  it('is not restamped by a form that left the balance alone, nor kept for cards or linked accounts', () => {
+    expect(stampTyped(account, 'a_1', 250)).toBe(account);
+    expect(stampTyped(account, 'tl_acc_1')).toBe(account);
+    expect(stampTyped({ ...account, type: 'credit' }, 'a_1')).not.toHaveProperty('balanceTypedOn');
+  });
+});
+
+describe('followedAccounts', () => {
+  const account = (patch: Partial<BankAccount>): BankAccount => ({ id: 'a_1', name: 'Boosted Saver', type: 'savings', issuer: 'Larkfield', balance: 1, annualFee: 0, balanceTyped: 1, balanceTypedOn: '2026-12-10', ...patch });
+  const linked = account({ id: 'tl_acc_1', name: 'Everyday', type: 'checking', issuer: 'larkfield' });
+  const paid = (patch: Partial<MockTransaction> = {}): MockTransaction => ({ id: 't', name: 'To Boosted account', category: '', amount: 5, date: '2026-12-11', isReviewed: false, bankAccountId: 'tl_acc_1', ...patch });
+  const follows = (patch: Partial<BankAccount>, tx = paid()) => followedAccounts([account(patch), linked], [tx]).size === 1;
+  it('needs the right name at the same named bank, from a linked account', () => {
+    expect(follows({})).toBe(true);
+    expect(follows({}, paid({ name: 'From Boosted account' }))).toBe(true);
+    expect(follows({ issuer: 'Otherbank' })).toBe(false);
+    expect(follows({ name: 'Rainy day' })).toBe(false);
+    expect(follows({}, paid({ date: '2026-12-01' }))).toBe(true);
+    expect(followedAccounts([account({ issuer: '' }), { ...linked, issuer: '' }], [paid()]).size).toBe(0);
+    expect(follows({}, paid({ bankAccountId: 'a_2' }))).toBe(false);
+  });
+  it('is only for an open hand-kept savings account with a typed balance', () => {
+    expect(follows({ id: 'tl_acc_2' })).toBe(false);
+    expect(follows({ closedOn: '2026-12-20' })).toBe(false);
+    expect(follows({ type: 'checking' })).toBe(false);
+    expect(follows({ balanceTyped: null, balanceTypedOn: null })).toBe(false);
   });
 });

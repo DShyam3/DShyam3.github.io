@@ -84,8 +84,8 @@ export interface MoneyIn { amount: number; date: string; note?: string; accountI
 /** Whether money put towards a goal adds to the account it is noted against, or leaves it. */
 export const goesIn = (account: BankAccount) => account.type === 'savings' || account.type === 'investment';
 
-/** Money paid in to a goal. With an account chosen, its balance follows. */
-export function MoneyForm({ goal, accounts, onSave }: { goal: Goal; accounts: readonly BankAccount[]; onSave: (money: MoneyIn) => void }) {
+/** Money paid in to a goal. With an account chosen, its balance follows, unless the bank payment moves it already. */
+export function MoneyForm({ goal, accounts, followed, onSave }: { goal: Goal; accounts: readonly BankAccount[]; followed: ReadonlySet<string>; onSave: (money: MoneyIn) => void }) {
   const today = toISODate(new Date());
   const [text, setText] = useState('');
   const [date, setDate] = useState(today);
@@ -116,7 +116,7 @@ export function MoneyForm({ goal, accounts, onSave }: { goal: Goal; accounts: re
               {accounts.filter(a => !a.closedOn).map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
             </SelectContent>
           </Select>
-          <span role="status">{account && amount ? `${account.name} goes ${goesIn(account) ? 'up' : 'down'} by ${pounds(amount)}.` : 'No bank balance changes.'}</span>
+          <span role="status">{account && followed.has(account.id) ? `${account.name} follows your bank payments, so its balance does not change here.` : account && amount ? `${account.name} goes ${goesIn(account) ? 'up' : 'down'} by ${pounds(amount)}.` : 'No bank balance changes.'}</span>
         </div>
         <Button type="submit" className="h-11">Add</Button>
       </form>

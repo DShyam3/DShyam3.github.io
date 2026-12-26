@@ -191,7 +191,16 @@ Budget and recurring defaults are generic UK: Home section covers Rent, Council 
   accounts under it, and a bank with one account opens that account. Accounts
   that share a name are told apart by the last four digits. Credit cards show
   how much of the limit is used. Each account says whether the bank keeps it up
-  to date (Linked), used to (Not updating) or it is kept by hand (By hand).
+  to date (Linked), used to (Not updating), it follows your payments (From
+  payments) or it is kept by hand (By hand).
+  - A savings account the bank does not share follows your payments. Type its
+    balance once; after that, every payment named "To … account" or "From …
+    account" on your linked account at the same bank changes it, and each day's
+    interest is added as an estimate from the rate you typed. The account's name
+    must start with the name the bank uses. Payments up to the day you typed the
+    balance are taken as already in it. Type the balance again at any time to
+    start from there. Money noted against a goal does not change such an
+    account, because the payment itself does.
   Closed accounts fold away in one row. A bank
   whose sharing has stopped or is about to says so, with Reconnect or Renew.
   Cash, what is owed and what that leaves are at the top of the list, with rows below for

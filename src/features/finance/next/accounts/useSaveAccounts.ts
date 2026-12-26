@@ -11,7 +11,9 @@ export function useSaveAccounts() {
     setSavingAccount(true);
     const builtAt = currentLoadGenerations();
     const saved = await saveDataToSupabase('accounts', { bankAccounts: updated }, builtAt);
-    if (!saved || currentLoadGenerations().finance_bank_accounts !== builtAt.finance_bank_accounts) {
+    // The database works a followed balance out again on each save, so read what it stored.
+    const reworked = updated.some(a => a.balanceTypedOn && !bankAccounts.includes(a));
+    if (!saved || reworked || currentLoadGenerations().finance_bank_accounts !== builtAt.finance_bank_accounts) {
       await fetchSupabaseData({ skipStaticReference: true });
     } else {
       setBankAccounts(current => current === bankAccounts ? updated : current);

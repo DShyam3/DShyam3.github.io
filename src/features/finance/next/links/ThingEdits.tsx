@@ -11,6 +11,7 @@ import { openAndDownload } from '@/lib/download';
 import { useFinanceData } from '../../FinanceDataContext';
 import type { BudgetCategory, Goal } from '../../finance-types';
 import { signedDocumentUrl } from '../../finance-storage';
+import { stampTyped } from '../accounts/accounts-model';
 import { formatGBP, poundsOf } from '../../utils/calculations';
 import { pathForIncome } from '../income/paths';
 import { CategorySelect, useCategoryOptions } from '../spending/CategorySelect';
@@ -53,11 +54,13 @@ function DayEdits({ date }: { date: string }) {
 }
 
 /** One amount and its button. Saved by Enter or the button, never while half typed. */
-function MoneyField({ label, value, action = 'Save', onSave }: {
+function MoneyField({ label, value, action = 'Save', again = false, onSave }: {
   label: string;
   /** The saved amount. Without one the field starts, and ends, empty. */
   value?: number;
   action?: string;
+  /** Saving the same amount still says something: it is right today. */
+  again?: boolean;
   /** False when it did not save, which keeps what was typed. */
   onSave: (amount: number) => unknown;
 }) {
@@ -72,7 +75,7 @@ function MoneyField({ label, value, action = 'Save', onSave }: {
   const changed = amount !== null && (value === undefined ? amount > 0 : amount !== value);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!changed || busy) return;
+    if (amount === null || !(changed || again) || busy) return;
     setBusy(true);
     try {
       const saved = await onSave(amount);
@@ -85,7 +88,7 @@ function MoneyField({ label, value, action = 'Save', onSave }: {
       <span className="flex gap-2">
         <Input id={field} inputMode="decimal" value={text} placeholder="0.00" onChange={e => setText(e.target.value)} className="min-h-11 min-w-0 flex-1 tabular-nums" />
         {/* Not `disabled`: that would drop keyboard focus when a save puts it back. */}
-        <Button type="submit" variant={changed ? 'default' : 'secondary'} aria-disabled={!changed || busy} className="h-11 shrink-0 aria-disabled:opacity-50">{action}</Button>
+        <Button type="submit" variant={changed ? 'default' : 'secondary'} aria-disabled={!(changed || (again && amount !== null)) || busy} className="h-11 shrink-0 aria-disabled:opacity-50">{action}</Button>
       </span>
     </form>
   );
@@ -165,8 +168,9 @@ function AccountEdits({ id }: { id: string }) {
     <MoneyField
       label={card ? 'Owed now' : 'Balance now'}
       value={card ? Math.max(0, -account.balance) : account.balance}
+      again={!card && !id.startsWith('tl_')}
       onSave={async amount => {
-        const updated = bankAccounts.map(a => (a.id === id ? { ...a, balance: card ? -amount : amount } : a));
+        const updated = bankAccounts.map(a => (a.id === id ? stampTyped({ ...a, balance: card ? -amount : amount }, id) : a));
         const builtAt = currentLoadGenerations();
         const saved = await saveDataToSupabase('accounts', { bankAccounts: updated }, builtAt);
         // A bank sync that landed meanwhile knows better than this list.

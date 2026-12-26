@@ -1,13 +1,14 @@
 import { formatIsoMonthYear } from '@/lib/finance/account-spend';
 import { bankOf } from '@/lib/finance/bank-groups';
-import { getDaysInMonth } from '@/lib/finance/dates';
+import { getDaysInMonth, toISODate } from '@/lib/finance/dates';
 import type { NetWorthPoint } from '@/lib/finance/history';
 import { isPensionAccount } from '@/lib/finance/net-worth';
 import type { NetWorthHistoryPoint } from '@/lib/finance/net-worth-history';
 import type { NetWorthMilestone } from '@/lib/finance/net-worth-milestones';
 import { computeLiquidCash } from '@/lib/finance/pacing';
+import { namesOwnAccount } from '@/lib/finance/transfer-detection';
 import { formatDayMonth } from '@/lib/format-date';
-import type { BankAccount, TrueLayerConnection } from '../../finance-types';
+import type { BankAccount, MockTransaction, TrueLayerConnection } from '../../finance-types';
 import { formatGBP, formatWholeGBP } from '../../utils/calculations';
 
 /** Whole pounds, for rows and totals. Under a pound keeps its pence, so 30p owed does not read as £0. */
@@ -35,6 +36,29 @@ export const accountTail = (account: BankAccount): string =>
  * turn both ways. `|| 0` clears a minus nought.
  */
 export const typedBalance = (type: BankAccount['type'], pounds: number): number => (type === 'credit' ? -pounds : pounds) || 0;
+
+/**
+ * Remembers a balance the owner typed on an account kept by hand, and the day.
+ * `was` is the balance the form opened with: left alone, it may be the followed one, so it is not restamped.
+ */
+export const stampTyped = <T extends Pick<BankAccount, 'type' | 'balance'>>(account: T, id: string | undefined, was?: number): T =>
+  (id?.startsWith('tl_') || account.type === 'credit' || account.balance === was
+    ? account
+    : { ...account, balanceTyped: account.balance, balanceTypedOn: toISODate(new Date()) });
+
+/**
+ * The open hand-kept savings accounts, with a typed balance, that a linked account at the same bank has paid to or from.
+ * A payment of any date counts, as in the database: interest runs from the day typed, before the next payment.
+ */
+export function followedAccounts(accounts: readonly BankAccount[], transactions: readonly MockTransaction[]): Set<string> {
+  const bank = (account: BankAccount) => account.issuer.trim().toLowerCase();
+  const linkedBanks = new Map(accounts.filter(a => a.id.startsWith('tl_')).map(a => [a.id, bank(a)]));
+  return new Set(accounts
+    .filter(account => !account.id.startsWith('tl_') && account.type === 'savings' && !account.closedOn && account.balanceTypedOn && bank(account)
+      && transactions.some(tx => linkedBanks.get(tx.bankAccountId || tx.accountId || '') === bank(account)
+        && namesOwnAccount(tx.name, [account.name])))
+    .map(account => account.id));
+}
 
 /** Interest as typed. Blank is not known, null; undefined is something that is not a rate. */
 export const rateOf = (text: string): number | null | undefined => {
@@ -92,10 +116,10 @@ export function linksByBank(connections: readonly TrueLayerConnection[], now: nu
 }
 
 /** Whether the bank keeps an account up to date. Only accounts it made, ids `tl_`, can be. */
-export const feedOf = (account: BankAccount, link: BankLink | undefined): 'linked' | 'stopped' | 'hand' =>
-  (!account.id.startsWith('tl_') ? 'hand' : link && link.state !== 'stopped' ? 'linked' : 'stopped');
+export const feedOf = (account: BankAccount, link: BankLink | undefined, follows = false): 'linked' | 'stopped' | 'payments' | 'hand' =>
+  (!account.id.startsWith('tl_') ? (follows ? 'payments' : 'hand') : link && link.state !== 'stopped' ? 'linked' : 'stopped');
 
-export const FEED_WORDS = { linked: 'Linked', stopped: 'Not updating', hand: 'By hand' } as const;
+export const FEED_WORDS = { linked: 'Linked', stopped: 'Not updating', payments: 'From payments', hand: 'By hand' } as const;
 
 /** For a row: `stopped 2 Dec`, `renew soon`, or nothing. */
 export const linkNote = (link: BankLink | undefined): string =>

@@ -4,7 +4,7 @@ import { SheetTitle } from '@/components/ui/sheet';
 import { bankOf } from '@/lib/finance/bank-groups';
 import { cn } from '@/lib/utils';
 import type { BankAccount } from '../finance-types';
-import { kindOf, rateOf, typedBalance } from '../next/accounts/accounts-model';
+import { kindOf, rateOf, stampTyped, typedBalance } from '../next/accounts/accounts-model';
 import { BOX, Choices, Field, FormButtons, More } from '../next/form';
 import { poundsOf } from '../utils/calculations';
 import { BankLogo } from './BankLogo';
@@ -55,7 +55,7 @@ export function AccountForm({ account, fromBank = false, saving, onSave, onClose
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (saving || isWrong || interestRate === undefined || annualFee === null) return;
-    onSave({
+    onSave(stampTyped({
       ...account,
       type,
       issuer: issuer.trim(),
@@ -69,7 +69,7 @@ export function AccountForm({ account, fromBank = false, saving, onSave, onClose
       openedOn: openedOn || null,
       closedOn: closedOn || null,
       useCase: useCase.trim() || undefined,
-    });
+    }, account?.id, account?.balance));
   };
   const nameBox = <Field label="Name it anything" className="flex-1"><Input value={name} onChange={e => setName(e.target.value)} required={!!account} placeholder={suggested} maxLength={80} autoComplete="off" className={BOX} /></Field>;
 

@@ -132,6 +132,10 @@ export interface BankAccount {
   accountNumberLast4?: string | null;
   /** Interest rate as AER, percent a year (4.5 = 4.5%). Null when not stated. */
   interestRate?: number | null;
+  /** The balance the owner last typed on an account kept by hand; the database follows payments from it. */
+  balanceTyped?: number | null;
+  /** The local day, `YYYY-MM-DD`, it was typed. Set whenever `balanceTyped` is. */
+  balanceTypedOn?: string | null;
   useCase?: string;
   emoji?: string;
   color?: string;

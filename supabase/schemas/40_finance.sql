@@ -17,10 +17,18 @@ CREATE TABLE IF NOT EXISTS "public"."finance_bank_accounts" (
     "color" "text",
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    "interest_rate" numeric
+    "interest_rate" numeric,
+    "balance_typed" numeric,
+    "balance_typed_on" "date"
 );
 
 ALTER TABLE "public"."finance_bank_accounts" OWNER TO "postgres";
+
+COMMENT ON COLUMN "public"."finance_bank_accounts"."balance_typed" IS
+    'The balance the owner last typed for a hand-kept savings account. "balance" is worked out from it and the payments since. NULL, with balance_typed_on, when never typed.';
+
+COMMENT ON COLUMN "public"."finance_bank_accounts"."balance_typed_on" IS
+    'The day balance_typed was typed. Payments dated on or before it are already inside that figure. Set exactly when balance_typed is.';
 
 COMMENT ON COLUMN "public"."finance_bank_accounts"."opened_on" IS
     'Date the account or card was opened (YYYY-MM-DD). Optional; when NULL, tenure falls back to the earliest recorded transaction on the account.';
@@ -1107,6 +1115,9 @@ ALTER TABLE ONLY "public"."finance_bank_accounts"
 ALTER TABLE ONLY "public"."finance_bank_accounts"
     ADD CONSTRAINT "finance_bank_accounts_interest_rate_check"
     CHECK (("interest_rate" IS NULL) OR (("interest_rate" >= (0)::numeric) AND ("interest_rate" <= (100)::numeric)));
+ALTER TABLE ONLY "public"."finance_bank_accounts"
+    ADD CONSTRAINT "finance_bank_accounts_balance_typed_check"
+    CHECK (("balance_typed" IS NULL) = ("balance_typed_on" IS NULL));
 CREATE INDEX "idx_finance_bank_accounts_profile_id" ON "public"."finance_bank_accounts" ("profile_id");
 
 ALTER TABLE ONLY "public"."finance_budget_categories"
@@ -1349,6 +1360,174 @@ REVOKE ALL ON TABLE "public"."finance_account_balance_snapshots" FROM "authentic
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "public"."finance_account_balance_snapshots" TO "authenticated";
 
+-- A hand-kept savings account, for a bank that does not share it, follows the
+-- payments named "To <Name> account" and "From <Name> account" on a linked
+-- account at the same bank. The balance is always worked out from the typed
+-- figure, never added to, so working it out twice changes nothing.
+
+-- Mirrors normaliseToken in src/lib/finance/transfer-detection.ts: lower case,
+-- every run of other than a-z and 0-9 becomes one space, ends trimmed.
+CREATE OR REPLACE FUNCTION "public"."finance_normalise_token"("p_value" text)
+    RETURNS text
+    LANGUAGE sql IMMUTABLE SECURITY INVOKER
+    SET search_path = ''
+    AS $$
+SELECT btrim(regexp_replace(lower(p_value), '[^a-z0-9]+', ' ', 'g'))
+$$;
+
+-- Mirrors namesOwnAccount there: the pocket a payment names, at least 4
+-- characters long, or NULL.
+CREATE OR REPLACE FUNCTION "public"."finance_pocket_name"("p_name" text)
+    RETURNS text
+    LANGUAGE sql IMMUTABLE SECURITY INVOKER
+    SET search_path = ''
+    AS $$
+SELECT CASE WHEN char_length(pocket) >= 4 THEN pocket END
+FROM (SELECT substring(public.finance_normalise_token(p_name) FROM '^(?:to|from) (.+) account$') AS pocket) AS named
+$$;
+
+-- NULL means the account does not follow payments: leave its balance alone.
+-- A payment's amount is positive when money left the linked account, so it
+-- raises the savings. Interest is an estimate from the AER, a day at a time, on
+-- the day's opening balance: that day's payments earn from the next day. The
+-- running figure is rounded only at the end.
+CREATE OR REPLACE FUNCTION "public"."finance_followed_balance"("p_account" "public"."finance_bank_accounts")
+    RETURNS numeric
+    LANGUAGE plpgsql STABLE SECURITY INVOKER
+    SET search_path = ''
+    AS $$
+DECLARE
+    v_name text := public.finance_normalise_token(p_account.name);
+    v_days jsonb;
+    -- Floating point, because an unrounded numeric grows a longer tail every day.
+    v_balance double precision := p_account.balance_typed;
+    v_daily double precision;
+    v_day date;
+BEGIN
+    IF p_account.type IS DISTINCT FROM 'savings' OR left(p_account.id, 3) = 'tl_'
+       OR p_account.profile_id IS NULL OR p_account.balance_typed_on IS NULL
+       OR p_account.closed_on IS NOT NULL THEN
+        RETURN NULL;
+    END IF;
+
+    SELECT jsonb_object_agg(paid.day, paid.total) INTO v_days
+    FROM (
+        SELECT t.date::text AS day, sum(t.amount) AS total
+        FROM public.finance_transactions AS t
+        JOIN public.finance_bank_accounts AS linked
+          ON linked.id = coalesce(t.bank_account_id, t.account_id)
+         AND linked.profile_id = t.profile_id
+        CROSS JOIN LATERAL (SELECT public.finance_pocket_name(t.name) AS pocket) AS named
+        WHERE t.profile_id = p_account.profile_id
+          AND linked.id <> p_account.id
+          AND left(linked.id, 3) = 'tl_'
+          AND lower(btrim(linked.issuer)) = nullif(lower(btrim(p_account.issuer)), '')
+          AND (v_name = named.pocket OR starts_with(v_name, named.pocket || ' '))
+        GROUP BY t.date
+    ) AS paid;
+    IF v_days IS NULL THEN
+        RETURN NULL;
+    END IF;
+
+    v_daily := power(1 + coalesce(p_account.interest_rate, 0) / 100.0, 1.0 / 365) - 1;
+    FOR i IN 1 .. CURRENT_DATE - p_account.balance_typed_on LOOP
+        v_day := p_account.balance_typed_on + i;
+        v_balance := v_balance + greatest(v_balance, 0) * v_daily
+            + coalesce((v_days ->> v_day::text)::double precision, 0);
+    END LOOP;
+
+    RETURN greatest(round(v_balance::numeric, 2), 0);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION "public"."finance_set_followed_balance"()
+    RETURNS trigger
+    LANGUAGE plpgsql SECURITY INVOKER
+    SET search_path = ''
+    AS $$
+BEGIN
+    NEW.balance := coalesce(public.finance_followed_balance(NEW), NEW.balance);
+    RETURN NEW;
+END;
+$$;
+
+-- Recomputes the followed accounts of the profiles whose payments changed.
+CREATE OR REPLACE FUNCTION "public"."finance_follow_savings_after_write"()
+    RETURNS trigger
+    LANGUAGE plpgsql SECURITY INVOKER
+    SET search_path = ''
+    AS $$
+DECLARE
+    v_profiles uuid[];
+BEGIN
+    -- Only a payment that names a pocket, before or after, can move a balance.
+    IF TG_OP = 'INSERT' THEN
+        SELECT array_agg(DISTINCT profile_id) INTO v_profiles
+        FROM new_rows WHERE public.finance_pocket_name(name) IS NOT NULL;
+    ELSIF TG_OP = 'DELETE' THEN
+        SELECT array_agg(DISTINCT profile_id) INTO v_profiles
+        FROM old_rows WHERE public.finance_pocket_name(name) IS NOT NULL;
+    ELSE
+        SELECT array_agg(DISTINCT profile_id) INTO v_profiles
+        FROM (SELECT profile_id, name FROM old_rows UNION ALL SELECT profile_id, name FROM new_rows) AS changed
+        WHERE public.finance_pocket_name(name) IS NOT NULL;
+    END IF;
+
+    IF v_profiles IS NOT NULL THEN
+        -- The row trigger on the accounts sets the figure. An account whose
+        -- figure would not change is not written.
+        UPDATE public.finance_bank_accounts AS a
+        SET balance = a.balance
+        WHERE a.balance_typed_on IS NOT NULL AND a.type = 'savings'
+          AND a.profile_id = ANY (v_profiles)
+          AND public.finance_followed_balance(a) <> a.balance;
+    END IF;
+    RETURN NULL;
+END;
+$$;
+
+ALTER FUNCTION "public"."finance_normalise_token"(text) OWNER TO "postgres";
+ALTER FUNCTION "public"."finance_pocket_name"(text) OWNER TO "postgres";
+ALTER FUNCTION "public"."finance_followed_balance"("public"."finance_bank_accounts") OWNER TO "postgres";
+ALTER FUNCTION "public"."finance_set_followed_balance"() OWNER TO "postgres";
+ALTER FUNCTION "public"."finance_follow_savings_after_write"() OWNER TO "postgres";
+
+-- The sums run as whoever writes the row, so those roles need EXECUTE. A
+-- trigger function needs no grant to fire.
+REVOKE ALL ON FUNCTION "public"."finance_normalise_token"(text) FROM PUBLIC, "anon";
+REVOKE ALL ON FUNCTION "public"."finance_pocket_name"(text) FROM PUBLIC, "anon";
+REVOKE ALL ON FUNCTION "public"."finance_followed_balance"("public"."finance_bank_accounts") FROM PUBLIC, "anon";
+REVOKE ALL ON FUNCTION "public"."finance_set_followed_balance"() FROM PUBLIC, "anon", "authenticated", "service_role";
+REVOKE ALL ON FUNCTION "public"."finance_follow_savings_after_write"() FROM PUBLIC, "anon", "authenticated", "service_role";
+GRANT EXECUTE ON FUNCTION "public"."finance_normalise_token"(text) TO "authenticated", "service_role";
+GRANT EXECUTE ON FUNCTION "public"."finance_pocket_name"(text) TO "authenticated", "service_role";
+GRANT EXECUTE ON FUNCTION "public"."finance_followed_balance"("public"."finance_bank_accounts") TO "authenticated", "service_role";
+
+DROP TRIGGER IF EXISTS "tr_finance_bank_accounts_follow_savings" ON "public"."finance_bank_accounts";
+CREATE TRIGGER "tr_finance_bank_accounts_follow_savings"
+    BEFORE INSERT OR UPDATE ON "public"."finance_bank_accounts"
+    FOR EACH ROW WHEN (NEW."balance_typed_on" IS NOT NULL)
+    EXECUTE FUNCTION "public"."finance_set_followed_balance"();
+
+-- One per event: a trigger with transition tables can name only one.
+DROP TRIGGER IF EXISTS "tr_finance_transactions_follow_savings_insert" ON "public"."finance_transactions";
+CREATE TRIGGER "tr_finance_transactions_follow_savings_insert"
+    AFTER INSERT ON "public"."finance_transactions"
+    REFERENCING NEW TABLE AS new_rows
+    FOR EACH STATEMENT EXECUTE FUNCTION "public"."finance_follow_savings_after_write"();
+
+DROP TRIGGER IF EXISTS "tr_finance_transactions_follow_savings_update" ON "public"."finance_transactions";
+CREATE TRIGGER "tr_finance_transactions_follow_savings_update"
+    AFTER UPDATE ON "public"."finance_transactions"
+    REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows
+    FOR EACH STATEMENT EXECUTE FUNCTION "public"."finance_follow_savings_after_write"();
+
+DROP TRIGGER IF EXISTS "tr_finance_transactions_follow_savings_delete" ON "public"."finance_transactions";
+CREATE TRIGGER "tr_finance_transactions_follow_savings_delete"
+    AFTER DELETE ON "public"."finance_transactions"
+    REFERENCING OLD TABLE AS old_rows
+    FOR EACH STATEMENT EXECUTE FUNCTION "public"."finance_follow_savings_after_write"();
+
 /**
  * Records today's position for every profile.
  *
@@ -1365,6 +1544,12 @@ SECURITY DEFINER
 SET "search_path" TO 'public', 'pg_temp'
 AS $$
 BEGIN
+  -- Followed savings earn a day of interest, so the snapshot stores today's figure.
+  UPDATE finance_bank_accounts AS a
+     SET balance = a.balance
+   WHERE a.balance_typed_on IS NOT NULL AND a.type = 'savings'
+     AND public.finance_followed_balance(a) <> a.balance;
+
   INSERT INTO finance_account_balance_snapshots
       (profile_id, account_id, account_name, balance, captured_on)
   SELECT a.profile_id, a.id, a.name, a.balance, CURRENT_DATE

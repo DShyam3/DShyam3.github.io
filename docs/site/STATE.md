@@ -1,12 +1,12 @@
 # Site state
 Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md); the index of every app is [docs/README.md](../README.md).
 
-## Last closed: every app in its own folder (on the branch `claude/elegant-mccarthy-x2jil7`, **not on `main`**)
+## Last closed: every app in its own folder (on `main`, 2026-12-26)
 - Code: each app is `src/features/<app>/`. Moves only; nothing behaves differently. `src/pages/` keeps sign-in and "not found". The globe is Travel's; `Index.css` was split between Home, Travel and the flag strip. `PillSwitch`, `SegmentedControl` and their styles are shared, in `src/components/shared/`.
 - Documents: each app has `docs/<app>/`. Root `REHAUL_PLAN.md`, `REHAUL_HISTORY.md`, `FEATURES.md` and `STATE.md` are gone, split by app with their section numbers kept; the blueprints are with their apps; older proposals are in `docs/archive/`.
 - Every app was read for bugs, cleanups and missing features, and its `PLAN.md` lists them with a priority. **None of the bugs is fixed**: the owner asked for the restructure only.
 - `src/apps/manifests.test.ts` fails an app with no code folder, feature list or plan.
-- Other branches and folders that touch moved files will conflict. Bring them up to date with `git merge origin/main` once this is on `main`; git follows the renames.
+- Other branches and folders that touch moved files will conflict. Bring them up to date with `git merge origin/main`; git follows the renames.
 
 ## Not checked
 - The larger of December's layout changes on a real iPhone or iPad, or in Safari: seen in Chromium with invented rows, light mode. `check:layout` does not see clipped words or one figure printed over another; look at its pictures.

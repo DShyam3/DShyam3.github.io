@@ -84,7 +84,7 @@ export const transactionRow = (t: MockTransaction, profileId: string) => ({
 
 export const bankAccountFromRow = (a: Pick<Tables<'finance_bank_accounts'>,
   'id' | 'name' | 'type' | 'issuer' | 'balance' | 'annual_fee' | 'credit_limit' | 'opened_on' | 'use_case' | 'emoji' | 'color'>
-  & Partial<Pick<Tables<'finance_bank_accounts'>, 'closed_on' | 'sort_code' | 'account_number_last4' | 'interest_rate'>>): BankAccount => ({
+  & Partial<Pick<Tables<'finance_bank_accounts'>, 'closed_on' | 'sort_code' | 'account_number_last4' | 'interest_rate' | 'balance_typed' | 'balance_typed_on'>>): BankAccount => ({
   id: a.id,
   name: a.name,
   type: asAccountType(a.type),
@@ -97,6 +97,8 @@ export const bankAccountFromRow = (a: Pick<Tables<'finance_bank_accounts'>,
   sortCode: a.sort_code || null,
   accountNumberLast4: a.account_number_last4 || null,
   interestRate: a.interest_rate === null || a.interest_rate === undefined ? null : Number(a.interest_rate),
+  balanceTyped: a.balance_typed === null || a.balance_typed === undefined ? null : Number(a.balance_typed),
+  balanceTypedOn: a.balance_typed_on || null,
   useCase: a.use_case || undefined,
   emoji: a.emoji || undefined,
   color: a.color || undefined,
@@ -117,6 +119,8 @@ export const bankAccountRow = (a: BankAccount, profileId: string) => ({
   sort_code: a.sortCode || null,
   account_number_last4: a.accountNumberLast4 || null,
   interest_rate: a.interestRate ?? null,
+  balance_typed: a.balanceTyped ?? null,
+  balance_typed_on: a.balanceTypedOn || null,
   use_case: a.useCase || null,
   emoji: a.emoji || null,
   color: a.color || null,

@@ -5,7 +5,7 @@ Every app has one folder here and one folder of code, with the same name. To wor
 
 ## Next across the site
 
-The order to start in, 2026-12-26. Nothing here has been started. The apps do not share files, so rows for
+The order to start in, 2026-12-26. None of these is started. The apps do not share files, so rows for
 different apps can be worked on at the same time.
 
 | # | Do | Why first |

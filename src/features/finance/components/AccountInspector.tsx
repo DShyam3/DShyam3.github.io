@@ -39,6 +39,8 @@ interface AccountInspectorProps {
   link: BankLink | undefined;
   /** False until the bank connections have been read. */
   linksKnown: boolean;
+  /** Its balance follows payments since it was typed. */
+  followed: boolean;
   onRenew: (connectionId: string) => void;
   renewing: boolean;
   saving: boolean;
@@ -65,7 +67,7 @@ export function AccountInspector({ account, focusIfGone, onClose, ...rest }: Acc
   );
 }
 
-function AccountBody({ account, link, linksKnown, onRenew, renewing, saving, onEdit, onToggleClosed, onDelete }: Omit<AccountInspectorProps, 'account' | 'focusIfGone' | 'onClose'> & { account: BankAccount }) {
+function AccountBody({ account, link, linksKnown, followed, onRenew, renewing, saving, onEdit, onToggleClosed, onDelete }: Omit<AccountInspectorProps, 'account' | 'focusIfGone' | 'onClose'> & { account: BankAccount }) {
   const { mockTransactions, recurrings, investmentHoldings, transferExcludedIds, unloaded } = useFinanceData();
   const { ledger, exclusionsUnreliable } = useSpendingLedger();
   const { id, type } = account;
@@ -92,11 +94,11 @@ function AccountBody({ account, link, linksKnown, onRenew, renewing, saving, onE
   const { tenure } = summary;
   const issuer = account.issuer.trim();
 
-  const feed = feedOf(account, link);
-  const updated = account.closedOn || (!linksKnown && feed !== 'hand') ? null
+  const feed = feedOf(account, link, followed);
+  const updated = account.closedOn || (!linksKnown && id.startsWith('tl_')) ? null
     : feed === 'linked' ? 'By your bank'
       : feed === 'stopped' ? <span className="text-chart-4">{link?.endsAt ? `Not since ${formatDayMonth(link.endsAt)}` : FEED_WORDS.stopped}</span>
-        : FEED_WORDS.hand;
+        : FEED_WORDS[feed];
 
   const facts: [string, ReactNode][] = [
     ['Updated', updated],
@@ -134,6 +136,11 @@ function AccountBody({ account, link, linksKnown, onRenew, renewing, saving, onE
           {(held > 0 || owed === 0) && <span className={cn(FIGURE, 'text-3xl')}>{formatGBP(held)}</span>}
           {owed > 0 && <span className="whitespace-nowrap text-destructive"><span className={cn(FIGURE, held > 0 ? 'text-base' : 'text-3xl')}>{formatGBP(owed)}</span> <span className="text-sm">{owedWord(type)}</span></span>}
         </p>
+        {followed && (
+          <p className="text-xs text-muted-foreground">
+            Follows your payments since {formatDayMonth(account.balanceTypedOn)}. {account.interestRate == null ? 'Add its interest rate to include interest.' : 'Interest is estimated.'}
+          </p>
+        )}
         {use && (
           <>
             <ShareBar value={use.owed} of={use.limit} over={use.percent > 100} thin />

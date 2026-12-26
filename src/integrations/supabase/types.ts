@@ -424,6 +424,8 @@ export type Database = {
           account_number_last4: string | null
           annual_fee: number
           balance: number
+          balance_typed: number | null
+          balance_typed_on: string | null
           closed_on: string | null
           color: string | null
           created_at: string
@@ -446,6 +448,8 @@ export type Database = {
           account_number_last4?: string | null
           annual_fee?: number
           balance?: number
+          balance_typed?: number | null
+          balance_typed_on?: string | null
           closed_on?: string | null
           color?: string | null
           created_at?: string
@@ -467,6 +471,8 @@ export type Database = {
           account_number_last4?: string | null
           annual_fee?: number
           balance?: number
+          balance_typed?: number | null
+          balance_typed_on?: string | null
           closed_on?: string | null
           color?: string | null
           created_at?: string

@@ -17,7 +17,7 @@ import { formatRelativeTime } from '@/lib/format-date';
 import { accountWorth, bankOf, groupByBank } from '@/lib/finance/bank-groups';
 import { toISODate } from '@/lib/finance/dates';
 import { holdingsMarketValue } from '@/lib/finance/net-worth';
-import { bankLink, linksByBank, plural } from '../next/accounts/accounts-model';
+import { bankLink, followedAccounts, linksByBank, plural } from '../next/accounts/accounts-model';
 import { BankList } from '../next/accounts/BankList';
 import { useSaveAccounts } from '../next/accounts/useSaveAccounts';
 import { CashStrip } from '../next/accounts/CashStrip';
@@ -40,6 +40,7 @@ export default function BankAccountsSection() {
     fetchSupabaseData,
     refreshAfterBankSync,
     unloaded,
+    mockTransactions,
   } = useFinanceData();
   const { saveAccounts, savingAccount } = useSaveAccounts();
 
@@ -116,6 +117,7 @@ export default function BankAccountsSection() {
 
   const closed = useMemo(() => bankAccounts.filter(a => a.closedOn).map(a => accountWorth(a, investmentHoldings)), [bankAccounts, investmentHoldings]);
   const banks = useMemo(() => groupByBank(bankAccounts.filter(a => !a.closedOn), investmentHoldings), [bankAccounts, investmentHoldings]);
+  const followed = useMemo(() => followedAccounts(bankAccounts, mockTransactions), [bankAccounts, mockTransactions]);
   const looseShares = useMemo(() => {
     // With no accounts read, every share would look loose.
     if (unloaded.includes('bank_accounts')) return 0;
@@ -162,13 +164,14 @@ export default function BankAccountsSection() {
             {unloaded.includes('bank_accounts') ? 'Your accounts did not load. Reload to try again.' : 'No accounts yet. Connect a bank, or add one by hand.'}
           </p>
         )}
-        <BankList banks={banks} closed={closed} looseShares={looseShares} links={links} linksKnown={trueLayerStatus !== null} onOpen={setOpenId} onRenew={renew} renewing={isConnectingTrueLayer} />
+        <BankList banks={banks} closed={closed} looseShares={looseShares} links={links} linksKnown={trueLayerStatus !== null} followed={followed} onOpen={setOpenId} onRenew={renew} renewing={isConnectingTrueLayer} />
       </section>
 
       <AccountInspector
         account={opened}
         link={opened && links.get(bankOf(opened.issuer || opened.name).key)}
         linksKnown={trueLayerStatus !== null}
+        followed={opened !== undefined && followed.has(opened.id)}
         onRenew={renew}
         renewing={isConnectingTrueLayer}
         saving={savingAccount}

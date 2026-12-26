@@ -71,6 +71,15 @@ describe('a stored row compared as the page shows it', () => {
     expect(bankAccountRow(bankAccountFromRow(none), PROFILE).interest_rate).toBeNull();
   });
 
+  it('a bank account keeps a typed balance of 0 and its day, and none stays null', () => {
+    const stored = { id: 'b1', name: 'Saver', type: 'savings', balance: 1, balance_typed: '0', balance_typed_on: '2026-12-10' } as never;
+    const read = bankAccountFromRow(stored);
+    expect(read).toMatchObject({ balanceTyped: 0, balanceTypedOn: '2026-12-10' });
+    expect(bankAccountRow(read, PROFILE)).toMatchObject({ balance_typed: 0, balance_typed_on: '2026-12-10' });
+    const none = bankAccountFromRow({ ...(stored as object), balance_typed: null, balance_typed_on: null } as never);
+    expect(bankAccountRow(none, PROFILE)).toMatchObject({ balance_typed: null, balance_typed_on: null });
+  });
+
   it('a holiday without a half day stored as NULL reads the same as a full day', () => {
     const stored = { id: 'h1', start_date: '2026-10-01', end_date: '2026-10-01', occasion: null, count: 1, type: 'holiday', half_day: null } as never;
     const shown = holidayFromRow(stored);

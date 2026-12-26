@@ -23,6 +23,7 @@ import { useFinanceTotals } from '../../useFinanceTotals';
 import { useScenarioState } from '../../useScenarioState';
 import { poundsOf } from '../../utils/calculations';
 import { useAskedToAdd } from '../add/useAskedToAdd';
+import { followedAccounts } from '../accounts/accounts-model';
 import { PageHead } from '../PageHead';
 import { glance, pounds } from '../spending/budgets-model';
 import { CARD, STACK } from '../ui';
@@ -51,7 +52,7 @@ const monthOf = (today: string, ahead: number) => {
 /** Plan: one amount put away each month, and what it does to the next 60 days, every goal and later life. */
 export default function PlanPage() {
   const {
-    bankAccounts, bankHolidaysList, currentLoadGenerations, goals, investmentHoldings, payslips, profileId, profiles, received,
+    bankAccounts, bankHolidaysList, currentLoadGenerations, goals, investmentHoldings, mockTransactions, payslips, profileId, profiles, received,
     saveDataToSupabase, setBankAccounts, setGoals, settings, unloaded, updateProfile,
   } = useFinanceData();
   const { goalsBudget, monthlyIncome, spendingBudget, totalBudget } = useFinanceTotals();
@@ -162,12 +163,23 @@ export default function PlanPage() {
   // The balances now, not when the money was noted: a bank sync, or more money, may have come since.
   const accountsNow = useRef(bankAccounts);
   useEffect(() => { accountsNow.current = bankAccounts; }, [bankAccounts]);
+  /** The bank payment itself moves these, so money noted against one must not. */
+  const followed = useMemo(() => followedAccounts(bankAccounts, mockTransactions), [bankAccounts, mockTransactions]);
   /** Moves an account's balance with money noted against it. */
   const moveBalance = async (account: BankAccount, by: number) => {
-    const moved = (list: BankAccount[], amount: number) => list.map(a => (a.id === account.id ? { ...a, balance: addPounds(a.balance, amount) } : a));
-    setBankAccounts(current => moved(current, by));
-    accountsNow.current = moved(accountsNow.current, by);
-    if (!await saveDataToSupabase('accounts', { bankAccounts: accountsNow.current })) setBankAccounts(current => moved(current, -by));
+    if (followed.has(account.id)) return;
+    const moved = (list: BankAccount[], amount: number, typed: (balance: number) => Partial<BankAccount>) => list.map(a => {
+      if (a.id !== account.id) return a;
+      const balance = addPounds(a.balance, amount);
+      return { ...a, balance, ...typed(balance) };
+    });
+    // A typed balance moves too, or the first payment to follow would start from the old one.
+    const retyped = (balance: number) => (account.balanceTypedOn ? { balanceTyped: balance, balanceTypedOn: today } : {});
+    setBankAccounts(current => moved(current, by, retyped));
+    accountsNow.current = moved(accountsNow.current, by, retyped);
+    if (!await saveDataToSupabase('accounts', { bankAccounts: accountsNow.current })) {
+      setBankAccounts(current => moved(current, -by, () => ({ balanceTyped: account.balanceTyped, balanceTypedOn: account.balanceTypedOn })));
+    }
   };
   const saveGoal = (id: string | null, edit: GoalEdit) => {
     setCardOpen(false);
@@ -192,7 +204,7 @@ export default function PlanPage() {
     const builtAt = currentLoadGenerations();
     askDelete({
       title: 'Delete this payment in?',
-      description: `Takes ${pounds(paid.amount)} off ${goal.name}${!account ? '' : goesIn(account) ? ` and off ${account.name}` : ` and puts it back in ${account.name}`}. This can’t be undone.`,
+      description: `Takes ${pounds(paid.amount)} off ${goal.name}${!account || followed.has(account.id) ? '' : goesIn(account) ? ` and off ${account.name}` : ` and puts it back in ${account.name}`}. This can’t be undone.`,
       returnFocusTo: () => pressAt('goal-paid-in'),
       onConfirm: async () => {
         const ok = await change(goal.id, { currentAmount: Math.max(0, addPounds(goal.currentAmount, -paid.amount)), contributions: goal.contributions.filter(c => c.id !== id) }, 'Payment in deleted', builtAt);
@@ -282,7 +294,7 @@ export default function PlanPage() {
         <PillCardContent aria-describedby={undefined} className="sm:max-w-sm">
           {card.kind === 'settings' && <PlanSettings now={now} later={later} pot={pot} yearly={yearly} payEach={forecast.available === true ? forecast.payPerPayday : 0} onSave={saveSettings} />}
           {card.kind === 'goal' && (subject || card.id === null) && <GoalForm key={card.id ?? 'new'} goal={subject} fund={goals.find(goal => goal.isEmergencyFund && goal.id !== card.id)?.name} onSave={edit => saveGoal(card.id, edit)} onDelete={() => { if (subject) removeGoal(subject); }} onPayments={() => { if (subject) setCard({ kind: 'payments', id: subject.id }); }} />}
-          {card.kind === 'money' && subject && <MoneyForm key={subject.id} goal={subject} accounts={bankAccounts} onSave={money => void addMoney(subject, money)} />}
+          {card.kind === 'money' && subject && <MoneyForm key={subject.id} goal={subject} accounts={bankAccounts} followed={followed} onSave={money => void addMoney(subject, money)} />}
           {card.kind === 'payments' && subject && <GoalPayments goal={subject} accounts={bankAccounts} onDelete={id => removePayment(subject, id)} />}
         </PillCardContent>
       </Sheet>

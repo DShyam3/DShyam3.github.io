@@ -10,8 +10,7 @@ App folder: `src/features/finance/`. Sums: `src/lib/finance/`.
 
 ## Next, in order
 
-1. **FIN-B1 to FIN-B6**, the wrong or missing figures. Everything else reads those rows. Then **FIN-F50**, a savings
-   balance that goes stale.
+1. **FIN-B1 to FIN-B6**, the wrong or missing figures. Everything else reads those rows.
 2. **FIN-F1, FIN-F2 and FIN-F3**, three warnings on Today from data already held.
 3. **FIN-F4 and FIN-F5**, a broker import that knows pence, then the debt what-if.
 4. **FIN-F26**, the emergency fund in months.
@@ -60,7 +59,6 @@ Found by reading the code on 2026-12-25 and 26. None is fixed. "Suspected" needs
 | FIN-F3 | P1 | S | Date reminders: membership renewals, yearly card fees, fixed and 0% rates ending, card offers ending | owner: days of notice |
 | FIN-F4 | P1 | S | Broker import reads prices in pence and the file's own GBP total, instead of "Cost unknown" | do with FIN-B3 |
 | FIN-F5 | P1 | M | Debt what-if: months and interest saved by an extra £X, highest rate first against smallest first | FIN-B7 first |
-| FIN-F50 | P1 | M | **Savings a bank does not share, kept up to date from the other side.** Money moved between a linked account and a hand-kept one changes the hand-kept balance, from the day that balance was typed. Interest is added as an estimate, marked as one, until the owner types the real balance | today a transfer out leaves the old balance standing, so the same money can count twice in net worth. Match on the name the bank gives the savings account, confirmed once by the owner; a tested sum. `updated_at` changes with any edit, so the balance needs its own date |
 | FIN-F26 | P1 | M | **Emergency fund in months**: what is in it, how many months that covers, and how much more to save. Pick 3, 6 or any number of months and the target follows what Needs has cost lately | nothing; today the target is a typed amount. Say which months the cost came from |
 | FIN-F6 | P1 | L | Investment prices beyond Trading 212, which has its own update: Kraken next, then EODHD for funds held elsewhere. Then a value-over-time chart for each account and for all of them, performance against a benchmark, and allocation | check that EODHD's free key covers UK funds; see *Prices* |
 | FIN-F8 | P2 | M | Statement and broker files with any columns: the owner matches them once | covers FIN-B14 for good |
@@ -84,7 +82,8 @@ Found by reading the code on 2026-12-25 and 26. None is fixed. "Suspected" needs
 | FIN-F34 | P2 | M | **Help to set a budget** from take-home pay: start from what was spent lately or a plain split of needs, wants and savings, then adjust | with FIN-B24. Rules only, no model |
 | FIN-F35 | P2 | S | Banks refreshed when Finance opens and the last sync is hours old | how often each bank allows it; see *Knowing sooner* |
 | FIN-F36 | P2 | M | **Payslips from any employer**: when a figure is read wrong, point at the right one and it is remembered for that layout | made-up payslips from several payroll systems as tests |
-| FIN-F46 | P2 | S | The date of each account's last payment, and "from a file" told apart from "by hand" | nothing: accounts already say Linked, Not updating or By hand. Pairs with FIN-F1 |
+| FIN-F46 | P2 | S | The date of each account's last payment, and "from a file" told apart from "by hand" | nothing: accounts already say Linked, Not updating, From payments or By hand. Pairs with FIN-F1 |
+| FIN-F51 | P3 | S | A savings rate with the day it changed, so older days keep the older rate. Until then, type the balance on the day the rate changes | a table of dated rates |
 | FIN-F47 | P2 | M | **What happens as you earn more**: one graph of take-home against pay, with tax, National Insurance, student loan and pension, and your own pay marked | the owner asked again on 2026-12-26 for a graph dropped on 2026-12-13. Start from `keptBands` (`calculator-model.ts`). The Calculator already has "What each extra £10k is worth" (`KeptChart.tsx`): the new graph takes its place, not a third view. Two drawings for the owner first |
 | FIN-F48 | P2 | M | **How you compare**: pay beside the UK middle for your age, savings and wealth beside households of your age, and pay beside the world. The middle person first, the average second | official tables kept in the code with their year, compared in the browser, nothing sent. Year of birth is in Plan's settings. ONS has pay by age; the wealth by age found is for whole households, 2020 to 2022. A world source is still to be chosen |
 | FIN-F49 | P2 | M | **Payslip beside the calculator**: for each payslip, what the sums expect for tax, National Insurance and pension, and the difference | a tested month-by-month PAYE sum: today's works on a whole year, so a bonus or a new job would show false differences. Checked today: the student loan as one total for the year, and the latest ordinary payslip's tax against a twelfth of the year's |

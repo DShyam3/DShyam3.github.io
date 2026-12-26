@@ -2181,3 +2181,13 @@ Decision: Trading 212 holdings come from its own API, not from a price vendor. I
 Decision: the function reads and answers, and the page saves after the owner has seen the change. Reason: a broker answer that leaves a holding out looks the same as one that was sold, and an update removes what is no longer held. It also keeps one path that writes holdings. The price is that nothing updates by itself.
 
 Decision: the update sets the account's balance to the uninvested cash, and does so before the holdings. Reason: the balance of an investment account means cash alone, so shares saved beside a balance typed in as the full worth would be counted twice.
+
+### Savings a bank does not share follow the payments beside them — 2026-12-26
+
+Decision: a hand-kept savings account is worked out from the last balance typed, plus every payment to or from it on the linked account at the same bank, plus interest. It is always worked out again from the typed figure, never added to, so a late, changed or deleted payment corrects itself.
+
+Decision: the sum is in the database, set by triggers, and not in `src/lib/finance/`. Reason: the bank sync, a file import, a change by hand and the nightly history all have to end with the same stored figure, and only the database sees all four. It is a small sum over rows, covered by `supabase/sql-tests/finance_followed_savings.sql`.
+
+Decision: interest is for each day on the balance before that day's payments. Reason: two real readings of one account, 16 days apart, agreed with this to a penny; counting it on the day's closing balance did not.
+
+Boundary: payments dated on the day a balance was typed count as already in it, because a payment carries a day and no time. One rate covers the whole stretch since that day (FIN-F51).

@@ -337,7 +337,7 @@ const namesOwner = (txName: string, spellings: OwnerSpellings, ownBanks: readonl
 const POCKET_WORDING = /^(?:to|from) (.+) account$/;
 
 // "To Boosted account": a bank's own wording for one of the owner's pockets.
-const namesOwnAccount = (txName: string, accountNames: readonly string[]): boolean => {
+export const namesOwnAccount = (txName: string, accountNames: readonly string[]): boolean => {
   const pocket = POCKET_WORDING.exec(normaliseToken(txName))?.[1];
   if (!pocket || pocket.length < 4) return false;
   return accountNames.some(name => {
