@@ -172,3 +172,12 @@ Deno.test('a step of several sentences in a sectioned recipe stays one step', ()
   }))
   assertJsonEquals(recipe.instructions, ['For the filling', '1. Slice the apples. Add sugar.'])
 })
+
+Deno.test('steps wrapped in list items are read, not dropped', () => {
+  const recipe = parse(ld({
+    '@type': 'Recipe',
+    name: 'X',
+    recipeInstructions: { '@type': 'ItemList', itemListElement: [{ '@type': 'ListItem', position: 1, item: { '@type': 'HowToStep', text: 'Whisk.' } }] },
+  }))
+  assertJsonEquals(recipe.instructions, ['1. Whisk.'])
+})

@@ -105,6 +105,8 @@ function steps(value: unknown, depth: number): Step[] {
   if (Array.isArray(value)) return value.flatMap((item) => steps(item, depth + 1))
   if (typeof value !== 'object') return []
   const object = value as Record<string, unknown>
+  // An ItemList wraps each step in a ListItem.
+  if (object.item !== undefined) return steps(object.item, depth + 1)
   if (object.itemListElement !== undefined) {
     const inner = steps(object.itemListElement, depth + 1)
     // A step's own parts (directions, tips) are one step, not a section of steps.
