@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Package, SlidersHorizontal } from 'lucide-react';
 import { CardGrid } from '@/components/shared/CardGrid';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { EdcProductCard } from './EdcProductCard';
 import { EdcBuilderDialog } from './EdcBuilderDialog';
 import { edcCategoryLabel, isInEdc } from './categories';
@@ -13,9 +14,18 @@ interface EdcShowcaseProps {
   allItems: InventoryRow[];
   config: CollectionConfig<InventoryRow>;
   isAdmin: boolean;
+  loading: boolean;
 }
 
-export function EdcShowcase({ items, allItems, config, isAdmin }: EdcShowcaseProps) {
+export function EdcShowcase({ items, allItems, config, isAdmin, loading }: EdcShowcaseProps) {
+  if (loading) {
+    return (
+      <CardGrid>
+        {[...Array(8)].map((_, i) => <Skeleton key={i} className="aspect-[3/4] rounded-lg" />)}
+      </CardGrid>
+    );
+  }
+
   const selectedItems = allItems.filter(isInEdc);
   const groups = new Map<string, InventoryRow[]>();
   for (const item of items.filter(isInEdc)) {

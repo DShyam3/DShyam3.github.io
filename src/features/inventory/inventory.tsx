@@ -474,7 +474,7 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
     return undefined;
   },
 
-  customView: ({ items, allItems, filters, isAdmin }) => {
+  customView: ({ items, allItems, filters, isAdmin, loading }) => {
     if (filters.category === 'edc') {
       return (
         <EdcShowcase
@@ -482,6 +482,7 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
           allItems={allItems as InventoryRow[]}
           config={inventoryCollection}
           isAdmin={isAdmin}
+          loading={loading}
         />
       );
     }
