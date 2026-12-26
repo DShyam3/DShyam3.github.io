@@ -160,7 +160,7 @@ products' feature sets. It needs a table and a data source.
   | Kraken's public prices | Free, no key | No, crypto only | When asked | Its terms for the data were not found |
   | EODHD | Free: 20 calls a day. $19.99 a month or $199 a year | Yes, by ISIN (`.EUFUND`) | Once a day | Its pages disagree on whether the free plan reaches beyond the US |
   | Twelve Data | From about $99 a month for fund prices | Yes | Once a day | Dear |
-  | Alpha Vantage | Free: 25 calls a day | Not found | Once a day | London shares only |
+  | Alpha Vantage | Free: 25 calls a day | Not confirmed | Once a day | Covers London shares |
   | Yahoo, FT, a fund company's site | Free | Yes | Once a day | No official API; breaks without notice |
 
   Recommended: a broker's own prices where it has an API, Kraken for crypto,
