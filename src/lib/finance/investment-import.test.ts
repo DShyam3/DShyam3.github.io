@@ -69,3 +69,18 @@ describe('investment CSV guardrails', () => {
     expect(investmentActivityId('kraken', 'kraken-main', activity)).not.toBe(investmentActivityId('kraken', 'kraken-isa', activity));
   });
 });
+
+describe('column and pair names', () => {
+  it('takes the ticker, not the ISIN, wherever the ISIN column stands', () => {
+    const ticker = (text: string) => parseInvestmentCsv('trading212', text).holdings[0]!.ticker;
+    expect(ticker('Action,Time,ISIN,Ticker,Name,No. of shares,Price / share\nMarket buy,2026-01-03 09:00:00,XX0000000000,EXMP,Example Fund,2,10')).toBe('EXMP');
+    expect(ticker('Action,Time,ISIN,Name,No. of shares,Price / share\nMarket buy,2026-01-03 09:00:00,XX0000000000,Example Fund,2,10')).toBe('XX0000000000');
+  });
+
+  it('reads Kraken pairs whose coin starts or ends with X or Z', () => {
+    const coins = (pairs: string[]) => parseInvestmentCsv('kraken', ['txid,pair,time,type,price,vol', ...pairs.map((pair, i) => `t${i},${pair},2026-01-0${i + 1} 09:00:00,buy,10,1`)].join('\n'))
+      .holdings.map(h => [h.ticker, h.costBasisKnown]);
+    expect(coins(['XTZGBP', 'ZETAGBP', 'XXRPZGBP', 'XXBTZGBP', 'USDTZUSD', 'SOLGBP']))
+      .toEqual([['XTZ', true], ['ZETA', true], ['XRP', true], ['BTC', true], ['USDT', false], ['SOL', true]]);
+  });
+});

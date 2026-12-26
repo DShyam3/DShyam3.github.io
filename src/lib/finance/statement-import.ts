@@ -8,6 +8,7 @@
  */
 
 import { parseDelimitedRows } from '@/lib/csv';
+import { epochDay } from './dates';
 
 export type StatementFormat = 'csv' | 'ofx';
 export type NumericDateOrder = 'day-first' | 'month-first';
@@ -58,13 +59,13 @@ const MAX_DESCRIPTION_LENGTH = 240;
 
 export const normaliseHeader = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
 
-const DATE_HEADERS = ['date', 'transactiondate', 'posteddate', 'bookingdate'];
+const DATE_HEADERS = ['date', 'transactiondate', 'posteddate', 'bookingdate', 'completeddate'];
 const DESCRIPTION_HEADERS = [
-  'description', 'details', 'narrative', 'merchant', 'payee', 'transactiondetails', 'transactiondescription', 'reference',
+  'description', 'details', 'narrative', 'merchant', 'payee', 'transactiondetails', 'transactiondescription', 'counterparty', 'reference',
 ];
-const AMOUNT_HEADERS = ['amount', 'value', 'transactionamount'];
-const DEBIT_HEADERS = ['debit', 'debits', 'moneyout', 'withdrawal', 'withdrawals'];
-const CREDIT_HEADERS = ['credit', 'credits', 'moneyin', 'deposit', 'deposits'];
+const AMOUNT_HEADERS = ['amount', 'value', 'transactionamount', 'amountgbp'];
+const DEBIT_HEADERS = ['debit', 'debits', 'moneyout', 'withdrawal', 'withdrawals', 'debitamount', 'paidout'];
+const CREDIT_HEADERS = ['credit', 'credits', 'moneyin', 'deposit', 'deposits', 'creditamount', 'paidin'];
 const DIRECTION_HEADERS = ['type', 'transactiontype', 'direction'];
 const SOURCE_ID_HEADERS = ['transactionid', 'id', 'fitid', 'referenceid'];
 
@@ -182,11 +183,16 @@ export const parseCsvStatement = (text: string, options: StatementParseOptions =
   let creditIndex = -1;
   let directionIndex = -1;
   let sourceIdIndex = -1;
+  let stateIndex = -1;
+  let currencyIndex = -1;
+  let feeIndex = -1;
 
   for (let index = 0; index < Math.min(rows.length, 12); index += 1) {
     const headers = rows[index];
     const possibleDate = findColumn(headers, DATE_HEADERS);
-    const possibleDescription = findColumn(headers, DESCRIPTION_HEADERS);
+    const described = findColumn(headers, DESCRIPTION_HEADERS);
+    // Barclays has only a memo; elsewhere it is a note beside the description.
+    const possibleDescription = described >= 0 ? described : findColumn(headers, ['memo']);
     const possibleAmount = findColumn(headers, AMOUNT_HEADERS);
     const possibleDebit = findColumn(headers, DEBIT_HEADERS);
     const possibleCredit = findColumn(headers, CREDIT_HEADERS);
@@ -199,6 +205,11 @@ export const parseCsvStatement = (text: string, options: StatementParseOptions =
       creditIndex = possibleCredit;
       directionIndex = findColumn(headers, DIRECTION_HEADERS);
       sourceIdIndex = findColumn(headers, SOURCE_ID_HEADERS);
+      // Revolut's: a payment that never completed, another currency, and a fee
+      // charged on top of the amount.
+      stateIndex = findColumn(headers, ['state']);
+      currencyIndex = findColumn(headers, ['currency']);
+      feeIndex = findColumn(headers, ['fee']);
       break;
     }
   }
@@ -214,6 +225,15 @@ export const parseCsvStatement = (text: string, options: StatementParseOptions =
   const transactions: ParsedStatementTransaction[] = [];
   rows.slice(headerIndex + 1).forEach((row, index) => {
     const sourceRow = headerIndex + index + 2;
+    if (/^(pending|reverted|declined|failed)$/i.test(cellAt(row, stateIndex))) {
+      issues.push({ sourceRow, message: 'Skipped: this payment did not complete.' });
+      return;
+    }
+    const currency = cellAt(row, currencyIndex);
+    if (currency && currency.toUpperCase() !== 'GBP') {
+      issues.push({ sourceRow, message: `Skipped: the amount is in ${currency.slice(0, 10)}, not pounds.` });
+      return;
+    }
     const parsedDate = parseStatementDate(cellAt(row, dateIndex), settings.numericDateOrder);
     if (parsedDate.ambiguous) ambiguousDateCount += 1;
     if (!parsedDate.date) {
@@ -236,6 +256,7 @@ export const parseCsvStatement = (text: string, options: StatementParseOptions =
         : direction === 'inflow'
           ? -Math.abs(signed)
           : settings.amountConvention === 'bank-signed' ? -signed : signed;
+      amount += Math.abs(parseStatementAmount(cellAt(row, feeIndex)) ?? 0);
     }
     if (amount === undefined || !Number.isFinite(amount)) {
       issues.push({ sourceRow, message: 'Skipped: amount is missing or invalid.' });
@@ -259,6 +280,10 @@ const ofxTag = (block: string, tag: string) => {
   return match?.[1]?.trim() ?? '';
 };
 
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", '#39': "'", nbsp: ' ' };
+const ofxText = (block: string, tag: string) =>
+  ofxTag(block, tag).replace(/&(amp|lt|gt|quot|apos|#39|nbsp);/gi, (_, name: string) => ENTITIES[name.toLowerCase()]!);
+
 const parseOfxDate = (value: string): string | undefined => {
   const match = value.match(/^(\d{4})(\d{2})(\d{2})/);
   return match ? validIsoDate(Number(match[1]), Number(match[2]), Number(match[3])) : undefined;
@@ -281,8 +306,8 @@ export const parseOfxStatement = (text: string): StatementParseResult => {
       issues.push({ sourceRow, message: 'Skipped: OFX record has no valid posted date or amount.' });
       return;
     }
-    const name = ofxTag(block, 'NAME');
-    const memo = ofxTag(block, 'MEMO');
+    const name = ofxText(block, 'NAME');
+    const memo = ofxText(block, 'MEMO');
     transactions.push({
       date,
       description: cleanDescription(name || memo),
@@ -352,4 +377,61 @@ export const statementTransactionId = (
 ) => {
   const key = statementTransactionKey(accountId, transaction, occurrence);
   return `statement_${fnv1a(key, 0x811c9dc5)}_${fnv1a(key, 0x9e3779b9)}`;
+};
+
+/** A bank and its own statement can date one payment a day or two apart. */
+const PAIR_DAYS = 2;
+
+interface PairSide { date: string; amount: number; name: string }
+
+/**
+ * Which rows of a file are payments the account already holds, by index.
+ *
+ * Paired on amount and date, not on the words: a bank feed and a statement
+ * describe one payment differently. Each saved payment answers for one row, so
+ * two £3 coffees with one saved leave one to add. As many are paired as can
+ * be; among those, the nearest dates, then the same words.
+ */
+export const pairWithSaved = (rows: readonly PairSide[], saved: readonly PairSide[]): Set<number> => {
+  type Entry = { index: number; day: number; name: string };
+  const byAmount = (list: readonly PairSide[]) => {
+    const groups = new Map<number, Entry[]>();
+    list.forEach((item, index) => {
+      const day = epochDay(item.date.slice(0, 10));
+      if (day === undefined) return;
+      const pence = Math.round(item.amount * 100);
+      const group = groups.get(pence) ?? [];
+      group.push({ index, day, name: canonicalText(item.name) });
+      groups.set(pence, group);
+    });
+    groups.forEach(group => group.sort((a, b) => a.day - b.day));
+    return groups;
+  };
+
+  const savedByAmount = byAmount(saved);
+  const paired = new Set<number>();
+  byAmount(rows).forEach((group, pence) => {
+    const first = group[0]!.day - PAIR_DAYS;
+    const last = group[group.length - 1]!.day + PAIR_DAYS;
+    const held = (savedByAmount.get(pence) ?? []).filter(entry => entry.day >= first && entry.day <= last);
+    if (held.length === 0) return;
+    // best[i][j]: the best score for the rows from i on and the payments from j on.
+    const best = Array.from({ length: group.length + 1 }, () => new Array<number>(held.length + 1).fill(0));
+    const worth = (i: number, j: number) => {
+      const apart = Math.abs(group[i]!.day - held[j]!.day);
+      if (apart > PAIR_DAYS) return -Infinity;
+      return 1e6 - apart * 2 - (group[i]!.name === held[j]!.name ? 0 : 1) + best[i + 1]![j + 1]!;
+    };
+    for (let i = group.length - 1; i >= 0; i -= 1) {
+      for (let j = held.length - 1; j >= 0; j -= 1) {
+        best[i]![j] = Math.max(best[i + 1]![j]!, best[i]![j + 1]!, worth(i, j));
+      }
+    }
+    for (let i = 0, j = 0; i < group.length && j < held.length;) {
+      if (best[i]![j] === worth(i, j)) { paired.add(group[i]!.index); i += 1; j += 1; }
+      else if (best[i]![j] === best[i]![j + 1]) j += 1;
+      else i += 1;
+    }
+  });
+  return paired;
 };

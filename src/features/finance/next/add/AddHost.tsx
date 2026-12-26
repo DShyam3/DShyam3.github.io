@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { PillCardContent } from '@/components/ui/pill-card';
 import { Sheet, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useToast } from '@/hooks/use-toast';
-import type { ImportedInvestmentActivity, ImportedInvestmentHolding, InvestmentImportProvider } from '@/lib/finance';
+import type { ImportedInvestmentActivity, HoldingChange, InvestmentImportProvider } from '@/lib/finance';
 import { toISODate } from '@/lib/finance/dates';
 import { parseQuickPayment } from '@/lib/finance/quick-entry';
 import { cn } from '@/lib/utils';
@@ -30,7 +30,7 @@ const InvestmentImportDialog = lazy(() => import('../../components/InvestmentImp
 const PayslipImport = lazy(() => import('./PayslipImport'));
 
 export type ImportHoldings = (
-  holdings: ImportedInvestmentHolding[], activities: ImportedInvestmentActivity[], accountId: string, provider: InvestmentImportProvider,
+  changes: HoldingChange[], activities: ImportedInvestmentActivity[], accountId: string, provider: InvestmentImportProvider,
 ) => Promise<boolean>;
 
 type Opened =

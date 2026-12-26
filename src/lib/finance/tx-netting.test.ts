@@ -91,3 +91,17 @@ describe('applyTransactionNetting', () => {
     expect(applyTransactionNetting(rows, [share, refund])).toEqual([{ id: 'sub', amount: 5, chargedAmount: 9, bankAmount: 18 }]);
   });
 });
+
+describe('a shop whose reference changes each time', () => {
+  const found = (buy: string, back: string) => findRefundCandidates([
+    { id: 'buy', name: buy, amount: 20, date: '2026-11-01' }, { id: 'ref', name: back, amount: -20, date: '2026-11-05' },
+  ]).length;
+  it('pairs a refund with its purchase', () => {
+    expect(found('AMZNMktplace*AB12CD34', 'AMZNMktplace*ZX98YW76')).toBe(1);
+    expect(found('CORNER SHOP 0012345', 'CORNER SHOP REFUND 0098765')).toBe(1);
+  });
+  it('still keeps two shops, and two names that are only references, apart', () => {
+    expect(found('CORNER SHOP 0012345', 'HIGH STREET SHOP 0012345')).toBe(0);
+    expect(found('A1B2C3', 'D4E5F6')).toBe(0);
+  });
+});

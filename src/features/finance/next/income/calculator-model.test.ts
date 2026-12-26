@@ -3,6 +3,7 @@ import { UK_STANDARD_TAX_INPUT, calculateUkTax, type UkTaxInput } from '@/lib/fi
 import {
   applyChange,
   availableChanges,
+  changeAfterEdit,
   changeDelta,
   KEPT_PARTS,
   keptBands,
@@ -253,5 +254,15 @@ describe('pension as its own part', () => {
     expect(band?.pence).toBe(split.yours);
     expect(band?.parts.pension).toBe(split.pension);
     expect(keptSteps(input, 1000, 1)[0]?.kept).toBe(Math.round(raiseOf(input, 1000).kept));
+  });
+});
+
+describe('changeAfterEdit', () => {
+  it('drops a change once the figure it set is typed by hand, and keeps it otherwise', () => {
+    expect(changeAfterEdit('pension10', { pensionShare: 0.15 })).toBeNull();
+    expect(changeAfterEdit('sacrifice', { pensionMethod: 'net-pay' })).toBeNull();
+    expect(changeAfterEdit('noLoan', { undergradPlan: 'plan2' })).toBeNull();
+    expect(changeAfterEdit('pension10', { children: 2 })).toBe('pension10');
+    expect(changeAfterEdit(null, { pensionShare: 0.15 })).toBeNull();
   });
 });

@@ -146,6 +146,8 @@ const push = <T>(map: Map<string, T[]>, key: string, value: T) => {
   const list = map.get(key);
   if (list) list.push(value); else map.set(key, [value]);
 };
+/** A name without its punctuation, so "sainsburys" finds Sainsbury's. */
+const plain = (name: string): string => name.toLowerCase().replace(/['\u2019`]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const lower = (name: string | null | undefined): string => (name ?? '').trim().toLowerCase();
 const words = (name: string | null | undefined): string => lower(name).replace(/[^a-z0-9]+/g, ' ').trim();
 /** Whole pounds for anything large enough that pence are noise. */
@@ -684,14 +686,15 @@ export function buildLinks(data: LinkData): Links {
       ];
       everything = keys.flatMap((key, rank) => {
         const found = brief(key);
-        return found ? [{ key, name: lower(found.name), rank }] : [];
+        return found ? [{ key, name: plain(found.name), rank }] : [];
       });
     }
+    const plainText = plain(query);
     // An amount finds the payments of that size.
     const amount = /^£?\d[\d,]*(\.\d{1,2})?$/.test(text) ? pence(Number(text.replace(/[£,]/g, ''))) : null;
     const sized = amount === null ? [] : [...data.payments].sort(newestFirst).filter(tx => pence(Math.abs(tx.amount)) === amount).map(tx => keyOf('payment', tx.id));
-    const score = (name: string): number => (name === text ? 0 : name.startsWith(text) ? 1 : name.includes(` ${text}`) ? 2 : 3);
-    const named = everything.filter(item => item.name.includes(text)).sort((a, b) => score(a.name) - score(b.name) || a.rank - b.rank).map(item => item.key);
+    const score = (name: string): number => (name === plainText ? 0 : name.startsWith(plainText) ? 1 : name.includes(` ${plainText}`) ? 2 : 3);
+    const named = !plainText ? [] : everything.filter(item => item.name.includes(plainText)).sort((a, b) => score(a.name) - score(b.name) || a.rank - b.rank).map(item => item.key);
     return [...sized, ...named].slice(0, limit);
   };
 

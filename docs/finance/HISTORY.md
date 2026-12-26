@@ -1431,8 +1431,8 @@ The earlier entry understated the backup size.
 from the payslip's calendar month or within five days either side.**
 
 The ±5-day window originally matched most payslips. December early pay broke the
-pattern: Capgemini and UCL both paid 2025-12-31 payslips on 22–23 December
-(8–9 days early). The calendar month window captures the rule that employers
+pattern: an employer can pay a payslip dated the end of December before
+Christmas, more than a week early. The calendar month window captures the rule that employers
 generally pay within their own month, with the five-day grace allowing for
 month boundaries. Closure: `findPayslipTransactionCandidates` in
 `src/lib/finance/payslip-reconciliation.ts`.
@@ -2191,3 +2191,33 @@ Decision: the sum is in the database, set by triggers, and not in `src/lib/finan
 Decision: interest is for each day on the balance before that day's payments. Reason: two real readings of one account, 16 days apart, agreed with this to a penny; counting it on the day's closing balance did not.
 
 Boundary: payments dated on the day a balance was typed count as already in it, because a payment carries a day and no time. One rate covers the whole stretch since that day (FIN-F51).
+
+### Stored bank payments are not rewritten by a sync — 2026-12-26
+
+Decision: a sync stores the settled payments a bank returns and never rewrites a row already stored. The owner's edits to a synced payment (name, amount, account, category) stay, and a payment the owner deletes stays deleted.
+
+Reason: only settled payments are fetched, so a stored row has nothing new to learn from the bank, and a later bank figure would quietly undo the owner's edit. A pending payment is never stored, because its id changes when it settles. A bank correcting a settled payment afterwards is not picked up; that is the price.
+
+### Deleted bank payments are remembered by row id — 2026-12-26
+
+Decision: deleting a synced payment writes a row to `finance_deleted_bank_payments` by trigger, keyed by the payment's row id with the bank's own id beside it. The sync skips any payment listed there.
+
+Reason: the bank keeps sending a payment the owner has deleted, so the app has to remember the deletion itself. A trigger covers every delete, whatever code path made it. The row id is kept as well as the bank's, so a payment whose account changed before it was deleted is still recognised.
+
+### A broker file is asked whether it holds everything — 2026-12-26
+
+Decision: where a holding did not come from a file, the broker import asks whether the file has only the trades made since or all of them.
+
+Reason: a file cannot say whether it lists the whole history. Read as complete, a file of recent trades would drop what was bought before it; read as partial, a file of every trade would count the shares twice. Only the owner knows which export it is, so the import does not guess.
+
+### Ready-made categories never add themselves — 2026-12-26
+
+Decision: a new profile's budget starts empty. A ready-made category is offered when the owner adds a category; nothing is put into a budget on a load.
+
+Reason: a category put back on every load came back after the owner had deleted it, and the app could not tell a saved budget from one it had made up. A budget that holds only what was saved is one whose figures can be trusted.
+
+### A card's sign comes from available against limit — 2026-12-26
+
+Decision: a card counts as money in credit when what is available is more than its limit, and as owed otherwise. The sign the provider sends is not used.
+
+Reason: the sign TrueLayer sends for a card in credit was not confirmed on a real account. The figures on the card say the same thing without it, so the sign that could be wrong is not trusted.

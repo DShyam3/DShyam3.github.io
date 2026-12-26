@@ -41,7 +41,7 @@ import { HoldingForm } from '@/features/finance/components/HoldingForm';
 import { InvestmentImportDialog } from '@/features/finance/components/InvestmentImportDialog';
 import { Trading212Update } from '@/features/finance/components/Trading212Update';
 import { Tile } from '../next/ui';
-import type { ImportedInvestmentActivity, ImportedInvestmentHolding, InvestmentImportProvider } from '@/lib/finance';
+import type { ImportedInvestmentActivity, HoldingChange, InvestmentImportProvider } from '@/lib/finance';
 
 interface InvestmentsTabProps {
   activities: InvestmentActivity[];
@@ -50,7 +50,7 @@ interface InvestmentsTabProps {
   onEditHolding: (holding: InvestmentHolding) => void | Promise<void>;
   onDeleteHolding: (id: string) => void;
   onImportHoldings: (
-    holdings: ImportedInvestmentHolding[],
+    changes: HoldingChange[],
     activities: ImportedInvestmentActivity[],
     accountId: string,
     provider: InvestmentImportProvider,

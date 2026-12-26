@@ -14,7 +14,6 @@ import {
   recurringRowsLoaded,
   SEEN_GENERATIONS_KEPT,
   scopeToProfile,
-  materialiseBudgetForProfile,
   materialiseRecurringsForProfile,
   profileScopedId,
   rowsToWrite,
@@ -22,7 +21,6 @@ import {
   saveKeysBlockedBy,
   type StoredRow,
 } from './save-safety';
-import { DEFAULT_BUDGET_CATEGORIES, mergeMissingDefaultCategories } from './finance-defaults';
 import type { BudgetCategory, RecurringBill } from '@/features/finance/finance-types';
 
 const OWNER = 'aa42da11-f4c9-4feb-99f9-9ae44ed6c0e7';
@@ -38,27 +36,6 @@ const cat = (id: string, name: string, itemIds: string[] = []): BudgetCategory =
   items: itemIds.map(itemId => ({ id: itemId, name: itemId, budgeted: 0, spent: 0 })),
 });
 
-/** The shared `is_default` rows as they stand live. */
-const SHARED_DEFAULTS: BudgetCategory[] = [
-  cat('housing', 'Housing', ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'h7']),
-  cat('insurance', 'Insurance', ['i1', 'i2', 'i3', 'i4', 'i5', 'i6', 'i7', 'i8']),
-  cat('needs', 'Needs', ['n1', 'n2']),
-  cat('video_ent', 'Video Entertainment', ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7', 'v8', 'v9', 'v11']),
-  cat('wants', 'Wants', ['w1', 'w2', 'w3', 'w4']),
-];
-
-/** Every row id a 'budget' save writes: categories and items. */
-const writtenIds = (budget: BudgetCategory[]): string[] =>
-  budget.flatMap(c => [c.id, ...c.items.map(i => i.id)]);
-
-/** What the loader does for a profile, from its own rows (or none). */
-const loadBudget = (own: BudgetCategory[], profileId: string): BudgetCategory[] =>
-  materialiseBudgetForProfile(
-    mergeMissingDefaultCategories(own.length > 0 ? own : SHARED_DEFAULTS, DEFAULT_BUDGET_CATEGORIES),
-    new Set(own.map(c => c.id)),
-    profileId,
-  );
-
 describe('profileScopedId', () => {
   it('differs per profile and never equals the source id', () => {
     const a = profileScopedId('item_rent', FRESH_A);
@@ -70,61 +47,6 @@ describe('profileScopedId', () => {
   it('is idempotent, so a reload does not grow the id', () => {
     const once = profileScopedId('h1', FRESH_A);
     expect(profileScopedId(once, FRESH_A)).toBe(once);
-  });
-});
-
-describe('materialiseBudgetForProfile', () => {
-  it('two new profiles saving the defaults never share or take over a row id', () => {
-    const a = writtenIds(loadBudget([], FRESH_A));
-    const b = writtenIds(loadBudget([], FRESH_B));
-    const templateIds = new Set([...writtenIds(SHARED_DEFAULTS), ...writtenIds(DEFAULT_BUDGET_CATEGORIES)]);
-
-    expect(a.filter(id => b.includes(id))).toEqual([]);
-    expect(a.filter(id => templateIds.has(id))).toEqual([]);
-    expect(b.filter(id => templateIds.has(id))).toEqual([]);
-    expect(new Set(a).size).toBe(a.length);
-  });
-
-  it('a profile given the code defaults never writes another profile\'s ids', () => {
-    // Live: the owner's categories carry the code-default ids; Demo's names
-    // miss Home, Transportation, Self Care and more, so those merge in.
-    const ownerRows = [
-      cat('home', 'Home', ['item_rent', 'item_electric', 'item_internet', 'item_phone']),
-      cat('self_care', 'Self Care', ['item_gym', 'item_personal_care']),
-      cat('transportation', 'Transportation', ['item_car_insurance']),
-    ];
-    const demoRows = [cat('demo_cat_housing', 'Housing', ['demo_item_rent'])];
-
-    const owner = writtenIds(loadBudget(ownerRows, OWNER));
-    const demo = writtenIds(loadBudget(demoRows, DEMO));
-
-    expect(demo.filter(id => owner.includes(id))).toEqual([]);
-  });
-
-  it('does not merge a default back in after the profile renames its copy', () => {
-    // Demo saved the merged Home under its scoped id, then renamed it.
-    const demoRows = [
-      cat('demo_cat_housing', 'Housing', ['demo_item_rent']),
-      cat(profileScopedId('home', DEMO), 'Bills', [profileScopedId('item_water', DEMO)]),
-    ];
-    const ids = writtenIds(loadBudget(demoRows, DEMO));
-    expect(new Set(ids).size).toBe(ids.length);
-  });
-
-  it('merges a default category without items the budget already shows', () => {
-    const own = [cat('mine', 'Mine', ['x'])];
-    own[0].items[0].name = 'Rent';
-    const home = loadBudget(own, OWNER).find(c => c.name === 'Home');
-    expect(home?.items.map(i => i.name)).not.toContain('Rent');
-    expect(home?.items.map(i => i.name)).toContain('Water');
-  });
-
-  it('keeps the ids of the profile\'s own rows', () => {
-    const ownerRows = [cat('home', 'Home', ['item_rent'])];
-    const loaded = loadBudget(ownerRows, OWNER);
-    const home = loaded.find(c => c.name === 'Home');
-    expect(home?.id).toBe('home');
-    expect(home?.items[0].id).toBe('item_rent');
   });
 });
 
@@ -159,7 +81,7 @@ describe('materialiseRecurringsForProfile', () => {
   });
 
   it('scopes a shared default bill, keeps own bill ids, and resolves every link', () => {
-    const budget = loadBudget([], FRESH_A);
+    const budget = [cat(profileScopedId('housing', FRESH_A), 'Housing', [profileScopedId('h1', FRESH_A), profileScopedId('h2', FRESH_A)])];
     const bills = materialiseRecurringsForProfile(
       [bill('rec_default', 'h1'), bill('rec_own', 'h2')],
       new Set(['rec_own']),
@@ -174,7 +96,7 @@ describe('materialiseRecurringsForProfile', () => {
   });
 
   it('keeps a link that resolves to nothing, so a save never writes it away', () => {
-    const bills = materialiseRecurringsForProfile([bill('rec_own', 'gone')], new Set(['rec_own']), OWNER, loadBudget([], OWNER));
+    const bills = materialiseRecurringsForProfile([bill('rec_own', 'gone')], new Set(['rec_own']), OWNER, []);
     expect(bills[0].linkedBudgetItemId).toBe('gone');
   });
 

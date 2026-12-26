@@ -17,12 +17,18 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { BankAccount } from '@/features/finance/finance-types';
 import {
+  investmentActivityId,
   parseInvestmentCsv,
+  planInvestmentImport,
+  tradedAsset,
+  type HoldingChange,
   type ImportedInvestmentActivity,
-  type ImportedInvestmentHolding,
   type InvestmentImportProvider,
   type InvestmentImportResult,
 } from '@/lib/finance';
+
+import { useFinanceData } from '../FinanceDataContext';
+import { Choices } from '../next/form';
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const CHOOSE_ACCOUNT = '__choose_investment_account__';
@@ -36,12 +42,14 @@ interface InvestmentImportDialogProps {
   bankAccounts: BankAccount[];
   formatGBP: (value: number) => string;
   onImport: (
-    holdings: ImportedInvestmentHolding[],
+    changes: HoldingChange[],
     activities: ImportedInvestmentActivity[],
     accountId: string,
     provider: InvestmentImportProvider,
   ) => Promise<boolean> | boolean;
 }
+
+interface Planned { change: HoldingChange; shown: NonNullable<HoldingChange['after']>; key: string }
 
 export function InvestmentImportDialog({
   open,
@@ -56,7 +64,13 @@ export function InvestmentImportDialog({
   const [accountId, setAccountId] = useState('');
   const [sourceText, setSourceText] = useState('');
   const [parsed, setParsed] = useState<InvestmentImportResult | null>(null);
-  const [selected, setSelected] = useState<Record<string, boolean>>({});
+  const { investmentHoldings, investmentActivities } = useFinanceData();
+  /** Positions left out, by what they are. */
+  const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set());
+  /** Whether the file already has what is held in it, where only the owner can say. */
+  const [includes, setIncludes] = useState<'' | 'new' | 'all'>('');
+  /** What was asked to be saved. Trying again saves the same figures, never the file's trades on top of a half-saved import. */
+  const [sent, setSent] = useState<Planned[] | null>(null);
   const [isReading, setIsReading] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const [readError, setReadError] = useState<string | null>(null);
@@ -66,12 +80,14 @@ export function InvestmentImportDialog({
     [bankAccounts],
   );
 
+  const replan = () => { setUnticked(new Set()); setIncludes(''); setSent(null); };
+
   const reset = () => {
     setProvider('trading212');
     setAccountId('');
     setSourceText('');
     setParsed(null);
-    setSelected({});
+    replan();
     setIsReading(false);
     setIsImporting(false);
     setReadError(null);
@@ -82,24 +98,16 @@ export function InvestmentImportDialog({
     onOpenChange(nextOpen);
   };
 
-  const keyFor = (holding: ImportedInvestmentHolding, index: number) =>
-    `${holding.ticker ?? holding.name}:${holding.category}:${index}`;
-
-  const selectAll = (result: InvestmentImportResult) => {
-    setSelected(Object.fromEntries(result.holdings.map((holding, index) => [keyFor(holding, index), true])));
-  };
-
   const parseCurrentFile = (nextProvider: InvestmentImportProvider, text: string) => {
-    const result = parseInvestmentCsv(nextProvider, text);
-    setParsed(result);
-    selectAll(result);
+    setParsed(parseInvestmentCsv(nextProvider, text));
+    replan();
   };
 
   const handleFile = async (file: File | undefined) => {
     if (!file) return;
     setReadError(null);
     setParsed(null);
-    setSelected({});
+    replan();
     if (file.size > MAX_FILE_BYTES) {
       setSourceText('');
       setReadError('Choose a CSV smaller than 5 MB.');
@@ -125,20 +133,40 @@ export function InvestmentImportDialog({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { void handleFile(file); }, []);
 
-  const selectedHoldings = parsed?.holdings.filter((holding, index) => selected[keyFor(holding, index)]) ?? [];
+  // Before an account is chosen there is nothing to add to, so this is the file alone.
+  const planned = useMemo<Planned[]>(() => (parsed ? planInvestmentImport({
+    holdings: investmentHoldings,
+    saved: investmentActivities,
+    imported: parsed.holdings,
+    trades: parsed.activities,
+    tradeId: trade => investmentActivityId(provider, accountId, trade),
+    accountId,
+    includesHeld: includes === 'all',
+  }).map((change, index) => {
+    const shown = change.after ?? change.before!;
+    return { change, shown, key: `${shown.ticker ?? shown.name}:${shown.category}:${index}` };
+  }) : []), [parsed, investmentHoldings, investmentActivities, provider, accountId, includes]);
+  const changes = sent ?? planned;
+  const asks = changes.some(({ change }) => change.unsure);
+  // A trade with no readable day cannot be put in order or known again, so the quantities would be wrong.
+  const unread = parsed?.mode === 'activity' ? parsed.processedRows - parsed.activities.length : 0;
+  const chosen = changes.filter(({ key }) => !unticked.has(key)).map(({ change }) => change);
   // History is a separate, additive ledger. Keep completed positions too: a
   // closed asset has no current holding row to select, but its buys and sells
   // are still useful history and must not disappear from a full export.
-  const selectedActivities = parsed?.activities ?? [];
-  const unresolvedPriceCount = selectedHoldings.filter(holding => !holding.currentPriceKnown || !holding.costBasisKnown).length;
+  // A position left out leaves its trades out too, or the next file would apply them.
+  const leftOut = new Set(changes.filter(({ key }) => unticked.has(key)).map(({ change }) => change.asset));
+  const selectedActivities = (parsed?.activities ?? []).filter(trade => !leftOut.has(tradedAsset(trade)));
+  const unresolvedPriceCount = chosen.filter(({ after }) => after && (after.currentPriceKnown === false || after.costBasisKnown === false)).length;
   const issuePreview = parsed?.issues.slice(0, 4) ?? [];
-  const canImport = Boolean(accountId && (selectedHoldings.length > 0 || selectedActivities.length > 0) && !isImporting);
+  const canImport = Boolean(accountId && (chosen.length > 0 || selectedActivities.length > 0) && unread === 0 && (!asks || includes) && !isImporting);
 
   const handleImport = async () => {
     if (!canImport) return;
     setIsImporting(true);
+    setSent(changes);
     try {
-      const saved = await onImport(selectedHoldings, selectedActivities, accountId, provider);
+      const saved = await onImport(chosen, selectedActivities, accountId, provider);
       if (saved) changeOpen(false);
     } finally {
       setIsImporting(false);
@@ -174,7 +202,7 @@ export function InvestmentImportDialog({
             </div>
             <div className="space-y-1">
               <Label htmlFor="investment-import-account" className="text-xs">Import into</Label>
-              <Select value={accountId || CHOOSE_ACCOUNT} onValueChange={value => setAccountId(value === CHOOSE_ACCOUNT ? '' : value)}>
+              <Select value={accountId || CHOOSE_ACCOUNT} onValueChange={value => { setAccountId(value === CHOOSE_ACCOUNT ? '' : value); replan(); }}>
                 <SelectTrigger id="investment-import-account" className="border-primary/20"><SelectValue placeholder="Choose broker or exchange" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value={CHOOSE_ACCOUNT} className="text-xs">Choose an investment account</SelectItem>
@@ -221,12 +249,12 @@ export function InvestmentImportDialog({
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="text-muted-foreground">
-                  {parsed.mode === 'activity' ? 'Activity export' : parsed.mode === 'snapshot' ? 'Holdings snapshot' : 'Unrecognised file'} · {parsed.holdings.length} recognised position{parsed.holdings.length === 1 ? '' : 's'}
+                  {parsed.mode === 'activity' ? 'Activity export' : parsed.mode === 'snapshot' ? 'Holdings snapshot' : 'Unrecognised file'} · {changes.length} position{changes.length === 1 ? '' : 's'} to change
                 </span>
-                {parsed.holdings.length > 0 && (
+                {changes.length > 0 && (
                   <div className="flex gap-2">
-                    <Button type="button" size="sm" variant="ghost" onClick={() => selectAll(parsed)} className="h-7 px-2 text-xs">Select all</Button>
-                    <Button type="button" size="sm" variant="ghost" onClick={() => setSelected({})} className="h-7 px-2 text-xs">Clear</Button>
+                    <Button type="button" size="sm" variant="ghost" onClick={() => setUnticked(new Set())} className="h-7 px-2 text-xs">Select all</Button>
+                    <Button type="button" size="sm" variant="ghost" onClick={() => setUnticked(new Set(changes.map(({ key }) => key)))} className="h-7 px-2 text-xs">Clear</Button>
                   </div>
                 )}
               </div>
@@ -248,7 +276,22 @@ export function InvestmentImportDialog({
                 </div>
               )}
 
-              {parsed.holdings.length > 0 && (
+              {unread > 0 && (
+                <p role="alert" className="text-xs text-destructive">{unread} trade{unread === 1 ? ' has' : 's have'} a date that cannot be read, so nothing is imported. Use the file as the broker made it, not one saved again from a spreadsheet.</p>
+              )}
+
+              {accountId && asks && unread === 0 && (
+                <div className="space-y-2">
+                  <p className="text-sm">Some of what you hold here did not come from a file. Which trades are in this one?</p>
+                  <Choices<'' | 'new' | 'all'>
+                    label="Which trades are in this file" value={includes}
+                    options={[['new', 'Only ones made since'], ['all', 'All of them, ever']]}
+                    onChange={value => { setIncludes(value); setSent(null); }}
+                  />
+                </div>
+              )}
+
+              {changes.length > 0 && (
                 // overflow-y-hidden: a row checkbox's touch target can reach
                 // past the last row, which would make this a vertical scroller.
                 <div className="overflow-x-auto overflow-y-hidden">
@@ -263,21 +306,21 @@ export function InvestmentImportDialog({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
-                      {parsed.holdings.slice(0, 30).map((holding, index) => {
-                        const key = keyFor(holding, index);
+                      {changes.slice(0, 30).map(({ change: { before, after, short, unsure }, shown, key }) => {
+                        const quantity = short ? 'Left as it is' : asks && !includes && unsure ? 'Answer above' : after ? after.shares : 'All sold';
                         return (
                           <tr key={key} className="hover:bg-muted/60">
-                            <td className="px-3 py-2"><Checkbox aria-label={`Import ${holding.name}`} checked={selected[key] ?? false} onCheckedChange={checked => setSelected(current => ({ ...current, [key]: checked === true }))} /></td>
-                            <td className="px-3 py-2 text-foreground"><span className="font-semibold">{holding.name}</span>{holding.ticker && <span className="ml-2 text-muted-foreground">{holding.ticker}</span>}</td>
-                            <td className="px-3 py-2 text-right tabular-nums text-foreground">{holding.shares}</td>
-                            <td className="px-3 py-2 text-right tabular-nums">{holding.costBasisKnown ? formatGBP(holding.avgPrice) : <span className="text-chart-4">Review</span>}</td>
-                            <td className="px-3 py-2 text-right tabular-nums">{holding.currentPriceKnown ? formatGBP(holding.currentPrice) : <span className="text-chart-4">No quote</span>}</td>
+                            <td className="px-3 py-2"><Checkbox aria-label={`Import ${shown.name}`} checked={!unticked.has(key)} onCheckedChange={checked => setUnticked(current => { const next = new Set(current); if (checked === true) next.delete(key); else next.add(key); return next; })} /></td>
+                            <td className="px-3 py-2 text-foreground"><span className="font-semibold">{shown.name}</span>{shown.ticker && <span className="ml-2 text-muted-foreground">{shown.ticker}</span>}<span className="block tabular-nums sm:hidden">{before && `${before.shares} now, then `}{quantity}</span></td>
+                            <td className="px-3 py-2 text-right tabular-nums text-foreground">{quantity}{before && <span className="block text-muted-foreground">{before.shares} now</span>}</td>
+                            <td className="px-3 py-2 text-right tabular-nums">{!after ? '–' : after.costBasisKnown !== false ? formatGBP(after.avgPrice) : <span className="text-chart-4">Review</span>}</td>
+                            <td className="px-3 py-2 text-right tabular-nums">{!after ? '–' : after.currentPriceKnown !== false ? formatGBP(after.currentPrice) : <span className="text-chart-4">No quote</span>}</td>
                           </tr>
                         );
                       })}
                     </tbody>
                   </table>
-                  {parsed.holdings.length > 30 && <p className="border-t border-border px-3 py-2 text-xs text-muted-foreground">Showing the first 30 positions; all {parsed.holdings.length} selected positions will be imported.</p>}
+                  {changes.length > 30 && <p className="border-t border-border px-3 py-2 text-xs text-muted-foreground">Showing the first 30 positions; all {chosen.length} selected positions will be imported.</p>}
                 </div>
               )}
 
@@ -285,7 +328,7 @@ export function InvestmentImportDialog({
                 <p className="text-xs text-muted-foreground">{unresolvedPriceCount} selected position{unresolvedPriceCount === 1 ? '' : 's'} has an unknown price, shown as “needs review”.</p>
               )}
               {selectedActivities.length > 0 && <p className="text-xs text-muted-foreground">All {selectedActivities.length} valid buy/sell row{selectedActivities.length === 1 ? '' : 's'} in this file are kept in activity history.</p>}
-              {selectedHoldings.length > 0 && <p className="text-xs text-muted-foreground">Matching positions are updated; others stay untouched.</p>}
+              {chosen.length > 0 && <p className="text-xs text-muted-foreground">{parsed.mode === 'activity' ? 'New trades are added to what the account already holds. Check each quantity before you import.' : 'Matching positions are updated.'} Others stay untouched.</p>}
             </div>
           )}
         </div>
@@ -294,7 +337,7 @@ export function InvestmentImportDialog({
           <Button type="button" variant="ghost" onClick={() => changeOpen(false)} disabled={isImporting} className="text-xs">Cancel</Button>
           <Button type="button" onClick={() => void handleImport()} disabled={!canImport}>
             {isImporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
-            {isImporting ? 'Saving…' : `Import ${selectedHoldings.length ? `${selectedHoldings.length} position${selectedHoldings.length === 1 ? '' : 's'}` : ''}${selectedHoldings.length && selectedActivities.length ? ' + ' : ''}${selectedActivities.length ? `${selectedActivities.length} activity row${selectedActivities.length === 1 ? '' : 's'}` : ''}`}
+            {isImporting ? 'Saving…' : `Import ${chosen.length ? `${chosen.length} position${chosen.length === 1 ? '' : 's'}` : ''}${chosen.length && selectedActivities.length ? ' + ' : ''}${selectedActivities.length ? `${selectedActivities.length} activity row${selectedActivities.length === 1 ? '' : 's'}` : ''}`}
           </Button>
         </DialogFooter>
       </PillCardContent>

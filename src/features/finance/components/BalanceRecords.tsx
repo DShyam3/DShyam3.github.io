@@ -18,7 +18,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import type { Debt, DebtObservation } from '@/features/finance/finance-types';
-import { formatGBP } from '@/features/finance/utils/calculations';
+import { formatGBP, priceOf } from '@/features/finance/utils/calculations';
 import { toISODate } from '@/lib/finance';
 import { formatDayMonth } from '@/lib/format-date';
 import { useFinanceData } from '../FinanceDataContext';
@@ -57,25 +57,28 @@ export function BalanceRecords({
   const records = [...(debt.observations ?? [])].sort((a, b) =>
     (b.statementDate || b.observedOn).localeCompare(a.statementDate || a.observedOn));
 
-  const entered = parseFloat(balance);
-  const expected = Number.isFinite(entered) && asOf ? expectedOn?.(asOf) : undefined;
-  const gap = expected !== undefined ? entered - expected : undefined;
-  const explained = Number.isFinite(entered) && asOf ? explain?.(asOf, entered) : undefined;
+  const typed = priceOf(balance);
+  const entered = typed ?? undefined;
+  const wrong = typed === undefined;
+  const expected = entered !== undefined && asOf ? expectedOn?.(asOf) : undefined;
+  const gap = entered !== undefined && expected !== undefined ? entered - expected : undefined;
+  const explained = entered !== undefined && asOf ? explain?.(asOf, entered) : undefined;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!Number.isFinite(entered) || !asOf) return;
+    if (entered === undefined || !asOf) return;
     setSaving(true);
     try {
-      await addDebtObservation({
+      const saved = await addDebtObservation({
         debtId: debt.id,
-        balance: Math.abs(entered),
+        balance: entered,
         // Checked today, true as of the date the lender shows.
         observedOn: today,
         statementDate: asOf,
         source,
         note: note.trim() || undefined,
       });
+      if (!saved) return;
       setBalance('');
       setNote('');
       setAsOf(today);
@@ -128,7 +131,8 @@ export function BalanceRecords({
         <form onSubmit={submit} className="grid grid-cols-1 gap-4 rounded-2xl bg-muted/40 p-4 [@container(min-width:20rem)]:grid-cols-2 [&>*]:min-w-0">
           <div className="space-y-2">
             <Label htmlFor={`${id}-balance`} className="text-xs text-muted-foreground">Balance (£)</Label>
-            <Input id={`${id}-balance`} inputMode="decimal" required value={balance} onChange={e => setBalance(e.target.value)} className="tabular-nums" />
+            <Input id={`${id}-balance`} inputMode="decimal" required value={balance} onChange={e => setBalance(e.target.value)} aria-invalid={wrong} aria-describedby={wrong ? `${id}-wrong` : undefined} className="tabular-nums" />
+            {wrong && <p id={`${id}-wrong`} role="alert" className="text-xs text-destructive">Type the balance as a number, such as 12,500.50.</p>}
           </div>
           <div className="space-y-2">
             <Label htmlFor={`${id}-asof`} className="text-xs text-muted-foreground">As of</Label>

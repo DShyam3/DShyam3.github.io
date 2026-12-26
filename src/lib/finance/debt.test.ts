@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   calculateDebtDrift,
+  clearedYearOf,
   projectDebtBalance,
   rateInForce,
   STUDENT_LOAN_WRITE_OFF_YEARS,
@@ -614,5 +615,21 @@ describe('calculateDebtDrift', () => {
     });
     expect(res.monthsElapsed).toBe(0);
     expect(res.predictedBalance).toBe(10000);
+  });
+});
+
+describe('clearedYearOf', () => {
+  const ends = (balance: number, today: Date) =>
+    clearedYearOf(projectDebtBalance({ balance, interestRate: 0, minPayment: 100, repaymentType: 'amortising' } as never, { grossSalary: 0, repaymentRate: 0, threshold: 0, currentYear: today.getFullYear(), today }), 0, today);
+
+  it('counts months from today, so six payments from January end this year', () => {
+    expect(ends(600, new Date(2026, 0, 10))).toBe(2026);
+    expect(ends(1200, new Date(2026, 0, 10))).toBe(2027);
+    expect(ends(600, new Date(2026, 5, 10))).toBe(2026);
+    expect(ends(600, new Date(2026, 8, 10))).toBe(2027);
+  });
+  it('is this year for nothing owed, and null for a debt its payments never clear', () => {
+    expect(ends(0, new Date(2026, 8, 10))).toBe(2026);
+    expect(clearedYearOf(projectDebtBalance({ balance: 1000, interestRate: 30, minPayment: 1, repaymentType: 'amortising' } as never, { grossSalary: 0, repaymentRate: 0, threshold: 0, currentYear: 2026 }), 0, new Date(2026, 0, 1))).toBeNull();
   });
 });

@@ -23,7 +23,7 @@ import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { cn } from '@/lib/utils';
 import type { Debt } from '@/features/finance/finance-types';
 import { formatGBP } from '@/features/finance/utils/calculations';
-import { DEBT_TYPE_LABELS, calculateDebtDrift, projectDebtBalance, type DebtProjectionPoint } from '@/lib/finance';
+import { DEBT_TYPE_LABELS, calculateDebtDrift, clearedYearOf, projectDebtBalance, type DebtProjectionPoint } from '@/lib/finance';
 import { useFinanceData } from '../FinanceDataContext';
 import { useAskedToAdd } from '../next/add/useAskedToAdd';
 import { isStudentLoanDebt, useDebtMutations } from '../useDebtMutations';
@@ -42,16 +42,15 @@ interface DebtOutlook {
   repaidShare: number;
 }
 
-const outlookFor = (debt: Debt, currentYear: number): DebtOutlook => {
-  const points = projectDebtBalance(debt, { grossSalary: 0, repaymentRate: 0, threshold: 0, currentYear });
+const outlookFor = (debt: Debt, currentYear: number, today: Date): DebtOutlook => {
+  const points = projectDebtBalance(debt, { grossSalary: 0, repaymentRate: 0, threshold: 0, currentYear, today });
   const last = points[points.length - 1];
   const floor = debt.repaymentType === 'pcp' ? debt.finalPayment ?? 0 : 0;
-  const cleared = !!last && last.balance <= floor + 0.005 && points.length > 1;
   const borrowed = Math.max(debt.originalAmount, debt.balance);
   return {
     debt,
     points,
-    clearedYear: cleared ? Math.ceil(last.year) : debt.balance <= 0 ? currentYear : null,
+    clearedYear: clearedYearOf(points, floor, today),
     interestToGo: last?.interest ?? 0,
     paidToGo: last?.paid ?? 0,
     repaidShare: borrowed > 0 ? Math.max(0, Math.min(1, (borrowed - debt.balance) / borrowed)) : 0,
@@ -77,7 +76,7 @@ export default function DebtsSurface() {
   const studentTotal = debts.filter(isStudentLoanDebt).reduce((sum, d) => sum + d.balance, 0);
 
   const outlooks = useMemo(
-    () => standard.map(d => outlookFor(d, currentYear)).sort((a, b) => b.debt.balance - a.debt.balance),
+    () => standard.map(d => outlookFor(d, currentYear, new Date())).sort((a, b) => b.debt.balance - a.debt.balance),
     [standard, currentYear],
   );
 
@@ -178,7 +177,7 @@ export default function DebtsSurface() {
                 outlook={selected}
                 currentYear={currentYear}
                   onEdit={() => openEdit(selected.debt)}
-                onDelete={() => askDelete({ name: selected.debt.name, onConfirm: () => deleteDebt(selected.debt.id) })}
+                onDelete={() => askDelete({ name: selected.debt.name, onConfirm: () => { void deleteDebt(selected.debt.id); } })}
               />
             )}
           </>

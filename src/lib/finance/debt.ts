@@ -344,6 +344,19 @@ export const projectDebtBalance = (
   return points;
 };
 
+/**
+ * The calendar year a projection made on `today` reaches `floor`, or null if it
+ * never does. A point's year counts months from January, so the months already
+ * gone this year are added: six payments from January end this year, and six
+ * from September end next year.
+ */
+export const clearedYearOf = (points: readonly DebtProjectionPoint[], floor: number, today: Date): number | null => {
+  const last = points[points.length - 1];
+  if (!last || last.balance > floor + 0.005) return null;
+  const months = Math.round((last.year - points[0]!.year) * 12);
+  return today.getFullYear() + Math.floor((today.getMonth() + months) / 12);
+};
+
 export interface DebtDriftParams {
   anchorBalance: number;
   anchorDate: string; // YYYY-MM-DD

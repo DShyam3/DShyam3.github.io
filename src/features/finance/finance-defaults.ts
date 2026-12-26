@@ -375,25 +375,6 @@ export const isEducationCareerCategory = (cat?: BudgetCategory): boolean => {
 
 export const DEFAULT_CATEGORY_TEMPLATES = presetsToDefaultCategories(DEFAULT_CATEGORY_PRESETS);
 
-/**
- * Adds each default category the loaded budget lacks, by name or by id -- the
- * id compared unscoped, so a profile's scoped copy of a default still counts
- * after it is renamed. A merged category brings only the items whose names the
- * budget does not already show: transactions are matched to items by name,
- * so a second "Rent" would count one payment twice.
- */
-export const mergeMissingDefaultCategories = (loaded: BudgetCategory[], defaults: BudgetCategory[]): BudgetCategory[] => {
-  const merged = [...loaded];
-  const shownItemNames = new Set(loaded.flatMap(c => c.items.map(i => i.name.toLowerCase())));
-  defaults.forEach(defCat => {
-    const exists = merged.some(c => c.name.toLowerCase() === defCat.name.toLowerCase() || unscopedId(c.id) === defCat.id);
-    if (!exists) {
-      merged.push({ ...defCat, items: defCat.items.filter(i => !shownItemNames.has(i.name.toLowerCase())) });
-    }
-  });
-  return merged;
-};
-
 // ==========================================
 // UTILITY FUNCTIONS
 // ==========================================

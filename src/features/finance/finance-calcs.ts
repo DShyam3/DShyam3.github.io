@@ -27,6 +27,7 @@ import {
   type UkPensionMethod,
   type UkTaxInput,
 } from '@/lib/finance';
+import { UK_RULES_NOW } from '@/lib/finance/uk-tax-years';
 import type {
   CashBenefitAfterTax,
   FinanceSettings,
@@ -127,8 +128,12 @@ export const calculateFinance = (settings: FinanceSettings) => {
   const benefitInKindValue = packageBenefits
     .filter(b => b.kind !== 'cash')
     .reduce((sum, b) => sum + taxableValueOf(b), 0);
+  // An N code has given part of its allowance to a spouse (£11,310 of £12,570 is
+  // left), which is not a benefit being collected.
+  const wholeAllowance = UK_STATUTORY_PERSONAL_ALLOWANCE
+    - (/\dN\b/i.test(settings.taxCode ?? '') ? UK_RULES_NOW.marriageAllowance : 0);
   const benefitTaxCollectedByCode =
-    benefitInKindValue > 0 && ukBasePersonalAllowance(statedPersonalAllowance) < UK_STATUTORY_PERSONAL_ALLOWANCE;
+    benefitInKindValue > 0 && ukBasePersonalAllowance(statedPersonalAllowance) < wholeAllowance;
   const taxInput: UkTaxInput = {
     ...salaryInput,
     benefitsInKind: benefitTaxCollectedByCode ? 0 : benefitInKindValue,

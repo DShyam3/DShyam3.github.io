@@ -10,6 +10,7 @@
  */
 
 import { epochDay } from './dates';
+import { resolveMerchant } from './merchant';
 
 export type TransactionNettingKind = 'refund' | 'reimbursement';
 
@@ -51,10 +52,14 @@ const NON_REFUND_DESCRIPTION = /\b(transfer|xfer|faster\s+payment|bacs|chaps|dir
 const normaliseMerchant = (tx: Pick<NettingCandidateTransaction, 'name' | 'merchant'>): string => {
   const raw = (tx.merchant || tx.name || '').toLowerCase();
   if (NON_REFUND_DESCRIPTION.test(raw)) return '';
-  return raw
-    .replace(/\b(refund|return|credit|reversal)\b/g, ' ')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
+  const name = raw.replace(/\b(refund|return|credit|reversal)\b/g, ' ').trim();
+  // One shop, whatever reference follows its name: a known one by its own
+  // name, any other without the words that carry a digit.
+  const shop = resolveMerchant(name);
+  if (shop.known) return shop.slug;
+  const words = name.replace(/[^a-z0-9]+/g, ' ').trim();
+  const steady = words.split(' ').filter(word => !/\d/.test(word)).join(' ');
+  return steady.length >= 3 ? steady : words;
 };
 
 /**
