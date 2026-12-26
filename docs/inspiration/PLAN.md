@@ -4,11 +4,10 @@ What it does today is in [FEATURES.md](FEATURES.md). Priorities and sizes are ex
 
 App folder: `src/features/inspiration/`.
 
-## Owner decides first
+## Next, in order
 
-| ID | Question |
-|---|---|
-| INS-D1 | **What this app is.** It is a list of people today; the vision was a picture board for design, type, buildings and clothes. Keep the people, make it a board, or do both with two kinds of entry. Nothing below is worth starting until this is settled |
+1. **INS-F5**, the two tabs. The rest stands on it.
+2. **INS-F1** and **INS-F2**, the board and its groups.
 
 ## Bugs
 
@@ -18,10 +17,16 @@ None of its own found on 2026-12-25.
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
-| INS-F1 | P2 | M | If a board: a wall of pictures at their own shapes, titles only on hover or tap | INS-D1 |
-| INS-F2 | P2 | M | If a board: groups, such as "UI motion" or "Packaging", with credit to the source | INS-D1 |
-| INS-F3 | P3 | M | If a board: find by colour, read from the picture in the browser, no model | INS-F1 |
-| INS-F4 | P3 | M | If people: link each to their books and articles on the site | the shared links table |
+| INS-F5 | P2 | M | **Two tabs, People and Board.** Today's entries become People, unchanged. A Board entry is a picture, a group, a source and a note | a column for the kind; categories per kind |
+| INS-F1 | P2 | M | Board: a wall of pictures at their own shapes, titles only on hover or tap | INS-F5 |
+| INS-F2 | P2 | M | Board: groups, such as "UI motion" or "Packaging", with credit to the source | INS-F5 |
+| INS-F3 | P3 | M | Board: find by colour, read from the picture in the browser, no model | INS-F1 |
+| INS-F4 | P3 | M | People: link each to their books and articles on the site | the shared links table |
+
+## Decisions that bind
+
+**INS-D1: both people and a picture board** (owner, 2026-12-26). The people already here stay; the board is for
+design, type, buildings and clothes.
 
 ## Where it is going
 

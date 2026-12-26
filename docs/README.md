@@ -25,8 +25,7 @@ Then the features, in the order they pay back:
 | Medium | **BOO-F2** reading progress, **REC-F2** cook mode, then, once **INV-F1** is in, **INV-F2** warranty dates and **INV-F3** cost per use |
 | Large | **WAT-F3** rewatches, **FIN-F6** investment prices, then a new app from [ideas](ideas/PLAN.md) |
 
-**Waiting on the owner:** REC-D1 (how amounts are kept), INS-D1 (people, or a
-picture board?), and the questions under *Owner decides* in [Finance](finance/PLAN.md) and
+**Waiting on the owner:** the questions under *Owner decides* in [Finance](finance/PLAN.md) and
 [Watchlist](watchlist/PLAN.md).
 
 ## The apps

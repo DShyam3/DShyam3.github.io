@@ -32,7 +32,7 @@ Files that outlive their record are a site bug, SIT-B2 in the [site plan](../sit
 | PHO-F2 | P2 | S | Camera, lens, aperture, shutter, ISO and date under the photo, read in the browser on upload | PHO-B1; place never shown unless typed |
 | PHO-F3 | P2 | M | Albums | a table |
 | PHO-F4 | P2 | S | Search, sort by date, several uploads at once | nothing |
-| PHO-F5 | P3 | S | Group by camera and lens | PHO-F2 |
+| PHO-F5 | P3 | S | Group by camera and lens, matched to the camera in Inventory | PHO-F2 |
 | PHO-F6 | P3 | M | Show a photo in its Travel city or trip | the shared links table |
 
 ## Where it is going
