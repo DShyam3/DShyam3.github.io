@@ -18,4 +18,4 @@ Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md).
 
 | Check | Date | Result |
 |---|---|---|
-| ABO-B1 to B4 | 2026-12-26 | Lint 0 errors, 0 warnings; typecheck; 4,839 tests; build; Impeccable 0 issues (3 advisories); both migrations and `finance_payroll_names.sql` on a throwaway Postgres 16; Save, the cards and Payslips tried in Chromium at 402px; reviewer (Opus) findings fixed or listed above, not reviewed again. `check:layout`: still running at both sizes. Not run: ship-check, graphify, floorplan; typecheck:functions here, no function changed |
+| ABO-B1 to B4 | 2026-12-26 | Lint 0 errors, 0 warnings; typecheck; 4,839 tests; build; Impeccable 0 issues (3 advisories); both migrations and `finance_payroll_names.sql` on a throwaway Postgres 16; Save, the cards and Payslips tried in Chromium at 402px; reviewer (Opus) findings fixed or listed above, not reviewed again. `check:layout` on all 47 pages at 5 widths and both sizes, 0 faults. Not run: ship-check, graphify, floorplan; typecheck:functions here, no function changed |
