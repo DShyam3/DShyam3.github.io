@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   detectStatementFormat,
+  pairWithSaved,
   parseCsvStatement,
   parseOfxStatement,
   parseStatementDate,
@@ -80,5 +81,64 @@ describe('statement import identity', () => {
   it('does not let the platform date parser reinterpret numeric dates', () => {
     expect(parseStatementDate('31/02/2026')).toEqual({ date: undefined, ambiguous: false });
     expect(parseStatementDate('2026-09-08')).toEqual({ date: '2026-09-08', ambiguous: false });
+  });
+});
+
+describe('the columns UK banks use', () => {
+  const read = (text: string) => parseCsvStatement(text).transactions.map(t => [t.date, t.description, t.amount]);
+
+  it('reads Lloyds, Halifax and Bank of Scotland', () => {
+    expect(read('Transaction Date,Transaction Type,Sort Code,Account Number,Transaction Description,Debit Amount,Credit Amount,Balance\n14/09/2026,DEB,\'00-00-00,00000000,CORNER SHOP,4.50,,95.50\n15/09/2026,FPI,\'00-00-00,00000000,A FRIEND,,20.00,115.50'))
+      .toEqual([['2026-09-14', 'CORNER SHOP', 4.5], ['2026-09-15', 'A FRIEND', -20]]);
+  });
+
+  it('reads Nationwide, below its lines about the account', () => {
+    expect(read('"Account Name:","Current ****00000"\n"Account Balance:","£95.50"\n\n"Date","Transaction type","Description","Paid out","Paid in","Balance"\n"14 Sep 2026","Visa purchase","CORNER SHOP","£4.50","","£95.50"\n"15 Sep 2026","Bank credit","A FRIEND","","£20.00","£115.50"'))
+      .toEqual([['2026-09-14', 'CORNER SHOP', 4.5], ['2026-09-15', 'A FRIEND', -20]]);
+  });
+
+  it('reads Starling, naming who was paid rather than the reference', () => {
+    expect(read('Date,Counter Party,Reference,Type,Amount (GBP),Balance (GBP),Spending Category,Notes\n14/09/2026,Corner Shop,REF 1,CHIP & PIN,-4.50,95.50,GROCERIES,'))
+      .toEqual([['2026-09-14', 'Corner Shop', 4.5]]);
+  });
+
+  it('reads Revolut: adds the fee, leaves out what did not complete or is not in pounds', () => {
+    const parsed = parseCsvStatement([
+      'Type,Product,Started Date,Completed Date,Description,Amount,Fee,Currency,State,Balance',
+      'CARD_PAYMENT,Current,2026-09-13 10:00:00,2026-09-14 09:00:00,Corner Shop,-4.50,0.50,GBP,COMPLETED,95.00',
+      'CARD_PAYMENT,Current,2026-09-14 10:00:00,,Cafe,-3.00,0.00,GBP,PENDING,',
+      'CARD_PAYMENT,Current,2026-09-14 10:00:00,2026-09-15 09:00:00,Bistro,-12.00,0.00,EUR,COMPLETED,40.00',
+    ].join('\n'));
+    expect(parsed.transactions.map(t => [t.date, t.description, t.amount])).toEqual([['2026-09-14', 'Corner Shop', 5]]);
+    expect(parsed.issues).toHaveLength(2);
+  });
+
+  it('reads Barclays, whose only description is a memo', () => {
+    expect(read('Number,Date,Account,Amount,Subcategory,Memo\n,14/09/2026,00-00-00 00000000,-4.50,Debit,CORNER SHOP'))
+      .toEqual([['2026-09-14', 'CORNER SHOP', 4.5]]);
+  });
+});
+
+it('reads the signs an OFX file writes as codes', () => {
+  const parsed = parseOfxStatement('<OFX><BANKTRANLIST><STMTTRN><DTPOSTED>20260914<TRNAMT>-7.25<NAME>Bread &amp; Butter&apos;s &amp;lt;<FITID>x</STMTTRN></BANKTRANLIST>');
+  expect(parsed.transactions[0]!.description).toBe("Bread & Butter's &lt;");
+});
+
+describe('pairWithSaved', () => {
+  const at = (date: string, amount = 4.5, name = 'Corner Shop') => ({ date, amount, name });
+  const pairs = (rows: ReturnType<typeof at>[], saved: ReturnType<typeof at>[]) => [...pairWithSaved(rows, saved)].sort();
+
+  it('pairs a payment the bank words and dates differently', () => {
+    expect(pairs([at('2026-09-14', 4.5, 'CARD 0000 CORNER SHOP LONDON')], [at('2026-09-16')])).toEqual([0]);
+  });
+  it('does not pair another amount, direction, or a date three days off', () => {
+    expect(pairs([at('2026-09-14'), at('2026-09-14', 9)], [at('2026-09-14', -4.5), at('2026-09-17'), at('2026-09-14', 9.01)])).toEqual([]);
+  });
+  it('lets each saved payment answer for one row only, the nearest', () => {
+    expect(pairs([at('2026-09-13'), at('2026-09-14')], [at('2026-09-14')])).toEqual([1]);
+  });
+  it('pairs a run of daily fares the bank dates a day later', () => {
+    const days = ['2026-09-14', '2026-09-15', '2026-09-16', '2026-09-17'];
+    expect(pairs(days.map(d => at(d, 1.75)), ['2026-09-15', '2026-09-16', '2026-09-17', '2026-09-18'].map(d => at(d, 1.75)))).toEqual([0, 1, 2, 3]);
   });
 });

@@ -17,6 +17,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { formatDate } from '@/lib/format-date';
 import {
+  pairWithSaved,
   parseStatement,
   statementTransactionId,
   statementTransactionKey,
@@ -127,31 +128,37 @@ export function StatementImportDialog({
   const previewRows = useMemo<PreviewRow[]>(() => {
     if (!parsed || !selectedAccountId) return [];
     const existingIds = new Set(transactions.map(transaction => transaction.id));
-    const existingFallbackKeys = new Set(transactions
-      .filter(transaction => (transaction.accountId || transaction.bankAccountId) === selectedAccountId)
-      .map(transaction => statementTransactionKey(selectedAccountId, {
-        date: transaction.date,
-        description: transaction.name,
-        amount: transaction.amount,
-        sourceRow: 0,
-      })));
     const seen = new Set<string>();
     const occurrenceCounts = new Map<string, number>();
 
-    return parsed.transactions.map(transaction => {
+    const withIds = parsed.transactions.map(transaction => {
       const fallbackKey = statementTransactionKey(selectedAccountId, { ...transaction, sourceId: undefined });
       const occurrence = transaction.sourceId ? 0 : (occurrenceCounts.get(fallbackKey) ?? 0);
       if (!transaction.sourceId) {
         occurrenceCounts.set(fallbackKey, occurrence + 1);
       }
       const id = statementTransactionId(selectedAccountId, transaction, occurrence);
-      const key = `${id}:${transaction.sourceRow}`;
-      const duplicate = existingIds.has(id) || (occurrence === 0 && existingFallbackKeys.has(fallbackKey))
-        ? 'existing'
-        : (occurrence > 0 || seen.has(id)) ? 'file' : undefined;
+      const repeated = occurrence > 0 || seen.has(id);
       seen.add(id);
-      return { transaction, id, key, duplicate };
+      return { transaction, id, repeated };
     });
+    // A row this file already added answers for itself; the rest are paired
+    // with what the account holds from its bank, by hand or from another file.
+    // The account it came from counts too, where the owner has since moved it.
+    const importedBefore = new Set(withIds.filter(row => existingIds.has(row.id)).map(row => row.id));
+    const others = withIds.filter(row => !importedBefore.has(row.id));
+    const pairs = pairWithSaved(
+      others.map(({ transaction }) => ({ ...transaction, name: transaction.description })),
+      transactions.filter(tx => !importedBefore.has(tx.id)
+        && (tx.accountId === selectedAccountId || tx.bankAccountId === selectedAccountId)),
+    );
+    const held = new Set(others.filter((_, index) => pairs.has(index)));
+    return withIds.map(row => ({
+      transaction: row.transaction,
+      id: row.id,
+      key: `${row.id}:${row.transaction.sourceRow}`,
+      duplicate: importedBefore.has(row.id) || held.has(row) ? 'existing' : row.repeated ? 'file' : undefined,
+    }));
   }, [parsed, selectedAccountId, transactions]);
 
   const selectedRows = previewRows.filter(row => overrides[row.key] ?? !row.duplicate);
