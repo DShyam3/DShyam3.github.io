@@ -335,7 +335,7 @@ re-deriving the reasoning.
 | Content tables readable by `anon` | This is a public portfolio. Anonymous `SELECT` on books, links, articles, photos, recipes, the watchlist and travel tables is the product, not a finding. Writes are `is_admin()`-only at both the policy and grant layer. |
 | `authenticated_security_definer_function_executable` on `get_active_rate_limits()` | `/dev` calls it as the signed-in owner to show open rate-limit windows. `rate_limits` holds no grant for `authenticated`, so the function has to run as its definer to read it, and its first statement raises `42501 Forbidden` unless `(SELECT public.is_admin())`. `anon` holds no `EXECUTE`. |
 | `rls_enabled_no_policy` (INFO) on `rate_limits` and `finance_truelayer_source_sync` | RLS is on and no policy is written, on purpose. Both tables are service-role-only: `anon` and `authenticated` hold no grant, and service_role bypasses RLS. A policy would add nothing except a route to them. |
-| `auth_leaked_password_protection` (leaked-password protection off) | The HaveIBeenPwned check is offered on the Pro plan and above only. The project is on Free, where the option is not offered, and the owner accepted the risk on 2026-10-25 (REHAUL_HISTORY.md). It stays off because the account is the single administrator, every write is gated by `admin_users` through `is_admin()`, and public signup has been turned off (2026-10-25). Minimum length and character rules are still available on Free and are not changed by this. |
+| `auth_leaked_password_protection` (leaked-password protection off) | The HaveIBeenPwned check is offered on the Pro plan and above only. The project is on Free, where the option is not offered, and the owner accepted the risk on 2026-10-25 (docs/site/HISTORY.md). It stays off because the account is the single administrator, every write is gated by `admin_users` through `is_admin()`, and public signup has been turned off (2026-10-25). Minimum length and character rules are still available on Free and are not changed by this. |
 
 Not accepted, still open, and only fixable from the dashboard:
 
@@ -345,7 +345,7 @@ Nothing dashboard-only is open as of 2026-10-25, except enrolment, which is done
 
 Run after the 2026-12-13 dependency updates, over all 17 categories of
 `security/AI-CHECKLIST.md`. Nothing critical or high, and no code or database fix
-was needed. The one MEDIUM is an account setting, tracked in REHAUL_PLAN.md.
+was needed. The one MEDIUM is an account setting, tracked in docs/site/PLAN.md.
 
 | Category | Result |
 | --- | --- |
@@ -375,7 +375,7 @@ Not checked: anything that needs the administrator's session, and a real upload.
   high. The MEDIUM comes from dashboard auth only: MFA and leaked-password
   protection are off (see the accepted lints above), and the login email is public
   in the client bundle (`VITE_ADMIN_EMAIL`). The LOW items are listed in
-  REHAUL_PLAN.md.
+  docs/site/PLAN.md.
 - **Scan** (`npm run ship-check`) on `9568b7d4`: 98/100, OSV engine available, no
   dependency advisory in the findings. One high: the potential N+1 in
   `FinanceDataContext.tsx`, which is the long-standing item below. Four medium:
@@ -421,7 +421,7 @@ The scanner's four-file finding is reviewed, not resolved or suppressed:
 
 | Location | Observed behaviour | Follow-up |
 | --- | --- | --- |
-| `FinanceDataContext.tsx`, `finance-list-reads.ts` | Transactions, goal contributions, investment activity, debt observations, and the transfer, payslip and net-worth reads page through every row. Other collections in the load still use single responses. Inserts, ID lookups and deletes batch at 100. Updates group identical patches, then batch IDs. Distinct patches still take one request each. | Measured locally 2026-10-24: 1,000 distinct per-row edits take about 6 s as 1,000 sequential requests (`performance/README.md`, "Saves and TV imports"). Hosted is not measured. Left as it is by decision on 2026-10-25 (REHAUL_HISTORY.md). |
+| `FinanceDataContext.tsx`, `finance-list-reads.ts` | Transactions, goal contributions, investment activity, debt observations, and the transfer, payslip and net-worth reads page through every row. Other collections in the load still use single responses. Inserts, ID lookups and deletes batch at 100. Updates group identical patches, then batch IDs. Distinct patches still take one request each. | Measured locally 2026-10-24: 1,000 distinct per-row edits take about 6 s as 1,000 sequential requests (`performance/README.md`, "Saves and TV imports"). Hosted is not measured. Left as it is by decision on 2026-10-25 (docs/site/HISTORY.md). |
 | `PaymentList.tsx` | Bulk filing and deletes pass rows to the context's batching. | No per-row request established at these call sites. |
 | `WatchlistContext.tsx`, `watchlist-additions.ts`, `watchlist-sync.ts` | Initial reads paginate. Show imports fetch/insert per season with batched episodes. Favourite-facts sync makes sequential TMDB and update requests, capped at 50, with cancellation between items. | TV import and removal requests are counted and timed locally, without TMDB calls (`performance/README.md`). The favourite-facts sync is not measured. Preserve partial-failure and cancellation behaviour when batching. |
 

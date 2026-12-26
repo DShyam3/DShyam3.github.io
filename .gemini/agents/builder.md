@@ -26,7 +26,7 @@ default.
 
 ## Copy, do not reinvent
 
-A list surface: `src/collections/<any>.tsx` + `types.ts` + `registry.ts`.
+A list surface: `src/features/books/books.tsx` + `src/collections/types.ts` + `registry.ts`.
 Data and filtering: `useCollection`, never a per-noun hook. A finance section:
 `src/features/finance/components/BankAccountsSection.tsx`. A pure calculation:
 `src/lib/finance/<name>.ts` plus `<name>.test.ts`.

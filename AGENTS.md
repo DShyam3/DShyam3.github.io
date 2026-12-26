@@ -8,8 +8,9 @@ After modifying any code file, run `npm run lint`. The lint step must end with
 
 ## Always close out `STATE.md` when work lands
 
-Each app has its own, in `docs/finance/`, `docs/watchlist/`, `docs/travel/` or
-`docs/site/` (everything else). Root `STATE.md` is only the index.
+It lives with the app: `docs/<app>/STATE.md`. Finance, Watchlist, Travel and
+the shared site have one. Any other app gets one only while work on it is left
+unfinished, and loses it when nothing is open. `docs/README.md` is the index.
 
 When a task closes -- the work is in the tree and the checks below are green --
 rewrite the `STATE.md` of the app worked on before the turn ends. Do it without being asked and without
@@ -22,9 +23,9 @@ this rule only fixes *when*, which is: now, not at some later tidy-up.
 
 The bar is a task closing, not a turn ending. Answering a question, running a
 check, or abandoning an attempt closes nothing and needs no rewrite. What
-counts is a line that was true in that `STATE.md` and is not true any more. The
-root index changes only when an app is added or something binding every chat
-changes.
+counts is a line that was true in that `STATE.md` and is not true any more.
+`docs/README.md` changes when an app is added or its *Next across the site*
+table is out of date.
 
 Three things make the rewrite honest, and they matter more than doing it:
 
@@ -34,6 +35,39 @@ Three things make the rewrite honest, and they matter more than doing it:
   not applied; an uncommitted fix is not shipped. Name which.
 - **Carry unverified findings forward as unverified.** Something automation
   could not check is not something that passed.
+
+## One app, one folder
+
+Every app is self-contained, so two agents can work on two apps at once:
+
+- `src/features/<app>/` -- its pages, parts, hooks, styles and tests. `<app>` is
+  the id in `src/apps/manifests.ts`.
+- `docs/<app>/` -- `FEATURES.md` (what it does) and `PLAN.md` (bugs, features and
+  cleanups, each with an ID, a priority and a size), plus `HISTORY.md` and
+  `STATE.md` where there is something to hold.
+- Its server functions and tables stay in `supabase/functions/` and
+  `supabase/schemas/`, because the Supabase tools fix their place. Each
+  `PLAN.md` names its own under *Where it lives*.
+
+Code goes in `src/components/`, `src/collections/`, `src/hooks/` or `src/lib/`
+only once two apps use it. `src/lib/finance/` is the exception: pure sums, kept
+apart on purpose (`docs/site/PLAN.md`, *One app, one folder*).
+`src/apps/manifests.test.ts` fails an app with no folder in `docs/`.
+
+A task is named by its ID: "fix TRA-B1" is enough for a new chat, because the row
+in `docs/travel/PLAN.md` says what is wrong and where. A subagent's brief adds the
+rest of *The brief* below.
+
+## This repository is public
+
+- Tests, comments, commit messages and documents use invented figures only.
+- A plan row about privacy or security says what to do, not how to reach what is
+  exposed. Tell the owner the rest in the chat.
+- Its history was rewritten on 2026-12-23 to remove the owner's real figures.
+  **Never pull, merge or push the old history.** A folder made before that still
+  has it: `git fetch origin`, then
+  `git rebase --onto origin/main <last old commit that is not yours>`. Never
+  write an old commit id here.
 
 ## graphify and floorplan
 
@@ -75,35 +109,40 @@ Before closing out the app's `STATE.md` on any task that touches `src/`, apply t
 | New or refactored React hooks, queries, or large lists | `react-best-practices` | No async waterfalls, no derived state in `useEffect`, no barrel-import bloat, and $O(1)$ `Map`/`Set` lookups in hot paths |
 | A new card, table, inspector, or data view | `break-ui` | Survives worst-case data (long titles, unbreakable strings, missing artwork, zero items, huge numbers) without clipping or horizontal scroll |
 | The owner corrected a design, layout, or motion detail | `learn-taste` | Captures the correction and its reasoning into `DESIGN_SYSTEM.md` so future sessions do not repeat the mistake |
-| Code files changed and task is closing | `floorplan` (`refresh.mjs` + `recent-work.json` + `build.mjs`) + `graphify update .` + `scribe` | Updates `floorplan/index.html`, `graphify-out/`, `FEATURES.md`, `REHAUL_HISTORY.md`, and the app's `STATE.md` |
+| Code files changed and task is closing | `floorplan` (`refresh.mjs` + `recent-work.json` + `build.mjs`) + `graphify update .` + `scribe` | Updates `floorplan/index.html`, `graphify-out/`, and the app's `FEATURES.md`, `HISTORY.md` and `STATE.md` |
 
 ## Which file to read, and which to write
 
-Seven documents, one job each. Reading the wrong one wastes a context window;
+One job each. Reading the wrong one wastes a context window;
 writing to the wrong one is how a plan rots into a diary.
 
 | File | Holds | Lifetime |
 |---|---|---|
 | `AGENTS.md` | rules that bind every change | permanent |
-| `REHAUL_PLAN.md` | decisions that bind, and where each plan section lives | until the decision changes |
-| `docs/<app>/PLAN.md` | what is left for that app, and the decisions behind it | until the decision changes |
-| `REHAUL_HISTORY.md` | the audit and finished phases | append-only |
-| `FEATURES.md` | what the site does, present tense | matches the tree |
+| `docs/README.md` | the index: every app, what is next across the site, how to read a plan | matches the plans |
+| `docs/<app>/FEATURES.md` | what the app does, present tense | matches the tree |
+| `docs/<app>/PLAN.md` | what is left for the app, in order, and the decisions that bind it | until the work lands or the decision changes |
+| `docs/<app>/HISTORY.md` | closed decisions and why | append-only |
+| `docs/ideas/PLAN.md` | apps that do not exist yet | until one is started or declined |
+| `docs/archive/` | old proposals; never an instruction | frozen |
 | `DESIGN_SYSTEM.md` | how the UI is built | permanent |
 | `docs/<app>/STATE.md` | branch, last green checks, next task, blockers for that app | one session |
 
 `docs/<app>/STATE.md` is the handoff. Read the one for the app you work on first,
 and rewrite only that one; it is short by construction. It is a pointer rather
-than a record -- where it disagrees with `REHAUL_PLAN.md` or the app's `PLAN.md`,
-the plan wins, and the fix is to correct the state. Root `STATE.md` is the index:
-it lists the apps and holds only what binds every chat.
+than a record -- where it disagrees with the app's `PLAN.md`, the plan wins, and
+the fix is to correct the state. Anything shared by every app is in `docs/site/`.
 
-Three rules keep it from becoming a fourth plan document:
+Older comments, migrations and commits cite `REHAUL_PLAN.md` and
+`REHAUL_HISTORY.md`. Both were split by app on 2026-12-26 with their section
+numbers kept: search `docs/*/HISTORY.md` and `docs/*/PLAN.md` for the number.
+
+Three rules keep it from becoming a second plan:
 
 - **Rewrite it, never append.** Every line is stale after the work it describes
   lands.
 - **Cap each at ~60 lines.** Over that, a task has finished without being closed:
-  move it into `REHAUL_HISTORY.md` and delete the lines.
+  move it into `docs/<app>/HISTORY.md` and delete the lines.
 - **Two writers only** -- the end of a session, and the moment a task closes.
   Both are obligations rather than opportunities; see *Always close out
   `STATE.md` when work lands*. No decision is recorded here; decisions go to
@@ -117,17 +156,17 @@ which is the expensive half. Finishing something is therefore a move, not a
 deletion:
 
 ```
-docs/<app>/PLAN.md      the line is deleted when the work lands
+docs/<app>/PLAN.md            the row is deleted when the work lands
       |
-      +--> FEATURES.md        always. present tense, what it now does
+      +--> docs/<app>/FEATURES.md   always. present tense, what it now does
       |
-      +--> REHAUL_HISTORY.md  only if the work closed a decision
+      +--> docs/<app>/HISTORY.md    only if the work closed a decision
 ```
 
 - **`FEATURES.md` always.** If the change is not visible to someone using the
   site, it was not a feature and belongs in neither file -- just delete the
   plan line.
-- **`REHAUL_HISTORY.md` only when a decision was closed.** Why balances are
+- **`HISTORY.md` only when a decision was closed.** Why balances are
   anchored rather than floating; why extraction runs in the browser. A finished
   task that settled nothing adds length without adding reasoning, and history
   earns its length by being worth re-reading.
@@ -219,7 +258,7 @@ default. Do the work inline when:
 - The task is one edit to one file you have already read
 - You know the file already and need only a line number from it
 - The decision is architectural, or touches the deterministic/model boundary in
-  Part 0.5. Those are judgement, and judgement does not delegate well
+  *How AI is used in this project*. Those are judgement, and judgement does not delegate well
 - You would have to explain more than the work is worth. If the brief is longer
   than the diff, write the diff
 
@@ -252,17 +291,17 @@ spawn is worse than doing it inline:
 - **What not to touch**, where it is not obvious
 - **The edge cases**, for anything computing a figure
 
-Do not point a subagent at a `PLAN.md` and expect it to find its own task.
-That is a whole plan spent re-deriving context the main thread already has.
+Do not point a subagent at a `PLAN.md` and expect it to choose its own task.
+Name the ID ("TRA-B1 in `docs/travel/PLAN.md`"): the row says what is wrong and
+where, and the brief adds the acceptance command and what not to touch.
 
 Report what came back honestly. A subagent can be wrong, and a confident table
 of `file:line` rows is exactly as convincing when the file does not exist.
 
 # How AI is used in this project
 
-Architectural rules, not preferences. Summarised as rules in `REHAUL_PLAN.md`
-Part 1; the argument that produced them is in `REHAUL_HISTORY.md` Part 4,
-sections 7.P, 7.Q and 7.F.
+Architectural rules, not preferences. The argument that produced them is in
+`docs/finance/HISTORY.md`, sections 7.P and 7.Q.
 
 - **No feature may hard-depend on a model.** With no API key set, everything
   works except the chat box. Every figure the app shows is computed locally

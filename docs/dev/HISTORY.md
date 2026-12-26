@@ -1,0 +1,27 @@
+# Dev history
+
+Closed decisions and the reasons for them, oldest first. Append only. Nothing here is an instruction.
+
+---
+
+### /dev status is the latest burst of calls, not a clock window — 2026-11-20
+
+Rows are batched: the browser flushes its calls every 15 seconds, and each Edge
+Function run writes one row per endpoint and outcome. Some APIs are called weekly
+(OMDb) or quarterly (bank holidays), so a 24-hour window would report them as idle
+when they are working. Status is therefore read from each API's newest 50 rows,
+using only the rows within 60 seconds of the newest one. When most of that burst
+fails, the API reads as Failing, or as Timing out when a failed call had no status
+and had used at least 90% of the code's timeout. A single failure among many reads
+as Some errors. The 24-hour counts and charts moved behind History, where the
+window is chosen.
+
+Closure: `src/features/dev/api-status.ts`, shown in `src/pages/Dev.tsx`. Uncommitted, not deployed.
+
+### API usage is rolled up, not deleted — 2026-12-06
+
+Why: The owner wants every external call tracked. Raw call rows grew without limit, and the /dev Overview read only the newest 5,000, so a 7d or 30d view was cut off. The status cards need the newest calls per provider, and the bank-holiday feed runs only quarterly, so trimming by age alone would empty its card.
+
+Decision: Raw `api_usage_events` rows are kept 30 days, plus each provider's newest 50. Daily totals per Europe/London day, provider, source, endpoint, outcome and status are kept forever, with the day's last call time. A nightly job (`rollup_api_usage()`, 03:30 UTC) writes them. Inside the recent window the rollup recomputes a day's totals from the raw rows (replace), so late-arriving rows self-heal. Outside it, it only fills days with no total yet (fill-only), so a trimmed survivor can never overwrite a total. Saved-link hosts are not stored, because the totals are kept forever; the links and images calls count against a constant endpoint instead.
+
+Closure: Shipped 2026-12-06. Migration `20261206190000_api_usage_daily` pushed to hosted, where the backfill matched the raw total exactly (107,288 requests over 2026-11-20..2026-12-05). The five functions that count calls are deployed. The first nightly run had not happened at closure; `STATE.md` says what is still open.

@@ -401,7 +401,7 @@ label is used here it is a single defined class, not an ad-hoc style:
 
 Everything else stays sentence case. This is the narrow exception to “avoid
 excessive all-caps labels” under *Soft minimalism*, and it settles the open
-uppercase-label question that `REHAUL_PLAN.md` carried until 11 September
+uppercase-label question that the old site plan carried until 11 September
 2026.
 
 ## Surface and component recipes
@@ -663,7 +663,7 @@ brands, in portrait and landscape.
 - Travel is a workspace (`AppShell layout="workspace"`): from 1024px wide and
   720px tall the map and country list fill the card, and the list
   scrolls on its own. Narrower or shorter, it stacks in the card's scroll with
-  the map in a `clamp(28rem, 115vw, 36rem)` slot. `Index.css` and `responsive.css` share
+  the map in a `clamp(28rem, 115vw, 36rem)` slot. `TravelPage.css` and `responsive.css` share
   that query. Wide data tables retain local horizontal scroll.
 - Standard/Larger display is an explicit persisted menu preference. Larger uses
   `125%` root type and a `12rem` card minimum, with visible card actions and
@@ -960,7 +960,8 @@ Suggested brief for a combined pass, once a first panel exists:
 - [Font contract](src/theme/fonts.ts)
 - [Motion tokens](src/theme/motion.css)
 - [App frame](src/components/layout/AppShell.tsx)
-- [Existing architecture and finance constraints](REHAUL_PLAN.md)
+- [Decisions that bind the whole site](docs/site/PLAN.md#decisions-that-bind)
+- [Decisions that bind Finance](docs/finance/PLAN.md#decisions-that-bind)
 
 This document guides presentation. The architectural and security rules in
-`AGENTS.md` and `REHAUL_PLAN.md` continue to govern behaviour and data handling.
+`AGENTS.md` and each app's `PLAN.md` continue to govern behaviour and data handling.

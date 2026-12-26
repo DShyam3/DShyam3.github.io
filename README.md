@@ -12,7 +12,8 @@ This platform is more than just a tracker; it's a window into what I value and h
 - **Insights**: Collections of books, articles, and inspirations that shape my perspective.
 - **Personal Touch**: A glimpse into my beliefs, favorite recipes, and photography.
 
-The full picture -- every surface and what it does -- is in [FEATURES.md](FEATURES.md).
+Every app has its own folder in `src/features/` and its own documents in `docs/`:
+what it does, what is next, and why it is the way it is. Start at [docs/README.md](docs/README.md).
 
 ## 🛠️ Technology Stack
 

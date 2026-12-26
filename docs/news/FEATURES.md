@@ -1,0 +1,52 @@
+# What News does
+
+AI models, benchmark scores and headlines, at `/news`. The page opens with an
+overview of three figures (the top text model with its score, how many models
+were added in the last 30 days split open and closed, and how many open models
+the owner's computers can run), then four sections: Leaderboard, Headlines beside New
+releases on a wide screen, and Run it yourself.
+
+**Leaderboard** compares models across four public benchmarks: LMArena Text
+(style-controlled), LMArena Code (WebDev), LMArena Vision (style-controlled) and
+the Epoch Capabilities Index (ECI, a composite of 57 objective benchmarks under
+CC BY 4.0). A switch shows the top 10 as bars, score against price, or a table with
+all four scores side by side, the licence and the OpenRouter price in and out.
+Choosing a benchmark sorts by it. All, Open and Closed filter the list, and 15
+table rows show at a time.
+
+**Headlines** shows the newest AI headlines from nine feeds: OpenAI, Google AI,
+Google DeepMind, Hugging Face, Mistral AI, Simon Willison's blog, The Verge (AI),
+Ars Technica (AI) and MIT Technology Review (AI). The newest leads with its
+summary. Each opens the article in a new tab. Buttons filter by the five sources
+with the most headlines. Seven show at first, up to 60 with "Show more
+headlines". The info button lists the sources.
+
+**New releases** lists models added to OpenRouter in the last 30 days. Each row
+shows the name, author, when it was listed, a licence chip (Closed, or Open
+source or Open weights with its licence), total size for open-weight models,
+context window, input and output price per million tokens, and the LMArena score when
+the model is on the leaderboard. Six show at first; "Show more models" reveals
+the rest.
+
+Each LMArena board refreshes independently. A timed-out page gets one retry per
+board. If the feed is incomplete or repeats a page, the previous scores stay visible.
+
+**Run it yourself** works out what the owner's own computers can run. Each
+computer in Inventory whose specs list RAM is one machine. For each it shows the
+memory available at full speed, the slower system RAM beside it, and the largest
+dense model that runs at 4-bit at full speed. Below is a table of open-weight
+models with their size (total and active), the memory needed at 4-bit and 8-bit,
+and for each machine a verdict: Runs well (20 tokens a second or more), Usable
+(5 or more), Too slow, Fits (it fits, but the machine's memory speed is not
+known, so there is no speed estimate), or Won't fit. A model that spills into
+system RAM is called Too slow whenever the RAM alone would hold it under 5
+tokens a second. A row also gives the precision, whether it
+spills into system RAM, and an estimated tokens a second. "Runs on mine" is the
+default; "All open models" removes the filter. The info button explains the
+estimate: weights at the chosen precision, plus 10% and 1 GB for context, with
+speed taken as 60% of memory bandwidth divided by the weights read per token.
+The figures are estimates, not measurements.
+
+Headlines, models and scores are refreshed on a schedule by a server job, from
+public sources that need no key. A model's size and licence come from its
+Hugging Face model card; where that card cannot be read, the row shows neither.

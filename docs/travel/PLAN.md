@@ -1,46 +1,97 @@
 # Travel plan
 
-Blueprint: [TRAVEL_BLUEPRINT.md](../../TRAVEL_BLUEPRINT.md). Decisions that bind: [REHAUL_PLAN.md](../../REHAUL_PLAN.md) Part 1.
+A world atlas of places visited, a journal of trips and flights, and a planner for the next one.
+What it does today is in [FEATURES.md](FEATURES.md), closed decisions in [HISTORY.md](HISTORY.md), the
+handoff in [STATE.md](STATE.md) and the full specification in [BLUEPRINT.md](BLUEPRINT.md). Priorities and
+sizes are explained in the [index](../README.md#how-to-read-a-plan).
 
-## Part 3 — Phase 8, the collections feature layer
+App folder: `src/features/travel/`.
 
-### 8.F Travel
+## Next, in order
 
-The detailed specification is [TRAVEL_BLUEPRINT.md](../../TRAVEL_BLUEPRINT.md):
-searchable visited countries, a third-column city journal, dated trips and
-confirmed city visits, reviewed Flighty file imports, favourites, city and trip
-photos, and a portable backup. Flight records serve as import evidence, not a
-standalone flight-statistics product; a connection never becomes a city visit
-automatically. One exception, at the owner's request (2026-11-11): a country's
-details show the owner four flight rows (flown and planned, most used
-airports, first and latest flight), computed from airport codes through a
-bundled OurAirports table. That is a readout on a record already selected, not
-a flights page, leaderboard or badge, so the statistics rule otherwise holds. Undated legacy history is preserved. New imports stay private
-until explicitly published.
+1. **TRA-B1 to TRA-B4**: a backup that loses tracks, and cities left behind when a country goes.
+2. **TRA-B6** before anything is published: the bulk publish button shares notes.
+3. **TRA-F1 and TRA-F2**, which turn flights already imported into dated visits.
+4. **TRA-F3**, one backup for all of Travel.
 
-Open now that it is live:
+## Bugs
 
-- One signed-in photo upload through `travel-photo` on production, checking
-  the stored file has no EXIF or GPS. Private rows are hidden from a
-  signed-out visitor there; look again with a published trip once one exists.
+Found by reading the code on 2026-12-25. None is fixed. On that day no live row was affected by TRA-B2.
 
-Later:
+| ID | Pri | Size | What goes wrong | Where and how |
+|---|---|---|---|---|
+| TRA-B1 | P1 | S | **A backup drops recorded GPS tracks.** The archive reads them, the restore does not | `journal-import.ts:292`. Add `track_points`, checked for count and range |
+| TRA-B2 | P1 | S | **Removing a country leaves its cities behind,** though the dialog says they go too | `TravelPage.tsx:167`, `useVisitedCountries.ts:63`. Delete the cities as well, or add a foreign key that does |
+| TRA-B3 | P1 | S | **A KML file with both points and a line adds the airports to the route**, so the distance is too long | `travel-tracks.ts:111`. Prefer `LineString` where there is one |
+| TRA-B4 | P1 | S | **"Clear track" keeps the track's distance** | `TravelItineraryDetail.tsx:150`, `useTravelJournal.ts:215` |
+| TRA-B5 | P2 | S | After publishing or changing a cover, further edits fail until a reload | `useTravelJournal.ts:109,240` |
+| TRA-B6 | P2 | S | **Privacy.** "Publish all completed flights" publishes their notes too, includes flights of private trips, has no undo, and hides errors | `TravelWrappedView.tsx:146` |
+| TRA-B7 | P2 | S | Trains and buses in a CSV are imported as flights | `journal-import.ts:78` |
+| TRA-B8 | P2 | M | The same flight from Flighty and from an `.ics` file is saved twice | `journal-import.ts:124,217` |
+| TRA-B9 | P3 | S | Adding or removing a place that fails says nothing | `TravelPage.tsx:410,603` |
+| TRA-B10 | P3 | S | A stay shows Departs and Arrives; "Goa" can be captioned Genova | `TravelItineraryDetail.tsx:60,84` |
 
-- Add a `travel-photo` delete route for reviewed, unmatched photos. Restrict it
-  to the caller's prefix and recheck that no memory references the path
-  immediately before removal.
-- Thumbnails (blueprint): tiles load the full 2,400 px file; their links are
-  already signed in one batch. No photo was stored on 2026-12-20, so this waits
-  until there are photos. It needs the upload function to write a second, small
-  file, and the storage read policy to allow it: that policy matches a memory's
-  `photo_path` exactly.
+## Features
 
-- Connect a locally hosted photo library to the atlas. Keep originals on the
-  owner’s device and let the owner choose which folders to index.
-- Explore importing individual places from shared guides. Apple Maps and
-  Google Maps links currently need to be pasted manually.
+| ID | Pri | Size | What | Needs |
+|---|---|---|---|---|
+| TRA-F1 | P1 | S | "Did this happen?" on a planned trip or flight whose date has passed | nothing |
+| TRA-F2 | P1 | M | Suggest dated city visits from flights, each confirmed by hand | owner: how long a stop is a visit and not a connection |
+| TRA-F3 | P1 | M | One backup for all of Travel, with saved places and packing lists | TRA-B1 first |
+| TRA-F4 | P2 | S | Apply a changed flight on re-import | nothing |
+| TRA-F5 | P2 | M | Undo an import | an import id on each row |
+| TRA-F6 | P2 | S | Countdown to the next trip, here and on Home | the shared countdown in the [site plan](../site/PLAN.md) |
+| TRA-F7 | P2 | S | A stay shown on every day it covers, and on the map | nothing |
+| TRA-F8 | P2 | S | Packing lists that can be used again | later filled from Inventory kits, INV-F6 |
+| TRA-F9 | P2 | S | Delete an uploaded photo no memory uses | a route in `travel-photo`, limited to the caller's folder, checked again just before removal |
+| TRA-F10 | P2 | M | Small versions of photos; tiles load the 2,400 px file | waits until there are photos. The storage rule matches `photo_path` exactly |
+| TRA-F11 | P3 | S | Trips as an `.ics` file | nothing |
+| TRA-F12 | P3 | M | Real flight times across time zones | zones, which Flighty does not export |
+| TRA-F13 | P3 | S | An album per trip; country cover, one-line city note, "would I go back" | blueprint |
+| TRA-F14 | P3 | M | Typed links to a book read or a recipe tried there | the shared links table |
+| TRA-F15 | P3 | M | Places from a shared Apple or Google Maps guide | pasted one by one today |
+| TRA-F16 | P3 | L | A photo library kept on the owner's own machine | originals never leave it; owner picks the folders |
+| TRA-F17 | P3 | M | PDF itineraries | only once real documents call for it |
 
-The blueprint also calls for typed links to existing records (a book read on the trip, a recipe tried
-there) in place of the free-text link field; flight time zones, which the
-Flighty export does not carry; and PDF itinerary templates, only once real
-documents justify them. Passport and visa reminders remain deferred.
+## Cleanups
+
+| ID | Size | What |
+|---|---|---|
+| TRA-C1 | S | Delete what nothing uses: `CONTINENT_LABEL`, `WorldHubPoint`, `CountryRegion`, unused figures in `travel-wrapped.ts:37` |
+| TRA-C2 | S | One time formatter instead of three; one flag address (`getFlagUrl`) |
+| TRA-C3 | S | Two foreign keys without an index: `travel_packing`, `travel_spots` |
+| TRA-C4 | M | Split `TravelPage.tsx` (about 890 lines) |
+| TRA-C5 | S | The place search asks the public Nominatim service as you type. Check its usage policy |
+
+## Decisions that bind
+
+- **Flights are evidence, not a statistics product.** A connection never becomes a visit by itself. Two
+  exceptions, both asked for by the owner: four flight rows in a country's details, and Travel Wrapped.
+- **Undated old history is kept** as it is.
+- **New imports stay private** until published. Planned and cancelled flights stay private in the database.
+- **Never stored or sent:** reservation codes and passenger details. Seat numbers never reach a visitor.
+- Visited countries and cities are public on purpose.
+- Passport and visa reminders belong to Life Admin in [ideas](../ideas/PLAN.md).
+
+## Not checked
+
+- One signed-in photo upload on the live site, checking the stored file has no location.
+- A published trip seen by a signed-out visitor: nothing is published yet.
+- Wheel and Safari trackpad pinch, hex zoom, names and globe on Safari and phones; signed-in import and saves;
+  the photo heatmap.
+
+## Where it is going
+
+- **Wardrobe and Inventory:** outfits and kits fill the packing list.
+- **Photos:** a photo tagged with a city or trip shows in its journal, uploaded once.
+- **Finance (private):** what a trip cost, from tagged payments (FIN-F18).
+- **For taste:** Flighty, Polarsteps, Apple Maps Guides, Wanderlog.
+
+## Where it lives
+
+| Part | Place |
+|---|---|
+| Page and views | `src/features/travel/` |
+| Globe and flat maps | `src/features/travel/globe/`, data in `public/` |
+| Functions | `supabase/functions/travel-photo` |
+| Tables | `supabase/schemas/30_travel.sql`, `31_travel_journal.sql`, `32_travel_planner.sql` |

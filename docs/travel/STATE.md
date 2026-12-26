@@ -1,11 +1,16 @@
 # Travel state
-Updated 2026-12-25.
+Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md).
 
-## Last closed (on `main` with the owner's yes)
-- Travel's views, trip and place on the page come back for a day, as on every page (`docs/site/STATE.md`).
+## Now
+- Nothing is half done. The globe moved to `src/features/travel/globe/` and the page's styles to `TravelPage.css`; nothing behaves differently. `PLAN.md` lists 10 bugs found by reading the code on 2026-12-25; **none is fixed**.
+- Next: TRA-B1 to TRA-B4, and TRA-B6 before anything is published.
 
 ## Checked on the live site, 2026-12-25
-- A signed-out visitor reads no trips, visits, memories or itinerary (72 private itinerary rows exist), and is refused packing, spots and declined imports. The 30 access rules are the same as in the local database, where the tests with public and private trips pass. Nothing is published on hosted yet, so a real published row is untried there. Visited countries and cities are public on purpose.
+- A signed-out visitor reads no trips, visits, memories or itinerary, and is refused packing, spots and declined imports. The 30 access rules match the local database, where the tests with public and private trips pass. Nothing is published yet, so a real published row is untried. Visited countries and cities are public on purpose.
 
-## Still open, carried forward
-- Travel: wheel and Safari trackpad pinch; hex zoom, names and globe untested on Safari, phones and signed in; signed-in import and saves not tried; photo heatmap and one signed-in photo upload (8.F); invalid track fallback tested only.
+## Not checked
+- An invalid track file: tests only. The date picker after its restyle. Boarding pass in the dark theme.
+- The longer list is in `PLAN.md`, *Not checked*.
+
+## Checks
+See [docs/site/STATE.md](../site/STATE.md): one set for the whole move.

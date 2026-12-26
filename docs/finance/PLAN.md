@@ -1,171 +1,216 @@
 # Finance plan
 
-Blueprints: [FINANCE_BLUEPRINT.md](../../FINANCE_BLUEPRINT.md), [MONEY_HUB_BLUEPRINT.md](../../MONEY_HUB_BLUEPRINT.md). Decisions that bind: [REHAUL_PLAN.md](../../REHAUL_PLAN.md) Part 1.
+A private UK money app: banking, spending, bills, tax and payslips, debts, investments, retirement.
+What it does today is in [FEATURES.md](FEATURES.md), closed decisions in [HISTORY.md](HISTORY.md), the
+handoff in [STATE.md](STATE.md) and the longer specification in [BLUEPRINT.md](BLUEPRINT.md).
+Money Hub is public and belongs to [Thoughts](../thoughts/PLAN.md). Priorities and sizes are explained
+in the [index](../README.md#how-to-read-a-plan).
 
-## Part 2 — What is left
+App folder: `src/features/finance/`. Sums: `src/lib/finance/`.
 
-### Layout containment — what is left
+## Next, in order
 
-| Item | Why it is open |
+1. **FIN-B1 to FIN-B6**, the wrong or missing figures. Everything else reads those rows.
+2. **FIN-F1, FIN-F2 and FIN-F3**, three warnings on Today from data already held.
+3. **FIN-F4 and FIN-F5**, a broker import that knows pence, then the debt what-if.
+4. Investment prices, once the owner picks a source.
+
+The rule behind the order: anything that quietly shows a wrong number goes before anything that shows a
+new one.
+
+## Bugs
+
+Found by reading the code on 2026-12-25. None is fixed. "Suspected" needs a check first.
+
+| ID | Pri | Size | What goes wrong | Where and how |
+|---|---|---|---|---|
+| FIN-B1 | P1 | S | **Payments are lost when a bank has not synced for over a week.** Every sync asks for the last 7 days only, so older ones are never fetched | `supabase/functions/truelayer-sync/index.ts:750,1133`. Start each account 7 days before its own last success |
+| FIN-B2 | P1 | M | **A statement imported into a synced account doubles payments** whose description differs from the bank's | `components/StatementImportDialog.tsx:131`. Pair on account, amount and two days either side; leave pairs unticked |
+| FIN-B3 | P1 | M | **A later broker file replaces a holding instead of adding to it.** 10 shares held plus a file with one buy of 2 leaves 2, and a typed price becomes unknown. A position the file sells out of stays | `finance-lazy-surfaces.ts:78`, `src/lib/finance/investment-import.ts:216`. Rebuild from all saved activity plus the new rows; never overwrite a known price with an unknown one |
+| FIN-B4 | P1 | S | **A balance typed with a comma keeps only the thousands.** "12,500.50" saves £12 and resets the debt's projection. "£12,500" does nothing and says nothing | `components/BalanceRecords.tsx:60`, `components/LoanMovements.tsx:58`. Use `priceOf` from `utils/calculations.ts` and show an error |
+| FIN-B5 | P1 | S | **Trading 212 files with an ISIN column before Ticker use the ISIN as the ticker**, so a second holding is made. The column order is from memory: check one real export | `src/lib/finance/investment-import.ts:285`. Look for ticker, symbol and epic first, ISIN last |
+| FIN-B6 | P1 | S | Suspected: **a card in credit is stored as a debt**, because the sign is dropped | `truelayer-sync/index.ts:1005`. Check the sign TrueLayer sends for a card in credit first |
+| FIN-B7 | P2 | M | "Owed now" edited on a debt is ignored by the projection, which starts from the last verified balance | `src/lib/finance/debt.ts:262`, `components/DebtFormDialog.tsx:190` |
+| FIN-B8 | P2 | S | "Clears" and "Debt-free by" can read a year late (January, £600 at £100 a month, says next year) | `surfaces/DebtsSurface.tsx:46` |
+| FIN-B9 | P2 | M | ISA "Paid in this tax year" counts interest and ISA-to-ISA transfers. With any ISA named, payments to an ISA with no feed are ignored | `src/lib/finance/net-worth-history.ts:240`. Count only transfers from the owner's own accounts, with a manual override |
+| FIN-B10 | P2 | S | Calculator: after "Pension at 10%", setting the pension to 15% leaves the figures at 10% | `next/income/Calculator.tsx:157` |
+| FIN-B11 | P2 | M | Edits to a synced payment are undone by the next sync; moving its account loses the category | `supabase/functions/_shared/synced-transaction-writes.ts:11` |
+| FIN-B12 | P2 | M | A deleted bank payment comes back on the next sync | `next/spending/usePaymentEditor.tsx:59` |
+| FIN-B13 | P2 | S | When the bank answers for cards but not accounts, the failure is hidden | `truelayer-sync/index.ts:931` |
+| FIN-B14 | P2 | S | Statement files from Lloyds, Nationwide, Starling, Revolut and Barclays are refused for their column names | `src/lib/finance/statement-import.ts:61` |
+| FIN-B15 | P3 | S | Benefit-in-kind tax is dropped for an N tax code | `finance-calcs.ts:130`. Compare N codes with £11,310 |
+| FIN-B16 | P3 | S | A payslip with two student loan lines stores only the first | `src/lib/finance/payslip-parse.ts:90` |
+| FIN-B17 | P3 | S | Kraken pairs misread: `XTZGBP` becomes "XT" | `src/lib/finance/investment-import.ts:160` |
+| FIN-B18 | P3 | S | "Find or ask" fails on punctuation and on some months | `src/lib/finance/ask-money.ts:143` |
+| FIN-B19 | P3 | S | Refund suggestions miss a shop whose reference changes each time | `src/lib/finance/tx-netting.ts:51` |
+| FIN-B20 | P3 | S | OFX files show `&amp;` in names | `src/lib/finance/statement-import.ts:257` |
+| FIN-B21 | P3 | S | The payment panel looks for ids starting `stmt_`; they start `statement_` | `next/spending/PaymentPanel.tsx:53` |
+| FIN-B22 | P3 | S | A payment just after midnight in summer lands on the day before | `truelayer-sync/index.ts:1120` |
+| FIN-B23 | P3 | S | Suspected: saving a debt says "updated" before it has saved | `useDebtMutations.ts:23` |
+
+## Features
+
+| ID | Pri | Size | What | Needs |
+|---|---|---|---|---|
+| FIN-F1 | P1 | S | Today says when a bank has not synced | nothing; pairs with FIN-B1 |
+| FIN-F2 | P1 | S | Low-balance warning on Today, from the forecast's `firstBelowZero` | nothing |
+| FIN-F3 | P1 | S | Date reminders: membership renewals, fixed and 0% rates ending | owner: days of notice |
+| FIN-F4 | P1 | S | Broker import reads prices in pence and the file's own GBP total, instead of "Cost unknown" | do with FIN-B3 |
+| FIN-F5 | P1 | M | Debt what-if: months and interest saved by an extra £X, highest rate first against smallest first | FIN-B7 first |
+| FIN-F6 | P1 | L | Investment prices, performance against a benchmark, allocation | owner picks the source; see *Prices* |
+| FIN-F7 | P2 | M | The money calendar as a read-only `.ics` feed for Apple and Google Calendar | owner: amounts or names only; see *Calendar feed* |
+| FIN-F8 | P2 | M | Statement and broker files with any columns: the owner matches them once | covers FIN-B14 for good |
+| FIN-F9 | P2 | S | Edit a payment's date | after FIN-B11 |
+| FIN-F10 | P2 | S | Undo a deleted payment | with FIN-B12 |
+| FIN-F11 | P2 | S | Totals per tag | nothing |
+| FIN-F12 | P2 | M | Move budget between categories for one month; unspent budget carried forward | owner: does overspend carry, does it reset each tax year |
+| FIN-F13 | P2 | M | Savings interest expected this year against the Personal Savings Allowance | owner: which accounts are ISAs |
+| FIN-F14 | P2 | L | Capital gains per tax year | pooling and 30-day rules, complete trades, fees |
+| FIN-F15 | P2 | M | Things owned that are not accounts (property, car, watches, metals): name, value, date valued. Never estimated | a table |
+| FIN-F16 | P2 | S | Month in review, from the year review's sums | nothing |
+| FIN-F17 | P2 | M | Net worth and retirement milestones with a projected date | nothing |
+| FIN-F18 | P2 | M | A purchase linked to an Inventory item, or a trip's spending added up | a link table; `INV-F1` first |
+| FIN-F19 | P3 | L | Pending payments | see the pending rule below |
+| FIN-F20 | P3 | S | Tag or file to a goal in bulk; trial-end date; own-money column in exports | nothing |
+| FIN-F21 | P3 | M | Pension carry-forward from the last three years | past pension inputs |
+| FIN-F22 | P3 | S | Payslips page says when a month is missing | nothing |
+| FIN-F23 | P3 | M | A public demo with an invented profile | an access-rule decision as much as a page |
+| FIN-F24 | P3 | M | A product catalogue of UK cards, filled by hand; facts side by side, never a recommendation | the FCA line below |
+| FIN-F25 | P3 | S | Long-term wealth beside net worth: savings, investments, pension and assets, less loans | nothing |
+
+## Cleanups
+
+| ID | Size | What |
+|---|---|---|
+| FIN-C1 | S | Delete what nothing uses: `netFlows` in `transfers.ts` (its comment has the sign wrong), `deductionRate` and `effectiveTaxRate` in `payslip.ts`, the `includeHistory` branch in `debt.ts`, the `CARD` import in `Calculator.tsx`. Their tests go too |
+| FIN-C2 | S | One copy each of `monthRange` (`activity-model.ts`, `bills-model.ts`), `toPence`, and the "is this a student loan" test (`net-worth-history.ts:95` against `isStudentLoanDebt`) |
+| FIN-C3 | S | Stale notes: `localStorage` in `FinanceDataContext.tsx:250,1213`; the `@internal` note above `ukIncomeAtAdjustedNet` |
+| FIN-C4 | M | Audit whether Debts' heading repeats its first section. Remove nothing without a home for every figure and action |
+| FIN-C5 | – | `useFinanceToolContext.ts` has no caller until the chat box is back. Keep |
+
+## Owner decides
+
+| Question | Why it waits |
 |---|---|
-| Signed-in pass over Finance | Income overview, compensation header, Activity panes and released caps are covered by typecheck and tests only. Bills calendar, Forecast, recurring Paid and the Student Loan "You borrowed" figure were checked on the local stack on 2026-10-24, with test rows deleted after: tick, untick, due-day edit, Forecast at 375px, and an empty-date draw left out. Not checked: the early-payment button (its 7-day window cannot open for a monthly bill on 24 October; unit-tested only), and the wider live signed-in flows. Live Tax & Income and a synthetic calculator scenario with negative benefits cash impact render correctly; a 375px viewport has no document overflow. The category-rules loading error is cleared after migration and loader deployment, verified in a fresh signed-in tab on 2026-10-30. The full pass ran live on 2026-12-18: all 22 pages at 1280 and 375px in light and dark, plus the payslip, merchant, leave preferences and setup panels, opened and closed only. Still open: anything that saves, account AER and the costly-debt alert wording (no account has a rate saved), and the early-payment button |
-| Further consolidation | Debts and Student loan each lead with a `SurfaceHero`. Where its figure repeats the first section's, keep one. The Today page no longer has a hero (Finance redesign, step 1). Audit each pair; remove nothing without a home for every figure and action |
-| Home View All | Expands inline. A capped preview linking to Activity is a product decision, not containment work |
+| Investment price source | Blocks FIN-F6 and Net worth |
+| Calendar feed: amounts, or names only | Anyone with the link can read it |
+| FCA framing | Recommending a product to UK consumers is a regulated activity. Everything built is information only; this matters for FIN-F24 or a public profile |
+| Shared default rows for transactions and bank accounts | They refuse to write shared rows. Latent: no profile shows any. Read-only in the UI, or copied per profile as the budget does |
+| "View all" on Today | It opens in place. A short preview that links to Activity is a product choice |
+| Other people's names stored for splitting costs | Third-party names may never reach a model |
 
-### Finance redesign — what is left
+## Blocked on a model key, any provider
 
-The six pages (Budgets, Plan, Accounts, Credit reports, Memberships, Student loan) are built; see `REHAUL_HISTORY.md`, *Six Finance pages, one app*. Payments, Bills, Cash flow and Income are "nice" to the owner and keep their design.
-
-**Rules that stay for any Finance page.** Every list opens through `OpenRow` (*Rows that open* in `DESIGN_SYSTEM.md`). "It should also look good on other screens not just phone": look at 320, 440, 820, 1280, 1440 and 1920px, use the width with columns, and keep a figure at the right edge of its row. No wasted space, no picture that needs decoding, no amount broken across lines.
-
-**Next, in order.**
-a. **Investment prices** (8.H). The owner picks the price source.
-b. **The money calendar in Apple and Google Calendar.** Asked for by the owner for later (2026-12-22). A read-only `.ics` feed from an edge function at a secret, replaceable link, subscribed to once in each app. Every entry needs a fixed id (`bill-<id>-<date>`, `pay-<date>`) so a change moves it rather than doubling it, and links back with `?day=YYYY-MM-DD`, which the calendar already reads. The rules in `money-calendar.ts` are pure, so the function can share them. Owner to decide whether amounts go in or only names, because anyone with the link can read it. Google refreshes a subscribed calendar slowly, up to about a day.
-
-**Known limits.** With two student loans, the projection takes the other loan to run to its write-off, so clearing it early does not speed this one up; a Plan 1 with Plan 2 forecast swings on the assumed threshold growth, because the plan whose threshold ends up higher takes most of the money; and saving one loan does not refresh the other's stored monthly payment, which only the export shows. A logo for a company the site does not know yet needs a line in the logo function and a deploy, which needs the owner's yes; until then it shows initials. `useFinanceToolContext.ts` has no caller until the chat box is back. A line that comes round has no reminder on the calendar; its next payment is filed under it only if the owner makes a shop rule or files it. Money moved between the owner's own accounts is still not counted as put away.
-
-### Unblocked, and the only implementation items outstanding
-
-A **product catalogue is a different feature** and there is no free source for
-UK card terms — the comparison sites are affiliate networks under commercial
-agreement, the issuers publish marketing pages. Structure it as 7.G structures
-bureau data: a `finance_card_products` table seeded by hand today, fed by a
-provider later, with the recommendation logic written against the table rather
-than against whatever fills it.
-
-**Open:** `finance_student_loan_rates.bank_rate_percent` is NULL in every seeded row.
-
-### Student loan — pending top-up and refund direction
-
-**Still unverified:** the 6-month landing lag and refund direction (added to
-balance, not deducted). Needs confirmation against owner's SLC 2026-27 adjustment
-when it lands. Consider whether the pending top-up should compound interest while
-awaiting landing (~2–3% lifetime understatement versus full-rate accrual, currently
-documented approximation).
-
-The "Checking SLC's figures" rate check on the Student Loan tab is the tool for verifying this: once the owner records SLC's next balance, it shows the rate SLC charged against the model's, and whether pending income-linked interest explains a gap.
-
-### Blocked on a model key — any provider
-
-The assistant is provider-agnostic by construction. There are not N vendor
-integrations to write; there are two wire protocols and a list. Almost every
-vendor speaks OpenAI's `/chat/completions` shape (Moonshot/Kimi, DeepSeek,
-Mistral, Groq, xAI, Together, OpenRouter, anything local behind Ollama or
-vLLM), and Anthropic speaks its own. `lib/finance/llm.ts` translates both;
-adding a provider is a registry row — id, protocol, base URL, model, which
-secret holds the key — and never an edit to that file.
-
-The registry stays server-side. A client that could name a URL rather than an
-id would be an SSRF hole with a friendly name; it names an id, and the Edge
-Function resolves it.
-
-So the gate is *a* key, not a particular vendor's:
+The assistant has two wire protocols and a list. `src/lib/finance/llm.ts` translates both; a provider is a
+registry row (id, protocol, base URL, model, which secret holds the key), never an edit to that file. The
+registry stays server-side: a client names an id, never a URL. The gate is *a* key:
 `supabase secrets set <PROVIDER>_API_KEY=...`.
 
-- **7.6 assistant** — schemas, executor, context and protocol translation are
-  all written. What is missing is the Edge Function and a key.
-- **7.9 embeddings** — a third-party call, so hybrid retrieval needs an
-  embedding key or a self-hosted model. Embed extracted records, per Part 1.
-- **7.K tax news** — tax *rates* are data and shipped; tax *news* is content,
-  needs a source and a model, and must not be conflated with the ledger.
+- **7.6 assistant**: tools, executor, context and translation are written. The edge function and a key are missing.
+- **7.9 embeddings**: needs an embedding key or a self-hosted model. Embed extracted records only, see 7.F below.
+- **7.K tax news**: rates are data and shipped; news is content and needs a source and a model. Never mix it with the ledger.
 
-Automated document extraction is the one capability that genuinely differs
-between vendors, so it wants checking against whichever model is chosen rather
-than assumed to port. Nothing else waits on this: payslips and credit reports
-extract in the browser.
+## Detail behind the bigger items
 
-### Needs a decision, not a keyboard
+**Prices.** Holdings carry import cost only, and the importer never invents a price; that stays. A price
+source sits behind an edge function (key server-side, fixed URLs) writing a dated
+`finance_prices(symbol, date, close, currency, source)` cache, so a missing price shows as missing.
+Kraken's public data covers crypto; shares and funds need a provider whose terms allow personal use.
+Sector allocation needs facts about each holding that nothing supplies today.
 
-| Question | Why it is stuck |
+**Calendar feed.** A read-only feed from an edge function at a secret, replaceable link. Every entry needs a
+fixed id (`bill-<id>-<date>`, `pay-<date>`) so a change moves it rather than doubling it, and links back
+with `?day=YYYY-MM-DD`. The rules in `money-calendar.ts` are pure, so the function can share them.
+Google refreshes a subscribed calendar slowly, up to about a day.
+
+**Next year's rates.** 2027/28 is in and starts by itself on 6 April 2027. Not announced yet: Plan 4's
+threshold. Provisional: Scottish bands, Child Benefit, the State Pension. **Check all four in March 2027**
+and add one row to `uk-tax-years.ts` after each Budget.
+
+**Student loan.** The 6-month landing lag and the refund's direction (added to the balance) still need the
+owner's next SLC adjustment. "Checking SLC's figures" is the tool for it. Whether a pending
+top-up should gather interest while it waits is open: leaving it out understates the lifetime figure by about 2 to 3%.
+`finance_student_loan_rates.bank_rate_percent` is empty in every seeded row.
+`STUDENT_LOAN_DEFAULT_ASSUMPTIONS` in `student-loan-assumptions.ts` holds dated figures used when no rates row exists.
+
+## Decisions that bind
+
+**What a page looks like.** Every list opens through `OpenRow` (*Rows that open* in `DESIGN_SYSTEM.md`).
+"It should also look good on other screens not just phone": look at 320, 440, 820, 1280, 1440 and 1920px,
+use the width with columns, keep a figure at the right edge of its row. No wasted space, no picture that
+needs decoding, no amount broken across lines. Payments, Bills, Cash flow and Income keep their design.
+
+**Pure sums (7.I).** `src/lib/finance/` imports no React, no Supabase, no `import.meta.env` and no browser
+API, so the same code runs in the browser today and on a server later. Hosting itself is in
+[docs/site/PLAN.md](../site/PLAN.md#hosting-portability-7i).
+
+**The model boundary (7.P, 7.Q, 7.F).** The rules are in `AGENTS.md`, *How AI is used in this project*; the
+reasoning is in [HISTORY.md](HISTORY.md). Three consequences bind new work:
+
+- No feature may depend on a model. With no key, everything works except the chat box.
+- A model may choose, phrase and explain; it never computes.
+- 7.F embeds extracted records, never document text. If raw text ever needs embedding, self-host the model.
+
+**Open Banking gives a window; the local store is the record (7.M).** Bank rows are upserted and never pruned.
+
+- The deep history fetch happens while the owner is present, at connect and after each re-consent. Several
+  banks give a background sync only a short window.
+- TrueLayer ids change between pending and settled, so only settled rows are saved.
+- True incremental sync means TrueLayer's v3 connected-accounts product: a migration, not a parameter.
+- Two logins at one bank cannot both be linked: the newer replaces the older.
+
+**Consumer credit files have no API (7.G).** Experian, Equifax and TransUnion sell no file access to a
+person, and Open Banking carries account data, not bureau files. The model, manual capture and PDF record
+are built, so an adapter fits behind the same interface if a contract ever exists.
+
+**Not built on purpose**, each with what would reopen it:
+
+- *Per-surface queries (7.E-pre).* Tables load in parallel, one round trip either way. Revisit when a table
+  passes about 1,000 rows on load or switching profile is felt.
+- *Push or email alerts (7.E-pre000, 7.12).* Alerts are worked out from the present position, so they come
+  and go with nothing stored. Sending them needs a record of what was sent. Revisit once the set settles.
+- *Four reference tables keep insert-then-delete (7.E-pre2):* `finance_recurring_templates`,
+  `finance_credit_bureaus`, `finance_holiday_defaults`, `finance_budget_presets`. They hold seed data the
+  code can make again. Two tabs saving at once is the gap left.
+- *Amazon order sync:* no API; only the hand export would be acceptable. *A trained model of spending:*
+  unauditable on one person's ledger. *Subscription unused for N months:* the rows hold no usage.
+- *Splitting old names like "Streaming (Netflix)" into the provider field:* payments match by name.
+
+## Known limits
+
+- Two student loans: the projection takes the other loan to run to its write-off, so clearing it early does
+  not speed this one up. A Plan 1 with Plan 2 forecast swings on assumed threshold growth. Saving one loan
+  does not refresh the other's stored monthly payment, which only the export shows.
+- A company the site does not know shows initials until its logo is added to the logo function and deployed.
+- A dated line that repeats has no reminder on the calendar. Money moved between the owner's own accounts is
+  not counted as put away.
+- Forecast: day-to-day spending is not modelled, overdraft limits are not stored, and it totals all current
+  accounts rather than each one.
+- A token refresh on a dead link is not limited: supabase-js refreshes before the request, so the 25 s limit
+  never starts. Do not time out the refresh itself; it can end the session.
+- A save that lands more than 30 seconds after the browser gave up is not waited for. The next load is right.
+
+## Not checked
+
+- Anything that saves, signed in on the live site: account AER, the costly-debt alert, the early-payment button.
+- By the 2026-12-25 scan: UK, German and Dutch tax thresholds were checked from memory only. Not opened:
+  the holiday planner and Leave screens, `student-loan-check.ts`, payslip import and re-scan, Package and
+  People sheets, credit report storage, `merchant-logo-cache`, `shared-name.ts`, `transfer-detection.ts`,
+  the year review, and the Review, Budgets, Shops, calendar, Transfers and rules screens.
+
+## Where it is going
+
+- **Home:** employers from the CV already supply logos and role dates to Payslips.
+- **Inventory and Travel (private):** FIN-F18.
+- **Privacy:** never in site-wide semantic search. Any model projection is an allowlist.
+- **For taste:** Copilot Money (calm pacing charts), ProjectionLab (what-if wealth), Lunch Money (power-user
+  rules), Treasury.sh (quick money questions).
+
+## Where it lives
+
+| Part | Place |
 |---|---|
-| FCA framing | Recommending specific financial products to UK consumers is a regulated activity. Guidance built so far is phrased as information only (names debt rates, spare cash and utilisation, never steers); this row now matters only for a product catalogue or public profile feature |
-
-### Left-over from provider and save-safety work (2026-09-27)
-
-- **Shared default rows — transactions and bank accounts only** — Transactions and bank accounts refuse to write shared rows. Latent: no profile shows shared rows in these tables today. Decide: treat shared rows as read-only in the UI, or materialise them per profile as the budget does.
-- **Preset provider names** — existing items like "Streaming (Netflix)" fold provider into the name (transactions match by name); the `provider` column is separate. Owner decided not to split existing names into the provider field. Existing and new items can diverge on this point.
-
-### Row-level save follow-ups (what is left)
-
-- **A token refresh on a dead link is not limited.** supabase-js refreshes through `/auth/v1/` before the request is made, so the 25 s limit never starts; a save key timed out meanwhile stays held until the refresh settles or the page reloads. Do not time out the refresh itself: aborting one the server already rotated can end the session.
-- **A save or delete that lands more than 30 seconds after the browser gave up is not waited for.** The server's own limits make that unlikely; the next load shows the true rows.
-
-### Public version (UK-only) — what is left
-
-- Investment import reads only Trading 212 and Kraken CSVs; a column-mapped
-  importer would be a feature, not a fix.
-- `STUDENT_LOAN_DEFAULT_ASSUMPTIONS` in `student-loan.ts` holds dated figures
-  (RPI 4.1, base rate 3.75, threshold 52,885) used when no rates row exists.
-
-### Money hub — remaining scope
-
-[MONEY_HUB_BLUEPRINT.md](../../MONEY_HUB_BLUEPRINT.md) holds the supporting
-specification. What is left:
-
-- Optional scenario persistence (waiting on a schema and privacy decision).
-- Calculators for additional tax jurisdictions beyond the UK, Germany and the
-  Netherlands, each with official reference cases, plus benefits, services and
-  protections for the 25 user-supplied jurisdictions.
-- Sourced comparable city budgets, with licensing and maintenance ownership.
-- Household and multi-year rules, which need supported rules and reference cases (8.H).
-
-Browser checks not yet run: keyboard, screen reader, dark theme and the live
-public page signed out. Existing correctness and verification work retains its
-priority.
-
-### Income & tax — what the old page had that the new one lacks
-
-Nothing is left: the old Tax & Pay page is deleted (`REHAUL_HISTORY.md`, 2026-12-12).
-
-### Deferred by choice
-
-7.2e (measured, not worth building), 7.12 delivery, 7.13 contacts and
-settlements, 7.14 property, bureau API adapters (7.G — needs a contract, not
-code).
-
-### The order
-
-1. **A key**, then 7.6 and 7.9.
-
-The ordering principle: data before features, and anything that silently
-produces wrong numbers before anything that produces new ones.
-
-## Part 3 — Phase 8, the collections feature layer
-
-### 8.H Finance — the gaps Phase 7 left
-
-Phase 7 covered the ledger. These are presentation and review, and each is
-arithmetic over rows already held.
-
-- **Subscription audit: unused for N months** — needs a usage signal the rows
-  do not hold. Price rises and yearly cost are built.
-
-**Gap against Copilot and Treasury.** One more, from comparing the two
-products' feature sets. It needs a table and a data source.
-- **Investment prices, benchmark and allocation** — holdings carry import cost
-  only, and the importer never invents a price; that rule stays. Needs a price
-  source behind an Edge Function (key server-side, fixed URLs, never one the
-  client names) writing a dated `finance_prices(symbol, date, close, currency,
-  source)` cache, so a missing price shows as missing rather than guessed.
-  Kraken's public market data covers crypto; equities and funds need a
-  provider whose terms allow personal use — not chosen. Performance against a
-  benchmark and allocation by account and holding are then arithmetic over
-  holdings × prices, converted to GBP. Allocation by asset class or sector
-  needs per-holding metadata nothing supplies today
-
-Order within these: category rules go with the review queue; splitting
-and prices stand alone. Splitting touches the most figures, so it
-wants a `reviewer` pass before it lands.
-
-**Forecast follow-ups** — day-to-day spending is not modelled; overdraft limits
-are not stored, so "below zero" is the warning; the forecast totals all current
-accounts rather than per account.
-
-**Tax engine — what is left.** The Income & tax Calculator and Pay breakdown both run
-`src/lib/finance/uk-tax-calculator.ts` (decided in `REHAUL_HISTORY.md`,
-2026-10-27). Still open:
-
-- **Next year's rates.** 2027/28 is in and starts by itself on 6 April 2027. Not
-  announced yet: Plan 4's threshold. Provisional: Scottish bands (they need a
-  vote in Holyrood), Child Benefit and the State Pension. Check all four in
-  March 2027, and add one row to `uk-tax-years.ts` after each Budget.
+| Pages | `src/features/finance/`: `next/` holds the current pages, `surfaces/` and `components/` the older ones |
+| Sums | `src/lib/finance/`, one test file beside each |
+| Functions | `supabase/functions/`: `truelayer-sync`, `merchant-logo-cache`, `sync-bank-holidays` |
+| Tables | `supabase/schemas/40_finance.sql` |

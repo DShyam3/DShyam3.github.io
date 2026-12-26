@@ -28,7 +28,7 @@ Implement exactly what the brief names. Nothing adjacent.
 
 | Building | Copy |
 |---|---|
-| a list surface | `src/collections/<any>.tsx` + `types.ts` + `registry.ts` |
+| a list surface | `src/features/books/books.tsx` + `src/collections/types.ts` + `src/collections/registry.ts` |
 | data + filtering | `useCollection` — do not write a per-noun hook |
 | a finance section | `src/features/finance/components/BankAccountsSection.tsx` |
 | a pure calculation | `src/lib/finance/<name>.ts` + `<name>.test.ts` |
