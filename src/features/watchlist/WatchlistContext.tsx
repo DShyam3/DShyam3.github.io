@@ -56,6 +56,7 @@ import {
 } from './watchlist-sync-helpers';
 import { createAdditions } from './watchlist-additions';
 import { createSync } from './watchlist-sync';
+import { seasonToggle } from './watchlist-utils';
 import type { Season, WatchlistContextType, WatchlistItem, FavouriteItem } from './watchlist-types';
 
 export {
@@ -861,23 +862,19 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
     if (!isAdmin) return;
     const show = watchlist.find((s) => isShowWithId(s, showId));
     const season = show?.seasons?.find((s) => s.season_number === seasonNumber);
-    const episodes = season?.episodes ?? [];
-    const allWatched = episodes.every((ep) =>
-      watchedEpisodes.has(`${showId}-s${seasonNumber}-e${ep.episode_number}`),
-    );
-    const nextWatched = !allWatched;
+    const change = seasonToggle(season?.episodes ?? [], (ep) => isEpisodeWatched(showId, seasonNumber, ep.episode_number));
+    if (!change) return;
+    const nextWatched = change.watched;
     const restoreShow = () => {
       if (!show) return;
       setWatchlist((prev) => prev.map((row) => isShowWithId(row, showId) ? show : row));
     };
 
     try {
-      const changed = episodes.filter((ep) => isEpisodeWatched(showId, seasonNumber, ep.episode_number) !== nextWatched);
-      const ids = changed.map((ep) => {
+      const ids = change.episodes.map((ep) => {
         if (!ep.id) throw new Error('Missing episode id');
         return ep.id;
       });
-      if (!ids.length) return;
       if (navigator.onLine) {
         markEpisodesWatched(ids, nextWatched, when);
       }
