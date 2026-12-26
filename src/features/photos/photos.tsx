@@ -1,6 +1,7 @@
 import { MapPin, Image as ImageIcon } from 'lucide-react';
 import { DetailSection } from '@/components/cards/CardDetailDialog';
 import { uploadPhoto } from '@/lib/storage';
+import { saveCameraDetails } from './camera-details';
 import type { CollectionConfig, CollectionRow } from '@/collections/types';
 
 export interface PhotoRow extends CollectionRow {
@@ -55,7 +56,7 @@ export const photosCollection: CollectionConfig<PhotoRow> = {
       label: 'Image',
       type: 'file',
       required: true,
-      accept: 'image/jpeg,image/png,image/webp,image/gif,image/heic',
+      accept: 'image/jpeg,image/png,image/webp,image/gif,image/heic,.heic,.heif',
       maxBytes: 50 * 1024 * 1024,
       placeholder: 'JPEG, PNG, WebP, GIF or HEIC up to 50MB',
     },
@@ -86,7 +87,11 @@ export const photosCollection: CollectionConfig<PhotoRow> = {
     },
   ],
 
-  uploadFile: file => uploadPhoto(file, true),
+  uploadFile: async (file) => {
+    const url = await uploadPhoto(file, true);
+    await saveCameraDetails(file, url);
+    return url;
+  },
 
   renderDetail: (photo) => (
     <>
