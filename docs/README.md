@@ -10,12 +10,11 @@ different apps can be worked on at the same time.
 
 | # | Do | Why first |
 |---|---|---|
-| 1 | **FIN-B1 to FIN-B6** in [Finance](finance/PLAN.md) | Payments lost after a week without a sync, imports counted twice, balances cut at the comma. Every total reads these |
-| 2 | **PHO-B1** in [Photos](photos/PLAN.md), **ABO-B4** in [About](about/PLAN.md), **INV-F1** in [Inventory](inventory/PLAN.md), **TRA-B6** in [Travel](travel/PLAN.md) | Privacy. Photos before the next phone photo is uploaded, Travel before anything is published |
-| 3 | **SIT-B1 to SIT-B3** in [Site](site/PLAN.md) | Typed text lost in every form; files that outlive their record; the owner treated as a visitor |
-| 4 | **TRA-B1 to TRA-B4** in [Travel](travel/PLAN.md), then **SIT-F1**, one copy of everything | A backup that loses tracks is not a backup |
-| 5 | **NEW-B1, NEW-B2** in [News](news/PLAN.md) and **WAT-B1 to WAT-B4** in [Watchlist](watchlist/PLAN.md) | Wrong prices, old scores shown as new, episodes ticked that have not aired |
-| 6 | **INV-B1, INV-B2** in [Inventory](inventory/PLAN.md) | Items that vanish from the page |
+| 1 | **INV-F1** in [Inventory](inventory/PLAN.md) | Privacy: what things cost is for the owner only |
+| 2 | **SIT-F1** in [Site](site/PLAN.md), one copy of everything | Nothing else protects what has been typed in |
+| 3 | A review of what exists: what to change, merge or remove, and what each app should look like (**SIT-F26**) | The owner asked for it before more is built, 2026-12-26 |
+
+The bugs found on 2026-12-25 are fixed. A small one left in an app is a B row in its plan.
 
 Then the features, in the order they pay back:
 

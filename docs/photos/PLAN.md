@@ -13,7 +13,7 @@ App folder: `src/features/photos/`.
 
 None is known.
 
-Files that outlive their record are a site bug, SIT-B2 in the [site plan](../site/PLAN.md). A photo is now up to three files: `gallery/`, `previews/` and `display/`, so a clean-up must take all three.
+A photo is up to three files, `gallery/`, `previews/` and `display/`; deleting it deletes all three.
 
 ## Features
 

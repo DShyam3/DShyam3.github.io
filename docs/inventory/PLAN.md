@@ -15,7 +15,6 @@ App folder: `src/features/inventory/`.
 
 None is open.
 
-Home's "Carrying" count includes the wishlist: that is `ABO-B1` in [About](../about/PLAN.md).
 
 ## Features
 

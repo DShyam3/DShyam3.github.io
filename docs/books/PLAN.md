@@ -26,14 +26,25 @@ App folder: `src/features/books/`.
 | BOO-F8 | P3 | S | Scan the barcode with the phone's camera | BOO-F1 |
 
 | BOO-F10 | P2 | L | **The shelf**: books as real objects, seen by their spines, that turn to show the cover as you scroll and open into their own page. The owner asked for this look, 2026-12-26; see *How the shelf looks* | a spine colour taken from each cover; BOO-F2's page count gives the thickness |
+| BOO-F11 | P3 | M | **Add books from a picture**: a screenshot or photo of covers gives a list to confirm one by one. Seen in Verso | words read on the device, then the book search; nothing is added unconfirmed |
 
 ## How the shelf looks
 
 For BOO-F10. The owner's references: [Stripe Press](https://stripe.press), seen 2026-12-26 at laptop and phone size,
-and Verso by Elizabeth Ma ([video](https://youtu.be/_h4xPzU_dAQ)), known only from its page: a home-made reading library
-where a book is pulled off the shelf by its spine. Ask the owner for screenshots of Verso before drawing.
+and Verso by Elizabeth Ma ([video](https://youtu.be/_h4xPzU_dAQ)), a home-made reading library, from the owner's screenshots.
 
-What to take from Stripe Press:
+What to take from Verso, the main page:
+
+- **A shelf across the page** on plain cream paper: spines side by side, of different heights and widths, a few leaning,
+  with the sides and page tops showing. It runs off both edges and slides.
+- **Each spine is made from its own cover**: a strip of the cover's picture, with the title and author set along it in
+  different serif faces. No spine picture has to be found.
+- **Pointing at a book** lifts it and shows a small card: cover, title, author, year and format. On a phone, a tap does it.
+- **Above the shelf**: a large slanted title, the number of books, one search line, and a tab for each shelf.
+- **Searching** leaves only the matching spines standing.
+- **The same tab as covers**, in a plain grid with title and author, for browsing.
+
+What to take from Stripe Press, for the one book opened:
 
 - **The book being read** floats large and tilted, spine and page edges showing, over a quiet painted scene.
 - **The rest** stand as a row of spines on plain paper with soft shadows. The nearest one rises above its neighbours.
