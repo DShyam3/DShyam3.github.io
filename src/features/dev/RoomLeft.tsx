@@ -3,6 +3,7 @@ import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { Skeleton } from '@/components/ui/skeleton';
 import { supabase } from '@/integrations/supabase/client';
 import { cn } from '@/lib/utils';
+import { FileReview } from './FileReview';
 import { DATABASE_LIMIT_BYTES, FILES_LIMIT_BYTES, formatBytes, summariseStorage } from './storage-usage';
 
 function Meter({ label, used, limit }: { label: string; used: number; limit: number }) {
@@ -76,6 +77,7 @@ export function RoomLeft() {
           </details>
         </>
       )}
+      <FileReview />
     </section>
   );
 }

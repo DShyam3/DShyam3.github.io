@@ -8,7 +8,6 @@ import { BuildInfo } from './BuildInfo';
 import { AppShell } from '@/components/layout/AppShell';
 import { NotOwner } from '@/components/layout/NotOwner';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
-import { CategoryBar } from '@/components/ui/bar-list';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -38,7 +37,7 @@ import {
 } from './api-status';
 import { LogStreamPanel } from './LogStreamPanel';
 import { HistoryOverview } from './HistoryOverview';
-import { CallLogTable, SessionCallsTable } from './HistoryCallTables';
+import { CallLogTable } from './HistoryCallTables';
 import { ServiceCard, type ServiceCardProps } from './ServiceCard';
 import { TrafficChartSection } from './TrafficChartSection';
 import { bucketLabel, bucketSpan, type ChartPoint, type InlineRange } from './usage-chart';
@@ -54,13 +53,12 @@ const TONE_ORDER = {
   neutral: 3,
 } as const;
 
-type HistoryTab = 'overview' | 'log' | 'session';
+type HistoryTab = 'overview' | 'log';
 type StatusFilter = 'all' | 'attention' | 'healthy' | 'idle';
 
 const HISTORY_TABS = [
   { key: 'overview', label: 'Overview' },
   { key: 'log', label: 'Call log' },
-  { key: 'session', label: 'This tab' },
 ] as const;
 
 const HISTORY_RANGES = [
@@ -187,7 +185,7 @@ export default function Dev() {
   const historyProviders = historyService === 'all' ? null : SERVICES.find((s) => s.id === historyService)?.providers ?? null;
   const historyQuery = useQuery({
     queryKey: ['dev', 'api-history', historyRange, historyService, historyTab === 'overview'],
-    enabled: isAdmin && historyOpen && historyTab !== 'session',
+    enabled: isAdmin && historyOpen,
     staleTime: 30_000,
     queryFn: async (): Promise<UsageRow[]> => {
       if (historyTab === 'overview' && (historyRange === '7d' || historyRange === '30d')) {
@@ -323,9 +321,7 @@ export default function Dev() {
     return <NotOwner />;
   }
 
-  const historyTitle = historyTab === 'session'
-    ? 'Session calls (this tab)'
-    : historyService === 'all'
+  const historyTitle = historyService === 'all'
       ? 'API history'
       : `${SERVICES.find((s) => s.id === historyService)?.name ?? historyService} history`;
   const historyTimeoutMs = (row: UsageRow) => serviceForProvider(row.provider)?.timeoutMs ?? null;
@@ -371,9 +367,6 @@ export default function Dev() {
                   <h2 className={cn('font-mono text-2xl font-bold tracking-tight sm:text-3xl', overallTone)}>
                     {overallLabel}
                   </h2>
-                  <span className="font-mono text-sm tabular-nums text-muted-foreground">
-                    {counts.healthy} / {cards.length} healthy
-                  </span>
                 </div>
               </div>
 
@@ -389,21 +382,8 @@ export default function Dev() {
               </div>
             </div>
 
-            <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-end">
-              <div className="lg:col-span-6">
-                <CategoryBar
-                  ariaLabel={`${counts.healthy} healthy, ${counts.warning} warning, ${counts.problem} failing, ${counts.idle} idle`}
-                  segments={[
-                    { label: 'OK', value: counts.healthy, color: 'hsl(var(--positive))' },
-                    { label: 'Warn', value: counts.warning, color: 'hsl(var(--chart-4))' },
-                    { label: 'Fail', value: counts.problem, color: 'hsl(var(--destructive))' },
-                    { label: 'Idle', value: counts.idle, color: 'hsl(var(--muted-foreground))' },
-                  ]}
-                  valueFormatter={(v) => String(v)}
-                />
-              </div>
-
-              <dl className="grid grid-cols-2 gap-4 border-t border-border/50 pt-4 font-mono sm:grid-cols-4 lg:col-span-6 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+            <div className="mt-4 space-y-4 border-t border-border/50 pt-4">
+              <dl className="grid grid-cols-3 gap-4 font-mono">
                 <div>
                   <dt className="text-xs text-muted-foreground">{inlineRange} calls</dt>
                   <dd className="mt-1 text-base font-semibold tabular-nums text-foreground">
@@ -422,15 +402,9 @@ export default function Dev() {
                     {inlineSummary.avgMs != null ? formatDuration(inlineSummary.avgMs) : '—'}
                   </dd>
                 </div>
-                <div>
-                  <dt className="text-xs text-muted-foreground">Alerts</dt>
-                  <dd className={cn('mt-1 text-base font-semibold tabular-nums', alerts.length > 0 ? 'text-destructive' : 'text-positive')}>
-                    {alerts.length}
-                  </dd>
-                </div>
               </dl>
               {inlineCapped && (
-                <p className="text-xs text-muted-foreground lg:col-span-12">
+                <p className="text-xs text-muted-foreground">
                   Only the newest {USAGE_ROW_LIMIT.toLocaleString()} records are counted, so these figures and the chart leave out older calls.
                 </p>
               )}
@@ -567,44 +541,40 @@ export default function Dev() {
                 value={historyTab}
                 onChange={setHistoryTab}
               />
-              {historyTab !== 'session' && (
-                <PillSwitch
-                  label="Time range"
-                  options={HISTORY_RANGES}
-                  value={historyRange}
-                  onChange={setHistoryRange}
-                />
-              )}
+              <PillSwitch
+                label="Time range"
+                options={HISTORY_RANGES}
+                value={historyRange}
+                onChange={setHistoryRange}
+              />
             </div>
 
-            {historyTab !== 'session' && (
-              <div className="flex flex-wrap items-center gap-2" role="group" aria-label="API">
-                {([['all', 'All APIs'], ...SERVICES.map((svc) => [svc.id, svc.name])] as Array<[ServiceId | 'all', string]>).map(([id, name]) => {
-                  const active = historyService === id;
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setHistoryService(id)}
-                      className={cn(
-                        'inline-flex min-h-8 items-center rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:min-h-11',
-                        active
-                          ? 'border-primary bg-primary text-primary-foreground'
-                          : 'border-border/70 bg-card text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground',
-                      )}
-                    >
-                      {name}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="API">
+              {([['all', 'All APIs'], ...SERVICES.map((svc) => [svc.id, svc.name])] as Array<[ServiceId | 'all', string]>).map(([id, name]) => {
+                const active = historyService === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setHistoryService(id)}
+                    className={cn(
+                      'inline-flex min-h-8 items-center rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:min-h-11',
+                      active
+                        ? 'border-primary bg-primary text-primary-foreground'
+                        : 'border-border/70 bg-card text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground',
+                    )}
+                  >
+                    {name}
+                  </button>
+                );
+              })}
+            </div>
 
-            {historyTab !== 'session' && historyQuery.isError && (
+            {historyQuery.isError && (
               <p role="alert" className="text-sm text-destructive">Could not load history.</p>
             )}
-            {historyTab !== 'session' && !(historyTab === 'overview' && (historyRange === '7d' || historyRange === '30d')) && historyRows.length >= USAGE_ROW_LIMIT && (
+            {!(historyTab === 'overview' && (historyRange === '7d' || historyRange === '30d')) && historyRows.length >= USAGE_ROW_LIMIT && (
               <p className="text-xs text-muted-foreground">
                 Showing the newest {USAGE_ROW_LIMIT.toLocaleString()} records; pick one API or a shorter range to see all of it.
               </p>
@@ -625,7 +595,6 @@ export default function Dev() {
               <CallLogTable historyRows={historyRows} historyQuery={historyQuery} historyTimeoutMs={historyTimeoutMs} />
             )}
 
-            {historyTab === 'session' && <SessionCallsTable sessionSamples={sessionSamples} />}
           </div>
         </DialogContent>
       </Dialog>

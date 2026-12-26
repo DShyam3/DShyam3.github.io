@@ -1,6 +1,6 @@
 # Observability in Dev and Grafana
 
-**Without a Grafana account**, use **Dev → Loading and storage** for the current tab and the Dev service history for recorded API calls. The optional local stack in section 3 can verify the exporter on your computer. Only configure hosted secrets if you have an OTLP destination reachable from Supabase.
+**Without a Grafana account**, use **Dev → Loading and saves** for the current tab and the Dev service history for recorded API calls. The optional local stack in section 3 can verify the exporter on your computer. Only configure hosted secrets if you have an OTLP destination reachable from Supabase.
 
 The preload figures count completed query fetches. A view can reuse a fresh result or join a preload already in progress. Each counts at most once. Unused results can include data prepared for offline use, expired data and reads outside the tracked views. The first Finance visit is tracked separately because its ledger lives outside the query cache. Confirmed saves measure submission through acknowledgement, including queue time and uploads, for the actions listed on the panel. Reloading or signing out clears these tab-only measurements. They are never sent to Grafana.
 
