@@ -55,8 +55,14 @@ export async function removeUnusedFiles(urls: (string | null | undefined)[]): Pr
       const id = paths[0].split('/').pop()!.replace(/\.[^.]*$/, '');
       // Uploads are named by a random id. Any other name was not given by a form, and cannot be looked for safely.
       if (!/^[0-9a-f-]{36}$/.test(id) || await stillNamed(id)) continue;
-      const { error } = await supabase.storage.from(PHOTOS_BUCKET).remove([...paths, ...displayPaths(url)]);
+      const display = displayPaths(url);
+      const { error } = await supabase.storage.from(PHOTOS_BUCKET).remove([...paths, ...display]);
       if (error) throw error;
+      // A gallery photo's camera and date are saved at upload; with no record ever saved, no trigger clears them.
+      if (display.length) {
+        const { error: kept } = await supabase.from('photo_camera_details').delete().eq('image_url', url!);
+        if (kept) throw kept;
+      }
     } catch (error) {
       console.error('Could not delete an unused picture:', error);
     }
