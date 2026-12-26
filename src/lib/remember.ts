@@ -24,6 +24,19 @@ export const remember = (key: string, value: string | null, now = Date.now()): v
   } catch { /* Storage may be off or full: the page then starts from the top. */ }
 };
 
+/**
+ * Everything of the owner's that signing out takes off this device: whole keys, or what they start with.
+ * A new one is added here. Left on purpose: how the site looks, which is the device's own, and Watchlist's
+ * offline marks and answers, which may not have reached the database yet.
+ */
+const OWNERS = [KEY, 'admin-answer', 'finance:', 'finance-figures', 'truelayer-', 'warm-visits:', 'watchlist-subscriptions:'];
+
 export const forgetAll = (): void => {
-  try { localStorage.removeItem(KEY); } catch { /* Nothing was kept. */ }
+  for (const kind of ['localStorage', 'sessionStorage'] as const) {
+    try {
+      const kept = globalThis[kind];
+      const keys = Array.from({ length: kept.length }, (_, i) => kept.key(i) ?? '');
+      for (const key of keys) if (OWNERS.some((owned) => key.startsWith(owned))) kept.removeItem(key);
+    } catch { /* Storage is off: nothing was kept. */ }
+  }
 };

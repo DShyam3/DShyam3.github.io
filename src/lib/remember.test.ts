@@ -7,6 +7,8 @@ vi.stubGlobal('localStorage', {
   getItem: (key: string) => kept.get(key) ?? null,
   setItem: (key: string, value: string) => { kept.set(key, value); },
   removeItem: (key: string) => { kept.delete(key); },
+  key: (index: number) => [...kept.keys()][index] ?? null,
+  get length() { return kept.size; },
 });
 afterAll(() => vi.unstubAllGlobals());
 
@@ -26,6 +28,14 @@ describe('remember', () => {
     expect([recall('a', 0), recall('b', 0)]).toEqual([null, '2']);
     forgetAll();
     expect(recall('b', 0)).toBeNull();
+  });
+
+  it('takes the owner\'s settings on signing out, and leaves the device\'s own and unsent marks', () => {
+    const owners = ['admin-answer', 'finance:biggest-purchases', 'finance:holiday-maximiser-prefs:2026', 'truelayer-connect-intent', 'warm-visits:u1', 'watchlist-subscriptions:u1'];
+    const left = ['theme', 'display-mode', 'watchlist-offline-edits:u1', 'watchlist-discovery-answers-v2'];
+    for (const key of [...owners, ...left]) kept.set(key, 'x');
+    forgetAll();
+    expect([...kept.keys()]).toEqual(left);
   });
 
   it('starts afresh from anything it cannot read', () => {
