@@ -56,6 +56,23 @@ here and expensive elsewhere:
   cards sitting on it, which is what lets a shadow-free card read as a card.
   `--background: 48 25% 95%` against `--card: 0 0% 100%` already does this.
 
+**Show what is needed now; the rest comes when it is needed.** The owner, 26 December 2026: "functional ui and
+ux and showing only what is needed and slowly as things come up instead of showing everything at once". For every
+app, page, card and form, those not built yet included:
+
+- **One answer first.** A page opens on the one thing it was opened for, in the first screen of a phone. What
+  supports it follows, and the detail opens on a press.
+- **Nothing to say, nothing shown.** A section with no content for now is left out, heading and all. The exception
+  is a page that is empty altogether, which says so and offers the first step.
+- **It comes up when it matters.** A bill due, a warranty ending or a job that failed shows itself, then goes when
+  dealt with. Not a permanent card for something that is fine.
+- **Say a thing once.** The same rows never appear twice on one page in two forms.
+- **A long list starts short**: about five rows, then "Show all" with the count.
+- **Controls arrive with their use.** Filters behind one button, edit and delete inside the opened card, extra
+  fields under More.
+- **Hidden is not lost.** What is folded away has a named, visible way in, works by keyboard, and stays open or
+  closed as it was left. A warning, an error, an amount owed or old data is never folded away.
+
 **Keep the original fonts, on every page.** Doto and Space Mono are part of the
 site's identity, and a refresh must not swap either for a general sans-serif.
 
@@ -939,7 +956,8 @@ Suggested brief for a combined pass, once a first panel exists:
 3. Exercise navigation, filters, search and dialogs by keyboard and touch.
    At phone width, confirm nothing — close button, clear button, card
    action — covers text, including long titles and headers with a right-hand
-   date or badge.
+   date or badge. Then ask of each part: is it needed now, or only sometimes? See
+   *Show what is needed now* under [Direction](#direction).
 4. Check text over the strongest gradients, selected controls and chart legends.
 5. Check reduced motion and reduced transparency, including the fallback when
    backdrop blur is unavailable.

@@ -14,7 +14,7 @@ Anything about the whole site, or that two apps share. An idea for one app goes 
 | Area | How it is done today | Open items |
 |---|---|---|
 | Look and theme: colours, fonts, cards, light and dark | `DESIGN_SYSTEM.md`, `src/theme/README.md`, `src/theme/`, `src/index.css` | SIT-F14, SIT-F20, SIT-F21, SIT-C2, SIT-C9 |
-| Layout and navigation: sidebar, header, ⌘K, phone and tablet | `src/components/layout/`, `src/apps/` | SIT-F3, SIT-F4, SIT-F8, SIT-F19 |
+| Layout and navigation: sidebar, header, ⌘K, phone and tablet | `src/components/layout/`, `src/apps/` | SIT-F3, SIT-F4, SIT-F8, SIT-F19, SIT-F27 |
 | Movement and touch | `src/theme/motion.css`, `src/lib/motion/` | SIT-F18 |
 | Lists and forms | `src/collections/` | SIT-F5 to SIT-F7, SIT-F12, SIT-F22, SIT-F25 |
 | Search and links between apps | `src/collections/record-search.ts` | SIT-F2, SIT-F9, SIT-F13 |
@@ -26,8 +26,9 @@ Anything about the whole site, or that two apps share. An idea for one app goes 
 ## Next, in order
 
 1. **SIT-F1**, a copy of everything the owner can keep.
-2. **SIT-F15**, stage 1, the iPhone checks. They find the next bugs.
-3. **SIT-F2**, search that covers every app.
+2. **SIT-F27**, show less at once, app by app.
+3. **SIT-F15**, stage 1, the iPhone checks. They find the next bugs.
+4. **SIT-F2**, search that covers every app.
 
 ## Bugs
 
@@ -60,6 +61,7 @@ None is open.
 | SIT-F22 | P3 | S | A date field starts on today where today is the likely answer | never a finish or watch date by itself |
 | SIT-F25 | P3 | S | Upvotes on Links and Recipes | suggested: only the owner's, as a star. Votes from visitors would be the first public write, against *Not built on purpose* and the `is_admin()` rule |
 | SIT-F26 | P2 | L | **A look of its own for each app**, one strong idea each on the shared base: see *A look for each app* | after the improvement review; the owner picks which, one app at a time |
+| SIT-F27 | P1 | L | **Show less at once.** Every page brought to the rule *Show what is needed now* in `DESIGN_SYSTEM.md`, one app at a time: see *What to trim first* | the owner picks from the list; done together with that app's look, SIT-F26 |
 | SIT-F23 | P2 | S | **The pretend account, for every app.** A local copy of the database already has one, with an invented Finance profile (`npm run dev:test`, `supabase/README.md`). Add invented rows for the other apps | never on the live database. SIT-F15 uses it to add, change and delete |
 | SIT-F24 | P3 | M | A nightly job that uses a model's free tier for small jobs, such as sorting links. Confirmed by the owner, 2026-12-26 | a key. A short list of allowed fields from public rows, with no person's name: free tiers may keep what they are sent. The site works the same without it |
 | SIT-F13 | P3 | L | Search by meaning | last, and only if plain search measurably fails; see below |
@@ -105,6 +107,20 @@ Recipes' are the owner's choice. The rest are suggestions, not agreed.
 | Inspiration, Links | A pinboard that fills the screen | Cosmos, Are.na |
 | Dev | A departure board of services | airport split-flap boards |
 | About | A printed CV with a timeline | Read.cv |
+
+## What to trim first
+
+For SIT-F27. Seen on 2026-12-26 at phone size with invented rows, so real pages may differ. Suggestions, not agreed.
+
+| Page | Shows at once today | Instead |
+|---|---|---|
+| Watchlist, Today | Out now, Upcoming, Updates and the calendar, each with its heading when it has nothing | Only the sections with something in them; the calendar folded to this week |
+| Finance, Today | The same payments in the calendar, Coming up, Paid so far and Biggest purchases | What is left and what is due next; the rest behind the day or "All" |
+| Finance, Accounts | Net worth, accounts, pensions, memberships, credit and credit reports on one page | Net worth and accounts; credit and memberships as one line each that opens |
+| News | Six sections, with three rows of choices above an empty leaderboard | The headlines and one leading model; the rest opens |
+| Dev | Every service twice: in Needs attention, then again as a card | What is wrong, then one line saying the others are fine |
+| Every list app, on a phone | Edit and delete buttons on every card | Both inside the opened card |
+| Home | The site index, which goes where the menu goes, above the owner's own facts | Lately and the facts first |
 
 ## Decisions that bind
 
