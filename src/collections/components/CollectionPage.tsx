@@ -201,7 +201,7 @@ function CollectionPageView<T extends CollectionRow>({
                 noun={noun.toLowerCase()}
               />
             </div>
-            <div className="flex min-w-0 flex-wrap items-center gap-1">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
               {isAdmin && cleanImage && <ImageCacheStatus jobs={imageJobs} />}
               {config.summary?.(items, isAdmin, all)}
               {customToolbarContent !== undefined ? (

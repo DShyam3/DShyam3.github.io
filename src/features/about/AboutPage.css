@@ -323,6 +323,8 @@
   scroll-snap-type: x mandatory;
   scroll-padding-inline: 0.25rem;
   padding: 0.25rem 0.25rem 0.5rem;
+  /* Room for the shadow, without starting the cards further in than the ones above. */
+  margin-inline: -0.25rem;
   /* Thin rather than hidden: a mouse in a narrow window needs something to drag. */
   scrollbar-width: thin;
   scrollbar-color: hsl(var(--border)) transparent;
@@ -336,6 +338,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     overflow: visible;
     padding: 0;
+    margin-inline: 0;
   }
 }
 

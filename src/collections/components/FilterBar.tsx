@@ -71,7 +71,7 @@ export function FilterBar<T extends CollectionRow>({
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             aria-label={`Search ${config.noun.plural.toLowerCase()}`}
-            placeholder={`Search ${config.noun.plural.toLowerCase()}…`}
+            placeholder="Search…"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             className="h-11 w-full pl-9 pr-10"
