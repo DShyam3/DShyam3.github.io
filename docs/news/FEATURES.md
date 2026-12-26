@@ -6,12 +6,18 @@ were added in the last 30 days split open and closed, and how many open models
 the owner's computers can run), then four sections: Leaderboard, Headlines beside New
 releases on a wide screen, and Run it yourself.
 
+The overview says when the page was last synced, going by whichever board, feed
+or model list has waited longest. Once that is over six hours, or a source has
+never synced, it is named. When a part cannot be loaded, the page lists what is
+missing with a "Try again" button, and that section says so.
+
 **Leaderboard** compares models across four public benchmarks: LMArena Text
 (style-controlled), LMArena Code (WebDev), LMArena Vision (style-controlled) and
 the Epoch Capabilities Index (ECI, a composite of 57 objective benchmarks under
 CC BY 4.0). A switch shows the top 10 as bars, score against price, or a table with
 all four scores side by side, the licence and the OpenRouter price in and out.
-Choosing a benchmark sorts by it. All, Open and Closed filter the list, and 15
+Choosing a benchmark sorts by it. A price is always the model's own listing: a "(Fast)" version, or
+another size, is a separate model. All, Open and Closed filter the list, and 15
 table rows show at a time.
 
 **Headlines** shows the newest AI headlines from nine feeds: OpenAI, Google AI,
@@ -38,7 +44,8 @@ dense model that runs at 4-bit at full speed. Below is a table of open-weight
 models with their size (total and active), the memory needed at 4-bit and 8-bit,
 and for each machine a verdict: Runs well (20 tokens a second or more), Usable
 (5 or more), Too slow, Fits (it fits, but the machine's memory speed is not
-known, so there is no speed estimate), or Won't fit. A model that spills into
+known, or the model does not say how much of it is active, so there is no speed
+estimate), or Won't fit. A model that spills into
 system RAM is called Too slow whenever the RAM alone would hold it under 5
 tokens a second. A row also gives the precision, whether it
 spills into system RAM, and an estimated tokens a second. "Runs on mine" is the
@@ -49,4 +56,5 @@ The figures are estimates, not measurements.
 
 Headlines, models and scores are refreshed on a schedule by a server job, from
 public sources that need no key. A model's size and licence come from its
-Hugging Face model card; where that card cannot be read, the row shows neither.
+Hugging Face model card, and are asked for again daily until the size is known.
+Where the card gives no size, the model's repository name is used if it states one.

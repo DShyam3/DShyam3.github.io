@@ -19,3 +19,15 @@ Why: 4 of 152 Hugging Face-linked models never resolve. Each 2-hourly `news-sync
 Decision: A repo that refuses is asked at most once a day (`HF_RECHECK_DAYS = 1`). A refusal is often a repo that is not public yet, so it is retried daily rather than dropped. The check time is kept on each model (`ai_models.hf_checked_at`).
 
 Closure: Pushed on `main`; migration `20261207220000` on hosted (column confirmed), then `news-sync` v8 deployed 2026-12-07 21:55 UTC. Expected about 4 calls a day; not yet measured.
+
+### A model is asked about until its size and kind are known, and a mixture of experts may have no speed — 2026-12-26
+
+Why: A model with a licence but no size was never asked about again, so eight stayed unsized. And a mixture of experts whose active size is not published was judged on its full size, which called a fast model "Too slow".
+
+Decision: `news-sync` reads each model's `config.json` once and stores whether it lists more than one expert (`ai_models.mixture_of_experts`). When it does, and neither the name nor the repo id states the active size, the speed is unknown rather than guessed. The daily limit of 2026-12-07 stays, but it now applies until both size and kind are known, so gated repos cost up to two calls a day each. A model whose config cannot be read is still taken as dense, because most gated models are.
+
+### The page's age is its oldest source — 2026-12-26
+
+Why: "Synced" read the model list only, so a board or feed could fail for days and look fresh.
+
+Decision: `news_sync_status` holds one last-good time per source, written by the function alone. The page shows the oldest and names it after six hours, which is three missed runs. `updated_at` on a score cannot stand in for it: that records when a score last changed.
