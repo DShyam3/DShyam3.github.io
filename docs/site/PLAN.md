@@ -13,13 +13,13 @@ Anything about the whole site, or that two apps share. An idea for one app goes 
 
 | Area | How it is done today | Open items |
 |---|---|---|
-| Look and theme: colours, fonts, cards, light and dark | `DESIGN_SYSTEM.md`, `src/theme/README.md`, `src/theme/`, `src/index.css` | SIT-B4, SIT-B7, SIT-C2 |
+| Look and theme: colours, fonts, cards, light and dark | `DESIGN_SYSTEM.md`, `src/theme/README.md`, `src/theme/`, `src/index.css` | SIT-B4, SIT-B7, SIT-F14, SIT-C2 |
 | Layout and navigation: sidebar, header, ⌘K, phone and tablet | `src/components/layout/`, `src/apps/` | SIT-B8, SIT-B11, SIT-F3, SIT-F4, SIT-F8 |
 | Movement and touch | `src/theme/motion.css`, `src/lib/motion/` | none |
 | Lists and forms | `src/collections/` | SIT-B1, SIT-B12, SIT-F5 to SIT-F7, SIT-F12 |
 | Search and links between apps | `src/collections/record-search.ts` | SIT-F2, SIT-F9, SIT-F13 |
 | Sign-in, privacy, safety | `SECURITY.md`, `security/` | SIT-B2, SIT-B3, SIT-B9, SIT-F11, SIT-C6 |
-| Tests and checks | *Checks before shipping* in `AGENTS.md`, `.github/workflows/`, `scripts/layout-check.mjs` | SIT-C5, and *Not checked* below |
+| Tests and checks | *Checks before shipping* in `AGENTS.md`, `.github/workflows/`, `scripts/layout-check.mjs` | SIT-F15, SIT-C5, and *Not checked* below |
 | Housekeeping: scripts, README | `scripts/`, `README.md` | SIT-C3, SIT-C4, SIT-C8 |
 | Speed, offline, backups, hosting | `performance/`, `src/lib/service-worker.ts`, *Hosting portability* below | SIT-B5, SIT-B6, SIT-B10, SIT-F1, SIT-F10 |
 
@@ -28,7 +28,8 @@ Anything about the whole site, or that two apps share. An idea for one app goes 
 1. **SIT-B1 and SIT-B2**, text lost from forms and files that outlive their record.
 2. **SIT-B3**, one failed check that hides the owner's view.
 3. **SIT-F1**, a copy of everything the owner can keep.
-4. **SIT-F2**, search that covers every app.
+4. **SIT-F15**, stage 1, the iPhone checks. They find the next bugs.
+5. **SIT-F2**, search that covers every app.
 
 ## Bugs
 
@@ -65,6 +66,8 @@ Found by reading the code on 2026-12-25. None is fixed.
 | SIT-F10 | P3 | S | "Last updated" when shown from the saved copy | nothing |
 | SIT-F11 | P3 | M | Sign in with a passkey | what Supabase supports; check first |
 | SIT-F12 | P3 | S | When a dead picture's page refuses to be read, find another | owner: a search provider and key |
+| SIT-F14 | P2 | M | **Solid colours in place of washes and glass**, so the site looks less machine-made. Plain fills for pages, cards, tiles, navigation and dialogs. Kept: the shade behind words on a picture, and the map looks' colour chips, which show real map colours | change *Glassmorphism*, *Ambient gradients* and *Gradient metric cards* in `DESIGN_SYSTEM.md` first, because they ask for the opposite. Then `ambient-card` and `data-palette` (`src/theme/surfaces.css`), `gradient-metric-tile` (`motion.css:229`) and each `backdrop-blur`. One app first, for the owner to look at |
+| SIT-F15 | P1 | L | **Every app tried on iPhone screens, start to finish**: see *Trying the site on iPhones* | stage 1 needs nothing; stage 2 needs a trial run |
 | SIT-F13 | P3 | L | Search by meaning | last, and only if plain search measurably fails; see below |
 
 ## Cleanups
@@ -107,6 +110,22 @@ Each app is one folder in `src/features/`, named by its id in `src/apps/manifest
 
 Apps may read a list or a rule from another app (Home does); controls and styles two apps use go in
 `src/components/shared/`.
+
+### Trying the site on iPhones
+
+`check:layout` opens every page at five widths in Chromium, with invented rows, and looks for covered buttons and
+pages wider than the screen. It is not Safari, presses through no whole task, and does not run by itself.
+
+1. **Safari's engine, every iPhone size.** Playwright's WebKit at 375, 390, 393, 402, 420, 430 and 440px, upright and
+   on its side. In each app, one whole task: add something, find it, change it, delete it. Runs on GitHub for each
+   branch.
+2. **Apple's own simulator**, with real Safari: its toolbar, the keyboard over a form, the notch. It needs a Mac;
+   GitHub lends one free to public repositories. Not proved: that Safari can be driven there. Try one page first.
+3. **Speed.** Load time and slow presses against a limit for each page. A simulator runs at the Mac's speed, so a real
+   iPhone has the last word.
+
+Invented rows only, because the repository's runs and their pictures are public. A run leaves pictures and a list. A
+fault becomes a row in that app's plan, with an ID, only after someone has looked at it; the plans are the tickets.
 
 ### Each thing is stored once
 

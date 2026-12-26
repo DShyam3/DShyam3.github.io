@@ -36,8 +36,10 @@ Found by reading the code on 2026-12-25. None is fixed. On that day no live row 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
 | TRA-F1 | P1 | S | "Did this happen?" on a planned trip or flight whose date has passed | nothing |
-| TRA-F2 | P1 | M | Suggest dated city visits from flights, each confirmed by hand | owner: how long a stop is a visit and not a connection |
+| TRA-F2 | P1 | M | Suggest dated city visits from flights, each confirmed by hand | the rule below: a night there makes it a visit |
 | TRA-F3 | P1 | M | One backup for all of Travel, with saved places and packing lists | TRA-B1 first |
+| TRA-F18 | P2 | S | **"How I count"**: the owner's rules in a few words beside the country count, for visitors too. First rule: "Only if I slept there" | nothing |
+| TRA-F19 | P2 | S | For the owner, a list of counted countries whose dated visits show no night there, to keep or remove | a visit's dates; an undated one is never listed |
 | TRA-F4 | P2 | S | Apply a changed flight on re-import | nothing |
 | TRA-F5 | P2 | M | Undo an import | an import id on each row |
 | TRA-F6 | P2 | S | Countdown to the next trip, here and on Home | the shared countdown in the [site plan](../site/PLAN.md) |
@@ -67,6 +69,8 @@ Found by reading the code on 2026-12-25. None is fixed. On that day no live row 
 
 - **Flights are evidence, not a statistics product.** A connection never becomes a visit by itself. Two
   exceptions, both asked for by the owner: four flight rows in a country's details, and Travel Wrapped.
+- **A country counts only if the owner slept there** (the owner, 2026-12-26). Countries are added by hand, so nothing
+  checks this yet: TRA-F18 and TRA-F19.
 - **Undated old history is kept** as it is.
 - **New imports stay private** until published. Planned and cancelled flights stay private in the database.
 - **Never stored or sent:** reservation codes and passenger details. Seat numbers never reach a visitor.
