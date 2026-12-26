@@ -168,6 +168,10 @@ const specsTotal = (lines: SpecLine[]) => {
   })}`;
 };
 
+/** What the sum under a parts table is: a total only when every line has a price. */
+export const specsTotalLabel = (lines: Pick<SpecLine, 'price'>[]) =>
+  lines.some((line) => line.price) && lines.some((line) => !line.price) ? 'Priced parts only' : 'Total';
+
 const SpecTable = ({
   lines,
   fallbackPrice,
@@ -243,7 +247,7 @@ const SpecTable = ({
               priceColumn ? 'col-span-2' : 'col-span-1',
             )}
           >
-            Total
+            {specsTotalLabel(lines)}
           </dt>
           <dd className="mt-2 pt-2 border-t border-border/60 tabular-nums text-right whitespace-nowrap font-medium">
             {total}

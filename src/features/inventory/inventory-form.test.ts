@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { inventoryCollection } from './inventory';
+import { inventoryCollection, specsTotalLabel } from './inventory';
 
 vi.mock('@/integrations/supabase/client', () => ({ supabase: {} }));
 
@@ -24,5 +24,16 @@ describe('inventory form', () => {
     expect(clean('shoes', { category: 'wardrobe' })).toBe('shoes');
     expect(clean('shoes', { category: 'homelab' })).toBe('');
     expect(clean('shoes', { category: 'tech' })).toBe('');
+  });
+});
+
+describe('parts table', () => {
+  it('calls the sum a total only when every part has a price', () => {
+    expect(specsTotalLabel([{ price: '£10' }, { price: '£5' }])).toBe('Total');
+    expect(specsTotalLabel([{ price: '£10' }, { price: null }])).toBe('Priced parts only');
+  });
+
+  it("keeps Total for the item's own price, shown when no part has one", () => {
+    expect(specsTotalLabel([{ price: null }])).toBe('Total');
   });
 });
