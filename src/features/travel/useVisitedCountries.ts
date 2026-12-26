@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { visitedCitiesQuery } from './useVisitedCities';
 
 export interface VisitedCountry {
     id: number;
@@ -34,6 +35,17 @@ export const visitedCountriesQuery = queryOptions({
     },
 });
 
+/**
+ * Removes a country and the cities under it. Cities first: if the second step
+ * fails, the country is still listed, so removing it again finishes the job.
+ */
+export async function deleteVisitedCountry(countryCode: string): Promise<void> {
+    for (const table of ['visited_cities', 'visited_countries'] as const) {
+        const { error } = await supabase.from(table).delete().eq('country_code', countryCode);
+        if (error) throw error;
+    }
+}
+
 const NO_COUNTRIES: VisitedCountry[] = [];
 
 export function useVisitedCountries() {
@@ -61,15 +73,13 @@ export function useVisitedCountries() {
 
     const removeCountry = async (countryCode: string) => {
         try {
-            const { error } = await supabase.from('visited_countries')
-                .delete()
-                .eq('country_code', countryCode);
-            if (error) throw error;
-            await fetchCountries();
+            await deleteVisitedCountry(countryCode);
             return true;
         } catch (err) {
             console.error('Error removing visited country:', err);
             return false;
+        } finally {
+            await Promise.all([fetchCountries(), queryClient.invalidateQueries({ queryKey: visitedCitiesQuery.queryKey })]);
         }
     };
 
