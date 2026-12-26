@@ -1,5 +1,8 @@
 import { FINANCE_BUCKET } from '@/features/finance/finance-storage';
 import { TRAVEL_PHOTO_BUCKET } from '@/features/travel/journal-media';
+import { collections } from '@/collections/registry';
+import { PHOTOS_BUCKET, pictureFields, storedPaths } from '@/collections/stored-files';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { selectAllPages } from '@/integrations/supabase/select-all-pages';
 
@@ -44,18 +47,30 @@ async function listFiles(bucket: string, signal: AbortSignal) {
 }
 
 export async function reviewStorage({ signal }: { signal: AbortSignal }) {
-  const [documents, photos] = await Promise.all([listFiles(FINANCE_BUCKET, signal), listFiles(TRAVEL_PHOTO_BUCKET, signal)]);
+  const [documents, photos, pictures] = await Promise.all(
+    [FINANCE_BUCKET, TRAVEL_PHOTO_BUCKET, PHOTOS_BUCKET].map(bucket => listFiles(bucket, signal)));
   const financePaths = (table: 'finance_payslips' | 'finance_credit_scores') =>
     selectAllPages((from, to) => supabase.from(table).select('id,storage_path', { count: 'exact' })
       .not('storage_path', 'is', null).order('id').range(from, to).abortSignal(signal), row => String(row.id));
-  const [slips, scores, memories] = await Promise.all([
+  const picturePaths = async () => (await Promise.all(collections.map(async config => {
+    const fields = pictureFields(config);
+    if (!fields.length) return [];
+    const { data, error } = await selectAllPages<Record<string, string | null>>((from, to) => (supabase as unknown as SupabaseClient)
+      .from(config.table).select(['id', ...fields].join(','), { count: 'exact' }).order('id').range(from, to).abortSignal(signal)
+      .overrideTypes<Record<string, string | null>[], { merge: false }>(), row => String(row.id));
+    if (error) throw new Error('Incomplete file references');
+    return data.flatMap(row => fields.flatMap(field => storedPaths(row[field])));
+  }))).flat();
+  const [slips, scores, memories, pictureReferences] = await Promise.all([
     financePaths('finance_payslips'), financePaths('finance_credit_scores'),
     selectAllPages((from, to) => supabase.from('travel_memories').select('id,photo_path', { count: 'exact' })
       .not('photo_path', 'is', null).order('id').range(from, to).abortSignal(signal), row => row.id),
+    picturePaths(),
   ]);
   if (slips.error || scores.error || memories.error) throw new Error('Incomplete file references');
   return [
     { name: 'Finance', ...compareFiles(documents, [...slips.data, ...scores.data].map(r => r.storage_path)) },
     { name: 'Travel', ...compareFiles(photos, memories.data.map(r => r.photo_path)) },
+    { name: 'Pictures', ...compareFiles(pictures, pictureReferences) },
   ];
 }

@@ -1,0 +1,54 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { supabase } from '@/integrations/supabase/client';
+import { photoPreviewUrl } from '@/lib/storage';
+import { collections } from './registry';
+import type { FieldType } from './types';
+
+export const PHOTOS_BUCKET = 'photos';
+
+const isPicture = (type: FieldType) => type === 'image' || type === 'file';
+/** Fields that can hold a file's address: a picture's own, or one pasted into a link or a text. */
+const canNameFile = (type: FieldType) => isPicture(type) || type === 'url' || type === 'textarea';
+
+/** The columns of a collection that hold its pictures. */
+export const pictureFields = (config: { fields: { name: string; type: FieldType }[] }): string[] =>
+  config.fields.filter((field) => isPicture(field.type)).map((field) => field.name);
+
+/** The files behind a stored address: the upload and its smaller copy. None for a picture kept elsewhere. */
+export function storedPaths(url: string | null | undefined): string[] {
+  const base = supabase.storage.from(PHOTOS_BUCKET).getPublicUrl('').data.publicUrl.replace(/\/*$/, '/');
+  if (!url?.startsWith(base)) return [];
+  return [...new Set([url, photoPreviewUrl(url)])].map((address) => decodeURI(address.slice(base.length).replace(/[?#].*$/, '')));
+}
+
+/** Whether any record of any list still names the file. Throws when a list cannot be read. */
+async function stillNamed(id: string): Promise<boolean> {
+  const answers = await Promise.all(collections.map(async (config) => {
+    const named = config.fields.filter((field) => canNameFile(field.type)).map((field) => `${field.name}.ilike.*${id}*`);
+    if (!named.length) return false;
+    const { data, error } = await (supabase as unknown as SupabaseClient).from(config.table).select('id').or(named.join(',')).limit(1);
+    if (error) throw error;
+    return data.length > 0;
+  }));
+  return answers.includes(true);
+}
+
+/**
+ * Deletes uploads their record has just let go of, unless another record names them. Never throws: the
+ * record is already saved, and a file left behind shows in Dev's file review.
+ */
+export async function removeUnusedFiles(urls: (string | null | undefined)[]): Promise<void> {
+  for (const url of urls) {
+    try {
+      const paths = storedPaths(url);
+      if (!paths.length) continue;
+      const id = paths[0].split('/').pop()!.replace(/\.[^.]*$/, '');
+      // Uploads are named by a random id. Any other name was not given by a form, and cannot be looked for safely.
+      if (!/^[0-9a-f-]{36}$/.test(id) || await stillNamed(id)) continue;
+      const { error } = await supabase.storage.from(PHOTOS_BUCKET).remove(paths);
+      if (error) throw error;
+    } catch (error) {
+      console.error('Could not delete an unused picture:', error);
+    }
+  }
+}

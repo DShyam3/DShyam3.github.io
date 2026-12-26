@@ -26,6 +26,7 @@ import { cn } from '@/lib/utils';
 import { safeHref, safeImageSrc } from '@/lib/safe-url';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { ALL } from '../facets';
+import { removeUnusedFiles } from '../stored-files';
 import { formChanged, mergeFill } from '../form-fill';
 import { BackgroundChoice } from './BackgroundChoice';
 import type {
@@ -187,6 +188,8 @@ export function EntityFormDialog<T extends CollectionRow>({
   const [files, setFiles] = useState<Record<string, File>>({});
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const uploadedFiles = useRef(new WeakMap<File, string>());
+  // Uploads no saved record holds yet; deleted when the form closes.
+  const unsavedUploads = useRef<string[]>([]);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
@@ -211,6 +214,7 @@ export function EntityFormDialog<T extends CollectionRow>({
   // dialog starts clean after a previous submit.
   useEffect(() => {
     const opening = open && !wasOpen.current;
+    if (!open && wasOpen.current) void removeUnusedFiles(unsavedUploads.current.splice(0));
     wasOpen.current = open;
     if (opening) {
       const initial = initialValues(config.fields, item);
@@ -352,8 +356,10 @@ export function EntityFormDialog<T extends CollectionRow>({
       setUploading(true);
       try {
         for (const [name, file] of staged) {
-          uploaded[name] = uploadedFiles.current.get(file) ?? await config.uploadFile(file);
+          const earlier = uploadedFiles.current.get(file);
+          uploaded[name] = earlier ?? await config.uploadFile(file);
           uploadedFiles.current.set(file, uploaded[name]);
+          if (!earlier) unsavedUploads.current.push(uploaded[name]);
         }
       } catch (error) {
         console.error('Upload error:', error);
@@ -377,6 +383,7 @@ export function EntityFormDialog<T extends CollectionRow>({
         ...uploaded,
       });
 
+      unsavedUploads.current = unsavedUploads.current.filter((url) => !Object.values(uploaded).includes(url));
       confirmed?.();
       setOpen(false);
     } catch {
