@@ -108,6 +108,7 @@ Found by reading the code on 2026-12-25 and 26. None is fixed. "Suspected" needs
 | FIN-C4 | M | Audit whether Debts' heading repeats its first section. Remove nothing without a home for every figure and action |
 | FIN-C6 | L | **Nothing fitted to one person.** What another person could not use as it is: rules for one bank (`cashback.ts`: Santander's nameless credits up to £50, Chase's wording), one key for one Trading 212 account, bureaus tied to one app each (`FinanceDataContext.tsx:290`), about 440 shops and banks named in `merchant-directory.ts` with a second list in `merchant-logo-cache`, colours for five banks (`utils/calculations.ts:144`), payday on the 25th and a pay date of 2026-01-02 (`payday.ts:26,86`, `finance-defaults.ts:43`), logos from this site's About page. Move each to a setting or a row; keep UK rules, and say the app is for the UK |
 | FIN-C7 | S | The thresholds that are choices, not law, in one file with a reason each: 30% card use, 10% costly debt, £25 a year worth saying, the credit words. Today in `alerts.ts:199-206` and `credit-health.ts:15-23,99` |
+| FIN-C8 | S | Every yearly figure in the year's row. Still written elsewhere: the ISA £20,000 and pension £60,000 allowances (the pension's twice: `net-worth-history.ts:263`, `retirement.ts:129`), and the £100,000 taper and childcare limits and £10,000 enrolment trigger (`uk-tax-core.ts:156-172`) |
 | FIN-C5 | – | `useFinanceToolContext.ts` has no caller until the chat box is back. Keep |
 
 ## Owner decides
@@ -116,10 +117,7 @@ Found by reading the code on 2026-12-25 and 26. None is fixed. "Suspected" needs
 |---|---|
 | FCA framing | Recommending a product to UK consumers is a regulated activity. Everything built is information only; this matters for FIN-F24 or a public profile |
 | Shared default rows for transactions and bank accounts | They refuse to write shared rows. Latent: no profile shows any. Read-only in the UI, or copied per profile as the budget does |
-| Tax rates in the database | Asked for on 2026-12-26. They were in a table until 2026-12-13 and were taken out: a second copy that nothing read. In code each year has tests, and a new Budget is one row in `uk-tax-years.ts`. Suggested: leave them |
-| Card payments and refunds not matching the current account | Both are handled today: a repayment is own money moved, and a refund is matched to its purchase. One example that looks wrong is needed to find the fault |
-| A more visual Finance | The pages were rebuilt in December. Which ones still look plain? Then it is a row for each |
-| "Tax colours on the calendar" | Tax dates on the money calendar, or the year coloured by how much tax each month took? |
+| Tax rates in the database, or in code | Asked for on 2026-12-26, for easier upkeep. A table held them until 2026-12-13 and was dropped: a second copy that nothing read. Suggested: leave them in code. A new year is one row in `uk-tax-years.ts`, tests check the sums, and Today says when a year is missing. A table would need its own edit screen, checks on what is typed and a fallback. Reopen if someone who cannot change code has to update them |
 | "View all" on Today | It opens in place. A short preview that links to Activity is a product choice |
 | Other people's names stored for splitting costs | Third-party names may never reach a model |
 
