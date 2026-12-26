@@ -11,7 +11,7 @@ caring for others, work and the commute. The working year sets working days a
 week (weekends included), bank holidays, leave and time at work a day, which
 counts lunch and breaks whether paid or not. The model uses a fixed 365-day year
 of 52 whole weeks, so days off follow from the working week, whichever days they
-fall on: 104 for five days, 156 for four. The card gives the working days a year
+fall on: 104 for five days, 156 for four. Commute days are limited to the working week, and the chosen number returns when the week is lengthened again. The card gives the working days a year
 and the hours in a working week. Free time is what the needs leave; the visitor
 chooses what goes in it (exercise as days a week then time each day in 15-minute
 steps, learning and socialising) and the rest is still free. The page shows a

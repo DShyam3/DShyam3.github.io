@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   AVERAGE_YEAR_HOURS_INPUT,
+  changeYearInput,
+  commuteDaysOf,
   DHYAN_YEAR_HOURS_INPUT,
   HOURS_IN_YEAR,
   hoursIn,
@@ -313,5 +315,13 @@ describe('yearHours', () => {
     const result = yearHours({ ...DHYAN_YEAR_HOURS_INPUT, learningHoursPerWeek: 3 });
     expect(result.fittedAndStillFreeHours).toBeCloseTo(result.freeTimeHours, 9);
     expect(result.fittedShareOfFreeTime).toBeCloseTo((3 * 365) / 7 / 2475, 9);
+  });
+
+  it('gives the commute days back when the working week is shortened and restored', () => {
+    const short = changeYearInput(DHYAN_YEAR_HOURS_INPUT, 'workingDaysPerWeek', 2);
+    expect(commuteDaysOf(short)).toBe(2);
+    const restored = changeYearInput(short, 'workingDaysPerWeek', 5);
+    expect(commuteDaysOf(restored)).toBe(5);
+    expect(matchesYearHoursInput(restored, DHYAN_YEAR_HOURS_INPUT)).toBe(true);
   });
 });
