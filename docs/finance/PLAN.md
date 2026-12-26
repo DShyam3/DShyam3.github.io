@@ -10,60 +10,37 @@ App folder: `src/features/finance/`. Sums: `src/lib/finance/`.
 
 ## Next, in order
 
-1. **FIN-B1 to FIN-B6**, the wrong or missing figures. Everything else reads those rows.
-2. **FIN-F1, FIN-F2 and FIN-F3**, three warnings on Today from data already held.
-3. **FIN-F4 and FIN-F5**, a broker import that knows pence, then the debt what-if.
-4. **FIN-F26**, the emergency fund in months.
-5. **FIN-F6**, the rest of the investment prices: Kraken, then EODHD.
+1. **FIN-F1, FIN-F2 and FIN-F3**, three warnings on Today from data already held.
+2. **FIN-F4 and FIN-F5**, a broker import that knows pence, then the debt what-if.
+3. **FIN-F26**, the emergency fund in months.
+4. **FIN-F6**, the rest of the investment prices: Kraken, then EODHD.
 
 The rule behind the order: anything that quietly shows a wrong number goes before anything that shows a
 new one.
 
 ## Bugs
 
-Found by reading the code on 2026-12-25 and 26. None is fixed. "Suspected" needs a check first.
+Found by reading the code on 2026-12-25 and 26. The fixes are on `claude/fix-finance-bugs`, pushed and not merged, and two rows stay open for what needs a real file or the owner. "Suspected" needs a check first.
 
 | ID | Pri | Size | What goes wrong | Where and how |
 |---|---|---|---|---|
-| FIN-B1 | P1 | S | **Payments are lost when a bank has not synced for over a week.** Every sync asks for the last 7 days only, so older ones are never fetched | `supabase/functions/truelayer-sync/index.ts:750,1133`. Start each account 7 days before its own last success |
-| FIN-B2 | P1 | M | **A statement imported into a synced account doubles payments** whose description differs from the bank's | `components/StatementImportDialog.tsx:131`. Pair on account, amount and two days either side; leave pairs unticked |
-| FIN-B3 | P1 | M | **A later broker file replaces a holding instead of adding to it.** 10 shares held plus a file with one buy of 2 leaves 2, and a typed price becomes unknown. A position the file sells out of stays | `finance-lazy-surfaces.ts:78`, `src/lib/finance/investment-import.ts:216`. Rebuild from all saved activity plus the new rows; never overwrite a known price with an unknown one |
-| FIN-B4 | P1 | S | **A balance typed with a comma keeps only the thousands.** "12,500.50" saves £12 and resets the debt's projection. "£12,500" does nothing and says nothing | `components/BalanceRecords.tsx:60`, `components/LoanMovements.tsx:58`. Use `priceOf` from `utils/calculations.ts` and show an error |
-| FIN-B5 | P1 | S | **Trading 212 files with an ISIN column before Ticker use the ISIN as the ticker**, so a second holding is made. The column order is from memory: check one real export | `src/lib/finance/investment-import.ts:285`. Look for ticker, symbol and epic first, ISIN last |
-| FIN-B6 | P1 | S | Suspected: **a card in credit is stored as a debt**, because the sign is dropped | `truelayer-sync/index.ts:1005`. Check the sign TrueLayer sends for a card in credit first |
-| FIN-B7 | P2 | M | "Owed now" edited on a debt is ignored by the projection, which starts from the last verified balance | `src/lib/finance/debt.ts:262`, `components/DebtFormDialog.tsx:190` |
-| FIN-B8 | P2 | S | "Clears" and "Debt-free by" can read a year late (January, £600 at £100 a month, says next year) | `surfaces/DebtsSurface.tsx:46` |
-| FIN-B9 | P2 | M | ISA "Paid in this tax year" counts interest and ISA-to-ISA transfers. With any ISA named, payments to an ISA with no feed are ignored | `src/lib/finance/net-worth-history.ts:240`. Count only transfers from the owner's own accounts, with a manual override |
-| FIN-B10 | P2 | S | Calculator: after "Pension at 10%", setting the pension to 15% leaves the figures at 10% | `next/income/Calculator.tsx:157` |
-| FIN-B11 | P2 | M | Edits to a synced payment are undone by the next sync; moving its account loses the category | `supabase/functions/_shared/synced-transaction-writes.ts:11` |
-| FIN-B12 | P2 | M | A deleted bank payment comes back on the next sync | `next/spending/usePaymentEditor.tsx:59` |
-| FIN-B13 | P2 | S | When the bank answers for cards but not accounts, the failure is hidden | `truelayer-sync/index.ts:931` |
-| FIN-B14 | P2 | S | Statement files from Lloyds, Nationwide, Starling, Revolut and Barclays are refused for their column names | `src/lib/finance/statement-import.ts:61` |
-| FIN-B15 | P3 | S | Benefit-in-kind tax is dropped for an N tax code | `finance-calcs.ts:130`. Compare N codes with £11,310 |
-| FIN-B16 | P3 | S | A payslip with two student loan lines stores only the first | `src/lib/finance/payslip-parse.ts:90` |
-| FIN-B17 | P3 | S | Kraken pairs misread: `XTZGBP` becomes "XT" | `src/lib/finance/investment-import.ts:160` |
-| FIN-B18 | P3 | S | "Find or ask" fails on punctuation and on some months | `src/lib/finance/ask-money.ts:143` |
-| FIN-B19 | P3 | S | Refund suggestions miss a shop whose reference changes each time | `src/lib/finance/tx-netting.ts:51` |
-| FIN-B20 | P3 | S | OFX files show `&amp;` in names | `src/lib/finance/statement-import.ts:257` |
-| FIN-B21 | P3 | S | The payment panel looks for ids starting `stmt_`; they start `statement_` | `next/spending/PaymentPanel.tsx:53` |
-| FIN-B22 | P3 | S | A payment just after midnight in summer lands on the day before | `truelayer-sync/index.ts:1120` |
-| FIN-B23 | P3 | S | Suspected: saving a debt says "updated" before it has saved | `useDebtMutations.ts:23` |
-| FIN-B24 | P2 | M | **Ready-made budget categories add themselves.** About 13 categories and 45 lines are put in whenever the budget lacks one, on every load, so one that was deleted comes back. The owner: "Why does it auto add everywhere?" | `mergeMissingDefaultCategories` in `finance-defaults.ts:385`, called at `FinanceDataContext.tsx:1510`. Start a new profile empty and offer the ready-made ones when adding, as a savings line already is. Keep what a saved budget has |
+| FIN-B5 | P3 | S | **Check one real Trading 212 export.** The column choice no longer depends on order, but no real file was tried | `src/lib/finance/investment-import.ts:294`. Ticker, symbol and epic are read first, ISIN last |
+| FIN-B9 | P3 | S | **"ISA paid in" cannot be corrected by hand.** The counting itself is fixed; a typed figure to override it needs a column and is the owner's choice | `src/lib/finance/net-worth-history.ts` |
 
 ## Features
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
-| FIN-F1 | P1 | S | Today says when a bank has not synced | nothing; pairs with FIN-B1 |
+| FIN-F1 | P1 | S | Today says when a bank has not synced | nothing |
 | FIN-F2 | P1 | S | Low-balance warning on Today, from the forecast's `firstBelowZero` | nothing |
 | FIN-F3 | P1 | S | Date reminders: membership renewals, yearly card fees, fixed and 0% rates ending, card offers ending | owner: days of notice |
-| FIN-F4 | P1 | S | Broker import reads prices in pence and the file's own GBP total, instead of "Cost unknown" | do with FIN-B3 |
-| FIN-F5 | P1 | M | Debt what-if: months and interest saved by an extra £X, highest rate first against smallest first | FIN-B7 first |
+| FIN-F4 | P1 | S | Broker import reads prices in pence and the file's own GBP total, instead of "Cost unknown" | nothing |
+| FIN-F5 | P1 | M | Debt what-if: months and interest saved by an extra £X, highest rate first against smallest first | nothing |
 | FIN-F26 | P1 | M | **Emergency fund in months**: what is in it, how many months that covers, and how much more to save. Pick 3, 6 or any number of months and the target follows what Needs has cost lately | nothing; today the target is a typed amount. Say which months the cost came from |
 | FIN-F6 | P1 | L | Investment prices beyond Trading 212, which has its own update: Kraken next, then EODHD for funds held elsewhere. Then a value-over-time chart for each account and for all of them, performance against a benchmark, and allocation | check that EODHD's free key covers UK funds; see *Prices* |
-| FIN-F8 | P2 | M | Statement and broker files with any columns: the owner matches them once | covers FIN-B14 for good |
-| FIN-F9 | P2 | S | Edit a payment's date | after FIN-B11 |
-| FIN-F10 | P2 | S | Undo a deleted payment | with FIN-B12 |
+| FIN-F8 | P2 | M | Statement and broker files with any columns: the owner matches them once | Lloyds, Nationwide, Starling, Revolut and Barclays are now read directly by their column names (from memory; no real file tried). This is the rest, for good |
+| FIN-F9 | P2 | S | Edit a payment's date | nothing |
+| FIN-F10 | P2 | S | Undo a deleted payment | Must also delete the payment's row in `finance_deleted_bank_payments`, or the next sync skips it again |
 | FIN-F11 | P2 | S | Totals per tag | nothing |
 | FIN-F12 | P2 | M | Move budget between categories for one month; unspent budget carried forward | owner: does overspend carry, does it reset each tax year |
 | FIN-F13 | P2 | M | Savings interest expected this year against the Personal Savings Allowance | owner: which accounts are ISAs |
@@ -79,7 +56,7 @@ Found by reading the code on 2026-12-25 and 26. None is fixed. "Suspected" needs
 | FIN-F31 | P2 | M | **Receipts on a payment**: a photo or PDF read in the browser, its lines offered as a split across categories | a table and a private folder; the reading rules in 7.P |
 | FIN-F32 | P2 | S | **Monthly check-up of subscriptions**: one pass through them, Keep or Cancel, with the price and what each has cost so far | nothing |
 | FIN-F33 | P2 | S | Cash flow's bars coloured by category, with a short run-down on hover or tap | at most about six colours, the rest as Other |
-| FIN-F34 | P2 | M | **Help to set a budget** from take-home pay: start from what was spent lately or a plain split of needs, wants and savings, then adjust | with FIN-B24. Rules only, no model |
+| FIN-F34 | P2 | M | **Help to set a budget** from take-home pay: start from what was spent lately or a plain split of needs, wants and savings, then adjust | Rules only, no model |
 | FIN-F35 | P2 | S | Banks refreshed when Finance opens and the last sync is hours old | how often each bank allows it; see *Knowing sooner* |
 | FIN-F36 | P2 | M | **Payslips from any employer**: when a figure is read wrong, point at the right one and it is remembered for that layout | made-up payslips from several payroll systems as tests |
 | FIN-F46 | P2 | S | The date of each account's last payment, and "from a file" told apart from "by hand" | nothing: accounts already say Linked, Not updating, From payments or By hand. Pairs with FIN-F1 |
