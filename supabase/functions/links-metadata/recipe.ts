@@ -94,7 +94,7 @@ type Step = { text: string; heading: boolean }
  * name becomes an unnumbered heading over their steps.
  */
 function steps(value: unknown, depth: number): Step[] {
-  if (depth > 6 || value === null || value === undefined) return []
+  if (depth > 8 || value === null || value === undefined) return []
   if (typeof value === 'string') {
     const found = lines(value)
     // A list item is one step even when the page broke it over lines.
@@ -106,12 +106,17 @@ function steps(value: unknown, depth: number): Step[] {
   if (typeof value !== 'object') return []
   const object = value as Record<string, unknown>
   // An ItemList wraps each step in a ListItem.
-  if (object.item !== undefined) return steps(object.item, depth + 1)
+  if (object.item && typeof object.item === 'object') {
+    const wrapped = steps(object.item, depth + 1)
+    if (wrapped.length > 0) return wrapped
+  }
   if (object.itemListElement !== undefined) {
     const inner = steps(object.itemListElement, depth + 1)
     // A step's own parts (directions, tips) are one step, not a section of steps.
     if (ldTypes(object).includes('HowToStep')) {
-      return step(oneLine(object.text) ?? inner.map((part) => part.text).join(' '))
+      const whole = oneLine(object.text) ?? ''
+      const parts = inner.map((part) => part.text).filter((part) => !whole.includes(part))
+      return step([whole, ...parts].filter(Boolean).join(' ') || (oneLine(object.name) ?? ''))
     }
     const name = oneLine(object.name)
     return name && inner.length > 0 ? [{ text: name, heading: true }, ...inner] : inner
@@ -122,19 +127,21 @@ function steps(value: unknown, depth: number): Step[] {
 const step = (text: string): Step[] => (text ? [{ text, heading: false }] : [])
 
 const SENTENCES = new Intl.Segmenter('en', { granularity: 'sentence' })
+/** A page's own "2.", or an abbreviation that a capital may follow: neither ends a sentence. */
+const NOT_AN_END = /^(step\s*)?\d+\s*[.):]\s*$|\b(tsp|tbsp|oz|lb|deg|approx|dr)\.\s*$/i
 
-/** A line's sentences; a page's own "2." stays with the sentence it numbers. */
+/** A line's sentences. */
 function sentences(line: string): string[] {
   const found: string[] = []
-  let number = ''
+  let held = ''
   for (const { segment } of SENTENCES.segment(line)) {
-    if (/^(step\s*)?\d+\s*[.):]\s*$/i.test(segment)) number += segment
-    else {
-      found.push((number + segment).trim())
-      number = ''
+    held += segment
+    if (!NOT_AN_END.test(segment)) {
+      found.push(held.trim())
+      held = ''
     }
   }
-  return found
+  return held ? [...found, held.trim()] : found
 }
 
 /** Strings in a value that should hold one or a list of them. */
