@@ -25,6 +25,7 @@ A photo is up to three files, `gallery/`, `previews/` and `display/`; deleting i
 | PHO-F4 | P2 | S | Search, sort by date, several uploads at once | nothing |
 | PHO-F5 | P3 | S | Group by camera and lens, matched to the camera in Inventory | PHO-F2 |
 | PHO-F6 | P3 | M | Show a photo in its Travel city or trip | the shared links table |
+| PHO-F7 | P3 | S | **Show less at once.** First: the pictures alone. Caption, place and camera come when one is opened | the owner agrees; built with this app's look. The rule is *Show what is needed now* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction) |
 
 ## Where it is going
 

@@ -110,17 +110,15 @@ Recipes' are the owner's choice. The rest are suggestions, not agreed.
 
 ## What to trim first
 
-For SIT-F27. Seen on 2026-12-26 at phone size with invented rows, so real pages may differ. Suggestions, not agreed.
+For SIT-F27. Each app's plan has its own row saying what comes first and what waits. Suggested from its pages at phone
+size with invented rows, 2026-12-26, so real pages may differ; not agreed yet. In this order, most crowded or most used first:
 
-| Page | Shows at once today | Instead |
-|---|---|---|
-| Watchlist, Today | Out now, Upcoming, Updates and the calendar, each with its heading when it has nothing | Only the sections with something in them; the calendar folded to this week |
-| Finance, Today | The same payments in the calendar, Coming up, Paid so far and Biggest purchases | What is left and what is due next; the rest behind the day or "All" |
-| Finance, Accounts | Net worth, accounts, pensions, memberships, credit and credit reports on one page | Net worth and accounts; credit and memberships as one line each that opens |
-| News | Six sections, with three rows of choices above an empty leaderboard | The headlines and one leading model; the rest opens |
-| Dev | Every service twice: in Needs attention, then again as a card | What is wrong, then one line saying the others are fine |
-| Every list app, on a phone | Edit and delete buttons on every card | Both inside the opened card |
-| Home | The site index, which goes where the menu goes, above the owner's own facts | Lately and the facts first |
+[WAT-F19](../watchlist/PLAN.md), [FIN-F52](../finance/PLAN.md), [NEW-F10](../news/PLAN.md), [DEV-F6](../dev/PLAN.md),
+[THO-F13](../thoughts/PLAN.md), [BOO-F12](../books/PLAN.md), [REC-F11](../recipes/PLAN.md), [INV-F16](../inventory/PLAN.md), [ABO-F8](../about/PLAN.md), [TRA-F28](../travel/PLAN.md),
+[PHO-F7](../photos/PLAN.md), [PRO-F8](../projects/PLAN.md), [ART-F8](../articles/PLAN.md), [LIN-F10](../links/PLAN.md), [INS-F6](../inspiration/PLAN.md), [BEL-F7](../beliefs/PLAN.md).
+
+What every list app shares is done once, here: edit and delete move off each card into the opened card on a phone, a
+long list starts short with "Show all" and the count, and an empty section is left out.
 
 ## Decisions that bind
 

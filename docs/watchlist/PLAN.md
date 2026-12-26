@@ -40,6 +40,7 @@ Discover's scoring was read but not hunted for bugs.
 | WAT-F18 | P3 | M | How far into a title you are, from a Jellyfin server at home | the server first. No public way to read this from Netflix, Prime Video or Disney+ is known |
 | WAT-F13 | P3 | S | Say when a series has stalled | enough dated watches; see 8.B below |
 | WAT-F12 | P3 | M | Compare taste with a friend's exported file | optional |
+| WAT-F19 | P1 | M | **Show less at once.** **Today:** one thing to watch now, then only the sections that have something. Out now, Upcoming, Updates and the calendar each show a heading today when empty. The calendar folds to this week. **Library:** one row for the list and search, with type and sort inside Filters. **Diary:** "Edit date" moves inside the opened entry, and older weeks fold | the owner agrees; built with this app's look. The rule is *Show what is needed now* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction) |
 
 ## Cleanups
 

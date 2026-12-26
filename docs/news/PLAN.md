@@ -30,6 +30,7 @@ App folder: `src/features/news/`.
 | NEW-F7 | P2 | S | Search | nothing |
 | NEW-F8 | P3 | M | Rank and price over time. Scores and prices are written over at each sync, so the history starts on the day the table is added | a history table |
 | NEW-F9 | P3 | S | Choose the feeds; links to OpenRouter and Hugging Face; save a tool to Links | nothing |
+| NEW-F10 | P2 | M | **Show less at once.** First: the headlines and one leading model. The leaderboard, new releases and "Run it yourself" each open from one line. The three rows of leaderboard choices become one, with the rest under Filters. An empty board is left out | the owner agrees; built with this app's look. The rule is *Show what is needed now* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction) |
 
 ## Cleanups
 

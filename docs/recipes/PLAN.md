@@ -26,6 +26,7 @@ App folder: `src/features/recipes/`.
 | REC-F8 | P2 | S | **Where a dish is from**: a country, and a region or city when known. Typed or picked by hand, never guessed from the name | columns for the country, the region and the pin's place |
 | REC-F9 | P2 | L | **The recipe map**: a pin for each recipe where it is from; pressing one opens the recipe. The owner's idea for this app's look, 2026-12-26; see *How the map looks* | REC-F8; a map shared with Travel |
 | REC-F10 | P2 | L | **The cookbook wall**: recipes sorted into books, stood on a shelf by their spines. Opening one shows its recipes as pages. The owner's idea, 2026-12-26; see *How the cookbook wall looks* | BOO-F10, whose shelf it shares; SIT-F9 for a real book's link |
+| REC-F11 | P2 | S | **Show less at once.** First: the picture, the name and how long it takes. Ingredients, then method, open with the recipe; cook mode shows one step at a time (REC-F2). A recipe with no place or book is not asked for one every time | the owner agrees; built with this app's look. The rule is *Show what is needed now* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction) |
 
 ## How the map looks
 

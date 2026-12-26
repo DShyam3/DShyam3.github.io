@@ -27,6 +27,7 @@ None known. The book card can say "Last finished" once books hold a finish date
 | ABO-F4 | P3 | S | A contact and availability block | the owner's words |
 | ABO-F7 | P3 | S | A pixel or drawn portrait, and an introduction that types itself, with sound only if asked for | the owner's picture |
 | ABO-F5 | P3 | M | Tiles for sport, cooking, interiors and robots, each opening what the site already holds | the owner's words and pictures |
+| ABO-F8 | P2 | S | **Show less at once.** First: who this is, then Lately. The site index repeats the menu, so it goes below or goes. A book or project shown in Lately is not shown again as a fact card | the owner agrees; built with this app's look. The rule is *Show what is needed now* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction) |
 
 ## Where it is going
 

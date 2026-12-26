@@ -48,6 +48,7 @@ App folder: `src/features/travel/`.
 | TRA-F15 | P3 | M | Places from a shared Apple or Google Maps guide | pasted one by one today |
 | TRA-F16 | P3 | L | A photo library kept on the owner's own machine | originals never leave it; owner picks the folders |
 | TRA-F17 | P3 | M | PDF itineraries | only once real documents call for it |
+| TRA-F28 | P2 | M | **Show less at once.** First: the map and three figures, much as today. Map tools sit behind one button. Trips opens on the next trip, or the last one when none is planned; the Planner shows a step's fields when that step is reached. Trips and Planner were not looked at closely: check them first | the owner agrees; built with this app's look. The rule is *Show what is needed now* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction) |
 
 ## Cleanups
 

@@ -33,6 +33,7 @@ None is open.
 | INV-F14 | P2 | S | Paste a product link and have the name and picture filled in | name from `links-metadata`, picture from `item-image`, which already finds one for a dead picture. Many shops refuse to be read |
 | INV-F15 | P3 | S | Sports gear by sport | owner: which |
 | INV-F13 | P3 | S | Quantity; CSV export | nothing |
+| INV-F16 | P2 | S | **Show less at once.** First: the thing. Specs and private details open with it. A warranty shows on the page only when it is ending (INV-F2), and empty private fields are left out | the owner agrees; built with this app's look. The rule is *Show what is needed now* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction) |
 
 Outfits and a wear log are a separate app: Wardrobe in [ideas](../ideas/PLAN.md).
 

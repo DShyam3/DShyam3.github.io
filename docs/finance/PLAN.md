@@ -79,6 +79,7 @@ Found by reading the code on 2026-12-25 and 26. The fixes are live, and two rows
 | FIN-F42 | P3 | S | Payments to a mortgage, car finance or personal loan listed on that debt's card, as the student loan's are | nothing |
 | FIN-F43 | P3 | S | Words in a friend's payment reference used to suggest what it paid back | nothing |
 | FIN-F44 | P3 | S | A credit checklist ticked by hand: on the electoral roll, how long at the address, mix of credit | nothing |
+| FIN-F52 | P1 | L | **Show less at once.** **Today:** what is left and what is due next. The same payments now show in the calendar, Coming up, Paid so far and Biggest purchases; keep one, and open the rest from it. **Accounts:** net worth and accounts, with pensions, memberships and credit as one line each. **Income:** next pay and take-home, with "Your setup" folded once it is filled in. **Cash flow:** in, out and kept, then one breakdown, with the review and "What changed" opening from it. Money owed and late bills are never folded | the owner agrees; built with this app's look. The rule is *Show what is needed now* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction) |
 
 ## Cleanups
 

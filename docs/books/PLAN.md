@@ -24,6 +24,7 @@ App folder: `src/features/books/`.
 | BOO-F7 | P3 | M | Given up, read again, and a Goodreads import | BOO-F2 |
 | BOO-F9 | P3 | S | Magazines, typed in by hand; the book search does not find them | nothing |
 | BOO-F8 | P3 | S | Scan the barcode with the phone's camera | BOO-F1 |
+| BOO-F12 | P2 | S | **Show less at once.** First: the book being read. The shelf shows spines alone, and a book's facts come when it is opened. Progress, rating and takeaway are asked for only once a book is started or finished | the owner agrees; built with this app's look. The rule is *Show what is needed now* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction) |
 
 | BOO-F10 | P2 | L | **The shelf**: books as real objects, seen by their spines, that turn to show the cover as you scroll and open into their own page. The owner asked for this look, 2026-12-26; see *How the shelf looks* | a spine colour taken from each cover; BOO-F2's page count gives the thickness |
 | BOO-F11 | P3 | M | **Add books from a picture**: a screenshot or photo of covers gives a list to confirm one by one. Seen in Verso | words read on the device, then the book search; nothing is added unconfirmed |

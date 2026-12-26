@@ -19,6 +19,7 @@ None of its own found on 2026-12-25. Its privacy was checked in the code and hel
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
 | BEL-F4 | P2 | M | Evidence: a book, an article, an essay | the shared links table, private |
+| BEL-F7 | P3 | S | **Show less at once.** First: the belief in its own words. Why, how sure and earlier wordings open with it. "Look again" shows only when one is due | the owner agrees; built with this app's look. The rule is *Show what is needed now* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction) |
 
 ## Decisions that bind
 
