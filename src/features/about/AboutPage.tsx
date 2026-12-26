@@ -104,9 +104,10 @@ const Index = () => {
   const citiesText = citiesLoading
     ? 'Loading…'
     : `${visitedCities.length} ${visitedCities.length === 1 ? 'city' : 'cities'}`;
+  const owned = inventoryItems.filter((item) => !item.is_wishlist).length;
   const inventoryText = inventoryLoading
     ? 'Loading…'
-    : `${inventoryItems.length} ${inventoryItems.length === 1 ? 'item' : 'items'}`;
+    : `${owned} ${owned === 1 ? 'item' : 'items'}`;
   // Only the collections this visitor can open.
   const openCollections = collections.filter((c) => !c.adminOnly || isAdmin).length;
   const collectionsText = `${openCollections} collections`;
