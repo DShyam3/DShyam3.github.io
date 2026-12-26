@@ -274,9 +274,11 @@ function CollectionPageView<T extends CollectionRow>({
               <p className="text-muted-foreground font-serif text-lg italic">
                 No {config.noun.plural.toLowerCase()} found
               </p>
-              <p className="text-sm text-muted-foreground mt-2">
-                Try adjusting your search or add new {config.noun.plural.toLowerCase()}
-              </p>
+              {(narrowed || isAdmin) && (
+                <p className="text-sm text-muted-foreground mt-2">
+                  {narrowed ? 'Try a different search or filter.' : `Add the first ${config.noun.singular.toLowerCase()}.`}
+                </p>
+              )}
             </div>
           ) : groups ? (
             <div className="space-y-8 pb-4">

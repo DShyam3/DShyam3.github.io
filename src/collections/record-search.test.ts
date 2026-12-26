@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { searchRecords, type RecordSearchSource } from './record-search';
+import { matchesWords, searchRecords, type RecordSearchSource } from './record-search';
 import type { CollectionConfig, CollectionRow } from './types';
 
 function source(
@@ -79,5 +79,15 @@ describe('searchRecords', () => {
 
   it('caps the number of hits', () => {
     expect(searchRecords([books, articles], 'meditations', 2)).toHaveLength(2);
+  });
+});
+
+describe('matchesWords', () => {
+  const row = { id: '1', title: 'The Blue Lamp', maker: 'Acme', note: null };
+  it('takes the words in any order and across fields', () => {
+    expect(matchesWords(row, ['title', 'maker', 'note'], ' lamp  BLUE ')).toBe(true);
+    expect(matchesWords(row, ['title', 'maker', 'note'], 'acme lamp')).toBe(true);
+    expect(matchesWords(row, ['title'], 'acme lamp')).toBe(false);
+    expect(matchesWords(row, ['title', 'note'], 'null')).toBe(false);
   });
 });

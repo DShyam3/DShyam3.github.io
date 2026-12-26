@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { putInAddress, useChoice, useSearchText } from '@/hooks/useChoice';
 import { supabaseTableQuery, useSupabaseTable, type TableReadOptions } from '@/hooks/useSupabaseTable';
 import type { CollectionConfig, CollectionRow } from './types';
+import { matchesWords } from './record-search';
 import { ALL, countFilters, filtersIn, filtersOut, nextFilters, revealFilters } from './facets';
 
 
@@ -83,11 +84,8 @@ export function useCollection<T extends CollectionRow>(config: CollectionConfig<
 
   const searched = useMemo(() => {
     const fields = config.searchFields;
-    const query = search.trim().toLowerCase();
-    if (!fields?.length || !query) return data;
-    return data.filter((item) =>
-      fields.some((field) => String(item[field] ?? '').toLowerCase().includes(query)),
-    );
+    if (!fields?.length || !search.trim()) return data;
+    return data.filter((item) => matchesWords(item, fields, search));
   }, [data, search, config.searchFields]);
 
   const faceted = useMemo(() => applyFacets(searched), [searched, applyFacets]);

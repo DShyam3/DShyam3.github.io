@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mergeFill } from './form-fill';
+import { formChanged, mergeFill } from './form-fill';
 
 const URL_A = 'https://a.example';
 
@@ -63,5 +63,16 @@ describe('mergeFill', () => {
   it('ignores empty values and the source field itself, and returns the same object when nothing changes', () => {
     const current = { url: `  ${URL_A} `, name: '' };
     expect(mergeFill(current, { name: '', url: 'https://other.example' }, {}, 'url', URL_A).values).toBe(current);
+  });
+});
+
+describe('formChanged', () => {
+  it('sees typed text, a cleared field and a picked file, and nothing else', () => {
+    const opened = { name: 'Lamp', note: '' };
+    expect(formChanged(opened, { ...opened })).toBe(false);
+    expect(formChanged(opened, { ...opened, note: 'x' })).toBe(true);
+    expect(formChanged(opened, { ...opened, name: '' })).toBe(true);
+    expect(formChanged(opened, { ...opened, added: 'x' })).toBe(true);
+    expect(formChanged(opened, { ...opened }, 1)).toBe(true);
   });
 });

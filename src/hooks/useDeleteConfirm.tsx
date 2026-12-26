@@ -19,6 +19,8 @@ export interface DeleteConfirmRequest {
   description?: ReactNode;
   /** What the destructive button says. Defaults to "Delete". */
   confirmLabel?: string;
+  /** What the other button says. Defaults to "Cancel". */
+  cancelLabel?: string;
   /** Where focus goes on close if the control that asked has left the page. */
   returnFocusTo?: () => HTMLElement | null;
   onConfirm: () => void | Promise<void>;
@@ -103,7 +105,7 @@ export function useDeleteConfirm() {
         </DialogHeader>
         <div className="flex gap-2 pt-2">
           <Button variant="outline" onClick={close} className="flex-1" disabled={busy}>
-            Cancel
+            {pending?.cancelLabel ?? 'Cancel'}
           </Button>
           <Button
             variant="destructive"
