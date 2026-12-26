@@ -25,6 +25,19 @@ App folder: `src/features/books/`.
 | BOO-F9 | P3 | S | Magazines, typed in by hand; the book search does not find them | nothing |
 | BOO-F8 | P3 | S | Scan the barcode with the phone's camera | BOO-F1 |
 
+| BOO-F10 | P2 | L | **The shelf**: books as real objects, seen by their spines, that turn to show the cover as you scroll and open into their own page. The owner asked for this look, 2026-12-26; see *How the shelf looks* | a spine colour taken from each cover; BOO-F2's page count gives the thickness |
+
+## How the shelf looks
+
+For BOO-F10. The owner's references are [Stripe Press](https://stripe.press) and [this video](https://youtu.be/_h4xPzU_dAQ).
+No agent has seen either yet: look at both before drawing.
+
+- Spines stacked or standing, in the cover's own colours, with title and author set along them. Thickness follows the
+  pages; a book with no page count gets a middling one.
+- Scrolling turns the nearest book from spine to cover. A tap opens it: cover on one side, details on the other.
+- The list stays, one tap away, for finding a book quickly. With reduced motion the shelf does not turn.
+- Try plain CSS 3D first. A 3D library is a new dependency and slower on a phone, so only if CSS cannot do it.
+
 ## Cleanups
 
 | ID | Size | What |
@@ -40,7 +53,7 @@ App folder: `src/features/books/`.
 ## Where it is going
 
 - **Home** shows the book being read. **Thoughts** can cite a book. **Beliefs** can cite one privately.
-- **For taste:** Literal.club, Hardcover, Oku.
+- **For taste:** Stripe Press (the look), Literal.club, Hardcover, Oku.
 
 ## Where it lives
 

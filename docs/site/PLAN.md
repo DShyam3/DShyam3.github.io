@@ -59,6 +59,7 @@ None is open.
 | SIT-F21 | P3 | M | One set of dot-matrix icons, drawn for the site | after SIT-F14 |
 | SIT-F22 | P3 | S | A date field starts on today where today is the likely answer | never a finish or watch date by itself |
 | SIT-F25 | P3 | S | Upvotes on Links and Recipes | suggested: only the owner's, as a star. Votes from visitors would be the first public write, against *Not built on purpose* and the `is_admin()` rule |
+| SIT-F26 | P2 | L | **A look of its own for each app**, one strong idea each on the shared base: see *A look for each app* | after the improvement review; the owner picks which, one app at a time |
 | SIT-F23 | P2 | S | **The pretend account, for every app.** A local copy of the database already has one, with an invented Finance profile (`npm run dev:test`, `supabase/README.md`). Add invented rows for the other apps | never on the live database. SIT-F15 uses it to add, change and delete |
 | SIT-F24 | P3 | M | A nightly job that uses a model's free tier for small jobs, such as sorting links. Confirmed by the owner, 2026-12-26 | a key. A short list of allowed fields from public rows, with no person's name: free tiers may keep what they are sent. The site works the same without it |
 | SIT-F13 | P3 | L | Search by meaning | last, and only if plain search measurably fails; see below |
@@ -83,6 +84,27 @@ None is open.
 - Delete the `VITE_TMDB_BASE_URL` secret in GitHub Actions; nothing reads it.
 - When to move to the fresh GitHub project.
 - Whether to leave GitHub Pages for a managed host, below.
+
+## A look for each app
+
+For SIT-F26. The owner asked for looks to learn from, 2026-12-26. Type, colours and controls stay shared
+([DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md)); each app gets one object of its own. Travel's and Books' are the owner's
+choice. The rest are suggestions, not agreed.
+
+| App | The one idea | Learn from |
+|---|---|---|
+| Books | A shelf of real spines (BOO-F10) | Stripe Press |
+| Travel | A passport of stickers (TRA-F26) | Airported |
+| Watchlist | A wall of posters, and a ticket stub for each film seen | Letterboxd, Mubi |
+| Recipes | An index card or cookbook page: one large picture, wide margins | Mela, printed cookbooks |
+| Inventory | A product catalogue: each thing cut out on plain ground with its specification | Teenage Engineering, Braun catalogues |
+| Photos | A contact sheet, then one picture alone on the page | Glass, printed contact sheets |
+| Finance | A paper statement: large quiet figures, ruled lines | Copilot Money, Mercury |
+| News | A newspaper front page: one lead, columns, no cards | Techmeme, printed papers |
+| Thoughts, Articles | A well-set page with notes in the margin | Maggie Appleton, Gwern |
+| Inspiration, Links | A pinboard that fills the screen | Cosmos, Are.na |
+| Dev | A departure board of services | airport split-flap boards |
+| About | A printed CV with a timeline | Read.cv |
 
 ## Decisions that bind
 
