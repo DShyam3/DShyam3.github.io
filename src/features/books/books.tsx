@@ -98,6 +98,7 @@ export const booksCollection: CollectionConfig<BookRow> = {
       type: 'select',
       options: BOOK_CATEGORY_OPTIONS,
       defaultValue: 'Uncategorized',
+      emptyOption: 'Uncategorized',
     },
     { name: 'description', label: 'Description', type: 'textarea', advanced: true },
     { name: 'cover_url', label: 'Cover Image URL', type: 'image', advanced: true },

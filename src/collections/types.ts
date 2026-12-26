@@ -125,6 +125,8 @@ export interface FieldDef<T> {
   options?: { key: string; label: string }[];
   /** Value used when the add form is opened. */
   defaultValue?: string;
+  /** `select` only: the option that stands for an empty column. Shown for one, saved as one. */
+  emptyOption?: string;
   /** `file` only: accepted MIME types, and the size cap in bytes. */
   accept?: string;
   maxBytes?: number;

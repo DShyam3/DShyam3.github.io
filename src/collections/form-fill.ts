@@ -1,5 +1,14 @@
 import type { FormValues } from './types';
 
+/** What the edit form shows for a stored value. */
+export const toFormValue = (stored: unknown, emptyOption?: string) => String(stored ?? emptyOption ?? '');
+
+/** What a form value is saved as; `empty` for nothing, or for the option that means nothing. */
+export const toSavedValue = <E,>(value: string | undefined, emptyOption: string | undefined, empty: E) => {
+  const trimmed = value?.trim();
+  return !trimmed || trimmed === emptyOption ? empty : trimmed;
+};
+
 /**
  * Merges a slower fill into the form: a link's name and description read from
  * its page, say. The values an earlier fill put in (`earlier`) belong to the
