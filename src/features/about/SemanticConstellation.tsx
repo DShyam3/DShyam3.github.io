@@ -18,7 +18,7 @@ export interface SemanticClusterNode {
   code: string;
   /**
    * The section's name and nothing else. Its figures live once, on the fact
-   * cards below; repeating them here put every count on the page twice.
+   * cards above; repeating them here put every count on the page twice.
    */
   label: string;
   colorVar: ClusterColorVar;
@@ -653,7 +653,7 @@ export function SemanticConstellation({
             aria-hidden="true"
           />
           <span className="text-xs uppercase tracking-[0.16em] text-muted-foreground truncate">
-            SITE INDEX · {clusters.length} SECTIONS
+            SITE INDEX
           </span>
         </div>
         <button

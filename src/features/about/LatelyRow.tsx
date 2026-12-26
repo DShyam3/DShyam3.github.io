@@ -70,7 +70,7 @@ export function LatelyRow() {
         <span className="home-section-eyebrow">Lately</span>
       </div>
       {loading ? <Skeleton className="h-16 w-full rounded-2xl" /> : (
-        <ul className="lately-row surface-card">
+        <ul role="list" className="lately-row surface-card">
           {items.map((item) => (
             <li key={item.label}>
               <Link to={item.to} state={item.state} className="lately-item">

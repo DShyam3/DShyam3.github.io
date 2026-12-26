@@ -85,6 +85,7 @@ const Index = () => {
   const {
     experience,
     loading: expLoading,
+    error: expError,
     addExperience,
     updateExperience,
     removeExperience,
@@ -92,6 +93,7 @@ const Index = () => {
   const {
     education,
     loading: eduLoading,
+    error: eduError,
     addEducation,
     updateEducation,
     removeEducation,
@@ -294,56 +296,43 @@ const Index = () => {
             role="region"
             aria-label="Personal OS Overview"
           >
-            {/* Top Hero Split Grid */}
-            <div className="home-hero-grid">
-              {/* Left Editorial Hero Card */}
-              <section
-                aria-label="Introduction"
-                className="home-hero-card ambient-card"
-                data-palette="sage"
-              >
-                <div className="home-eyebrow-row">
-                  <span className="home-status-dot" aria-hidden="true" />
-                  <span className="home-eyebrow-text">{SITE.eyebrow}</span>
-                </div>
+            <section
+              aria-label="Introduction"
+              className="home-hero-card ambient-card"
+              data-palette="sage"
+            >
+              <div className="home-eyebrow-row">
+                <span className="home-status-dot" aria-hidden="true" />
+                <span className="home-eyebrow-text">{SITE.eyebrow}</span>
+              </div>
 
-                <div className="overflow-hidden">
-                  <DotMatrixText
-                    text={SITE.name.toUpperCase()}
-                    size="lg"
-                    className="text-foreground tracking-widest"
-                  />
-                </div>
-
-                <p className="home-hero-lead">
-                  {aboutText[0]}
-                </p>
-
-                {/* The mode bar above already has Download CV and the Experience
-                    tab; below 640px it hides its CV button, so this one stands
-                    in there and only there. */}
-                <div className="home-hero-footer">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    className="rounded-full text-xs"
-                    onClick={() => openAndDownload(cvUrl, SITE.cvFileName)}
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    Download CV
-                  </Button>
-                </div>
-              </section>
-
-              {/* Right Interactive 3D Semantic Constellation */}
-              <section aria-label="Semantic constellation" className="relative">
-                <SemanticConstellation
-                  clusters={clusters}
-                  selectedClusterId={selectedClusterId}
-                  onSelectCluster={handleSelectCluster}
+              <div className="overflow-hidden">
+                <DotMatrixText
+                  text={SITE.name.toUpperCase()}
+                  size="lg"
+                  className="text-foreground tracking-widest"
                 />
-              </section>
-            </div>
+              </div>
+
+              <p className="home-hero-lead">
+                {aboutText[0]}
+              </p>
+
+              {/* The mode bar above already has Download CV and the Experience
+                  tab; below 640px it hides its CV button, so this one stands
+                  in there and only there. */}
+              <div className="home-hero-footer">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="rounded-full text-xs"
+                  onClick={() => openAndDownload(cvUrl, SITE.cvFileName)}
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Download CV
+                </Button>
+              </div>
+            </section>
 
             <LatelyRow />
 
@@ -351,7 +340,6 @@ const Index = () => {
             <section aria-label="A few facts">
               <div className="home-section-header">
                 <span className="home-section-eyebrow">A FEW FACTS</span>
-                <span className="home-section-sub">Tap a card to see more</span>
               </div>
               <FactCards
                 onOpenExperience={() => {
@@ -360,6 +348,14 @@ const Index = () => {
               />
             </section>
 
+            {/* Last: it goes where the menu goes. */}
+            <section aria-label="Site index">
+              <SemanticConstellation
+                clusters={clusters}
+                selectedClusterId={selectedClusterId}
+                onSelectCluster={handleSelectCluster}
+              />
+            </section>
           </div>
         )}
 
@@ -369,8 +365,7 @@ const Index = () => {
             id="about-experience"
             role="region"
             aria-label="Experience and education"
-            data-palette="sky"
-            className="about-pane about-experience ambient-card bg-card/40 backdrop-blur-sm rounded-[1.5rem] p-4 sm:p-6 transition-[background-color] duration-200 hover:bg-card/50 flex-1 min-h-0 flex flex-col"
+            className="about-pane about-experience surface-card p-4 sm:p-6 flex-1 min-h-0 flex flex-col"
             style={{ boxShadow: 'var(--shadow-border)' }}
           >
             <div className="about-experience-heading flex flex-wrap items-center justify-between gap-2 mb-4 w-full shrink-0">
@@ -435,19 +430,22 @@ const Index = () => {
             <div className="border-b border-border/50 mb-4 shrink-0" />
             <div
               data-page-scroll
-              className={`about-timeline-grid about-card-scroll app-scroll${experience.some((role) => role.description?.trim()) ? ' about-timeline-grid--notes' : ''}`}
+              className="about-card-scroll app-scroll"
               tabIndex={0}
               role="region"
               aria-label="Experience timeline"
             >
               {expLoading || eduLoading ? (
-                <div className="about-timeline-loading space-y-4 lg:space-y-6">
+                <div className="space-y-4 lg:space-y-6">
                   {[...Array(3)].map((_, i) => (
                     <Skeleton key={i} className="h-20 w-full rounded-lg" />
                   ))}
                 </div>
+              ) : timeline.length === 0 ? (
+                <p className="text-sm text-muted-foreground">{expError || eduError ? 'Could not load. Reload to try again.' : 'Nothing here yet.'}</p>
               ) : (
-                timeline.map((entry) => {
+                <ol role="list" className={`about-cv${experience.some((role) => role.description?.trim()) ? ' about-cv--notes' : ''}`}>
+                {timeline.map((entry) => {
                   const org =
                     entry.kind === 'experience' ? entry.item.company : entry.item.school;
                   const roleOrDegree =
@@ -487,59 +485,35 @@ const Index = () => {
                     });
                   };
                   return (
-                    <div
-                      key={`${entry.kind}-${entry.item.id}`}
-                      className="about-timeline-entry group/item border-b border-border/40 cursor-pointer"
-                      onClick={handleInspectEntry}
-                    >
-                      <div className="about-timeline-row relative flex items-start gap-4">
-                        <div className="w-16 h-16 shrink-0 relative flex items-center justify-center mt-1 bg-white ring-1 ring-black/10 rounded-md p-2 group-hover/item:scale-105 transition-transform overflow-hidden">
-                          <img
-                            src={entry.item.logo_url}
-                            alt={org}
-                            loading="lazy"
-                            decoding="async"
-                            className="w-full h-full object-contain no-outline"
-                            onError={(e) => {
-                              e.currentTarget.style.display = 'none';
-                              e.currentTarget.nextElementSibling!.classList.remove('hidden');
-                            }}
-                          />
-                          <span className="hidden font-bold text-foreground text-xs tracking-widest w-full h-full flex items-center justify-center text-center leading-tight">
-                            {org.substring(0, 4).toUpperCase()}
+                    <li key={`${entry.kind}-${entry.item.id}`} className="about-cv-entry group/item">
+                        <p id={`dates-${entry.item.id}`} className="about-cv-dates">
+                          {[entry.item.start_date, entry.item.end_date].filter(Boolean).join(' – ')}
+                        </p>
+                        <button type="button" className="about-cv-role group/btn" aria-describedby={`dates-${entry.item.id}`} onClick={handleInspectEntry}>
+                          <span className="block text-base font-bold leading-snug text-foreground group-hover/btn:text-primary transition-colors">
+                            {roleOrDegree}
                           </span>
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <button
-                            type="button"
-                            className="text-left group/btn focus:outline-none"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleInspectEntry();
-                            }}
-                          >
-                            <p className="text-sm font-medium leading-snug text-foreground group-hover/btn:text-primary transition-colors">
-                              {roleOrDegree}
-                              {entry.kind === 'experience' && entry.item.employment_type && (
-                                <span className="text-muted-foreground">
-                                  {' · '}
-                                  {entry.item.employment_type}
-                                </span>
-                              )}
-                            </p>
-                            <p className="text-sm font-medium leading-snug text-foreground">
-                              {org}
-                            </p>
-                            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                              {[
-                                entry.item.location,
-                                `${entry.item.start_date} - ${entry.item.end_date}`,
-                              ]
-                                .filter(Boolean)
-                                .join(' | ')}
-                            </p>
-                          </button>
-                        </div>
+                          <span className="my-1 flex items-center gap-2 text-sm leading-snug text-foreground">
+                            {entry.item.logo_url && (
+                              <img
+                                src={entry.item.logo_url}
+                                alt=""
+                                loading="lazy"
+                                decoding="async"
+                                className="about-cv-logo no-outline"
+                                onError={(e) => {
+                                  e.currentTarget.style.display = 'none';
+                                }}
+                              />
+                            )}
+                            <span className="min-w-0">{org}</span>
+                          </span>
+                          <span className="block text-xs leading-relaxed text-muted-foreground">
+                            {[entry.item.location, entry.kind === 'experience' && entry.item.employment_type]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </span>
+                        </button>
                         {entry.kind === 'experience' && entry.item.description?.trim() && (
                           <p className="about-role-notes text-sm leading-relaxed text-muted-foreground whitespace-pre-line">
                             {entry.item.description.trim()}
@@ -547,8 +521,7 @@ const Index = () => {
                         )}
                         {isAdmin && (
                           <div
-                            className="ml-auto flex shrink-0 items-center gap-2 card-actions"
-                            onClick={(e) => e.stopPropagation()}
+                            className="about-cv-actions flex items-center gap-2 card-actions"
                           >
                             <Button
                               variant="ghost"
@@ -590,10 +563,10 @@ const Index = () => {
                             </Button>
                           </div>
                         )}
-                      </div>
-                    </div>
+                    </li>
                   );
-                })
+                })}
+                </ol>
               )}
             </div>
           </div>
