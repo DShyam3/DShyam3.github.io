@@ -1,3 +1,4 @@
+import { libraryShelf } from './library-state';
 import type { WatchlistItem } from './watchlist-types';
 
 export interface CreditsRow {
@@ -77,21 +78,18 @@ export interface CoolFactsSummary {
 function watchedEpisodesForShow(item: WatchlistItem): {
   count: number;
   minutes: number;
-  totalRegularEpisodes: number;
 } {
   let count = 0;
   let minutes = 0;
-  let totalRegularEpisodes = 0;
   for (const season of item.seasons ?? []) {
     if (season.season_number <= 0) continue;
     for (const ep of season.episodes) {
-      totalRegularEpisodes += 1;
       if (!ep.watched) continue;
       count += 1;
       minutes += ep.runtime ?? 0;
     }
   }
-  return { count, minutes, totalRegularEpisodes };
+  return { count, minutes };
 }
 
 function addPersonCounts(
@@ -171,6 +169,7 @@ function rankRated(items: RatedHighlight[], limit = 20): RatedHighlight[] {
 export function computeCoolFacts(
   watchlist: WatchlistItem[],
   creditsByKey: Map<string, CreditsRow>,
+  today = new Date(),
 ): CoolFactsSummary {
   let watchedMoviesCount = 0;
   let watchedShowsCount = 0;
@@ -226,7 +225,7 @@ export function computeCoolFacts(
       if (epStats.count === 0) continue;
       episodesWatched = epStats.count;
       watchedShowsCount += 1;
-      if (item.watched || (epStats.totalRegularEpisodes > 0 && epStats.count >= epStats.totalRegularEpisodes)) {
+      if (libraryShelf(item, today) === 'Finished') {
         completedShowsCount += 1;
       }
       watchedEpisodesCount += epStats.count;

@@ -68,20 +68,21 @@ describe('computeCoolFacts', () => {
     expect(facts.topCreators.map((c) => c.name)).toEqual(['Creator C']);
   });
 
-  it('tracks completed shows when all regular-season episodes are watched', () => {
+  it('counts a series finished only when the Finished shelf holds it', () => {
     const completedShow: WatchlistItem = {
       id: '20',
       title: 'Finished Mini-Series',
       category: 'TV Shows',
       year: 2023,
       created_at: '2023-01-01T00:00:00Z',
+      series_status: 'Ended',
       seasons: [
         {
           id: 1,
           season_number: 1,
           episodes: [
-            { id: 1, episode_number: 1, title: 'Part 1', watched: true, runtime: 60 },
-            { id: 2, episode_number: 2, title: 'Part 2', watched: true, runtime: 60 },
+            { id: 1, episode_number: 1, title: 'Part 1', watched: true, runtime: 60, release_date: '2023-01-01' },
+            { id: 2, episode_number: 2, title: 'Part 2', watched: true, runtime: 60, release_date: '2023-01-01' },
           ],
         },
       ],
@@ -90,6 +91,9 @@ describe('computeCoolFacts', () => {
     const facts = computeCoolFacts([completedShow], new Map());
     expect(facts.watchedShowsCount).toBe(1);
     expect(facts.completedShowsCount).toBe(1);
+    // Caught up with a series that is still running, or one stopped, is not finished.
+    const others: WatchlistItem[] = [{ ...completedShow, series_status: 'Returning Series' }, { ...completedShow, library_state: 'stopped' }];
+    expect(computeCoolFacts(others, new Map())).toMatchObject({ watchedShowsCount: 2, completedShowsCount: 0 });
     expect(facts.mostWatchedShow).toMatchObject({ title: 'Finished Mini-Series', episodes: 2, minutes: 120 });
     expect(facts.longestWatchedMovie).toBeNull();
   });
