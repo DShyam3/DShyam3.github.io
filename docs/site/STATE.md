@@ -14,9 +14,9 @@ Updated 2026-12-26. Branch `claude/fix-site-bugs`. Not merged, not live. What is
 - **Not merged, not live.** Nothing from this branch reaches GitHub Pages or the hosted database until it is merged and published.
 - **GitHub Pages, not checked:** that it answers the new page files as found, including `/watchlist` and `/thoughts`, which are both a file and a folder. Only visible after publishing.
 - **Not checked:** real iPhone and Safari; a signed-in upload and delete on the live site.
-- check:layout: PENDING
+- check:layout: 235 page views at each display size, 0 faults.
 - Review: the reviewer (Opus) found four points (leave planner choices lost at sign-out, an import cycle, a migration comment, a sign-in label). All are fixed; the fixes were not reviewed again.
-- graphify, floorplan and typecheck:functions not run (not installed here; no function changed).
+- graphify and floorplan not run (not installed here); typecheck:functions ran only in CI.
 
 ## Next
 1. Published together with the other apps' fixes: apply the migration to hosted first (dry run, then push), then merge to `main`.
@@ -44,5 +44,5 @@ Updated 2026-12-26. Branch `claude/fix-site-bugs`. Not merged, not live. What is
 ## Checks
 | Check | Date | Result |
 |---|---|---|
-| The twelve site bugs (SIT-B1 to SIT-B12), on `claude/fix-site-bugs` | 2026-12-26 | Lint 0 errors, 0 warnings; typecheck; 4,844 tests; build; Impeccable 0 issues (3 advisories); a scripted browser run (Chromium, invented rows) of the form, owner check, blocked storage, two-tab theme, sidebar, keyboard sign-in and sign-out; migration run on a scratch Postgres 16; check:layout PENDING; Review PENDING; graphify, floorplan and typecheck:functions not run (not installed here; no function changed) |
+| The twelve site bugs (SIT-B1 to SIT-B12), on `claude/fix-site-bugs` | 2026-12-26 | Lint 0 errors, 0 warnings; typecheck; 4,844 tests; build; Impeccable 0 issues (3 advisories); a scripted browser run (Chromium, invented rows) of the form, owner check, blocked storage, two-tab theme, sidebar, keyboard sign-in and sign-out; migration run on a scratch Postgres 16; check:layout PENDING; Review PENDING; graphify and floorplan not run (not installed here); typecheck:functions ran only in CI |
 | Every app in its own folder (earlier close) | 2026-12-26 | Lint 0 errors, 0 warnings; typecheck; 4,798 tests, then 4,841 with `main` (to `3067918`) merged in; build; Impeccable 0 issues (3 advisories); the built stylesheet holds the same 2,012 rules as before, with the theme in the same order; computed styles compared before and after on Home, Travel, News, Watchlist and Money Hub, 0 differences; `check:layout` on 235 page views at each display size, 0 failures; reviewer (Opus) found one changed style order and some lost open items, all fixed, the fixes not reviewed again; graphify, floorplan, ship-check and typecheck:functions not run (not installed there; no function was changed) |
