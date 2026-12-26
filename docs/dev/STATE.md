@@ -1,10 +1,11 @@
 # Dev state
 
-Built, on `claude/elegant-mccarthy-x2jil7`, joined with the other three new features. Not live.
+Built. Features are on `claude/elegant-mccarthy-x2jil7`; the small tidy-ups are on
+`claude/fix-dev-bugs`, ahead of it. Not live.
 
 ## Checks (2026-12-26, reported by the building session)
 
-- `lint`, `typecheck`, `build`, `impeccable detect src/`: green; 4975 tests passing
+- `lint`, `typecheck`, `build`, `impeccable detect src/`: green; 4994 tests passing
 - `check:layout -- /dev`: green, phone and laptop
 - `supabase/sql-tests/dev_jobs.sql`: local throwaway database only
 
@@ -27,4 +28,4 @@ Built, on `claude/elegant-mccarthy-x2jil7`, joined with the other three new feat
 
 ## Suggestions awaiting the owner
 
-- Drop the History dialog's "This tab", which the log panel already shows; move stored-files review into Room left; a departure-board look.
+- A departure-board look, with DEV-F6 (show less at once). The small tidy-ups are done.

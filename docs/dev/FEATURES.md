@@ -1,6 +1,6 @@
 # What Dev does
 
-**Loading and storage** shows how many completed preloads a view uses in this
+**Loading and saves** shows how many completed preloads a view uses in this
 tab. It counts each preload once and separates results that were ready when
 needed from requests still in progress. It also shows fresh cache hits,
 refreshes after invalidation, table write results and errors. The query error
@@ -13,10 +13,13 @@ to confirmation, including uploads and time spent waiting in a queue. It covers
 manual Leave bookings, Finance Setup, Travel journal entries, Inventory forms
 and online Watchlist ratings. Reloading or signing out clears the tab's counters.
 
-**Stored files**, behind the Review files button, compares documents with payslips
+**Check stored files**, under Room left and behind the Review files button, compares documents with payslips
 and credit reports, photos with Travel memories, and uploaded pictures with the lists that show them. It lists missing files
 and unmatched files at least seven days old. It counts newer or undated files
 separately. The review never deletes anything.
+
+The top of the private `/dev` page gives the overall health in words, History and
+Refresh, and the calls, error rate and average speed for the chart's range.
 
 The private `/dev` page shows what each external API is doing now: OK, slow, near
 its limit, some errors, rate limited, timing out, failing, or no calls yet. Status
@@ -30,10 +33,10 @@ A History button, on the page or on one API, opens calls over the last 1h, 24h, 
 or 30d, bucketed into 5 minutes for 1h, hours for 24h and days for 7d and 30d, and
 split into OK, rate limited and error. Overview also lists the busiest endpoints,
 and Call log lists recorded calls. The API and range filters apply to Overview and
-Call log. The This tab view lists the latest 30 calls this browser tab made, with no
-filter.
+Call log.
 
-The Logs & debugger panel on the main page has an All calls view. It lists the
+The Logs & debugger panel's This tab view lists the latest 30 calls this browser
+tab made. It also has an All calls view, which lists the
 newest 60 recorded events, one call or batch each, whatever range the chart is
 on, so it does not show daily totals.
 
