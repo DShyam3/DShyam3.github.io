@@ -9,22 +9,11 @@ App folder: `src/features/inventory/`.
 ## Next, in order
 
 1. **INV-F1**, the private details table with date and number fields. Prices move there first; the features below stand on it.
-2. **INV-B1 to INV-B4**, items that hide and prices that will not save.
-3. **INV-F2** warranty, **INV-F3** cost per use, **INV-F4** sold and retired.
+2. **INV-F2** warranty, **INV-F3** cost per use, **INV-F4** sold and retired.
 
 ## Bugs
 
-Found by reading the code on 2026-12-25. None is fixed. No live item was hidden by INV-B1 that day.
-
-| ID | Pri | Size | What goes wrong | Where and how |
-|---|---|---|---|---|
-| INV-B1 | P1 | S | **An item saved with category EDC but "Include in EDC: No" shows nowhere** | `inventory.tsx`, category match and fields. Drop EDC from the form's categories, or let either answer show it |
-| INV-B2 | P1 | S | **An item whose category changes but keeps its old subcategory disappears** from the grouped view | `src/collections/useCollection.ts:115`. Put rows no group claims into Uncategorised; clear the subcategory on change |
-| INV-B3 | P2 | S | A wishlist item cannot be marked as bought: nothing in the code writes `is_wishlist` | `inventory.tsx`, `fields` |
-| INV-B4 | P2 | S | A price typed "1,299" or "£20" will not save | `inventory.tsx`, `price`. Clean it as Finance's `priceOf` does |
-| INV-B5 | P2 | S | A build's total is wrong when only some parts have a price | `inventory.tsx:158` |
-| INV-B6 | P2 | S | EDC says it is empty while it is still loading | `edc/EdcShowcase.tsx:28` |
-| INV-B7 | P3 | S | Total value counts what is on screen, not what is owned | `inventory.tsx:325` |
+None is open.
 
 Home's "Carrying" count includes the wishlist: that is `ABO-B1` in [About](../about/PLAN.md).
 
@@ -36,7 +25,7 @@ Home's "Carrying" count includes the wishlist: that is `ABO-B1` in [About](../ab
 | INV-F2 | P1 | S | Warranty: "expires in N days" on the item, and a list of what is ending | INV-F1 |
 | INV-F3 | P1 | S | Cost per use. Smallest: price divided by months owned. Then "Used today", one row per item per day, and price divided by uses | INV-F1; a tested sum |
 | INV-F4 | P1 | S | Sold or retired instead of deleted, with the reason | a column and a filter |
-| INV-F5 | P2 | S | Wishlist rank and "waiting for" | INV-B3 |
+| INV-F5 | P2 | S | Wishlist rank and "waiting for" | nothing |
 | INV-F6 | P2 | M | Named kits (work bag, desk, weekend flight, gym) | two tables |
 | INV-F7 | P2 | S | Weight per item and per kit | a `weight_g` column |
 | INV-F8 | P2 | S | Search across all categories; today only the one open | nothing |

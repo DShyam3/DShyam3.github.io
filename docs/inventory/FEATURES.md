@@ -28,3 +28,17 @@ toolbar. A picture that no longer loads is replaced with the one the item's own
 product page shows, where the shop allows the page to be read. The edit form
 offers "Keep original background" or "Remove background" for a saved picture.
 If a copy ever fails to load, the card shows the original picture instead.
+
+The item form asks for Ownership, Owned or Wishlist. Switching a wishlist item
+to Owned is how it is marked as bought. EDC is not offered as a category in the
+form; an item joins EDC through Include in Everyday Carry (EDC) or Edit EDC.
+In Wardrobe and HomeLab, an item whose subcategory is missing or belongs to
+another category is listed last, under "Uncategorized". Saving an item under
+another category drops a subcategory that does not belong to it. A price can be
+typed with a pound sign or commas, such as £1,299; anything that is not a price
+is refused with a message. A build's parts table ends in "Total" when every part
+has a price, and "Priced parts only" when some do not.
+
+While EDC loads it shows placeholder cards rather than the empty message. Total
+Value, shown to the owner only, adds up everything owned in every category,
+without the wishlist, whatever the search or filter.
