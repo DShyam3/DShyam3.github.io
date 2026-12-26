@@ -36,6 +36,7 @@ import {
   currentRole,
   dayNumber,
   featuredFavourite,
+  newestOf,
   travelFacts,
   type FavouriteTitle,
 } from './fact-cards';
@@ -134,20 +135,17 @@ export function FactCards({ onOpenExperience }: FactCardsProps) {
   const role = currentRole(experience);
   const book = useMemo(() => {
     const rows = (books.data ?? []) as BookRow[];
-    const newest = (category: string) => rows
-      .filter((row) => row.category === category)
-      .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
-    const reading = newest('reading');
+    const reading = newestOf(rows, (row) => row.category === 'reading');
     if (reading) return { row: reading, kicker: 'Reading now' };
     // The book added last, not the one finished last: books hold no finish date yet (BOO-F2).
-    const finished = newest('completed');
+    const finished = newestOf(rows, (row) => row.category === 'completed');
     return finished ? { row: finished, kicker: 'A book I finished' } : null;
   }, [books.data]);
   const project = useMemo(() => {
-    const rows = [...((projects.data ?? []) as ProjectRow[])].sort((a, b) => b.created_at.localeCompare(a.created_at));
-    const building = rows.find((row) => row.status === 'in-progress');
+    const rows = (projects.data ?? []) as ProjectRow[];
+    const building = newestOf(rows, (row) => row.status === 'in-progress');
     if (building) return { row: building, kicker: 'Building now' };
-    const done = rows.find((row) => row.status === 'done');
+    const done = newestOf(rows, (row) => row.status === 'done');
     return done ? { row: done, kicker: 'Latest project' } : null;
   }, [projects.data]);
 

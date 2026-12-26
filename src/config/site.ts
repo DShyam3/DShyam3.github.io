@@ -18,6 +18,8 @@ export interface SiteConfig {
   name: string;
   siteTitle: string;
   tagline: string;
+  /** The small line above the name on Home. */
+  eyebrow: string;
   role: string;
   description: string;
   location: string;

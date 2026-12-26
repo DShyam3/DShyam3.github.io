@@ -94,6 +94,7 @@ const sitePlugin = (): Plugin => {
     SITE_TITLE: siteTitle,
     SITE_DESCRIPTION: description,
     SITE_AUTHOR: name,
+    SITE_FIRST_NAME: name.split(" ")[0],
     SITE_URL: `${url}/`,
     SITE_OG_IMAGE: `${url}/og-image.png`,
     SITE_OG_IMAGE_ALT: `${name} — ${tagline.toLowerCase()}`,
@@ -122,15 +123,20 @@ const sitePlugin = (): Plugin => {
     ],
   }).replace(/</g, "\\u003c");
 
+  const fill = (text: string, escape: (value: string) => string) =>
+    Object.entries(tokens).reduce((acc, [key, value]) => acc.replaceAll(`%${key}%`, escape(value)), text);
+
   return {
     name: "inject-site-meta",
+    // The manifest is a public file, copied as it is, so its tokens are filled in the copy.
+    writeBundle({ dir }) {
+      const file = path.join(dir ?? "dist", "manifest.webmanifest");
+      fs.writeFileSync(file, fill(fs.readFileSync(file, "utf8"), (value) => JSON.stringify(value).slice(1, -1)));
+    },
     transformIndexHtml: {
       order: "pre",
       handler(html) {
-        const withTokens = Object.entries(tokens).reduce(
-          (acc, [key, value]) => acc.replaceAll(`%${key}%`, escapeHtmlAttribute(value)),
-          html,
-        );
+        const withTokens = fill(html, escapeHtmlAttribute);
         const tags: Array<{
           tag: string;
           attrs?: Record<string, string | boolean>;

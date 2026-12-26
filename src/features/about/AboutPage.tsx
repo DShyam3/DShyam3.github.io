@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useMemo, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { motion, useReducedMotion } from 'framer-motion';
 import { toast as sonnerToast } from 'sonner';
 import { AppShell } from '@/components/layout/AppShell';
@@ -24,7 +25,8 @@ import { openAndDownload } from '@/lib/download';
 import { ActionButton } from '@/components/shared/ActionButton';
 import { supabase } from '@/integrations/supabase/client';
 import { ASSETS_URL } from '@/lib/constants';
-import { useSiteContent } from '@/hooks/useSiteContent';
+import { ABOUT_READ, useSiteContent } from '@/hooks/useSiteContent';
+import { supabaseTableQuery } from '@/hooks/useSupabaseTable';
 import { useChoice } from '@/hooks/useChoice';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { SITE } from '@/config/site';
@@ -37,6 +39,9 @@ const ExperienceDialog = lazy(() =>
 const EducationDialog = lazy(() =>
   import('./ResumeDialogs').then((m) => ({ default: m.EducationDialog })),
 );
+const AboutTextDialog = lazy(() =>
+  import('./AboutTextDialog').then((m) => ({ default: m.AboutTextDialog })),
+);
 
 const ABOUT_CONTENT_KEYS = ['about_me_1', 'about_me_2'];
 import { useVisitedCountries } from '@/features/travel/useVisitedCountries';
@@ -46,6 +51,7 @@ import { inventoryCollection } from '@/features/inventory/inventory';
 import { collections } from '@/collections/registry';
 import { useWorkspaceInspector } from '@/contexts/WorkspaceInspectorContext';
 import { FactCards } from './FactCards';
+import { LatelyRow } from './LatelyRow';
 import { ThinkingSphere } from '@/components/ui/thinking-sphere';
 import {
   SemanticConstellation,
@@ -96,6 +102,26 @@ const Index = () => {
 
   const { askDelete, deleteDialog } = useDeleteConfirm();
   const { content: siteContent } = useSiteContent(ABOUT_CONTENT_KEYS);
+  const aboutText = [siteContent.about_me_1 || SITE.about[0], siteContent.about_me_2 || SITE.about[1]];
+  const queryClient = useQueryClient();
+  const [editingText, setEditingText] = useState<string[] | null>(null);
+  const [openingText, setOpeningText] = useState(false);
+  // Read again first: the page can hold a day-old copy, and saving from that would undo a newer edit.
+  const editText = async () => {
+    setOpeningText(true);
+    try {
+      const rows = await queryClient.fetchQuery({
+        ...supabaseTableQuery<{ key: string; content: string | null }>('site_content', ABOUT_READ),
+        staleTime: 0,
+      });
+      setEditingText(ABOUT_CONTENT_KEYS.map((key, i) => rows.find((row) => row.key === key)?.content || SITE.about[i]));
+    } catch (error) {
+      console.error('[About] could not read the text:', error);
+      toast({ title: 'Could not open your text', description: 'Check your connection and try again.', variant: 'destructive' });
+    } finally {
+      setOpeningText(false);
+    }
+  };
   const timeline = useMemo(() => buildResumeTimeline(experience, education), [experience, education]);
 
   const countriesText = countriesLoading
@@ -278,19 +304,19 @@ const Index = () => {
               >
                 <div className="home-eyebrow-row">
                   <span className="home-status-dot" aria-hidden="true" />
-                  <span className="home-eyebrow-text">Personal Index · London</span>
+                  <span className="home-eyebrow-text">{SITE.eyebrow}</span>
                 </div>
 
                 <div className="overflow-hidden">
                   <DotMatrixText
-                    text="DHYAN SHYAM"
+                    text={SITE.name.toUpperCase()}
                     size="lg"
                     className="text-foreground tracking-widest"
                   />
                 </div>
 
                 <p className="home-hero-lead">
-                  {siteContent.about_me_1 || SITE.about[0]}
+                  {aboutText[0]}
                 </p>
 
                 {/* The mode bar above already has Download CV and the Experience
@@ -318,6 +344,8 @@ const Index = () => {
                 />
               </section>
             </div>
+
+            <LatelyRow />
 
             {/* Fact cards: one fact each, opening the section it comes from */}
             <section aria-label="A few facts">
@@ -407,7 +435,7 @@ const Index = () => {
             <div className="border-b border-border/50 mb-4 shrink-0" />
             <div
               data-page-scroll
-              className="about-timeline-grid about-card-scroll app-scroll"
+              className={`about-timeline-grid about-card-scroll app-scroll${experience.some((role) => role.description?.trim()) ? ' about-timeline-grid--notes' : ''}`}
               tabIndex={0}
               role="region"
               aria-label="Experience timeline"
@@ -512,6 +540,11 @@ const Index = () => {
                             </p>
                           </button>
                         </div>
+                        {entry.kind === 'experience' && entry.item.description?.trim() && (
+                          <p className="about-role-notes text-sm leading-relaxed text-muted-foreground whitespace-pre-line">
+                            {entry.item.description.trim()}
+                          </p>
+                        )}
                         {isAdmin && (
                           <div
                             className="ml-auto flex shrink-0 items-center gap-2 card-actions"
@@ -577,12 +610,24 @@ const Index = () => {
               className="about-pane ambient-card about-intro bg-card/40 backdrop-blur-sm rounded-[1.5rem] p-4 sm:p-6 transition-[background-color] duration-200 hover:bg-card/50"
               style={{ boxShadow: 'var(--shadow-border)' }}
             >
-              <div className="mb-4 w-full overflow-hidden">
+              <div className="mb-4 flex w-full items-center justify-between gap-2 overflow-hidden p-1">
                 <DotMatrixText
                   text="ABOUT ME"
                   size="lg"
-                  className="text-foreground tracking-widest pl-1"
+                  className="text-foreground tracking-widest"
                 />
+                {isAdmin && (
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="h-8 w-8 shrink-0 rounded-full"
+                    aria-label="Edit About text"
+                    disabled={openingText}
+                    onClick={() => void editText()}
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </Button>
+                )}
               </div>
               <div
                 className="space-y-4 text-sm leading-relaxed text-muted-foreground"
@@ -593,7 +638,7 @@ const Index = () => {
                 <img
                   className="about-compact-portrait"
                   src={`${ASSETS_URL}/selfie.webp`}
-                  alt="Dhyan Shyam"
+                  alt={SITE.name}
                   width={1952}
                   height={2252}
                   loading="lazy"
@@ -602,8 +647,8 @@ const Index = () => {
                     e.currentTarget.src = `${ASSETS_URL}/memoji.png`;
                   }}
                 />
-                <p>{siteContent.about_me_1 || SITE.about[0]}</p>
-                <p>{siteContent.about_me_2 || SITE.about[1]}</p>
+                <p>{aboutText[0]}</p>
+                <p>{aboutText[1]}</p>
               </div>
             </div>
 
@@ -632,6 +677,12 @@ const Index = () => {
       </div>
 
       {deleteDialog}
+
+      {isAdmin && editingText && (
+        <Suspense fallback={null}>
+          <AboutTextDialog keys={ABOUT_CONTENT_KEYS} saved={editingText} onClose={() => setEditingText(null)} />
+        </Suspense>
+      )}
 
       {isAdmin && (expDialogOpen || eduDialogOpen) && (
         <Suspense fallback={null}>
