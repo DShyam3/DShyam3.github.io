@@ -1,7 +1,6 @@
 import { Fragment } from 'react';
 import { ArrowDownAZ, Clock, Package } from 'lucide-react';
 import { DetailSection } from '@/components/cards/CardDetailDialog';
-import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { uploadPhoto } from '@/lib/storage';
 import { cn } from '@/lib/utils';
 import { EdcToolbarButton, EdcShowcase } from '@/features/inventory/edc/EdcShowcase';
@@ -170,25 +169,10 @@ const specsTotal = (lines: SpecLine[]) => {
 
 /** What the sum under a parts table is: a total only when every line has a price. */
 export const specsTotalLabel = (lines: Pick<SpecLine, 'price'>[]) =>
-  lines.some((line) => line.price) && lines.some((line) => !line.price) ? 'Priced parts only' : 'Total';
+  lines.some((line) => !line.price) ? 'Priced parts only' : 'Total';
 
-const SpecTable = ({
-  lines,
-  fallbackPrice,
-}: {
-  lines: SpecLine[];
-  fallbackPrice?: number | null;
-}) => {
-  const totalFromSpecs = specsTotal(lines);
-  const hasFallbackPrice = fallbackPrice != null && Number(fallbackPrice) > 0;
-  const total =
-    totalFromSpecs ??
-    (hasFallbackPrice ? formatPrice(Number(fallbackPrice)) : null);
-
-  // A column of prices is shown whenever individual lines carry prices (a build list
-  // or priced components). When the price comes solely from the item's overall price,
-  // the table stays two columns with the Total anchored at the bottom.
-  const priceColumn = totalFromSpecs !== null;
+const SpecTable = ({ lines }: { lines: SpecLine[] }) => {
+  const total = specsTotal(lines);
 
   const value = (line: SpecLine) =>
     line.value.map((segment, index) =>
@@ -211,7 +195,7 @@ const SpecTable = ({
     <dl
       className={cn(
         'grid gap-x-4 gap-y-2',
-        priceColumn ? 'grid-cols-[auto_1fr_auto]' : 'grid-cols-[auto_1fr]',
+        total ? 'grid-cols-[auto_1fr_auto]' : 'grid-cols-[auto_1fr]',
       )}
     >
       {lines.map((line, index) => (
@@ -228,11 +212,8 @@ const SpecTable = ({
             className={cn('min-w-0', line.label === null && 'col-start-1 col-span-2')}
           >
             {value(line)}
-            {!priceColumn && line.price && (
-              <span className="text-muted-foreground tabular-nums"> · {line.price}</span>
-            )}
           </dd>
-          {priceColumn && (
+          {total && (
             <dd className="text-muted-foreground tabular-nums text-right whitespace-nowrap">
               {line.price ?? '\u00a0'}
             </dd>
@@ -241,12 +222,7 @@ const SpecTable = ({
       ))}
       {total && (
         <>
-          <dt
-            className={cn(
-              'mt-2 pt-2 border-t border-border/60 text-muted-foreground',
-              priceColumn ? 'col-span-2' : 'col-span-1',
-            )}
-          >
+          <dt className="col-span-2 mt-2 pt-2 border-t border-border/60 text-muted-foreground">
             {specsTotalLabel(lines)}
           </dt>
           <dd className="mt-2 pt-2 border-t border-border/60 tabular-nums text-right whitespace-nowrap font-medium">
@@ -262,15 +238,21 @@ const SpecTable = ({
 export const ownedValue = (all: InventoryRow[]) =>
   all.reduce((sum, item) => (item.is_wishlist ? sum : sum + Number(item.price ?? 0)), 0);
 
-/** What the owner noted about an item, for its details. Its price alone is on the card already. */
-const privateLines = (item: InventoryRow): [string, string][] => {
-  const noted = ([
+/** What the owner noted about an item, for its details. */
+const privateLines = (item: InventoryRow): [string, string][] =>
+  ([
+    ['Price', item.price != null ? formatPrice(Number(item.price)) : ''],
     ['Bought', [item.purchased_on && formatDate(item.purchased_on), item.bought_from].filter(Boolean).join(' · ')],
     ['Warranty ends', item.warranty_ends_on ? formatDate(item.warranty_ends_on) : ''],
     ['Notes', item.notes ?? ''],
   ] as [string, string][]).filter(([, value]) => value);
-  return noted.length && item.price != null ? [['Price', formatPrice(Number(item.price))], ...noted] : noted;
-};
+
+/** Where an item is filed, in words: "Wardrobe · Shoes". */
+const filedUnder = (item: InventoryRow) =>
+  [
+    CATEGORIES.find((category) => category.key === item.category)?.label,
+    SUBCATEGORIES[item.category]?.find((option) => option.key === item.subcategory)?.label,
+  ].filter(Boolean).join(' · ');
 
 export const inventoryCollection: CollectionConfig<InventoryRow> = {
   table: 'inventory_items',
@@ -341,46 +323,26 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
     },
   ],
 
-  summary: (_items, isAdmin, all) => {
+  footer: (all, isAdmin) => {
     if (!isAdmin) return null;
     const total = ownedValue(all);
     return (
-      // Dot matrix, like the item count beside the collection title, so the
-      // figures the toolbar reports share one face.
-      <div className="flex flex-col items-end leading-tight">
-        <DotMatrixText
-          text="Total Value"
-          size="xs"
-          wrap={false}
-          className="text-muted-foreground"
-        />
-        <DotMatrixText text={formatPrice(total)} size="xs" wrap={false} />
-      </div>
+      <p className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-border py-4 text-sm">
+        <span className="text-muted-foreground">Everything owned</span>
+        <span className="font-medium tabular-nums">{formatPrice(total)}</span>
+      </p>
     );
   },
 
+  presentation: 'catalogue',
   card: {
     variant: 'media',
     imageFit: 'contain',
     // Product shots, square.
     aspect: '1 / 1',
     fallbackIcon: Package,
-    // Most items need no dialog: a picture, a name, a brand and a price, with
-    // the title linking straight to where you'd buy it. The exceptions are the
-    // homelab boxes, where the specs and the notes are the whole point -- those
-    // open, the rest stay flat.
-    openable: (item) => Boolean(item.specs || item.description || privateLines(item).length),
     title: (item) => item.name,
-    subtitle: (item) => {
-      const origin =
-        item.category === 'wardrobe' && item.subcategory
-          ? `Wardrobe · ${item.subcategory}`
-          : item.category.toUpperCase();
-      if (item.brand) {
-        return `${item.brand} (${origin})`;
-      }
-      return origin;
-    },
+    subtitle: (item) => item.brand ?? undefined,
     image: (item) => item.image ?? undefined,
     // Product shots come on white: the copy shown is cut out to sit on the
     // theme, and a shot the shop has taken down is replaced from the item's
@@ -518,17 +480,19 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
     const specs = parseSpecs(shown(item.specs));
     const description = shown(item.description);
     const own = privateLines(item);
+    const filed = filedUnder(item);
     return (
       <>
+        {filed && <p className="text-muted-foreground">{filed}</p>}
         {specs.length > 0 && (
           <DetailSection label="Specs">
-            <SpecTable lines={specs} fallbackPrice={item.price} />
+            <SpecTable lines={specs} />
           </DetailSection>
         )}
         {description && (
           <DetailSection label="Notes">
             {looksLikeSpecs(description) ? (
-              <SpecTable lines={parseSpecs(description)} fallbackPrice={item.price} />
+              <SpecTable lines={parseSpecs(description)} />
             ) : (
               <p className="whitespace-pre-wrap">{description}</p>
             )}
