@@ -66,6 +66,28 @@ describe('parseMachine', () => {
     expect(parseMachine({ id: 'w', name: 'Rig', specs: 'GPU: Gigabyte RTX 4080 Windforce 3X 16G\nRAM: 32GB DDR5' })!.vramGb).toBe(16);
   });
 
+  it('reads bold labels and a kit written after its size', () => {
+    const machine = parseMachine({ id: 'b', name: 'Rig', specs: '- **CPU:** Ryzen 7\n- **RAM**: 16GB x2 DDR5' })!;
+    expect(machine).toMatchObject({ kind: 'cpu', ramGb: 32, slowBandwidth: 80 });
+    expect(parseMachine({ id: 'k', name: 'Rig', specs: 'CPU: Ryzen 7\nRAM: 32GB (2x16GB) DDR5' })!.ramGb).toBe(32);
+  });
+
+  it('does not take an Intel chip or a PC name for Apple Silicon', () => {
+    expect(parseMachine({ id: 'i', name: 'Tablet', specs: 'CPU: Intel Core m3-7Y30\nRAM: 8GB' })!.kind).toBe('cpu');
+    expect(parseMachine({ id: 'n', name: 'Mini M2', specs: 'CPU: AMD Ryzen 5\nRAM: 16GB DDR4' })!.kind).toBe('cpu');
+    expect(parseMachine({ id: 'a', name: 'Mini M2', specs: 'RAM: 16GB' })!.kind).toBe('unified');
+  });
+
+  it('finds the card behind a year, and never gives a laptop card the desktop figures', () => {
+    expect(parseMachine({ id: 'y', name: 'Rig', specs: 'GPU: MSI 2023 RTX 4080\nRAM: 32GB DDR5' })).toMatchObject({ vramGb: 16, fastBandwidth: 717 });
+    expect(parseMachine({ id: 'p', name: 'Laptop', specs: 'GPU: RTX 4090 Laptop 16GB\nRAM: 32GB DDR5' })).toMatchObject({ vramGb: 16, fastBandwidth: null });
+    expect(parseMachine({ id: 'q', name: 'Laptop', specs: 'GPU: RTX 4090 Laptop\nRAM: 32GB DDR5' })!.summary).toBe('GPU memory not listed · 32 GB RAM');
+  });
+
+  it('does not count the memory integrated graphics share as VRAM', () => {
+    expect(parseMachine({ id: 's', name: 'Thin', specs: 'GPU: Intel Iris Xe, 8GB shared\nRAM: 16GB DDR4' })).toMatchObject({ kind: 'cpu', vramGb: null });
+  });
+
   it('skips wishlist items and rows without a memory size', () => {
     expect(parseMachine({ ...LAPTOP, is_wishlist: true })).toBeNull();
     expect(parseMachine({ id: 'm', name: 'Mac Mini M4', specs: '' })).toBeNull();
