@@ -49,13 +49,13 @@ export const tabLink = (to: string, here: string, lit = to === here) => ({
  */
 export function useScrollPlace(mainRef: RefObject<HTMLElement | null>, keep: boolean): void {
   const { pathname, search, hash, state } = useLocation();
-  const { revealId, words } = (state ?? {}) as { revealId?: unknown; words?: unknown };
+  const { words } = (state ?? {}) as { words?: unknown };
   // "Skip to content" is no other list: only the site's own part links are.
   const more = !!words || (!!hash && hash !== '#content') || asksForMore(pathname, search);
   // That something was searched for, or asked for by a link, says the list is another one. The words are not kept.
   const view = viewOf(pathname, search) + (new URLSearchParams(search).has('q') ? '&q' : '') + (more ? '&more' : '');
-  // A link to one record, or to a part of a page, scrolls to it by itself.
-  const sent = !!revealId || more || pageOf(pathname) !== pathname;
+  // A link to a part of a page scrolls to it by itself.
+  const sent = more || pageOf(pathname) !== pathname;
   const now = useRef({ view, sent, keep });
   now.current = { view, sent, keep };
   const note = useRef<(() => void) | undefined>();

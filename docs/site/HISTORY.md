@@ -1090,3 +1090,9 @@ Reason: a tab cannot tell whether another tab is still open, so it cannot keep i
 Decision: signing out removes the owner's remembered Finance views, page-visit counts and saved streaming services from the browser, and keeps the leave planner's choices and Watchlist marks and answers not yet sent.
 
 Reason: unsent marks are the owner's work that has not reached the database, so clearing them would lose it. The rest are local settings and counts, not work waiting to be sent.
+
+### An open record is part of the address, and the page draws it — 2026-12-26
+
+Decision: `?open=<id>` names the open record in every public list app, and the page opens it once, whatever its cards show.
+
+Reason: links between apps need somewhere to land. A card that opened itself could only do so when it was on the wall, so a link to a filtered or later record needed a search for its title first. An id is used, never a title, because an address stays in the browser's history.

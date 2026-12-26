@@ -29,28 +29,6 @@ export function filtersOut<T extends CollectionRow>(facets: FacetDef<T>[], filte
 }
 
 /**
- * The filters that keep one row in view, for a record picked in the command
- * palette. A facet with an All option goes to All; one without goes to the
- * option the row belongs to. A row no option claims (a category the config
- * does not list) would stay hidden under every real option, so that facet
- * goes to All, and the filter bar shows All until another option is picked.
- */
-export function revealFilters<T extends CollectionRow>(
-  facets: FacetDef<T>[],
-  row: T,
-): Record<string, string> {
-  return Object.fromEntries(
-    facets.map((facet) => {
-      if (facet.includeAll !== false) return [facet.key, ALL];
-      const option = facet.options.find((o) =>
-        facet.match ? facet.match(row, o.key) : String(row[facet.field]) === o.key,
-      );
-      return [facet.key, option?.key ?? ALL];
-    }),
-  );
-}
-
-/**
  * The filters after picking `value` on facet `key`. A resetsOthers facet puts
  * every other facet back on its default.
  */

@@ -1,10 +1,11 @@
-import { useState, useRef, type CSSProperties, type ReactNode } from 'react';
-import { BookOpen, ExternalLink, Image, Pencil, Quote, Trash2, X } from 'lucide-react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
+import { BookOpen, ExternalLink, Image, Quote, Trash2, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { CardDetailDialog } from '@/components/cards/CardDetailDialog';
-import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { cn } from '@/lib/utils';
+import { openRecord } from '../record-address';
+import { useConfirmRemove } from '../useConfirmRemove';
 import { EntityFormDialog } from './EntityFormDialog';
 import { photoPreviewUrl } from '@/lib/storage';
 import { safeHref } from '@/lib/safe-url';
@@ -255,14 +256,7 @@ interface EntityCardProps<T extends CollectionRow> {
   onRemove?: (id: string) => void;
 }
 
-/**
- * The shell every card shares: detail-open state, admin actions, and the
- * detail dialog. Only the face differs, and which face comes from the config.
- *
- * The detail dialog is CardDetailDialog, which already worked this way across
- * seven call sites. This applies the same idea to the face, which had been
- * copy-pasted into BookCard, LinkCard, ItemCard and CreatorCard.
- */
+/** The shell every card shares: its face and the owner's buttons. A press opens the record, which the page draws (OpenRecord). */
 export function EntityCard<T extends CollectionRow>({
   item,
   config,
@@ -270,8 +264,7 @@ export function EntityCard<T extends CollectionRow>({
   onUpdate,
   onRemove,
 }: EntityCardProps<T>) {
-  const [detailOpen, setDetailOpen] = useState(false);
-  const cardRef = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
 
   const { card } = config;
   const title = card.title(item);
@@ -280,7 +273,6 @@ export function EntityCard<T extends CollectionRow>({
   const clean = Boolean(card.cleanImage);
   const shown = useShownImage(source, clean);
   const image = card.imageIsContent && shown.image ? photoPreviewUrl(shown.image.src) : shown.image?.src;
-  const href = safeHref(card.href?.(item));
   const excerpt = card.excerpt?.(item);
   const badge = card.badge?.(item);
   const meta = card.meta?.(item);
@@ -290,21 +282,7 @@ export function EntityCard<T extends CollectionRow>({
 
   // A card's trash icon sits on the card, a mis-click away from opening it,
   // so it asks first.
-  const { askDelete, deleteDialog } = useDeleteConfirm();
-  const confirmRemove = onRemove
-    ? (after?: () => void) =>
-        askDelete({
-          name: title,
-          onConfirm: async () => {
-            try {
-              await onRemove(item.id);
-              after?.();
-            } catch {
-              // The mutation reports the failure. Keep the detail open for a retry.
-            }
-          },
-        })
-    : undefined;
+  const { confirmRemove, deleteDialog } = useConfirmRemove(title, onRemove && (() => onRemove(item.id)));
 
   const actions = (
     <>
@@ -322,7 +300,7 @@ export function EntityCard<T extends CollectionRow>({
           size="icon"
           aria-label={`Delete ${title}`}
           className="h-7 w-7 bg-background/90 shadow-sm"
-          onClick={() => confirmRemove?.()}
+          onClick={confirmRemove}
         >
           <Trash2 className="h-3 w-3" />
         </Button>
@@ -330,30 +308,9 @@ export function EntityCard<T extends CollectionRow>({
     </>
   );
 
-  // The same form as the pencil on the card, wearing a label instead: inside
-  // the dialog there is room for one.
-  const editAction = onUpdate ? (
-    <EntityFormDialog
-      mode="edit"
-      config={config}
-      item={item}
-      onSubmit={(values) => onUpdate(item.id, values as Partial<T>)}
-      trigger={
-        <Button
-          variant="ghost"
-          size="sm"
-          className="text-muted-foreground hover:text-foreground"
-        >
-          <Pencil className="h-4 w-4" />
-          Edit
-        </Button>
-      }
-    />
-  ) : undefined;
-
   return (
     <>
-      <div ref={cardRef} className={cn(dimmed && '[&_img]:opacity-60 [&_img]:transition-opacity [&:hover_img]:opacity-100')}>
+      <div data-record={item.id} className={cn(dimmed && '[&_img]:opacity-60 [&_img]:transition-opacity [&:hover_img]:opacity-100')}>
         <Face
           Fallback={card.fallbackIcon ?? DEFAULT_FALLBACK[card.variant]}
           imageFit={card.imageFit ?? 'cover'}
@@ -370,34 +327,9 @@ export function EntityCard<T extends CollectionRow>({
           meta={meta}
           actions={onUpdate || onRemove ? actions : null}
           canEdit={Boolean(onUpdate)}
-          onOpen={() => setDetailOpen(true)}
+          onOpen={() => openRecord(navigate, item.id)}
         />
       </div>
-
-      <CardDetailDialog
-        open={detailOpen}
-        onOpenChange={setDetailOpen}
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          cardRef.current?.querySelector<HTMLElement>('[role="button"]')?.focus();
-        }}
-        title={title}
-        subtitle={subtitle}
-        imageUrl={source}
-        cleanImage={clean}
-        link={href}
-        badge={badge}
-        imageIsContent={card.imageIsContent}
-        imageIsLogo={card.imageFit === 'logo'}
-        canEdit={Boolean(onUpdate)}
-        downloadName={title}
-        editAction={editAction}
-        onDelete={
-          confirmRemove ? () => confirmRemove(() => setDetailOpen(false)) : undefined
-        }
-      >
-        {config.renderDetail?.(item)}
-      </CardDetailDialog>
 
       {deleteDialog}
     </>

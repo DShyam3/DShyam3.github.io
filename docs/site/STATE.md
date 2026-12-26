@@ -15,7 +15,7 @@ Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md); the index of every ap
 - A bug left on a list: FIN-B5, FIN-B9, NEW-B9, TRA-B11. None loses data.
 
 ## Built, not live: `claude/elegant-mccarthy-x2jil7`
-Dev, Beliefs, About and Inventory's private prices, joined on 2026-12-26. Waiting for the owner's yes. In this order:
+Dev, Beliefs, About, Inventory (private prices, new look) and an address for every record (SIT-F28), joined on 2026-12-26. Watchlist (WAT-F20, WAT-F22) and Finance (FIN-F53) are still being built on their own branches. Then the owner is asked once. In this order:
 1. Apply `20261227100000`, `20261227110000`, `20261227111000` and `20261227130000`.
 2. Look for a role on hosted with a saved description the owner has not seen: publishing shows it.
 3. Push `main`, and wait for the site to be live.
@@ -49,3 +49,4 @@ Dev, Beliefs, About and Inventory's private prices, joined on 2026-12-26. Waitin
 | Check | Date | Result |
 |---|---|---|
 | All thirteen apps joined, `e3ef08a` | 2026-12-26 | Lint 0 errors, 0 warnings; typecheck; 4,967 tests; build; Impeccable 0 issues (3 advisories); `check:layout` on 235 page views at each display size, 0 faults, run before one last small fix to deleting stored files; `typecheck:functions` in CI, green; reviewer (Opus) on the whole join, no blocker, that last fix not reviewed again |
+| The branch with Dev, Beliefs, About, Inventory and record addresses | 2026-12-26 | Lint 0/0, typecheck, 4,996 tests, build, Impeccable 0 issues (3 advisories). Opening, Back, Escape, a link and a missing record pressed in a browser on five apps at 402 and 1280px |

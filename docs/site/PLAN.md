@@ -17,7 +17,7 @@ Anything about the whole site, or that two apps share. An idea for one app goes 
 | Layout and navigation: sidebar, header, ⌘K, phone and tablet | `src/components/layout/`, `src/apps/` | SIT-F3, SIT-F4, SIT-F8, SIT-F19, SIT-F27 |
 | Movement and touch | `src/theme/motion.css`, `src/lib/motion/` | SIT-F18 |
 | Lists and forms | `src/collections/` | SIT-F5 to SIT-F7, SIT-F12, SIT-F22, SIT-F25 |
-| Search and links between apps | `src/collections/record-search.ts` | SIT-F2, SIT-F9, SIT-F13, SIT-F28, SIT-F29 |
+| Search and links between apps | `src/collections/record-search.ts` | SIT-F2, SIT-F9, SIT-F13, SIT-F29 |
 | Sign-in, privacy, safety | `SECURITY.md`, `security/` | SIT-F11, SIT-C6 |
 | Tests and checks | *Checks before shipping* in `AGENTS.md`, `.github/workflows/`, `scripts/layout-check.mjs` | SIT-F15, SIT-F23, SIT-C5, and *Not checked* below |
 | Housekeeping: scripts, README | `scripts/`, `README.md` | SIT-C3, SIT-C4, SIT-C8 |
@@ -26,7 +26,7 @@ Anything about the whole site, or that two apps share. An idea for one app goes 
 ## Next, in order
 
 1. **SIT-F1**, a copy of everything the owner can keep.
-2. **SIT-F28**, one record, one address; then **SIT-F27**, show less at once, and *How things join up*, app by app.
+2. **SIT-F27**, show less at once, and *How things join up*, app by app.
 3. **SIT-F15**, stage 1, the iPhone checks. They find the next bugs.
 4. **SIT-F2**, search that covers every app.
 
@@ -46,7 +46,7 @@ None is open.
 | SIT-F6 | P2 | S | Choose the order of a list | nothing |
 | SIT-F7 | P2 | M | Copy a pasted picture into the site's own storage in every list, as Inventory and Links do, with the same choice to clear its background. Never for photos or recipes. One list of the records with a missing or dead picture; a dead one is marked on its card today | nothing |
 | SIT-F8 | P2 | M | One countdown and one list of changes, shared | when a second app needs each: TRA-F6 and INV-F2 are the first |
-| SIT-F9 | P2 | L | **Links between records**, confirmed by hand: `entity_links`, taking the stricter privacy of its two sides. The owner wants the site to feel connected, 2026-12-26 | SIT-F28; the pairs and their order are in *How things join up* below; the first real pair is a recipe and its cookbook, REC-F10 |
+| SIT-F9 | P2 | L | **Links between records**, confirmed by hand: `entity_links`, taking the stricter privacy of its two sides. The owner wants the site to feel connected, 2026-12-26 | the pairs and their order are in *How things join up* below; the first real pair is a recipe and its cookbook, REC-F10 |
 | SIT-F10 | P3 | S | "Last updated" when shown from the saved copy | nothing |
 | SIT-F11 | P2 | M | Sign in with a passkey: Face ID or Touch ID, no password | Supabase has it in beta since May 2026, so its calls may change. Keep the password until it is settled. Check that it counts as the second step (`aal2`); never loosen `is_admin()` for it |
 | SIT-F12 | P3 | S | When a dead picture's page refuses to be read, find another | owner: a search provider and key |
@@ -62,8 +62,7 @@ None is open.
 | SIT-F25 | P3 | S | Upvotes on Links and Recipes | suggested: only the owner's, as a star. Votes from visitors would be the first public write, against *Not built on purpose* and the `is_admin()` rule |
 | SIT-F26 | P2 | L | **A look of its own for each app**, one strong idea each on the shared base: see *A look for each app* | after the improvement review; the owner picks which, one app at a time |
 | SIT-F27 | P1 | L | **Show less at once.** Every page brought to the rule *Show what is needed now* in `DESIGN_SYSTEM.md`, one app at a time: see *What to trim first* | the owner picks from the list; done together with that app's look, SIT-F26 |
-| SIT-F28 | P1 | S | **One record, one address**, in every list app: opening a book, a recipe or an item puts it in the address, so another page can link straight to it, Back closes it and a link can be shared. Today a link can only search for its title | first of the *How things join up* rows; `src/collections/`; an id that is not there says so |
-| SIT-F29 | P2 | S | **What a card names, filters.** Author, genre, brand, category, skill and status in an opened record open that app's list with only those. Done once in `src/collections/` | SIT-F28. The filters exist in the address already; a photo's place does not |
+| SIT-F29 | P2 | S | **What a card names, filters.** Author, genre, brand, category, skill and status in an opened record open that app's list with only those. Done once in `src/collections/` | the filters exist in the address already; a photo's place does not |
 | SIT-F23 | P2 | S | **The pretend account, for every app.** A local copy of the database already has one, with an invented Finance profile (`npm run dev:test`, `supabase/README.md`). Add invented rows for the other apps | never on the live database. SIT-F15 uses it to add, change and delete |
 | SIT-F24 | P3 | M | A nightly job that uses a model's free tier for small jobs, such as sorting links. Confirmed by the owner, 2026-12-26 | a key. A short list of allowed fields from public rows, with no person's name: free tiers may keep what they are sent. The site works the same without it |
 | SIT-F13 | P3 | L | Search by meaning | last, and only if plain search measurably fails; see below |
@@ -147,7 +146,9 @@ apps, Travel's packing list reads Inventory, and News reads the computers in it.
   beliefs never show on a page a visitor can read, not even that a link exists.
 - **Both ends show it**, in the same small place on the opened record.
 
-Order: SIT-F28, then each app's *Everything named opens* with its trim, then the pairs from the top.
+Every record in a public list app has an address already (`recordAddress` in `src/collections/record-address.ts`); one in Beliefs does not yet, as nothing links to it.
+
+Order: each app's *Everything named opens* with its trim, then the pairs from the top.
 
 ## Decisions that bind
 
