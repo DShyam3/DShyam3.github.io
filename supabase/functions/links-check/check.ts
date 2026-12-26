@@ -95,6 +95,19 @@ export interface CheckRow {
 }
 
 /**
+ * The row for a link the check skips. It keeps the link from reading as
+ * overdue if its address later becomes a web one.
+ */
+export const skippedRow = (url: string, now: string): CheckRow => ({
+  url,
+  checked_at: now,
+  check_status: null,
+  check_error: null,
+  check_failures: 0,
+  failing_since: null,
+})
+
+/**
  * The row after checking `url`, finished at `now`. A working link clears the
  * streak; a failing one extends it, keeping the date it began. A previous row
  * for a different URL counts for nothing.

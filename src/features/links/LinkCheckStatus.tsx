@@ -94,7 +94,7 @@ export function LinkCheckStatus({ links }: { links: CheckedLink[] }) {
       )}
       {stalled && <p className="text-sm">{stallNote}</p>}
       <p className="text-xs text-muted-foreground">
-        Every link is checked daily, and shows here after {FAILING_AFTER} failed checks in a row.
+        Every web link is checked daily, and shows here after {FAILING_AFTER} failed checks in a row.
         {checked && ` Last checked ${formatDayMonth(checked)}.`}
       </p>
     </ResponsivePopover>
