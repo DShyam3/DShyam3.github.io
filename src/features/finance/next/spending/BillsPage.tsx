@@ -24,9 +24,10 @@ import { MoneyCalendar } from '../calendar/MoneyCalendar';
 import { ThingName } from '../links/pieces';
 import { keyOf } from '../links/things';
 import { PageHead } from '../PageHead';
+import { goTo } from '../plan/bits';
 import { dayLabel } from '../today/today-model';
 import { CARD, LINK, STACK, Tile } from '../ui';
-import { BillsMonths } from './BillsMonths';
+import { BILLS_AHEAD, BillsMonths } from './BillsMonths';
 import { RepeatSuggestions } from './RepeatSuggestions';
 import { dearestMonth, laterBills, monthRows, monthsAhead, type BillRow, type BillRowStatus } from './bills-model';
 
@@ -59,6 +60,8 @@ const PILL: Record<BillRowStatus, { label: string; tone: string }> = {
   paid: { label: 'Paid', tone: 'bg-positive/10 text-positive' },
   seen: { label: 'Seen in bank', tone: 'bg-positive/10 text-positive' },
 };
+/** Parts of the page its tiles lead to. */
+const [MONTH, SUBSCRIPTIONS] = ['bills-month', 'bills-subscriptions'];
 const SUMMARY = 'flex min-h-11 cursor-pointer items-center rounded-lg text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 function StatusPill({ status }: { status: BillRowStatus }) {
@@ -230,19 +233,22 @@ export default function BillsPage({
       </PageHead>
 
       <div className="grid grid-cols-2 gap-4 lg:gap-6 [@container(min-width:56rem)]:grid-cols-4">
-        <Tile label="Left to pay" value={notReady ? '–' : formatGBP(totals.left)} detail={notReady ?? (nextUp || 'Nothing left this month')} />
+        <Tile label="Left to pay" value={notReady ? '–' : formatGBP(totals.left)} detail={notReady ?? (nextUp || 'Nothing left this month')} onOpen={rows.length > 0 ? () => goTo(MONTH) : undefined} />
         <Tile
           label="Paid"
+          onOpen={rows.length > 0 ? () => goTo(MONTH) : undefined}
           value={notReady ? '–' : formatGBP(totals.paid)}
           detail={notReady ?? `${rows.length - unpaid.length} of ${rows.length} ${rows.length === 1 ? 'bill' : 'bills'}`}
         />
         <Tile
           label="Subscriptions"
+          onOpen={subs.audit.byYearlyCost.length > 0 ? () => goTo(SUBSCRIPTIONS) : undefined}
           value={noPayments ? '–' : formatGBP(subs.audit.annualTotal)}
           detail={noPayments ? 'Payments did not load' : `a year · ${formatGBP(subs.audit.monthlyTotal)} a month`}
         />
         <Tile
           label="Dearest month ahead"
+          onOpen={!noBills && anyAhead ? () => goTo(BILLS_AHEAD) : undefined}
           value={noBills || !anyAhead ? '–' : dearest ? monthName.format(new Date(dearest.year, dearest.month - 1, 1)) : 'Same every month'}
           detail={noBills ? 'Bills did not load'
             : !anyAhead ? 'No bills ahead'
@@ -257,7 +263,7 @@ export default function BillsPage({
       <div className="grid grid-cols-1 items-start gap-4 lg:gap-6 [@container(min-width:56rem)]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <section aria-label={`Bills in ${month}`} className={cn(CARD, 'flex min-w-0 flex-col gap-2 p-4 sm:p-6 [container-type:inline-size]')}>
           <div className="flex items-center justify-between gap-3">
-            <h2 ref={monthHeading} tabIndex={-1} className="text-base font-bold outline-none">{month}</h2>
+            <h2 ref={monthHeading} id={MONTH} tabIndex={-1} className="text-base font-bold outline-none">{month}</h2>
             {!notReady && unpaid.length > 0 && <span className="rounded-full bg-chart-4/10 px-2 py-1 text-xs font-bold text-chart-4">{unpaid.length} left</span>}
           </div>
           {noBills ? (
@@ -377,7 +383,7 @@ export default function BillsPage({
       {(noPayments || subs.audit.byYearlyCost.length > 0 || subs.cancelled.length > 0) && (
         <section aria-label="Subscriptions" className={cn(CARD, 'flex min-w-0 flex-col gap-2 p-4 sm:p-6 [container-type:inline-size]')}>
           <div className="flex flex-wrap items-center justify-between gap-x-3">
-            <h2 className="text-base font-bold">Subscriptions, by yearly cost</h2>
+            <h2 id={SUBSCRIPTIONS} tabIndex={-1} className="text-base font-bold outline-none">Subscriptions, by yearly cost</h2>
             {!noPayments && subs.cancelled.length > 0 && (
               <button type="button" aria-expanded={showCancelled} onClick={() => setShowCancelled(v => !v)} className={LINK}>
                 {subs.cancelled.length} cancelled

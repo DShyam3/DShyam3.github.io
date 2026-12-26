@@ -10,7 +10,10 @@ import { cn } from '@/lib/utils';
 import { useFinanceData } from '../../FinanceDataContext';
 import { pathForTab } from '../../surfaces';
 import { useSpendingLedger } from '../../useSpendingLedger';
+import { useThings } from '../links/context';
+import { keyOf } from '../links/things';
 import { PageHead } from '../PageHead';
+import { goTo } from '../plan/bits';
 import { paymentMonths } from './activity-model';
 import { CARD, Seg, Tile } from '../ui';
 import { SEG_BAR, SEG_BOX, SEG_ON } from '@/components/shared/segments';
@@ -18,12 +21,14 @@ import {
   cashRange, changePercent, chartColumns, foldPayers, monthCauses, ownMoneyMoved, payerShares,
   spendBetween, spendRows, toCashRows, yearBefore, type RangeMode, type SpendRow,
 } from './cash-flow-model';
-import { InOutChart } from './InOutChart';
+import { IN_OUT, InOutChart } from './InOutChart';
 import { SoFar } from './SoFar';
 import { YearCard } from './YearCard';
 
 // Lazy because it carries recharts.
 const CashFlowSankey = lazy(() => import('../../components/CashFlowSankey').then(m => ({ default: m.CashFlowSankey })));
+
+const MODES: readonly RangeMode[] = ['month', '3m', '12m', 'custom'];
 
 /** A row of choices too long for a phone, which then scrolls. */
 const SCROLL = 'scrollbar-hide max-w-full overflow-x-auto [&>button]:shrink-0 [&>button]:whitespace-nowrap';
@@ -76,23 +81,24 @@ function SpendTableRow({ row, href, compare, onExpand }: { row: SpendRow; href?:
 export default function CashFlowPage() {
   const { mockTransactions, transferExcludedIds, transferLinks, autoTransferLinks, hasLoaded, unloaded } = useFinanceData();
   const { ledger, categoryLedger, exclusionsUnreliable } = useSpendingLedger();
+  const { openThing } = useThings();
   const today = toISODate(new Date());
   const thisYear = Number(today.slice(0, 4));
 
-  const [params] = useSearchParams();
-  const [picked, setPicked] = useState<{ mode: RangeMode; year: number }>(() => {
-    const asked = Number(params.get('range'));
-    return { mode: 'year', year: Number.isInteger(asked) && asked > 1900 && asked <= thisYear ? asked : thisYear };
-  });
-  const [custom, setCustom] = useState(() => ({ start: `${thisYear}-01`, end: today.slice(0, 7) }));
+  // In the address, so Back from a payment list returns to the same dates.
+  const [params, setParams] = useSearchParams();
+  const asked = params.get('range');
+  const askedYear = Number(asked);
+  const mode = MODES.find(option => option === asked) ?? 'year';
+  const year = Number.isInteger(askedYear) && askedYear > 1900 && askedYear <= thisYear ? askedYear : thisYear;
+  const custom = { start: params.get('from') ?? `${thisYear}-01`, end: params.get('to') ?? today.slice(0, 7) };
+  const show = (range: string, dates: { from?: string; to?: string } = {}) => setParams({ range, ...dates }, { replace: true, preventScrollReset: true });
   const [view, setView] = useState<'table' | 'flow'>('table');
   const [allShown, setAllShown] = useState(false);
-  const { mode, year } = picked;
   // The bar scrolls on a phone, and the page opens on the year, which is past its edge.
   const showYear = useCallback((bar: HTMLDivElement | null) => {
     if (bar) bar.scrollLeft = bar.querySelector<HTMLElement>('[role=combobox]')?.offsetLeft ?? 0;
   }, []);
-  const pick = (next: RangeMode) => setPicked(p => ({ ...p, mode: next }));
 
   const { startMonth, endMonth, from, to } = cashRange(mode, today, year, custom);
   const rows = useMemo(() => toCashRows(categoryLedger), [categoryLedger]);
@@ -138,11 +144,11 @@ export default function CashFlowPage() {
     <div className="flex min-w-0 flex-col gap-4 sm:gap-6 [container-type:inline-size]">
       <PageHead subtitle={subtitle}>
         <div ref={showYear} className={cn(SEG_BAR, SCROLL)} role="group" aria-label="Range">
-          <Seg on={mode === 'month'} onClick={() => pick('month')}>This month</Seg>
-          <Seg on={mode === '3m'} onClick={() => pick('3m')}>3 months</Seg>
-          <Seg on={mode === '12m'} onClick={() => pick('12m')}>12 months</Seg>
+          <Seg on={mode === 'month'} onClick={() => show('month')}>This month</Seg>
+          <Seg on={mode === '3m'} onClick={() => show('3m')}>3 months</Seg>
+          <Seg on={mode === '12m'} onClick={() => show('12m')}>12 months</Seg>
           {/* No value while another range is on, so picking the year already named still switches to it. */}
-          <Select value={mode === 'year' ? String(year) : ''} onValueChange={v => setPicked({ mode: 'year', year: Number(v) })}>
+          <Select value={mode === 'year' ? String(year) : ''} onValueChange={show}>
             <SelectTrigger
               aria-label="Year"
               className={cn('h-11 w-auto shrink-0 rounded-full border-0 px-4 py-0 text-sm font-medium', mode === 'year' ? SEG_ON : 'bg-transparent text-muted-foreground')}
@@ -153,7 +159,7 @@ export default function CashFlowPage() {
               {years.map(y => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}
             </SelectContent>
           </Select>
-          <Seg on={mode === 'custom'} onClick={() => pick('custom')}>Choose dates</Seg>
+          <Seg on={mode === 'custom'} onClick={() => show('custom')}>Choose dates</Seg>
         </div>
       </PageHead>
 
@@ -162,7 +168,7 @@ export default function CashFlowPage() {
           {(['start', 'end'] as const).map(edge => (
             <label key={edge} className="flex items-center gap-2 text-sm text-muted-foreground">
               {edge === 'start' ? 'From' : 'To'}
-              <input type="month" value={custom[edge]} onChange={e => setCustom(c => ({ ...c, [edge]: e.target.value }))} className={cn(MONTH_INPUT, 'text-foreground')} />
+              <input type="month" value={custom[edge]} onChange={e => show('custom', { from: custom.start, to: custom.end, [edge === 'start' ? 'from' : 'to']: e.target.value })} className={cn(MONTH_INPUT, 'text-foreground')} />
             </label>
           ))}
         </div>
@@ -188,10 +194,11 @@ export default function CashFlowPage() {
       ) : (
         <>
           <div className="grid grid-cols-2 gap-4 lg:gap-6 [@container(min-width:56rem)]:grid-cols-4">
-            <Tile label="In" value={formatGBP(summary.income)} detail={`${formatGBP(summary.avgMonthlyIncome)} a month`} />
-            <Tile label="Out" value={formatGBP(summary.spend)} detail={`${formatGBP(summary.avgMonthlySpend)} a month`} />
+            <Tile label="In" value={formatGBP(summary.income)} detail={`${formatGBP(summary.avgMonthlyIncome)} a month`} to={activityLink({ kind: 'in', ...span })} />
+            <Tile label="Out" value={formatGBP(summary.spend)} detail={`${formatGBP(summary.avgMonthlySpend)} a month`} to={activityLink({ kind: 'out', ...span })} />
             <Tile
               label="Kept"
+              onOpen={startMonth === endMonth ? () => openThing(keyOf('month', startMonth)) : columns.length > 1 ? () => goTo(IN_OUT) : undefined}
               value={formatGBP(summary.net)}
               positive={summary.net >= 0}
               detail={summary.net < 0
@@ -200,6 +207,7 @@ export default function CashFlowPage() {
             />
             <Tile
               label="Own money moved"
+              to={exclusionsUnreliable ? undefined : activityLink({ kind: 'own', ...span })}
               value={exclusionsUnreliable ? 'did not load' : formatGBP(moved)}
               detail="left out: transfers"
             />

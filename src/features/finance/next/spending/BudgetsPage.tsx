@@ -16,19 +16,22 @@ import { cn } from '@/lib/utils';
 import { BudgetRebalanceCard } from '../../components/BudgetRebalanceCard';
 import type { BudgetCategory, BudgetItem } from '../../finance-types';
 import { useFinanceData } from '../../FinanceDataContext';
+import { pathForTab } from '../../surfaces';
 import { useFinanceTotals } from '../../useFinanceTotals';
 import { formatGBP, poundsOf } from '../../utils/calculations';
 import { percentOf } from '../income/overview-model';
 import { useThings } from '../links/context';
 import { PRESS } from '../links/pieces';
-import { monthName } from '../links/things';
+import { keyOf, monthName } from '../links/things';
 import { PageHead } from '../PageHead';
-import { CARD, FIGURE, Seg, STACK } from '../ui';
+import { CARD, FIGURE, Seg, STACK, TitleLink } from '../ui';
 import { SEG_BOX } from '@/components/shared/segments';
+import { monthRange, yearRange, type PaymentWords } from './activity-model';
 import { CategoryForm, GROUPS, LineForm, type ComesRound, type Plan } from './BudgetForms';
 import { BudgetBar, BudgetLine, BudgetPanel, BudgetRow, focusRow, rowOf, type CategoryMonth } from './BudgetRow';
 import { ComesRoundCard, YearPanel } from './BudgetYear';
 import { GOALS, GoalsRow } from './GoalsRow';
+import { groupPick } from './spending-model';
 import { asTyped, effectOf, glance, inOrder, pounds, signed, withCategory, withLine, withLines, type CategoryEdit, type LineEdit } from './budgets-model';
 
 type Editing =
@@ -50,13 +53,13 @@ const total = (rows: readonly CategoryMonth[], of: (row: CategoryMonth) => numbe
 /** Budgets: what is left in each category this month. A row opens in place, where its amount, its lines and its name are changed. */
 export default function BudgetsPage() {
   const data = useFinanceData();
-  const { budgetCategories, budgets, categoryLedger, datedBudget, goals, setBudgetCategories, saveDataToSupabase, unloaded, transferExclusionsFailed } = data;
+  const { profileId, budgetCategories, budgets, categoryLedger, datedBudget, goals, setBudgetCategories, saveDataToSupabase, unloaded, transferExclusionsFailed } = data;
   const { goalsBudget, monthlyIncome, totalBudget, daysRemainingInMonth, isItemActive, getCategoryBudget } = useFinanceTotals();
   const { toast } = useToast();
   const { askDelete, deleteDialog } = useDeleteConfirm();
   /** The rows that are open. */
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
-  const { updateTransactions } = useThings();
+  const { updateTransactions, openThing } = useThings();
   const { pathname, state, key: visit } = useLocation();
   const navigate = useNavigate();
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -224,7 +227,13 @@ export default function BudgetsPage() {
     const withGoals = !inYear && key === 'savings' && (noGoals || goals.some(isSaving));
     return [key, (group.length > 0 || withGoals) && (
       <section aria-label={label} className={cn(CARD, 'min-w-0 p-4 sm:p-6')}>
-        <h2 className="flex items-baseline justify-between gap-3 text-base font-bold">{label}<span className="text-sm font-normal tabular-nums text-muted-foreground">{groupNote(key, group)}</span></h2>
+        <h2 className="flex items-baseline justify-between gap-3 text-base font-bold"><TitleLink
+          opens={key === 'savings' ? 'Goals' : 'its payments'}
+          {...(key === 'savings' ? { to: pathForTab('goals') } : group.length > 0 && {
+            to: `${pathForTab('transactions')}?${new URLSearchParams({ ...(inYear ? yearRange(year) : monthRange(month)) })}`,
+            state: { words: { query: '', category: groupPick(label, group.map(row => ({ label: row.category.name, names: budgets.namesOf(row.category.id) }))), shop: null, profile: profileId } satisfies PaymentWords },
+          })}
+        >{label}</TitleLink><span className="text-sm font-normal tabular-nums text-muted-foreground">{groupNote(key, group)}</span></h2>
         <ul className="-mb-3 mt-1">
           {withGoals && <GoalsRow goals={goals} total={goalsBudget} unknown={noGoals} open={open.has(GOALS)} onToggle={() => show(GOALS, !open.has(GOALS))} />}
           {group.map(row => {
@@ -264,7 +273,9 @@ export default function BudgetsPage() {
         <div className="grid min-w-0 gap-4 lg:gap-6">
           <section aria-label={inYear ? year : monthName(month, month)} className={cn(CARD, 'flex min-w-0 flex-col gap-2 p-4 sm:p-6')}>
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-              <h2 className="text-base font-bold">{inYear ? year : monthName(month, month)}</h2>
+              <h2 className="text-base font-bold">{inYear
+                ? <TitleLink to={`${pathForTab('cash-flow')}?range=${year}`} opens="the year in review">{year}</TitleLink>
+                : <TitleLink onOpen={() => openThing(keyOf('month', month))}>{monthName(month, month)}</TitleLink>}</h2>
               {!unknown && (
                 <div role="group" aria-label="Show" className={SEG_BOX}>
                   <Seg on={!yearly} onClick={() => setYearly(false)}>Month</Seg>

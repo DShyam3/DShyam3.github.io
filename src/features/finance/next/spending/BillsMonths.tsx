@@ -10,6 +10,9 @@ const short = new Intl.DateTimeFormat('en-GB', { month: 'short' });
 const fill = (m: AheadMonth) => (m.extras.length ? 'bg-chart-4' : 'bg-chart-2');
 const more = (m: AheadMonth) => (m.extras.length > 1 ? `+${m.extras.length - 1} more` : null);
 
+/** Its heading, for what leads here. */
+export const BILLS_AHEAD = 'bills-ahead';
+
 /** What each of the next twelve months costs in bills, and which bills make the dearer ones. */
 export function BillsMonths({ months, formatGBP }: { months: AheadMonth[]; formatGBP: (n: number) => string }) {
   const step = axisStep(Math.max(...months.map(m => m.total)));
@@ -18,7 +21,7 @@ export function BillsMonths({ months, formatGBP }: { months: AheadMonth[]; forma
   return (
     <section aria-label="Which months cost more" className={cn(CARD, 'flex min-w-0 flex-col gap-4 p-4 sm:p-6 [container-type:inline-size]')}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-base font-bold">{months[0].month === 1 ? `Which months of ${months[0].year} cost more` : 'Which months ahead cost more'}</h2>
+        <h2 id={BILLS_AHEAD} tabIndex={-1} className="text-base font-bold outline-none">{months[0].month === 1 ? `Which months of ${months[0].year} cost more` : 'Which months ahead cost more'}</h2>
         <span className="text-sm tabular-nums text-muted-foreground">{formatGBP(yearTotal(months))} in the year</span>
       </div>
 

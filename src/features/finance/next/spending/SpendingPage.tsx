@@ -13,22 +13,22 @@ import { useThings } from '../links/context';
 import { MonthBars, PRESS, ShareBar, ThingFace, ThingName } from '../links/pieces';
 import { categoryKey, keyOf, monthName } from '../links/things';
 import { PageHead } from '../PageHead';
-import { CARD, FIGURE, LINK, Seg, STACK } from '../ui';
+import { CARD, FIGURE, Leading, LINK, Press, Seg, STACK } from '../ui';
 import { SEG_BOX } from '@/components/shared/segments';
 import {
   ADDRESS_PARTS, filterAddress, filterPayments, guessedCategories, monthRange, paymentMonths, wholeMonth, wholeYear, yearRange,
-  type PaymentFilter,
+  type PaymentFilter, type PaymentWords,
 } from './activity-model';
 import { yearBefore } from './cash-flow-model';
 import { KINDS, PaymentList, SORTS } from './PaymentList';
 import {
-  carryText, categoryGroups, changeText, justThis, leftText, samePick, spendingView, spends, spentByYear,
+  carryText, categoryGroups, changeText, groupPick, justThis, leftText, samePick, spendingView, spends, spentByYear,
   type CategoryGroup, type CategoryPick, type Shop, type YearSpend,
 } from './spending-model';
 
 /** The parts of a link that are somebody's words. They are kept with the Back step, and taken out of the address. */
 const WORD_PARTS = ['q', 'category', 'shop'];
-type Words = Pick<PaymentFilter, 'query' | 'category' | 'shop'> & { profile: string | null };
+type Words = PaymentWords;
 
 const SHOPS = 6;
 const MORE_SHOPS = 20;
@@ -194,7 +194,8 @@ export default function SpendingPage({ possibleTransfers, toReview }: {
                 <span>
                   {saved ? 'put away' : 'spent'}
                   {category && <> on {shop ? <span className="font-medium text-foreground">{category.label}</span> : <ThingName thing={categoryKey(category.label)} className={NAME}>{category.label}</ThingName>}</>}
-                  {shopName && <> at <ThingName thing={keyOf('shop', shop)} className={NAME}>{shopName}</ThingName></>} {when}
+                  {shopName && <> at <ThingName thing={keyOf('shop', shop)} className={NAME}>{shopName}</ThingName></>} {/* One name to press on the line. */}
+                  {month && !category && !shop ? <>in <ThingName thing={keyOf('month', month)} className={NAME}>{monthName(month, today)}</ThingName></> : when}
                 </span>
                 {(category || shop) && <button type="button" onClick={showAll} className={cn(LINK, '-my-3 underline')}>Show all</button>}
               </p>
@@ -298,9 +299,11 @@ function Categories({ groups, picked, onPick }: { groups: readonly CategoryGroup
       {groups.length === 0 && <p className="text-sm text-muted-foreground">Nothing spent here.</p>}
       {groups.map(group => (
         <div key={group.key} className="-mx-2 flex min-w-0 flex-col">
-          <h3 className="flex items-center gap-3 border-b border-border px-2 pb-1 text-xs text-muted-foreground">
-            <span className="flex-1">{group.label}</span>
-            <Amount amount={group.spent} share={group.share} />
+          <h3 className="border-b border-border text-xs text-muted-foreground">
+            <Group group={group} picked={picked} onPick={onPick}>
+              <span className="flex flex-1 items-center gap-1">{group.label}{group.key === 'savings' && <Leading />}</span>
+              <Amount amount={group.spent} share={group.share} />
+            </Group>
           </h3>
           <ul>
             {group.rows.map(row => {
@@ -347,6 +350,15 @@ function Categories({ groups, picked, onPick }: { groups: readonly CategoryGroup
       ))}
     </section>
   );
+}
+
+/** A group's heading narrows the page to everything in it. What is put away is a goal's, so that heading opens Goals. */
+function Group({ group, picked, onPick, children }: { group: CategoryGroup; picked: CategoryPick | null; onPick: (pick: CategoryPick | null) => void; children: ReactNode }) {
+  const look = cn('flex min-h-11 w-full items-center gap-3 rounded-xl px-2', PRESS);
+  if (group.key === 'savings') return <Press to={pathForTab('goals')} className={look}>{children}</Press>;
+  const all = groupPick(group.label, group.rows.map(row => row.pick));
+  const on = samePick(picked, all);
+  return <button type="button" aria-pressed={on} onClick={() => onPick(on ? null : all)} className={cn(look, on && 'bg-muted text-foreground')}>{children}</button>;
 }
 
 function Shops({ shops, total, picked, onPick }: { shops: readonly Shop[]; total: number; picked: string | null; onPick: (slug: string | null) => void }) {

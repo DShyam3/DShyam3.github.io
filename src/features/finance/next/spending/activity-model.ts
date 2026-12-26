@@ -25,6 +25,9 @@ export interface PaymentFilter {
   sort: PaymentSort;
 }
 
+/** The parts of a view that are somebody's words: handed over beside an address, never in it. */
+export type PaymentWords = Pick<PaymentFilter, 'query' | 'category' | 'shop'> & { profile: string | null };
+
 /** The parts of a view of the payments an address may hold: ids, fixed choices and dates. */
 export const ADDRESS_PARTS = ['group', 'account', 'kind', 'sort', 'from', 'to'] as const;
 

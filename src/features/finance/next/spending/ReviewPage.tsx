@@ -18,6 +18,9 @@ import { bundledMerchantLogo } from '../../merchant-logo-assets';
 import { addOwnLogo, MERCHANT_LOGOS_QUERY_KEY, ownLogoKeys, removeOwnLogo, useMerchantLogoIndex, useMerchantLogos } from '../../useMerchantLogos';
 import { useReviewShortcuts } from '../../useReviewShortcuts';
 import { formatGBP } from '../../utils/calculations';
+import { useThings } from '../links/context';
+import { PRESS, ThingName } from '../links/pieces';
+import { keyOf, shopKey } from '../links/things';
 import { PageHead } from '../PageHead';
 import { CARD, LINK, Seg } from '../ui';
 import { SEG_BAR } from '@/components/shared/segments';
@@ -178,7 +181,7 @@ function NoCategory({ lists, answering, short, onMore }: { lists: ReviewLists; a
                   <div className="flex min-w-0 items-center gap-3">
                     <MerchantAvatar merchant={shop.example} fallbackName={shop.label} />
                     <div className="min-w-0">
-                      <div className="truncate font-bold">{shop.label}{shop.direction === 'income' && <span className="font-normal text-positive"> · money in</span>}</div>
+                      <div className="truncate font-bold"><ThingName thing={shop.direction === 'income' ? keyOf('payment', shop.ids[0]!) : shopKey(shop.example)}>{shop.label}</ThingName>{shop.direction === 'income' && <span className="font-normal text-positive"> · money in</span>}</div>
                       <div className="truncate text-xs text-muted-foreground"><span className="[@container(min-width:48rem)]:hidden">{plural(shop.count, 'payment')} · </span>{shop.example}</div>
                     </div>
                   </div>
@@ -227,6 +230,7 @@ function Transfers({ lists, answering, short, onMore }: { lists: ReviewLists; an
     deleteTransferLink, undoTransferSingleLeg, restoreTransferPair,
   } = useFinanceData();
   const answer = useAnswerTransfer();
+  const { openThing } = useThings();
   const { rows, cycles } = lists.transfers;
   const [limit, setLimit] = useState(short ? 4 : PAGE);
   const [checking, setChecking] = useState(false);
@@ -251,8 +255,12 @@ function Transfers({ lists, answering, short, onMore }: { lists: ReviewLists; an
 
   const side = (id: string | undefined, className: string) => (
     <div className={cn('min-w-0', className)}>
-      <div className={cn('truncate', id && 'font-bold')}>{id ? accountOf(id) : 'Not an account here'}</div>
-      {id && <div className="truncate text-xs text-muted-foreground">{formatShortDate(byId.get(id)?.date, { withWeekday: true })} · {nameOf(id)}</div>}
+      {!id || !byId.has(id) ? <div className="truncate">{id ? nameOf(id) : 'Not an account here'}</div> : (
+        <button type="button" onClick={() => openThing(keyOf('payment', id))} className={cn('-mx-2 block min-h-11 w-[calc(100%+1rem)] rounded-lg px-2', PRESS)}>
+          <span className="block truncate font-bold">{accountOf(id)}</span>
+          <span className="block truncate text-xs text-muted-foreground">{formatShortDate(byId.get(id)?.date, { withWeekday: true })} · {nameOf(id)}</span>
+        </button>
+      )}
     </div>
   );
 
@@ -347,6 +355,7 @@ function Fixes({ lists, answering, short, onMore }: { lists: ReviewLists; answer
   const rows = [
     ...refunds.map(fix => ({
       key: fix.fingerprint,
+      thing: keyOf('payment', fix.inflowTransactionId),
       title: `${fix.merchantName} sent ${formatGBP(fix.refundAmount)} back`,
       detail: `Matches ${formatGBP(fix.parentAmount)} on ${formatDayMonth(fix.parentDate, { withYear: true })}`,
       amount: fix.refundAmount,
@@ -357,6 +366,7 @@ function Fixes({ lists, answering, short, onMore }: { lists: ReviewLists; answer
     })),
     ...wrong.map(group => ({
       key: group.key,
+      thing: shopKey(group.shop),
       title: `${group.shop} filed as ${group.from}, usually ${group.to}`,
       detail: `${plural(group.fixes.length, 'payment')}: ${group.fixes.slice(0, 4).map(fix => formatDayMonth(fix.date, { withYear: true })).join(', ')}${group.fixes.length > 4 ? ` and ${group.fixes.length - 4} more` : ''}`,
       amount: group.total,
@@ -395,7 +405,7 @@ function Fixes({ lists, answering, short, onMore }: { lists: ReviewLists; answer
           {rows.slice(0, limit).map(row => (
             <li key={row.key} className={cn('flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border py-3 text-sm last:border-b-0', RING)}>
               <div className="min-w-0 grow basis-52">
-                <div className="break-words font-bold">{row.title}</div>
+                <div className="break-words font-bold"><ThingName thing={row.thing}>{row.title}</ThingName></div>
                 <div className="text-xs text-muted-foreground">{row.detail}</div>
               </div>
               <span className="tabular-nums">{formatGBP(row.amount)}</span>

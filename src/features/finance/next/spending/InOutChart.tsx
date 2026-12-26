@@ -6,6 +6,9 @@ import { axisMoney } from '../income/overview-model';
 import { CARD } from '../ui';
 import { axisTicks, type ChartColumn, type MonthCause } from './cash-flow-model';
 
+/** Its heading, for what leads here. */
+export const IN_OUT = 'in-and-out';
+
 const SIDES = [
   { side: 'in', label: 'In', fill: 'bg-chart-2', pick: (c: ChartColumn) => c.income },
   { side: 'out', label: 'Out', fill: 'bg-chart-4', pick: (c: ChartColumn) => c.spend },
@@ -34,7 +37,7 @@ export function InOutChart({ columns, causes }: { columns: readonly ChartColumn[
   return (
     <section aria-label="In, out and kept" className={cn(CARD, 'flex min-w-0 flex-col gap-4 p-4 sm:p-6')}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-bold">In, out and kept</h2>
+        <h2 id={IN_OUT} tabIndex={-1} className="text-base font-bold outline-none">In, out and kept</h2>
         <div className="flex gap-4 text-xs text-muted-foreground" aria-hidden="true">
           {SIDES.map(s => (
             <span key={s.side} className="flex items-center gap-2"><span className={cn('size-3 rounded-sm', s.fill)} />{s.label}</span>

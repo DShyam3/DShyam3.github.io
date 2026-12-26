@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import { TriangleAlert, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { goTo } from '../plan/bits';
 import { CARD, OpenRow } from '../ui';
 import type { RatesTab } from './Rates';
 
@@ -27,12 +28,14 @@ export const RowFace = ({ icon: Icon, name, detail, figure }: Pick<LoanRow, 'ico
   </span>
 );
 
+const rowId = (key: string) => `loan-${key}`;
+
 /** Everything behind the picture: one row each, opening in place. */
 export function LoanRows({ label, rows, open, onToggle }: { label: string; rows: LoanRow[]; open: ReadonlySet<string>; onToggle: (key: string) => void }) {
   return (
     <ul aria-label={label} className={cn(CARD, 'm-0 list-none px-4 py-1 sm:px-6')}>
       {rows.map(r => (
-        <OpenRow key={r.key} open={open.has(r.key)} onToggle={() => onToggle(r.key)} face={<RowFace icon={r.icon} name={r.name} figure={r.figure} />}>
+        <OpenRow key={r.key} open={open.has(r.key)} onToggle={() => onToggle(r.key)} face={<span id={rowId(r.key)} className="block"><RowFace icon={r.icon} name={r.name} figure={r.figure} /></span>}>
           <div className="min-w-0 [container-type:inline-size]">{r.body()}</div>
         </OpenRow>
       ))}
@@ -53,6 +56,11 @@ export function useLoanRows(firstTab: RatesTab) {
       if (!next.delete(key)) next.add(key);
       return next;
     }),
+    /** Opens a row and goes to it. */
+    show: (key: string) => {
+      flushSync(() => setOpen(o => new Set(o).add(key)));
+      goTo(rowId(key));
+    },
     tab,
     setTab,
     ratesRef,

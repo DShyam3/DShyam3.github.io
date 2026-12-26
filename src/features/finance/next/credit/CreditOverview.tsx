@@ -19,7 +19,7 @@ import { linksByBank, plural, pounds } from '../accounts/accounts-model';
 import { FeedSign } from '../accounts/BankList';
 import { useSaveAccounts } from '../accounts/useSaveAccounts';
 import { useThings } from '../links/context';
-import { ShareBar } from '../links/pieces';
+import { ShareBar, ThingName } from '../links/pieces';
 import { keyOf } from '../links/things';
 import { CARD, FIGURE, ROW } from '../ui';
 
@@ -63,11 +63,12 @@ export function CreditOverview() {
   const rows = [...(use?.cards ?? []).map(c => ({ account: byId.get(c.id)!, use: c })), ...missing.map(account => ({ account, use: null }))];
 
   const said = new Set(signs.map(s => s.key));
-  const facts: [string, string | false | null][] = [
+  /** Name, value, and the account it is about. */
+  const facts: [string, string | false | null, string?][] = [
     ['Average age', !said.has('age') && age && `${age.atLeast ? 'at least ' : ''}${ageWords(age.months)}`],
-    ['Oldest', age && `${age.oldest.name}, ${ageWords(age.oldest.months)}`],
+    ['Oldest', age && `${age.oldest.name}, ${ageWords(age.oldest.months)}`, age?.oldest.id],
     ['Opened in the last year', !said.has('new') && opened > 0 && String(opened)],
-    ['Fullest card', fullest && !said.has(`card:${fullest.id}`) && `${fullest.name}, ${fullest.percent}%`],
+    ['Fullest card', fullest && !said.has(`card:${fullest.id}`) && `${fullest.name}, ${fullest.percent}%`, fullest?.id],
   ];
 
   const saveLimit = async (id: string, creditLimit: number) => {
@@ -79,7 +80,7 @@ export function CreditOverview() {
   return (
     <section ref={section} aria-labelledby="your-credit" className={cn(CARD, 'min-w-0 p-4 [container-type:inline-size] sm:p-6')}>
       <div className="flex min-w-0 flex-col gap-4">
-        <h3 id="your-credit" className="text-base font-semibold">Your credit</h3>
+        <h3 id="your-credit" tabIndex={-1} className="text-base font-semibold outline-none">Your credit</h3>
         {estimate && (
           <p className="flex flex-wrap items-baseline gap-x-3">
             <span className={cn(FIGURE, 'text-2xl')}>{estimate.word}</span>
@@ -155,10 +156,10 @@ export function CreditOverview() {
 
         {facts.some(([, value]) => value) && (
           <dl className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-x-4 gap-y-4 text-sm">
-            {facts.map(([name, value]) => value && (
+            {facts.map(([name, value, account]) => value && (
               <div key={name} className="min-w-0">
                 <dt className="text-xs text-muted-foreground">{name}</dt>
-                <dd className="tabular-nums [overflow-wrap:anywhere]">{value}</dd>
+                <dd className="tabular-nums [overflow-wrap:anywhere]">{account ? <ThingName thing={keyOf('account', account)} className="underline decoration-border">{value}</ThingName> : value}</dd>
               </div>
             ))}
           </dl>

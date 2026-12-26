@@ -1,7 +1,7 @@
 import { useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
-import { Check, ChevronRight } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { AnimatedNumber } from '@/components/ui/animated-number';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { addMonths, epochDay, isoOfEpochDay } from '@/lib/finance/dates';
@@ -18,7 +18,7 @@ import { useThings } from '../links/context';
 import { PRESS, ThingFace, ThingName } from '../links/pieces';
 import { dayKey, keyOf, monthName, splitKey, type ThingKey } from '../links/things';
 import { dayLabel } from '../today/today-model';
-import { CARD, FIGURE, LINK } from '../ui';
+import { CARD, FIGURE, Leading, LINK, Press, TitleLink } from '../ui';
 import { cellOf, dayWords, isWeekend, logoOf, monthLists, monthTotal, PAY, shadeDays, stackOf, type ComingRow, type DayCell } from './calendar-model';
 import { CalendarFeed } from './CalendarFeed';
 import { DayBubble, Dim } from './DayBubble';
@@ -182,8 +182,12 @@ export function MoneyCalendar({ today, only, unavailable }: {
               {month !== thisMonth && <HeadButton onClick={() => go(thisMonth, null, today)} className="hidden [@container(min-width:14rem)]:block">Today</HeadButton>}
             </MonthHead>
             {/* On a phone the words have a line of their own, one long, so longer ones do not push the month down. */}
-            <p className="flex flex-col [@container(min-width:40rem)]:flex-row [@container(min-width:40rem)]:items-baseline [@container(min-width:40rem)]:gap-2">
-              <AnimatedNumber value={total.amount} format={GBP} className={cn(FIGURE, 'text-2xl')} />
+            <p className="flex flex-col items-start [@container(min-width:40rem)]:flex-row [@container(min-width:40rem)]:items-baseline [@container(min-width:40rem)]:gap-2">
+              {/* What is still to pay is on Bills. What was spent is that month's payments. */}
+              <Press to={only ? undefined : month < thisMonth ? links().view(keyOf('month', month))?.page.to : pathForTab('recurrings')} className={cn(LINK, 'gap-1 text-foreground')}>
+                <AnimatedNumber value={total.amount} format={GBP} className={cn(FIGURE, 'text-2xl')} />
+                {!only && <><span className="sr-only">, open {month < thisMonth ? 'its payments' : 'Bills'}</span><Leading /></>}
+              </Press>
               <span aria-live="polite" className="text-xs text-muted-foreground [@container(min-width:19rem)]:text-sm">{total.words}</span>
             </p>
           </div>
@@ -310,20 +314,19 @@ function Lists({ rows: { coming, been, largest }, month, today, bills }: { rows:
         {nothing && <p className="text-sm text-muted-foreground">{over ? 'No bills or pay seen.' : 'Nothing left to pay or land.'}</p>}
         {coming.length + been.length > 0 && (
           <div className={cn(SCROLLS, 'flex flex-col gap-4')}>
-            <List title="Coming up" to={billsPath} rows={coming} today={today} />
-            <List title={over ? 'Bills and pay' : 'Paid so far'} to={billsPath} rows={been} today={today} />
+            <List title="Coming up" to={billsPath} opens="Bills" rows={coming} today={today} />
+            <List title={over ? 'Bills and pay' : 'Paid so far'} to={billsPath} opens="Bills" rows={been} today={today} />
           </div>
         )}
         {purchases.length > 0 && (
           <div className={cn(SCROLLS, long ? '[@container(min-width:56rem)]:min-h-[50%] [@container(min-width:56rem)]:shrink-[99]' : '[@container(min-width:56rem)]:shrink-0')}>
-            <List title="Biggest purchases" rows={purchases} today={today}>
+            <List title="Biggest purchases" to={all && `${all}&kind=out&sort=largest`} opens="every payment, largest first" rows={purchases} today={today}>
               {largest.length > Number(TOPS[0]) && (
                 <Select value={top} onValueChange={chooseTop}>
-                  <SelectTrigger aria-label="How many to show" className="-my-2 mr-auto !min-h-11 w-auto shrink-0 gap-1 rounded-full border-transparent bg-transparent px-2 tabular-nums text-muted-foreground"><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="How many to show" className="-my-2 !min-h-11 w-auto shrink-0 gap-1 rounded-full border-transparent bg-transparent px-2 tabular-nums text-muted-foreground"><SelectValue /></SelectTrigger>
                   <SelectContent>{TOPS.map(option => <SelectItem key={option} value={option}>{option}</SelectItem>)}</SelectContent>
                 </Select>
               )}
-              {all && <Link to={all} className={LINK}><span className="sr-only">See </span>All →</Link>}
             </List>
           </div>
         )}
@@ -332,11 +335,11 @@ function Lists({ rows: { coming, been, largest }, month, today, bills }: { rows:
   );
 }
 
-function List({ title, to, rows, today, children }: { title: string; to?: string; rows: readonly ComingRow[]; today: string; children?: ReactNode }) {
+function List({ title, to, opens, rows, today, children }: { title: string; to?: string; opens?: string; rows: readonly ComingRow[]; today: string; children?: ReactNode }) {
   if (rows.length === 0) return null;
   return (
     <section aria-label={title} className="flex min-w-0 flex-col gap-2">
-      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-4"><h3 className="text-base font-bold">{to ? <Link to={to} className={cn(LINK, 'gap-1 text-base font-bold text-foreground')}>{title}<span className="sr-only">, open Bills</span><ChevronRight className="size-4 text-muted-foreground" aria-hidden /></Link> : title}</h3>{children}</div>
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-4"><h3 className="text-base font-bold"><TitleLink to={to} opens={opens}>{title}</TitleLink></h3>{children}</div>
       <ul className="-mx-2">
         {rows.map(row => (
           <li key={row.key}><MoneyRow row={row} line={[row.date === today ? 'Today' : dayLabel(row.date), ROW_NOTE[row.look]].filter(Boolean).join(', ')} /></li>

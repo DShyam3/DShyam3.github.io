@@ -12,18 +12,21 @@ import { cn } from '@/lib/utils';
 import { useFinanceData } from '../../FinanceDataContext';
 import { useThings } from '../links/context';
 import { FOCUS, ThingLink } from '../links/pieces';
-import { keyOf, shopKey, splitKey } from '../links/things';
+import { keyOf, shopKey, splitKey, type ThingKey } from '../links/things';
 import { CategorySelect, useCategoryOptions } from '../spending/CategorySelect';
 import { ASK_DAYS, choicesFor, likeOf, recentQuestions } from '../spending/review-model';
 import { useAnswerTransfer, useFileShop, type ReviewLists } from '../spending/useReviewLists';
 import { pathForTab } from '../../surfaces';
 import { formatGBP } from '../../utils/calculations';
-import { CARD, LINK } from '../ui';
+import { CARD, LINK, TitleLink } from '../ui';
 import type { NeedsYouItem } from './needs-you';
 import { canTick } from './today-model';
 
 interface Question {
   title: string;
+  /** What the title stands for: a card, or a page. */
+  about?: ThingKey;
+  to?: string;
   detail?: string;
   body?: ReactNode;
   answers: ReactNode;
@@ -88,6 +91,8 @@ export function NeedsYou({ items, bills, review, today, incomplete }: {
     const payment = things.find(thing => splitKey(thing)?.kind === 'payment');
     return {
       title: item.title,
+      // Payments are listed under it, each with its own card.
+      ...(!payment && (things[0] ? { about: things[0] } : { to: item.to })),
       detail: item.detail,
       body: shown.length > 0 && <div className="grid max-h-80 gap-2 overflow-y-auto">{shown.map(thing => <ThingLink key={thing} thing={thing} />)}</div>,
       answers: (
@@ -121,6 +126,7 @@ export function NeedsYou({ items, bills, review, today, incomplete }: {
       // The bank may already show today's as paid, though nobody has ticked it.
       return bill && canTick(bill, date, today) && (late || links().due(billId) === date) ? [{ key: `bill:${billId}:${date}`, ask: () => ({
         title: `${bill.name} ${late ? 'looks late' : 'is due today'}`,
+        about: keyOf('bill', billId),
         body: <ThingLink thing={keyOf('bill', billId)} />,
         answers: <><Answer busy={busy} onClick={later}>Not yet</Answer><Answer main busy={busy} onClick={() => save(() => toggleRecurringPaid(billId))}>Paid</Answer></>,
       }) }] : [];
@@ -134,12 +140,14 @@ export function NeedsYou({ items, bills, review, today, incomplete }: {
     }) })),
     ...shops.map(shop => ({ key: shop.key, ask: () => {
       const category = picked[shop.key] ?? shop.guess ?? '';
+      // A shop's card is about spending, so money in shows itself.
+      const about = shop.direction === 'income' ? keyOf('payment', shop.ids[0]!) : shopKey(shop.example);
       return {
         title: `Where does ${shop.label} belong?`,
+        about,
         body: (
           <div className="grid gap-2">
-            {/* A shop's card is about spending, so money in shows itself. */}
-            <ThingLink thing={shop.direction === 'income' ? keyOf('payment', shop.ids[0]!) : shopKey(shop.example)} />
+            <ThingLink thing={about} />
             <CategorySelect label={`Category for ${shop.label}`} value={category} onChange={name => setPicked(p => ({ ...p, [shop.key]: name }))} options={choicesFor(shop, categories)} like={likeOf(shop)} />
           </div>
         ),
@@ -177,7 +185,9 @@ export function NeedsYou({ items, bills, review, today, incomplete }: {
       <div className="flex items-start justify-between gap-2">
         <h2 ref={title} tabIndex={-1} className="flex min-w-0 items-center gap-2 text-base font-bold outline-none [overflow-wrap:anywhere]">
           {!question && !incomplete && <Check className="size-4 shrink-0 text-positive" aria-hidden="true" />}
-          {question ? question.title : incomplete ? 'Not everything loaded' : 'All caught up'}
+          {question ? (
+            <TitleLink to={question.to} onOpen={question.about && links().brief(question.about) ? () => openThing(question.about!) : undefined}>{question.title}</TitleLink>
+          ) : incomplete ? 'Not everything loaded' : 'All caught up'}
         </h2>
         {questions.length > 1 && (
           <div className="-my-3 -mr-3 flex shrink-0 items-center">

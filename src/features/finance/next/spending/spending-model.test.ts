@@ -4,7 +4,7 @@ import { monthlyCashFlow } from '@/lib/finance/cash-flow';
 import { applyTransactionSplits } from '@/lib/finance/tx-splits';
 import type { BudgetCategory, MockTransaction } from '../../finance-types';
 import { toCashRows } from './cash-flow-model';
-import { carryText, categoryGroups, changeText, justThis, leftText, samePick, spendingView, spends, spentByYear, type Picked } from './spending-model';
+import { carryText, categoryGroups, changeText, groupPick, justThis, leftText, samePick, spendingView, spends, spentByYear, type Picked } from './spending-model';
 
 const tx = (id: string, date: string, name: string, amount: number, category: string): MockTransaction => ({ id, date, name, amount, category, isReviewed: true });
 const item = (name: string) => ({ id: name, name, budgeted: 0, spent: 0 });
@@ -119,5 +119,13 @@ describe('changeText', () => {
   it('says so when nothing changed, and nothing when there is nothing to measure against', () => {
     expect(changeText(100, 100, 'in 2025')).toBe('The same as in 2025');
     expect([changeText(100, 0, 'in 2025'), changeText(100, -5, 'in 2025')]).toEqual([null, null]);
+  });
+});
+
+describe('groupPick', () => {
+  it('takes everything in a few categories, each name once, however they are ordered', () => {
+    const needs = groupPick('Needs', [{ label: 'Food', names: ['food', 'groceries'] }, { label: 'Home', names: ['home', 'food'] }]);
+    expect(needs).toEqual({ label: 'Needs', names: ['food', 'groceries', 'home'] });
+    expect(samePick(needs, groupPick('Needs', [{ label: 'Home', names: ['home', 'food'] }, { label: 'Food', names: ['groceries'] }]))).toBe(true);
   });
 });
