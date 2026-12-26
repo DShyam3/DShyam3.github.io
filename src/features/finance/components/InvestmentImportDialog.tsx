@@ -307,11 +307,12 @@ export function InvestmentImportDialog({
                     </thead>
                     <tbody className="divide-y divide-border">
                       {changes.slice(0, 30).map(({ change: { before, after, short, unsure }, shown, key }) => {
+                        const quantity = short ? 'Left as it is' : asks && !includes && unsure ? 'Answer above' : after ? after.shares : 'All sold';
                         return (
                           <tr key={key} className="hover:bg-muted/60">
                             <td className="px-3 py-2"><Checkbox aria-label={`Import ${shown.name}`} checked={!unticked.has(key)} onCheckedChange={checked => setUnticked(current => { const next = new Set(current); if (checked === true) next.delete(key); else next.add(key); return next; })} /></td>
-                            <td className="px-3 py-2 text-foreground"><span className="font-semibold">{shown.name}</span>{shown.ticker && <span className="ml-2 text-muted-foreground">{shown.ticker}</span>}</td>
-                            <td className="px-3 py-2 text-right tabular-nums text-foreground">{short ? 'Left as it is' : asks && !includes && unsure ? 'Answer above' : after ? after.shares : 'All sold'}{before && <span className="block text-muted-foreground">{before.shares} now</span>}</td>
+                            <td className="px-3 py-2 text-foreground"><span className="font-semibold">{shown.name}</span>{shown.ticker && <span className="ml-2 text-muted-foreground">{shown.ticker}</span>}<span className="block tabular-nums sm:hidden">{before && `${before.shares} now, then `}{quantity}</span></td>
+                            <td className="px-3 py-2 text-right tabular-nums text-foreground">{quantity}{before && <span className="block text-muted-foreground">{before.shares} now</span>}</td>
                             <td className="px-3 py-2 text-right tabular-nums">{!after ? '–' : after.costBasisKnown !== false ? formatGBP(after.avgPrice) : <span className="text-chart-4">Review</span>}</td>
                             <td className="px-3 py-2 text-right tabular-nums">{!after ? '–' : after.currentPriceKnown !== false ? formatGBP(after.currentPrice) : <span className="text-chart-4">No quote</span>}</td>
                           </tr>

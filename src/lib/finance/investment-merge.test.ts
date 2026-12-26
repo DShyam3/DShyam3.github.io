@@ -42,6 +42,9 @@ describe('a file of trades', () => {
     expect(after([held()], [], [trade('b', 'buy', 12)])).toMatchObject([{ shares: 22 }]);
     expect(after([held({ shares: 6 })], [trade('a', 'buy', 10)], [trade('b', 'buy', 2, '2026-06-01')])).toMatchObject([{ shares: 8 }]);
   });
+  it('finds a holding typed by its name alone, and gives it the ticker', () => {
+    expect(after([held({ ticker: undefined })], [], [trade('b', 'buy', 2)])).toMatchObject([{ id: 'h', shares: 12, ticker: 'EXMP' }]);
+  });
   it('asks only where the saved trades do not come to what is held', () => {
     const unsure = (shares: number) => planInvestmentImport({
       holdings: [held({ shares })], saved: [saved(trade('a', 'buy', 10))], imported: [], trades: [trade('b', 'buy', 2)], tradeId: t => t.sourceReference, accountId: 'isa', includesHeld: false,

@@ -70,7 +70,9 @@ export function planInvestmentImport({ holdings, saved, imported, trades, tradeI
   // The category is guessed from the name, so it tells two apart only when neither has a ticker.
   const heldAs = (item: { ticker?: string; name: string; category?: string }) => here.find(holding =>
     tradedAsset(holding) === tradedAsset(item) && Boolean(holding.ticker?.trim()) === Boolean(item.ticker?.trim())
-    && (Boolean(item.ticker?.trim()) || item.category === undefined || holding.category === item.category));
+    && (Boolean(item.ticker?.trim()) || item.category === undefined || holding.category === item.category))
+    // Typed by its name alone, it is still the one the file gives a ticker for.
+    ?? here.find(holding => Boolean(item.ticker?.trim()) && !holding.ticker?.trim() && tradedAsset(holding) === tradedAsset({ name: item.name }));
 
   const settle = (before: InvestmentHolding | undefined, next: ImportedInvestmentHolding): HoldingChange => {
     const { sourceRows: _rows, ...facts } = next;
