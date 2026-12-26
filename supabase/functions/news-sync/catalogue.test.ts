@@ -1,6 +1,6 @@
 import { assertEquals, assertJsonEquals } from '../_shared/test-assert.ts'
 import {
-  arenaRows, carriedHuggingFaceCheck, eciRows, HF_RECHECK_DAYS, huggingFaceDetails, isHuggingFaceRefusal, modelRows,
+  arenaRows, carriedHuggingFaceCheck, eciRows, HF_RECHECK_DAYS, huggingFaceDetails, isHuggingFaceRefusal, isMixtureOfExperts, modelRows,
   needsHuggingFaceLookup,
 } from './catalogue.ts'
 
@@ -149,6 +149,20 @@ Deno.test('huggingFaceDetails reads size and licence, falling back to tags and l
   assertJsonEquals(huggingFaceDetails({ error: 'Invalid username or password.' }), { parameters_b: null, license: null })
 })
 
+Deno.test('isMixtureOfExperts reads any expert count, nested or listed, and never guesses', () => {
+  assertJsonEquals(
+    [
+      { num_experts: 64, num_experts_per_tok: 8 },
+      { text_config: { n_routed_experts: 256 } },
+      { moe_num_experts: [64, 64] },
+      { num_local_experts: 0, num_experts_per_tok: 2 },
+      { hidden_size: 4096, n_shared_experts: 2, n_routed_experts: null },
+      null,
+    ].map(isMixtureOfExperts),
+    [true, true, true, false, false, null],
+  )
+})
+
 Deno.test('needsHuggingFaceLookup asks once, then leaves a checked repo alone until the recheck is due', () => {
   const now = Date.parse('2026-12-07T22:00:00Z')
   const day = 86_400_000
@@ -162,10 +176,12 @@ Deno.test('needsHuggingFaceLookup asks once, then leaves a checked repo alone un
       needsHuggingFaceLookup(repo, { hugging_face_id: repo, hf_checked_at: stamp(HF_RECHECK_DAYS * day) }, now), // recheck due
       needsHuggingFaceLookup(repo, { hugging_face_id: 'org/old', hf_checked_at: stamp(day) }, now), // repo changed
       needsHuggingFaceLookup(repo, { hugging_face_id: repo, hf_checked_at: 'not a date' }, now), // bad stamp
-      needsHuggingFaceLookup(repo, { hugging_face_id: repo, license: 'mit' }, now), // already has details
+      needsHuggingFaceLookup(repo, { hugging_face_id: repo, parameters_b: 8, mixture_of_experts: false, hf_checked_at: stamp(9 * day) }, now), // complete
+      needsHuggingFaceLookup(repo, { hugging_face_id: repo, mixture_of_experts: true, hf_checked_at: stamp(9 * day) }, now), // size never read
+      needsHuggingFaceLookup(repo, { hugging_face_id: repo, parameters_b: 8, hf_checked_at: stamp(9 * day) }, now), // kind never read
       needsHuggingFaceLookup(null, undefined, now), // no repo
     ],
-    [true, true, false, true, true, true, false, false],
+    [true, true, false, true, true, true, false, true, true, false],
   )
 })
 

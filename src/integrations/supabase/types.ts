@@ -115,6 +115,7 @@ export type Database = {
           is_open_weight: boolean
           license: string | null
           listed_at: string | null
+          mixture_of_experts: boolean | null
           name: string
           output_usd_per_mtok: number | null
           parameters_b: number | null
@@ -131,6 +132,7 @@ export type Database = {
           is_open_weight?: boolean
           license?: string | null
           listed_at?: string | null
+          mixture_of_experts?: boolean | null
           name: string
           output_usd_per_mtok?: number | null
           parameters_b?: number | null
@@ -146,6 +148,7 @@ export type Database = {
           is_open_weight?: boolean
           license?: string | null
           listed_at?: string | null
+          mixture_of_experts?: boolean | null
           name?: string
           output_usd_per_mtok?: number | null
           parameters_b?: number | null

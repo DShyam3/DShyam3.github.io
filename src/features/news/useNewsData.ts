@@ -38,7 +38,7 @@ const sourcesQuery = supabaseTableQuery<NewsSourceRow>('news_sources', {
 });
 const modelsQuery = supabaseTableQuery<AiModelRow>('ai_models', {
   columns:
-    'id, name, author, listed_at, context_length, input_usd_per_mtok, output_usd_per_mtok, is_open_weight, hugging_face_id, license, parameters_b',
+    'id, name, author, listed_at, context_length, input_usd_per_mtok, output_usd_per_mtok, is_open_weight, hugging_face_id, license, parameters_b, mixture_of_experts',
   orderBy: { column: 'listed_at' },
 });
 const boards = BENCHMARK_IDS.map((id) =>

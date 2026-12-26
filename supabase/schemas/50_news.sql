@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS "public"."ai_models" (
     "hugging_face_id" "text",
     "license" "text", -- Hugging Face model card licence (SPDX id or name); null for closed models
     "parameters_b" numeric, -- billions of stored weights
+    "mixture_of_experts" boolean, -- from the Hugging Face config; null when it could not be read
     "hf_checked_at" timestamp with time zone, -- last definitive Hugging Face answer (2xx or 401/403/404/410), so refused repos are not re-asked every run
     "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     CONSTRAINT "ai_models_pkey" PRIMARY KEY ("id")
@@ -54,6 +55,8 @@ CREATE INDEX IF NOT EXISTS "ai_models_listed_at_idx" ON "public"."ai_models" ("l
 
 COMMENT ON COLUMN "public"."ai_models"."hf_checked_at" IS
   'Last definitive Hugging Face answer for hugging_face_id (2xx or 401/403/404/410); null = never asked.';
+COMMENT ON COLUMN "public"."ai_models"."mixture_of_experts" IS
+  'From the Hugging Face config: true when it lists more than one expert, false when it does not; null = config not readable.';
 
 -- LMArena leaderboard rows.
 CREATE TABLE IF NOT EXISTS "public"."ai_arena_scores" (

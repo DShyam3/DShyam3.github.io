@@ -66,8 +66,8 @@ function OverviewStrip({
     let runnable = 0;
     for (const model of allModels) {
       if (!model.is_open_weight) continue;
-      const { totalB, activeB } = modelSize(model.name, model.parameters_b);
-      if (totalB === null || activeB === null) continue;
+      const { totalB, activeB } = modelSize(model);
+      if (totalB === null) continue;
       const key = model.hugging_face_id?.toLowerCase() ?? modelKey(model.name);
       if (seen.has(key)) continue;
       seen.add(key);
@@ -508,7 +508,7 @@ function NewModels({ recent, arenaByKey, loading }: {
             {recent.slice(0, shown).map((model) => {
               const kind = licenceKind(model.is_open_weight, model.license);
               const score = arenaByKey.get(modelKey(model.name));
-              const size = modelSize(model.name, model.parameters_b);
+              const size = modelSize(model);
               return (
                 <li
                   key={model.id}

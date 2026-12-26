@@ -201,7 +201,8 @@ const verdictFor = (tps: number | null): Verdict =>
 
 /**
  * The best way `machine` can run a model of `totalB` billion weights, of
- * which `activeB` are read per token (all of them for a dense model).
+ * which `activeB` are read per token (all of them for a dense model, null when
+ * a mixture of experts does not say, which leaves the speed unknown).
  *
  * Highest precision that fits in fast memory at a usable speed; failing that,
  * the fastest precision that fits there; failing that, 4-bit spilling into
@@ -209,8 +210,9 @@ const verdictFor = (tps: number | null): Verdict =>
  * model's reads are split in proportion to where its weights sit, which
  * undersells mixture-of-experts runners that pin the shared layers to the GPU.
  */
-export function fitModel(machine: Machine, totalB: number, activeB: number = totalB): Fit {
+export function fitModel(machine: Machine, totalB: number, activeB: number | null = totalB): Fit {
   const speed = (bits: number, fastShare: number): number | null => {
+    if (activeB === null) return null;
     const gbPerToken = (activeB * bits) / 8;
     const slowShare = 1 - fastShare;
     if ((fastShare > 0 && !machine.fastBandwidth) || (slowShare > 0 && !machine.slowBandwidth)) return null;
@@ -233,7 +235,7 @@ export function fitModel(machine: Machine, totalB: number, activeB: number = tot
     const fastShare = Math.min(machine.fastGb / needGb, 1);
     const tps = speed(Q4.bits, fastShare);
     // With the GPU's bandwidth unknown, the RAM share alone caps the speed; a cap under usable is enough to say slow.
-    const ceiling = tps === null && machine.slowBandwidth
+    const ceiling = tps === null && activeB !== null && machine.slowBandwidth
       ? (BANDWIDTH_EFFICIENCY * machine.slowBandwidth) / (((activeB * Q4.bits) / 8) * (1 - fastShare))
       : null;
     return {

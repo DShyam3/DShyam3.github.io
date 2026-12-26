@@ -12,7 +12,7 @@ import { selectAllPages } from '../_shared/select-all-pages.ts'
 import { parseFeed } from './feeds.ts'
 import { readArenaBoard } from './arena.ts'
 import {
-  carriedHuggingFaceCheck, eciRows, HF_REPO, huggingFaceDetails, isHuggingFaceRefusal, modelRows,
+  carriedHuggingFaceCheck, eciRows, HF_REPO, huggingFaceDetails, isHuggingFaceRefusal, isMixtureOfExperts, modelRows,
   needsHuggingFaceLookup, type ArenaRow,
 } from './catalogue.ts'
 
@@ -147,11 +147,11 @@ async function syncModels(db: SupabaseClient, usage: Usage) {
 
   const { data: existing, error } = await db
     .from('ai_models')
-    .select('id, hugging_face_id, parameters_b, license, hf_checked_at')
+    .select('id, hugging_face_id, parameters_b, license, mixture_of_experts, hf_checked_at')
   if (error) throw error
   const known = new Map((existing ?? []).map((row) => [row.id as string, row]))
 
-  // Size and licence come from Hugging Face once per repo and are carried after.
+  // Size, licence and kind come from Hugging Face once per repo and are carried after.
   const now = Date.now()
   const wanted = new Set<string>()
   for (const row of rows) {
@@ -159,6 +159,7 @@ async function syncModels(db: SupabaseClient, usage: Usage) {
     if (repo && needsHuggingFaceLookup(repo, known.get(row.id), now)) wanted.add(repo)
   }
   const details = new Map<string, ReturnType<typeof huggingFaceDetails>>()
+  const experts = new Map<string, boolean | null>()
   // Repos that gave a definitive answer this run, details or a refusal.
   const checked = new Set<string>()
   const deadline = now + HF_PHASE_MS
@@ -173,6 +174,10 @@ async function syncModels(db: SupabaseClient, usage: Usage) {
         'api/models',
       )
       details.set(repo, huggingFaceDetails(json))
+      // Some repos show their card but not their files: the refusal below then still counts as an answer.
+      experts.set(repo, isMixtureOfExperts(
+        await getJson(usage, `https://huggingface.co/${repo}/resolve/main/config.json`, 'huggingface', 'config.json'),
+      ))
       checked.add(repo)
     } catch (err) {
       if (isHuggingFaceRefusal((err as { status?: number }).status)) checked.add(repo)
@@ -188,6 +193,8 @@ async function syncModels(db: SupabaseClient, usage: Usage) {
       ...row,
       parameters_b: looked?.parameters_b ?? (prior?.parameters_b as number | null) ?? null,
       license: looked?.license ?? (prior?.license as string | null) ?? null,
+      mixture_of_experts: (row.hugging_face_id ? experts.get(row.hugging_face_id) : null)
+        ?? (prior?.mixture_of_experts as boolean | null) ?? null,
       hf_checked_at: carriedHuggingFaceCheck(
         row.hugging_face_id,
         prior,

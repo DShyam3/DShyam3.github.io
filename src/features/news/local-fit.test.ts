@@ -120,6 +120,12 @@ describe('fitModel', () => {
     expect(fit.verdict).toBe('great');
   });
 
+  it('gives no speed, rather than a slow one, when the active size is unknown', () => {
+    expect(fitModel(desktop, 80).verdict).toBe('slow');
+    expect(fitModel(desktop, 80, null)).toMatchObject({ placement: 'split', tokensPerSecond: null, verdict: 'fits' });
+    expect(fitModel(desktop, 671, null).verdict).toBe('no');
+  });
+
   it('says no when the model fits nowhere', () => {
     expect(fitModel(laptop, 35, 3).verdict).toBe('no');
     expect(fitModel(desktop, 671, 37).verdict).toBe('no');

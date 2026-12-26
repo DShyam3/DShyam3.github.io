@@ -16,6 +16,8 @@ export interface AiModelRow {
   hugging_face_id: string | null;
   license: string | null;
   parameters_b: number | null;
+  /** Null when the model's config could not be read. */
+  mixture_of_experts: boolean | null;
 }
 
 export const BENCHMARK_IDS = ['text', 'webdev', 'vision', 'eci'] as const;
@@ -202,7 +204,7 @@ export function catalogueByKey(models: readonly AiModelRow[]): Map<string, AiMod
 export interface ModelSize {
   /** Billions of weights memory must hold. */
   totalB: number | null;
-  /** Billions read per token: fewer than total for a mixture of experts. */
+  /** Billions read per token: fewer than total for a mixture of experts, null when that is not published. */
   activeB: number | null;
 }
 
@@ -210,12 +212,20 @@ export interface ModelSize {
  * Size from the name where it states one ("Qwen4 35B A3B": 35 total, 3
  * active), else the stored weights. The name wins because a checkpoint's
  * stored total can include vision or draft heads a text runner never loads.
+ * The repo id fills what both leave out ("…-120B-A12B", or "17B-128E" for 17
+ * active). A mixture of experts whose active size is nowhere stays unknown.
  */
-export function modelSize(name: string, storedB: number | null): ModelSize {
+export function modelSize(
+  { name, parameters_b: storedB, hugging_face_id, mixture_of_experts }:
+    Pick<AiModelRow, 'name' | 'parameters_b' | 'hugging_face_id' | 'mixture_of_experts'>,
+): ModelSize {
+  const repo = hugging_face_id ?? '';
   const named = name.match(/(?<![a-z\d.])(\d+(?:\.\d+)?)\s?b\b/i);
-  const active = name.match(/(?<![a-z\d])a(\d+(?:\.\d+)?)b\b/i);
-  const totalB = named ? Number(named[1]) : storedB;
-  const activeB = active ? Number(active[1]) : totalB;
+  const inRepo = repo.match(/(?<![a-z\d.])(\d+(?:\.\d+)?)([bt])\b(?!-\d+e\b)/i);
+  const repoB = inRepo ? Number(inRepo[1]) * (inRepo[2].toLowerCase() === 't' ? 1000 : 1) : null;
+  const active = `${name} ${repo}`.match(/(?<![a-z\d])a(\d+(?:\.\d+)?)b\b/i) ?? repo.match(/(?<![a-z\d.])(\d+)b-\d+e\b/i);
+  const totalB = named ? Number(named[1]) : storedB ?? repoB;
+  const activeB = active ? Number(active[1]) : mixture_of_experts ? null : totalB;
   return { totalB, activeB: activeB !== null && totalB !== null ? Math.min(activeB, totalB) : activeB };
 }
 
