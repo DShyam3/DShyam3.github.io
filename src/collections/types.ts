@@ -121,6 +121,8 @@ export interface FieldDef<T> {
   advanced?: boolean;
   /** Asked only when changing a saved row, e.g. what made you change it. */
   editOnly?: boolean;
+  /** Drawn only while this holds, e.g. a finish date once the status says finished. A hidden field keeps its value. */
+  shownWhen?: (values: FormValues) => boolean;
   /** Rows for `textarea`. */
   rows?: number;
   /** Options for `select`. Defaults to the matching facet's options. */
@@ -284,8 +286,8 @@ export interface CollectionConfig<T extends CollectionRow> {
    */
   pinnedCards?: () => ReactNode | null;
 
-  /** Contents of the detail dialog, below the shared chrome. */
-  renderDetail?: (item: T) => ReactNode;
+  /** Contents of the detail dialog, below the shared chrome. `onUpdate` is there for whoever may edit. */
+  renderDetail?: (item: T, onUpdate?: (updates: Partial<T>) => unknown) => ReactNode;
 
   /**
    * Optional hook for per-collection form behaviour, e.g. links auto-filling a

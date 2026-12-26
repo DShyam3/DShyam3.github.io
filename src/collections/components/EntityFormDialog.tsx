@@ -628,7 +628,7 @@ export function EntityFormDialog<T extends CollectionRow>({
           <fieldset disabled={saving || uploading} className="min-w-0 space-y-4">
           {saveError && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{saveError}</p>}
           <div className={config.formLayout === 'wide' ? 'grid grid-cols-1 gap-4 sm:grid-cols-2' : 'space-y-4'}>
-            {config.fields.filter((field) => !field.advanced && (mode === 'edit' || !field.editOnly)).map(renderField)}
+            {config.fields.filter((field) => !field.advanced && (mode === 'edit' || !field.editOnly) && (field.shownWhen?.(values) ?? true)).map(renderField)}
           </div>
           {config.formEnhancement?.({ values, onChange: (picked) => setValues((prev) => ({ ...prev, ...picked })), mode })}
           {config.fields.some((field) => field.advanced) && (

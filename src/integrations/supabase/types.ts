@@ -375,13 +375,16 @@ export type Database = {
           category: string
           cover_url: string | null
           created_at: string
+          current_page: number | null
           description: string | null
+          finished_on: string | null
           genre: string | null
           id: string
           isbn: string | null
           link: string | null
           page_count: number | null
           price: number | null
+          started_on: string | null
           tags: string[] | null
           title: string
         }
@@ -391,13 +394,16 @@ export type Database = {
           category?: string
           cover_url?: string | null
           created_at?: string
+          current_page?: number | null
           description?: string | null
+          finished_on?: string | null
           genre?: string | null
           id?: string
           isbn?: string | null
           link?: string | null
           page_count?: number | null
           price?: number | null
+          started_on?: string | null
           tags?: string[] | null
           title: string
         }
@@ -406,13 +412,16 @@ export type Database = {
           category?: string
           cover_url?: string | null
           created_at?: string
+          current_page?: number | null
           description?: string | null
+          finished_on?: string | null
           genre?: string | null
           id?: string
           isbn?: string | null
           link?: string | null
           page_count?: number | null
           price?: number | null
+          started_on?: string | null
           tags?: string[] | null
           title?: string
         }

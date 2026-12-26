@@ -12,8 +12,12 @@ CREATE TABLE IF NOT EXISTS "public"."books" (
     "genre" "text",
     "isbn" "text",
     "page_count" integer,
+    "current_page" integer,
+    "started_on" "date",
+    "finished_on" "date",
     CONSTRAINT "books_isbn_check" CHECK ("isbn" ~ '^97[89][0-9]{10}$'),
-    CONSTRAINT "books_page_count_check" CHECK ("page_count" BETWEEN 1 AND 30000)
+    CONSTRAINT "books_page_count_check" CHECK ("page_count" BETWEEN 1 AND 30000),
+    CONSTRAINT "books_current_page_check" CHECK ("current_page" BETWEEN 0 AND 30000 AND "current_page" <= "page_count")
 );
 
 ALTER TABLE "public"."books" OWNER TO "postgres";

@@ -18,7 +18,7 @@ interface OpenRecordProps<T extends CollectionRow> {
   rows: T[];
   /** The rows are here, rather than on their way or refused. */
   ready: boolean;
-  onUpdate?: (id: string, updates: Partial<T>) => void;
+  onUpdate?: (id: string, updates: Partial<T>) => unknown;
   onRemove?: (id: string) => void;
 }
 
@@ -90,7 +90,7 @@ function Detail<T extends CollectionRow>({ record, config, onUpdate, onRemove }:
             mode="edit"
             config={config}
             item={record}
-            onSubmit={(values) => onUpdate(record.id, values as Partial<T>)}
+            onSubmit={async (values) => { await onUpdate(record.id, values as Partial<T>); }}
             trigger={
               <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground">
                 <Pencil className="h-4 w-4" />
@@ -101,7 +101,7 @@ function Detail<T extends CollectionRow>({ record, config, onUpdate, onRemove }:
         )}
         onDelete={confirmRemove}
       >
-        {config.renderDetail?.(record)}
+        {config.renderDetail?.(record, onUpdate && ((updates) => onUpdate(record.id, updates)))}
       </CardDetailDialog>
       {deleteDialog}
     </>
