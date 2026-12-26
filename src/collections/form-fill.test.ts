@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mergeFill } from './form-fill';
+import { mergeFill, toFormValue, toSavedValue } from './form-fill';
 
 const URL_A = 'https://a.example';
 
@@ -63,5 +63,18 @@ describe('mergeFill', () => {
   it('ignores empty values and the source field itself, and returns the same object when nothing changes', () => {
     const current = { url: `  ${URL_A} `, name: '' };
     expect(mergeFill(current, { name: '', url: 'https://other.example' }, {}, 'url', URL_A).values).toBe(current);
+  });
+});
+
+describe('a column that is empty when an option says so', () => {
+  it('shows the option, and saves it back as empty', () => {
+    expect(toFormValue(null, 'Uncategorized')).toBe('Uncategorized');
+    expect(toSavedValue('Uncategorized', 'Uncategorized', null)).toBeNull();
+    expect(toSavedValue('Fiction', 'Uncategorized', null)).toBe('Fiction');
+  });
+  it('leaves other fields as they were', () => {
+    expect(toFormValue(null)).toBe('');
+    expect(toSavedValue('  ', undefined, null)).toBeNull();
+    expect(toSavedValue(' A title ', undefined, undefined)).toBe('A title');
   });
 });

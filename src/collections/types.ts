@@ -127,6 +127,8 @@ export interface FieldDef<T> {
   defaultValue?: string;
   /** What to store for what was typed, given the rest of the form. '' stores nothing. Runs after `validate`. */
   clean?: (value: string, values: FormValues) => string;
+  /** `select` only: the option that stands for an empty column. Shown for one, saved as one. */
+  emptyOption?: string;
   /** `file` only: accepted MIME types, and the size cap in bytes. */
   accept?: string;
   maxBytes?: number;

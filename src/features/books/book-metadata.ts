@@ -108,6 +108,30 @@ export async function completeBookMetadata(result: BookMetadataResult, signal?: 
   return { ...result, volumeInfo: { ...result.volumeInfo, description: typeof description === 'string' ? description : undefined } };
 }
 
+/** The blurb to save with a result. Open Library search results carry none, so read the work. */
+export async function bookDescription(result: BookMetadataResult): Promise<string> {
+  try {
+    // Short: the book is not saved until this settles.
+    return (await completeBookMetadata(result, AbortSignal.timeout(5000))).volumeInfo.description ?? '';
+  } catch {
+    return ''; // A missing blurb must not stop the book being added.
+  }
+}
+
+/** One book per title and author, ignoring case, accents and punctuation. */
+export const bookKey = (title: string, author: string) => {
+  const normalize = (value: string) => value.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  return `${normalize(title)}:${normalize(author)}`;
+};
+
+export const DUPLICATE_BOOK = 'This book is already in your library.';
+
+/** The form error for a title and author already in the library, or null. */
+export function duplicateBookError(values: { title?: string; author?: string }, books: { title: string; author: string }[]) {
+  const key = bookKey(values.title ?? '', values.author ?? '');
+  return books.some((book) => bookKey(book.title, book.author) === key) ? { title: DUPLICATE_BOOK } : null;
+}
+
 const normalized = (value: string) => value.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 /** Conservative automatic matching; edition choice remains available in the editor. */

@@ -8,16 +8,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useGoogleBooks, type GoogleBookResult } from './useGoogleBooks';
-import { bookshopLinks } from './book-metadata';
+import { bookDescription, bookKey, bookshopLinks, DUPLICATE_BOOK, duplicateBookError } from './book-metadata';
 import type { BookRow } from './books';
 import { BOOK_CATEGORY_OPTIONS } from './book-categories';
 import type { CollectionConfig, FormValues } from '@/collections/types';
 import { EntityFormDialog } from '@/collections/components/EntityFormDialog';
-
-const bookKey = (title: string, author: string) => {
-  const normalize = (value: string) => value.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
-  return `${normalize(title)}:${normalize(author)}`;
-};
 
 interface BookSearchDialogProps {
   config: CollectionConfig<BookRow>;
@@ -43,13 +38,14 @@ export function BookSearchDialog({ config, books, onAdd }: BookSearchDialogProps
     search(value);
   };
 
-  const save = async (values: FormValues) => {
+  const save = async (values: FormValues, description?: () => Promise<string>) => {
     const key = bookKey(values.title, values.author);
-    if (existing.has(key) || addedRef.current.has(key)) throw new Error('This book is already in your library.');
+    if (existing.has(key) || addedRef.current.has(key)) throw new Error(DUPLICATE_BOOK);
     if (pendingRef.current.has(key)) throw new Error('This book is already being added.');
     pendingRef.current.add(key);
     setPending(new Set(pendingRef.current));
     try {
+      if (description) values = { ...values, description: await description() };
       await onAdd({ ...values, genre: values.genre === 'Uncategorized' ? null : values.genre });
       addedRef.current.add(key);
       setAdded(new Set(addedRef.current));
@@ -65,12 +61,11 @@ export function BookSearchDialog({ config, books, onAdd }: BookSearchDialogProps
       await save({
         title: info.title,
         author: info.authors?.join(', ') || 'Unknown author',
-        description: info.description ?? '',
         cover_url: info.imageLinks?.thumbnail?.replace('http:', 'https:') ?? '',
         link: bookshopLinks(info.title, info.authors?.join(', ') || '').amazon,
         category: status,
         genre,
-      });
+      }, () => bookDescription(result));
     } catch {
       toast.error('Could not add this book. It may already be in your library; otherwise try again.');
     }
@@ -140,7 +135,8 @@ export function BookSearchDialog({ config, books, onAdd }: BookSearchDialogProps
               );
             }) : <p className="p-12 text-center text-sm text-muted-foreground">{query.trim().length < 2 ? 'Enter at least two characters to search.' : 'No books found. Try another title or use Manual entry.'}</p>}
         </div>
-        <EntityFormDialog mode="add" config={config} onSubmit={save} trigger={<Button type="button" variant="outline">Manual entry</Button>} />
+        <EntityFormDialog mode="add" config={{ ...config, validate: (values) => duplicateBookError(values, books)
+          ?? (pendingRef.current.has(bookKey(values.title, values.author)) ? { title: 'This book is already being added.' } : null) }} onSubmit={save} trigger={<Button type="button" variant="outline">Manual entry</Button>} />
       </DialogContent>
     </Dialog>
   );

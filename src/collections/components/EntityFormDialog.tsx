@@ -26,7 +26,7 @@ import {
 import { cn } from '@/lib/utils';
 import { safeHref, safeImageSrc } from '@/lib/safe-url';
 import { ALL } from '../facets';
-import { mergeFill } from '../form-fill';
+import { mergeFill, toFormValue, toSavedValue } from '../form-fill';
 import { BackgroundChoice } from './BackgroundChoice';
 import type {
   CollectionConfig,
@@ -160,7 +160,7 @@ function initialValues<T extends CollectionRow>(
   return Object.fromEntries(
     fields.map((f) => [
       f.name,
-      item ? String(item[f.name] ?? '') : (f.defaultValue ?? ''),
+      item ? toFormValue(item[f.name], f.emptyOption) : (f.defaultValue ?? ''),
     ]),
   );
 }
@@ -344,6 +344,7 @@ export function EntityFormDialog<T extends CollectionRow>({
     const invalid = config.validate?.(values, item);
     if (invalid) {
       setErrors(invalid);
+      document.getElementById(`${mode}-${config.table}-${Object.keys(invalid)[0]}`)?.focus();
       return;
     }
 
@@ -382,7 +383,7 @@ export function EntityFormDialog<T extends CollectionRow>({
         ...(Object.fromEntries(
           config.fields.map((f) => {
             const value = values[f.name]?.trim() ?? '';
-            return [f.name, (f.clean ? f.clean(value, values) : value) || empty];
+            return [f.name, toSavedValue(f.clean ? f.clean(value, values) : value, f.emptyOption, empty)];
           }),
         ) as FormValues),
         ...uploaded,
