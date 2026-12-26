@@ -39,7 +39,7 @@ import { CallLogTable, SessionCallsTable } from './HistoryCallTables';
 import { ServiceCard, type ServiceCardProps } from './ServiceCard';
 import { TrafficChartSection } from './TrafficChartSection';
 import { bucketLabel, bucketSpan, type ChartPoint, type InlineRange } from './usage-chart';
-import { BASE_USAGE_COLUMNS, fetchErrorLogRows } from './usage-log';
+import { BASE_USAGE_COLUMNS, fetchErrorLogRows, fetchRecentLogRows } from './usage-log';
 
 /** Newest rows read per API for its current status. Enough to cover a burst, small enough to poll. */
 const STATUS_ROWS = 50;
@@ -182,6 +182,14 @@ export default function Dev() {
     queryFn: fetchErrorLogRows,
   });
 
+  const recentLogQuery = useQuery({
+    queryKey: ['dev', 'recent-log'],
+    enabled: isAdmin,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    queryFn: fetchRecentLogRows,
+  });
+
   const historyProviders = historyService === 'all' ? null : SERVICES.find((s) => s.id === historyService)?.providers ?? null;
   const historyQuery = useQuery({
     queryKey: ['dev', 'api-history', historyRange, historyService, historyTab === 'overview'],
@@ -294,6 +302,8 @@ export default function Dev() {
     : 0;
 
   const errorLogRows = useMemo(() => errorLogQuery.data ?? [], [errorLogQuery.data]);
+
+  const recentLogRows = useMemo(() => recentLogQuery.data ?? [], [recentLogQuery.data]);
 
   const historyRows = useMemo(() => historyQuery.data ?? [], [historyQuery.data]);
   const historyReadAt = historyQuery.dataUpdatedAt;
@@ -503,12 +513,12 @@ export default function Dev() {
         {/* Full-width Expandable Logs & Debugger */}
         <LogStreamPanel
           errorRows={errorLogRows}
-          recentRows={inlineRows}
+          recentRows={recentLogRows}
           sessionSamples={sessionSamples}
           selectedService={logServiceFilter}
           onSelectService={setLogServiceFilter}
-          loading={errorLogQuery.isPending}
-          error={errorLogQuery.isError}
+          errorsQuery={errorLogQuery}
+          recentQuery={recentLogQuery}
           nowMs={nowMs}
         />
 
