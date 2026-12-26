@@ -184,11 +184,11 @@ export function Header({
                 )}
                 <div className="min-w-0">
                   <h1>
-                    {/* Reached by keyboard; its press bubbles to the title block's handler. */}
+                    {/* Reached by keyboard; its press bubbles to the title block, which is the tap area. */}
                     <button
                       type="button"
                       aria-describedby={signInHintId}
-                      className="block w-full rounded text-left md:text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ring-offset-background"
+                      className="block w-full !min-w-0 min-[700px]:!min-h-0 rounded text-left md:text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ring-offset-background"
                     >
                       <DotMatrixText
                         text={resolvedTitle}
