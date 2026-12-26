@@ -267,7 +267,7 @@ function CollectionPageView<T extends CollectionRow>({
       {error && !all.length ? null : customViewContent ?? (
         <div
           className="collection-cards"
-          data-presentation={config.card.variant === 'text' ? 'reading' : config.card.imageIsContent || config.path === '/inspiration' ? 'gallery' : 'grid'}
+          data-presentation={config.presentation ?? (config.card.variant === 'text' ? 'reading' : config.card.imageIsContent || config.path === '/inspiration' ? 'gallery' : 'grid')}
           style={
             {
               '--card-aspect': config.card.aspect ?? '2 / 3',
@@ -322,6 +322,7 @@ function CollectionPageView<T extends CollectionRow>({
           )}
         </div>
       )}
+      {!loading && all.length > 0 && config.footer?.(all, canEdit)}
     </AppShell>
   );
 }

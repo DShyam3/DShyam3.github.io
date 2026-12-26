@@ -1,0 +1,25 @@
+/* Inventory's look: a product catalogue. The thing stands alone on plain
+   ground, its name under a thin rule; everything else opens with it. */
+.collection-cards[data-presentation="catalogue"] .item-card {
+  background: none;
+  border-top: 0;
+  /* Clipped, it cuts the last digit off a price and the focus ring off a button. The picture clips itself. */
+  overflow: visible;
+  box-shadow: none;
+}
+.collection-cards[data-presentation="catalogue"] .item-card:hover { transform: none; }
+.collection-cards[data-presentation="catalogue"] :is(.bg-muted, .missing-art) { background: hsl(var(--card)); border-bottom: 0; }
+/* The dark theme keeps its lit stage, which a black product needs to stand against. */
+html:not(.dark) .collection-cards[data-presentation="catalogue"] .media-stage { background: hsl(var(--card)); }
+.collection-cards[data-presentation="catalogue"] .item-card > :first-child { border-radius: var(--radius-xl); }
+.collection-cards[data-presentation="catalogue"] .card-body {
+  background: none;
+  margin-top: .75rem;
+  padding: .5rem 0 0;
+  border-top: 1px solid hsl(var(--border));
+}
+.collection-cards[data-presentation="catalogue"] .card-sub { display: none; }
+/* On a phone the opened item has Edit and Delete, so the wall is only things. */
+@media (hover: none) {
+  .collection-cards[data-presentation="catalogue"] .card-actions { display: none; }
+}

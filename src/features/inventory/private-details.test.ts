@@ -18,7 +18,7 @@ const details = (values: Partial<PrivateRow> = {}): PrivateRow =>
 const html = (node: ReactNode) => renderToStaticMarkup(createElement('div', null, node));
 
 describe('a signed-out visitor never gets a price', () => {
-  const { card, columns, renderDetail, summary } = inventoryCollection;
+  const { card, columns, footer, renderDetail } = inventoryCollection;
 
   it('is not asked for in the public read, and one read before is not kept on the device', () => {
     expect(columns).not.toMatch(/price/);
@@ -32,7 +32,7 @@ describe('a signed-out visitor never gets a price', () => {
     expect(card.meta!(old)).toBeUndefined();
     expect(html(renderDetail!(old))).toContain('Chip A');
     expect(html(renderDetail!(old))).not.toMatch(/£|Total/);
-    expect(summary!([old], false, [old])).toBeNull();
+    expect(footer!([old], false)).toBeNull();
     expect(JSON.stringify(searchRecords([{ config: inventoryCollection, rows: [old] }], 'server'))).not.toContain('£');
   });
 

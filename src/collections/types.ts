@@ -229,21 +229,14 @@ export interface CollectionConfig<T extends CollectionRow> {
      * will not crop anything. Defaults to '1 / 1'.
      */
     aspect?: string;
-    /**
-     * Set false for collections with nothing worth a dialog. The card stops
-     * being clickable and its title becomes the outbound link instead --
-     * inventory items and links go straight to the shop or the site.
-     *
-     * A predicate makes that per item, for collections where only some rows
-     * carry something to open: a homelab box with its specs written down is
-     * worth a dialog, the t-shirt next to it is not.
-     */
-    openable?: boolean | ((item: T) => boolean);
     /** Right-aligned on the card face, e.g. an inventory item's price. */
     meta?: (item: T) => string | undefined;
     /** Dims the whole card, e.g. inventory items that are only wished for. */
     dimmed?: (item: T) => boolean;
   };
+
+  /** A look of the collection's own, as `data-presentation` on the grid's wrapper. */
+  presentation?: 'catalogue';
 
   /** Drives both the add and the edit dialog. */
   fields: FieldDef<T>[];
@@ -274,11 +267,14 @@ export interface CollectionConfig<T extends CollectionRow> {
   sortOptions?: SortOptionDef<T>[];
 
   /**
-   * Extra content in the row above the grid, e.g. a total valuation. `items`
+   * Extra content in the row above the grid, e.g. links that no longer load. `items`
    * is what the search and filters show; `all` is every row, for a figure
    * that should not change with them.
    */
   summary?: (items: T[], isAdmin: boolean, all: T[]) => ReactNode;
+
+  /** A line under the grid, about every row whatever is on screen, e.g. a total valuation. */
+  footer?: (all: T[], isAdmin: boolean) => ReactNode;
 
   /**
    * Cards that are not stored rows, drawn first in the grid: a thought that is
