@@ -2,8 +2,9 @@
 Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md).
 
 ## Now
-- INV-F1 (prices are private) and the catalogue look are on `main` and live since 2026-12-26. `20261227130000`
-  is on hosted: all 144 prices were copied and compared. `20261227131000`, which removes the public ones, is **not applied yet**.
+- INV-F1 (prices are private) and the catalogue look are on `main` and live since 2026-12-26. Both migrations are on
+  hosted: all 144 prices were copied and compared, then the public column was removed for good.
+- A tab opened before that cannot read Inventory until it is reloaded.
 - Next: INV-F2 (warranty), then INV-F3, then INV-F4.
 
 ## Not checked

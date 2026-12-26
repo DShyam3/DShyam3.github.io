@@ -3,7 +3,7 @@ Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md); the index of every ap
 
 ## Last closed: Dev, Beliefs, About, Inventory, Watchlist, Finance and record links, published 2026-12-26
 - `main` at `3aa3442` is live on GitHub Pages: prices private, a public switch on each belief, joined seasons, several platforms, the printed CV, Dev's jobs and storage, everything named in Finance opens, and an address for every record.
-- Hosted has `20261227100000`, `20261227110000`, `20261227111000`, `20261227130000` and `20261227170000`, each run with `execute_sql` and recorded at its file's version. `20261227131000` (removes the old public prices) is **not applied yet**. Both advisors show only notices of the kinds already accepted.
+- Hosted has the six migrations `20261227100000` to `20261227170000`, each run with `execute_sql` and recorded at its file's version. Both advisors show only notices of the kinds already accepted.
 - `watchlist-cron-sync` (version 62) is deployed from that commit. It starts, and refuses a caller with no sign-in.
 - Asked signed out on the live database: a belief's date, earlier versions, Inventory's private details and the owner's functions are refused.
 - The five functions deployed on 2026-12-26 are each one line importing the function from this repository at a fixed commit, so the dashboard shows only that line. `supabase functions deploy <name>` puts the full files back; do it at the next change.
