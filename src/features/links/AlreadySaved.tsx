@@ -18,7 +18,7 @@ export function AlreadySaved({ config, address, editing, labelFor }: {
     <p role="status" className="flex items-start gap-2 text-sm empty:sr-only">
       {saved && (
         <>
-          <TriangleAlert aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+          <span className="flex h-5 shrink-0 items-center"><TriangleAlert aria-hidden="true" className="h-4 w-4 text-destructive" /></span>
           <span className="min-w-0 break-words">Already saved as {saved.name}, in {labelFor(saved.category)}.</span>
         </>
       )}
