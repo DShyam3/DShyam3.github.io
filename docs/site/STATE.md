@@ -4,8 +4,6 @@ Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md); the index of every ap
 ## Last closed: Dev, Beliefs, About, Inventory, Watchlist, Finance and record links, published 2026-12-26
 - `main` at `ae1ae65` is live on GitHub Pages: prices private, a public switch on each belief, joined seasons, several platforms, the printed CV, Dev's jobs and storage, everything named in Finance opens, the ISA figure by hand, Books' shelf, and an address for every record.
 - Hosted has the ten migrations `20261227100000` to `20261227190000`, each run with `execute_sql` and recorded at its file's version. Both advisors show only notices of the kinds already accepted.
-- `watchlist-cron-sync` (version 62) is deployed from that commit. It starts, and refuses a caller with no sign-in.
-- Asked signed out on the live database: a belief's date, earlier versions, Inventory's private details and the owner's functions are refused.
 - The five functions deployed on 2026-12-26 are each one line importing the function from this repository at a fixed commit, so the dashboard shows only that line. `supabase functions deploy <name>` puts the full files back; do it at the next change.
 
 ## Live since 2026-12-27, `main` at `1cee1dc6`
@@ -25,16 +23,17 @@ Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md); the index of every ap
 ## Live since 2026-12-27, `main` at `04c2c1ae`
 - News refreshes every hour: `20261227210000_news_sync_hourly` is on hosted, run with `execute_sql` and recorded at its own version; `cron.job` shows `15 * * * *`. NEW-B9 and TRA-B11 are fixed. `news-sync` differs from the deployed one by a comment only. Review (Opus): 5 findings, all fixed, not reviewed again.
 
-## Built, not live: on the branch only
+## Live since 2026-12-27, `main` at `08486fcc`
 - Recipes: change the servings (REC-F3). Books: stars and a takeaway (BOO-F3). Inventory: search every category (INV-F8). Finance: the emergency fund in months (FIN-F26).
-- To publish: `20261227220000_books_rating.sql` on hosted first, or Books cannot load; then `main`. No function changes.
-- Checks: lint 0/0, typecheck, 5,212 tests, build, Impeccable 0 issues (3 advisories), `check:layout` on the four pages, 0 faults; the migration run on a throwaway Postgres 16. Pressed in Chromium at iPhone size on invented rows. Review (Opus): 12 findings, all fixed, not reviewed again. Not on a real iPhone or signed in.
+- `20261227220000_books_rating` is on hosted, run with `execute_sql` and recorded at its own version. Signed out, Books reads with the new columns and a change is refused.
+- Checks: lint 0/0, typecheck, 5,212 tests, build, Impeccable 0 issues (3 advisories), CI, `check:layout` on the four pages, 0 faults. Pressed in Chromium at iPhone size on invented rows. Review (Opus): 12 findings, all fixed, not reviewed again. Not on a real iPhone or signed in.
 - Known: words are not made plural ("2 cup"), and an unusual ingredient line can still scale wrongly.
+
+## Built, not live: on the branch only
+- Recipes: "Compare measures", cups, ml and grams side by side. No database change. Cup weights are the middle of published charts, read through search because the charts' sites are blocked here.
 
 ## Still open, same as what closed
 - Live since 2026-12-27: the phone menu fits the screen without scrolling, and its list no longer slides over its frame. Tried in Chromium at nine phone sizes, not on a real iPhone. It still scrolls on a small or sideways phone and at the larger size. Reviewed (Opus): 4 findings on this and the pictures, all fixed, the fixes not reviewed again.
-- The menu fix (smooth scrolling on a phone, Dev listed for the owner) is not felt on a real iPhone yet. With the menu open on Travel, Chromium's main thread went from 101% busy to about 10%.
-- The first nightly runs on the new code, 2026-12-27: bank, Watchlist, Links, News and logos all finished without an error.
 - **The live pages were not opened from here** (the address is blocked in the container), and nothing was tried signed in.
 - One bug left on a list: FIN-B5, which needs a real Trading 212 export from the owner.
 - Live since 2026-12-27: the first pictures of every collection load in the background for the owner (`src/hooks/warm-pictures.ts`). On a real build, opened on Thoughts with 60 invented books, all covers were in within about 10 s and Books opened with every cover drawn. Not included: Watchlist posters, Travel photos. Covers load from our own copies as BOO-F13 makes them.
@@ -54,7 +53,6 @@ Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md); the index of every ap
 ## Still open, carried forward
 - `ship-check` 93 of 100 on 2026-12-25, no blockers: files over 300 lines, console lines in two sync functions. `npm audit`: 4 moderate, one build-time cause in Tailwind 3.4, no fix published.
 - Review points left alone: hover looks stay after a tap, arrow keys do nothing in the choice pills, the highlight's spring is slower than 300ms (the owner's preset).
-- A 3 s wait can still be hit on two loads within 20 s. The 2026-12-17 News table write is unexplained.
 - Service worker fails to register in in-app browsers. The second try for a failed page file is tested, not seen live.
 - Over 1,000 lines on purpose: `FinanceDataContext.tsx`, `DotMatrixGlobe.tsx` (one drawing routine), `holiday-planner.ts` (one search).
 

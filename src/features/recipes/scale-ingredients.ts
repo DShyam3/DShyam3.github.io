@@ -1,7 +1,7 @@
 import { amount } from './cook-steps';
 
-const NUM = String.raw`(?:\d+[- \u00a0]+(?:(?:and|&) )?\d+[/⁄]\d+|\d+[/⁄]\d+|(?:\d+[ \u00a0]?(?:(?:and|&) )?)?[½¼¾⅓⅔⅛⅜⅝⅞]|\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)`;
-const UNIT = String.raw`(?:fl(?:uid)?\.? ?(?:oz|ounces?)|kg|kilos?|kilograms?|g|gr|gms?|grams?|mls?|millilit(?:re|er)s?|cl|dl|l|lit(?:re|er)s?|oz|ounces?|lbs?|pounds?|cups?|tbsps?|tbs|tsps?|table ?spoons?|tea ?spoons?|dessert ?spoons?|pints?|pts?|quarts?|qts?|gallons?)(?![\p{L}])\.?`;
+export const NUM = String.raw`(?:\d+[- \u00a0]+(?:(?:and|&) )?\d+[/⁄]\d+|\d+[/⁄]\d+|(?:\d+[ \u00a0]?(?:(?:and|&) )?)?[½¼¾⅓⅔⅛⅜⅝⅞]|\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)`;
+export const UNIT = String.raw`(?:fl(?:uid)?\.? ?(?:oz|ounces?)|kg|kilos?|kilograms?|g|gr|gms?|grams?|mls?|millilit(?:re|er)s?|cl|dl|l|lit(?:re|er)s?|oz|ounces?|lbs?|pounds?|cups?|tbsps?|tbs|tsps?|table ?spoons?|tea ?spoons?|dessert ?spoons?|pints?|pts?|quarts?|qts?|gallons?)(?![\p{L}])\.?`;
 // A number, or a range of two. The hyphens include the non-breaking one.
 const AMOUNTS = new RegExp(String.raw`(${NUM})(?:(\s*(?:[-‐‑‒–—−]|to\b|or\b)\s*)(${NUM}))?(?:(\s?)(${UNIT}))?`, 'giu');
 
@@ -30,7 +30,7 @@ const NOT_A_QUANTITY = [
 const TEMPERATURE = /^\s?[CF](?!\p{L})/u;
 const TIMES = new RegExp(String.raw`^\s*[x×]\s*(?=[\d½¼¾⅓⅔⅛⅜⅝⅞.])(${NUM}[-‐‑\s]?${UNIT})?`, 'iu');
 
-const value = (written: string) => amount(written.replace(/⁄/g, '/').replace(/,/g, '').replace(/^\./, '0.'));
+export const value = (written: string) => amount(written.replace(/⁄/g, '/').replace(/,/g, '').replace(/^\./, '0.'));
 
 const PARTS: [number, string][] = [[0, ''], [1 / 4, '¼'], [1 / 3, '⅓'], [1 / 2, '½'], [2 / 3, '⅔'], [3 / 4, '¾'], [1, '']];
 const EIGHTHS: [number, string][] = [[1 / 8, '⅛'], [3 / 8, '⅜'], [5 / 8, '⅝'], [7 / 8, '⅞']];
@@ -39,7 +39,7 @@ const SMALL: [number, string][] = [[1 / 32, '1/32'], [1 / 16, '1/16'], [1 / 8, '
 const rounded = (figure: number, places: number) => String(Number(figure.toFixed(places)) || Number(figure.toPrecision(1)));
 
 /** A figure as a cook would measure it in this unit. Never 0. */
-function measure(figure: number, unit: string): string {
+export function measure(figure: number, unit: string): string {
   if (/^(?:kg|kilo|l$|lit)/i.test(unit)) return rounded(figure, figure < 1 ? 3 : 2);
   if (/^(?:g(?!al)|ml|mil|cl|dl)/i.test(unit)) return rounded(figure, figure < 10 ? 1 : 0);
   if (figure >= 10) return String(unit ? Math.round(figure * 2) / 2 : Math.round(figure));
@@ -52,7 +52,7 @@ function measure(figure: number, unit: string): string {
 }
 
 /** "80/20" is a blend and "00" a grade. */
-const isFigure = (written: string) => {
+export const isFigure = (written: string) => {
   const [top, bottom] = written.split(/[/⁄]/);
   return !/^0\d/.test(written) && !(bottom && (Number(bottom) > 16 || /^\d\d+$/.test(top))) && value(written) > 0;
 };

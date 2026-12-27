@@ -73,23 +73,23 @@ function clock(seconds: number): string {
 interface CookModeProps {
   recipe: { id: string; title: string; ingredients: string | null; instructions: string | null };
   /** The ingredients as scaled for this visit, line for line with the recipe's own. */
-  scaled: { text: string; asWritten: boolean }[];
+  scaled: { text: string; aside: string }[];
   /** Said above the steps when their amounts are not the ones chosen. */
   note: string | null;
 }
 
-/** After an ingredient whose amount could not be changed with the rest. */
-export const AsWritten = () => <span className="text-muted-foreground"> (as written)</span>;
+/** After an ingredient: that its amount did not change with the rest, or what it is in other measures. */
+export const Aside = ({ children }: { children: string }) => children && <span className="text-muted-foreground"> ({children})</span>;
 
 /** The Cook button, and the one-step-at-a-time screen it opens. */
 export function CookMode({ recipe, scaled, note }: CookModeProps) {
   const steps = cookSteps(recipe.instructions);
   // Ticks are kept by the line as written, so they stay when the servings change.
   const ingredients = (recipe.ingredients ?? '').split('\n')
-    .map((line, index) => ({ line: line.trim(), text: scaled[index].text.trim(), asWritten: scaled[index].asWritten }))
+    .map((line, index) => ({ line: line.trim(), text: scaled[index].text.trim(), aside: scaled[index].aside }))
     .filter(({ line }) => line)
     // The same line twice is two things to add.
-    .map(({ line, text, asWritten }, index, all) => ({ text, asWritten, key: `${all.slice(0, index).filter((other) => other.line === line).length} ${line}`, line }));
+    .map(({ line, text, aside }, index, all) => ({ text, aside, key: `${all.slice(0, index).filter((other) => other.line === line).length} ${line}`, line }));
   const session = sessionFor(recipe.id);
   // Turning a phone past the laptop width moves the opened recipe from drawer to
   // dialog and draws this afresh, so an open cook mode carries over. Opened again
@@ -281,12 +281,12 @@ export function CookMode({ recipe, scaled, note }: CookModeProps) {
 
             {showIngredients && (
               <ul className="min-h-24 flex-1 overflow-y-auto" aria-label="Ingredients">
-                {ingredients.map(({ text, asWritten, key }) => (
+                {ingredients.map(({ text, aside, key }) => (
                   <li key={key}>
                     <label className="flex min-h-11 cursor-pointer items-center gap-4 py-2 text-lg">
                       <Checkbox checked={ticked.has(key)} onCheckedChange={() => tick(key)} />
                       <span className={ticked.has(key) ? 'min-w-0 text-muted-foreground line-through [overflow-wrap:anywhere]' : 'min-w-0 [overflow-wrap:anywhere]'}>
-                        {text}{asWritten && <AsWritten />}
+                        {text}<Aside>{aside}</Aside>
                       </span>
                     </label>
                   </li>

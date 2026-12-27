@@ -24,6 +24,11 @@ Above the ingredients, minus and plus change how many it serves, and the amounts
 stays as written, and so do sizes and temperatures. An amount it cannot change, such as "one onion", says so, and
 so does the method, whose amounts stay the recipe's own. Nothing is saved.
 
+"Compare measures" puts the other measures beside each ingredient, so "1 cup plain flour" also says about 240 ml and
+120 g. Volumes and weights are exact sums, rounded. Between cups and grams it uses usual baking weights, for everyday
+ingredients such as flour, sugar, butter, oil, rice and oats; others get no weight. A cup is 240 ml and a pint is
+British. Cook mode shows the same.
+
 "Cook", on an opened recipe with a method, fills the screen with one step at a time in
 large type and asks the phone to stay awake. Back and Next move through the steps, and
 Ingredients shows the list, in the amounts chosen, to tick off. A time named in a step, such as "simmer for 15

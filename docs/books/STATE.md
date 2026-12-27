@@ -9,8 +9,8 @@ function `books-nightly-fill` is deployed as one line importing it from that com
 counts, 6 ISBNs, 1 blurb. 30 more covers were copied. The three new covers were looked at and are the right books. Still missing: 42
 covers, 229 page counts.
 
-## Built, not live: a rating and a takeaway (BOO-F3)
-On the branch only. `20261227220000_books_rating.sql` is not on hosted and must be before `main` moves, or Books cannot load. See [the site's state](../site/STATE.md).
+## Live since 2026-12-27, `main` at `08486fcc`: a rating and a takeaway (BOO-F3)
+`20261227220000_books_rating` is on hosted. See [the site's state](../site/STATE.md).
 
 ## Known limits
 - The match is strict on purpose, so a title typed a little differently, or several editions with different subtitles, is left

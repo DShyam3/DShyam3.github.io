@@ -3,7 +3,8 @@ import { Minus, Plus } from 'lucide-react';
 import { DetailSection } from '@/components/cards/CardDetailDialog';
 import { PillSwitch } from '@/components/shared/PillSwitch';
 import { Button } from '@/components/ui/button';
-import { AsWritten, CookMode } from './CookMode';
+import { Aside, CookMode } from './CookMode';
+import { otherMeasures } from './compare-measures';
 import { RECIPE_NUMBERS, recipeFacts } from './recipe-facts';
 import { canScale, scaleLine, staysAsWritten } from './scale-ingredients';
 import type { RecipeRow } from './recipes';
@@ -12,6 +13,8 @@ const MULTIPLES = [{ key: '0.5', label: '½×' }, { key: '1', label: '1×' }, { 
 
 // Only the recipe last opened, so turning a phone mid-cook (which draws it afresh) keeps its amounts.
 let last: { of: string; chosen: number | null } | undefined;
+// Kept from one recipe to the next, until the site is left.
+let comparing = false;
 
 /** An opened recipe, with its amounts scaled for this visit. Nothing is saved. */
 export function ScaledRecipe({ recipe }: { recipe: RecipeRow }) {
@@ -19,6 +22,7 @@ export function ScaledRecipe({ recipe }: { recipe: RecipeRow }) {
   // People to serve when the recipe says how many it serves, otherwise a multiple.
   const of = `${recipe.id}:${servings}`;
   const [chosen, setChosen] = useState(() => (last?.of === of ? last.chosen : null));
+  const [compare, setCompare] = useState(comparing);
   const more = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     last = { of, chosen };
@@ -28,7 +32,12 @@ export function ScaledRecipe({ recipe }: { recipe: RecipeRow }) {
   const factor = servings ? serves / servings : chosen ?? 1;
   const scalable = canScale(recipe.ingredients);
   const ingredients = (recipe.ingredients ?? '').split('\n')
-    .map((line) => ({ text: scaleLine(line, factor), asWritten: factor !== 1 && staysAsWritten(line) }));
+    .map((line) => {
+      const text = scaleLine(line, factor);
+      const other = compare && otherMeasures(text);
+      return { text, aside: [factor !== 1 && staysAsWritten(line) && 'as written', other && `about ${other}`].filter(Boolean).join(', ') };
+    });
+  const comparable = (recipe.ingredients ?? '').split('\n').some(otherMeasures);
   const methodNote = factor !== 1 && /\d/.test(recipe.instructions ?? '')
     ? `Amounts in the method are ${servings ? `for ${servings}` : 'as written'}.`
     : null;
@@ -81,9 +90,22 @@ export function ScaledRecipe({ recipe }: { recipe: RecipeRow }) {
               )}
             </div>
           )}
+          {comparable && (
+            <Button
+              variant={compare ? 'default' : 'outline'}
+              aria-pressed={compare}
+              className="my-2"
+              onClick={() => {
+                comparing = !compare;
+                setCompare(!compare);
+              }}
+            >
+              Compare measures
+            </Button>
+          )}
           <p className="whitespace-pre-wrap">
-            {ingredients.map(({ text, asWritten }, index) => (
-              <Fragment key={index}>{index > 0 && '\n'}{text}{asWritten && <AsWritten />}</Fragment>
+            {ingredients.map(({ text, aside }, index) => (
+              <Fragment key={index}>{index > 0 && '\n'}{text}<Aside>{aside}</Aside></Fragment>
             ))}
           </p>
         </DetailSection>

@@ -8,7 +8,7 @@ FIN-F53, and the ISA figure by hand (FIN-B9, with `20261227173000_finance_isa_pa
 ## Now
 - FIN-F1 and FIN-F2 (a bank out of date, and going below zero, in Needs you) are live since 2026-12-27, `main` at `33f99e5a`. No database change. All five banks were in date on 2026-12-27, so neither has been seen on real rows.
 - FIN-B1 to FIN-B24 are fixed, except what PLAN keeps: FIN-B5 (one real Trading 212 export not tried).
-- FIN-F26 (the emergency fund in months) is on the branch only, not live. No database change. It has not been seen on real rows: a needs category filed oddly changes the cost.
+- FIN-F26 (the emergency fund in months) is live since 2026-12-27, `main` at `08486fcc`. No database change. It has not been seen on real rows: a needs category filed oddly changes the cost.
 - Next: FIN-F3, which needs the owner's days of notice. FIN-F52 waits for the owner to agree it.
 
 ## Known limits
