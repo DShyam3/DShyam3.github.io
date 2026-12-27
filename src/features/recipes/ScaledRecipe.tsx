@@ -36,10 +36,11 @@ export function ScaledRecipe({ recipe }: { recipe: RecipeRow }) {
     .map((line) => {
       const text = scaleLine(line, factor);
       const other = compare && otherMeasures(text);
-      return { text, aside: [factor !== 1 && staysAsWritten(line) && 'as written', other && `about ${other}`].filter(Boolean).join(', ') };
+      const kept = factor !== 1 && staysAsWritten(line) && 'as written';
+      return { text, kept, aside: [kept, other && `about ${other}`].filter(Boolean).join(', ') };
     });
   const comparable = (recipe.ingredients ?? '').split('\n').some(otherMeasures);
-  const list = shoppingList(ingredients.map(({ text }) => text));
+  const list = shoppingList(ingredients.map(({ text, kept }) => (kept ? `${text.trim()} (${kept})` : text)));
   const copyList = async () => {
     try {
       await navigator.clipboard.writeText(list);
