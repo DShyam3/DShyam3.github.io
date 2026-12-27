@@ -11,7 +11,7 @@ export function ReadingNow({ books, onOpen, onShowAll }: { books: BookRow[]; onO
   return (
     <section aria-label="Reading now" className="space-y-2">
       <div data-record={book.id}>
-        <button type="button" role="button" onClick={() => onOpen(book.id)} aria-label={`${book.title}, ${book.author}`} className="reading-now t-press">
+        <button type="button" role="button" onClick={() => onOpen(book.id)} aria-label={[book.title, book.author, book.current_page !== null && `page ${book.current_page}${book.page_count ? ` of ${book.page_count}` : ''}`].filter(Boolean).join(', ')} className="reading-now t-press">
           <span className="book-stand"><Book3D book={onShelf(book)} turned /></span>
           <span className="min-w-0 space-y-2">
             <span className="readout-label block">Reading now</span>

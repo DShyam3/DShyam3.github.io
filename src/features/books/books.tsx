@@ -5,10 +5,9 @@ import { BookSearchDialog } from './BookSearchDialog';
 import { BookMetadataLookup } from './BookMetadataLookup';
 import { bookshopLinks } from './book-metadata';
 import { BookProgress } from './BookProgress';
-import { bookFormErrors } from './book-form';
+import { bookFormErrors, READING_FIELDS } from './book-form';
 import { toIsbn13 } from './isbn';
-import { Book3D } from './shelf/Book3D';
-import { onShelf } from './shelf-book';
+import { OpenedBook } from './OpenedBook';
 import { uploadPhoto } from '@/lib/storage';
 import type { CollectionConfig, CollectionRow } from '@/collections/types';
 
@@ -112,9 +111,9 @@ export const booksCollection: CollectionConfig<BookRow> = {
       defaultValue: 'Uncategorized',
       emptyOption: 'Uncategorized',
     },
-    { name: 'current_page', label: 'Page now', type: 'number', shownWhen: ({ category }) => category === 'reading' },
-    { name: 'started_on', label: 'Started', type: 'date', shownWhen: ({ category }) => category === 'reading' || category === 'completed' },
-    { name: 'finished_on', label: 'Finished', type: 'date', shownWhen: ({ category }) => category === 'completed' },
+    { name: 'current_page', label: 'Page now', type: 'number', shownWhen: ({ category }) => READING_FIELDS.current_page.on.includes(category) },
+    { name: 'started_on', label: 'Started', type: 'date', shownWhen: ({ category }) => READING_FIELDS.started_on.on.includes(category) },
+    { name: 'finished_on', label: 'Finished', type: 'date', shownWhen: ({ category }) => READING_FIELDS.finished_on.on.includes(category) },
     { name: 'description', label: 'Description', type: 'textarea', advanced: true },
     { name: 'cover_url', label: 'Cover Image URL', type: 'image', advanced: true },
     { name: 'link', label: 'Purchase/Info Link', type: 'url', advanced: true },
@@ -124,7 +123,7 @@ export const booksCollection: CollectionConfig<BookRow> = {
 
   validate: (values) => bookFormErrors(values),
 
-  detailPicture: (book) => <span className="book-stand book-stand-open"><Book3D book={onShelf(book)} turned /></span>,
+  detailPicture: (book, canEdit) => <OpenedBook book={book} canEdit={canEdit} />,
 
   renderDetail: (book, onUpdate) => (
     <>

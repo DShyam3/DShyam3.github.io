@@ -24,7 +24,9 @@ export function Shelf({ books, label, startAt, onOpen }: ShelfProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const [reached, reach] = useState(startAt ?? null);
   const found = books.findIndex((book) => book.id === reached);
-  const at = Math.max(0, found);
+  // One book gone, deleted or moved to another shelf, leaves the place to its neighbour. Another shelf starts at its first.
+  const last = useRef({ at: 0, count: 0 });
+  const at = found >= 0 ? found : books.length === last.current.count - 1 ? Math.min(last.current.at, books.length - 1) : 0;
   const widths = useMemo(() => books.map((book) => shapeOf(book).thick), [books]);
 
   // Which one is in reach is the pointer's to say with a mouse, and the scroll's otherwise.
@@ -43,9 +45,13 @@ export function Shelf({ books, label, startAt, onOpen }: ShelfProps) {
 
   const ids = books.map((book) => book.id).join();
   const place = useRef(() => {});
-  place.current = () => slideTo(at, 'instant');
+  place.current = () => {
+    if (books[at]) reach(books[at].id);
+    slideTo(at, 'instant');
+  };
   // Other books stand here now: a filter, or the first ones to arrive.
   useLayoutEffect(() => { place.current(); return letGo; }, [ids, letGo]);
+  useLayoutEffect(() => { last.current = { at, count: books.length }; });
 
   // A book more than a screen away is not drawn: two hundred of them made every frame of a scroll slow.
   useEffect(() => {
@@ -68,6 +74,8 @@ export function Shelf({ books, label, startAt, onOpen }: ShelfProps) {
   const pointer = (event: PointerEvent) => { mouse.current = event.pointerType === 'mouse'; };
 
   const onKeyDown = (event: KeyboardEvent) => {
+    // With another key held it is the browser's: Alt or Command with the left arrow is Back.
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const next = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: books.length - 1 }[event.key];
     if (next === undefined || !books[next]) return;
     event.preventDefault();
@@ -84,7 +92,10 @@ export function Shelf({ books, label, startAt, onOpen }: ShelfProps) {
     slideTo(index, 'smooth');
   };
   const onPress = useCallback((event: MouseEvent, index: number) => press.current(event, index), []);
-  const onReach = useCallback((id: string) => reach(id), []);
+  // A shelf that slides by itself moves books under a mouse at rest. That is not pointing at them.
+  const onPoint = useCallback((event: PointerEvent, id: string) => {
+    if (event.pointerType === 'mouse' && sliding.current === undefined) reach(id);
+  }, []);
 
   if (!books.length) return null;
   const here = books[at];
@@ -100,10 +111,10 @@ export function Shelf({ books, label, startAt, onOpen }: ShelfProps) {
           </p>
         </div>
       )}
-      <div ref={scroller} data-scroll-x className="shelf-scroll app-scroll" onScroll={onScroll} onPointerDown={(event) => { pointer(event); letGo(); }} onPointerMove={pointer} onWheel={letGo} onKeyDown={onKeyDown}>
+      <div ref={scroller} data-scroll-x className="shelf-scroll app-scroll" onScroll={onScroll} onPointerDown={pointer} onPointerCancel={letGo} onPointerMove={pointer} onWheel={letGo} onKeyDown={onKeyDown}>
         <ul className="shelf-row">
           {books.map((book, index) => (
-            <Slot key={book.id} book={book} index={index} side={index < at ? 'before' : index > at ? 'after' : 'here'} still={still} onPress={onPress} onReach={onReach} />
+            <Slot key={book.id} book={book} index={index} side={index < at ? 'before' : index > at ? 'after' : 'here'} still={still} onPress={onPress} onPoint={onPoint} onFocused={reach} />
           ))}
         </ul>
       </div>
@@ -111,13 +122,14 @@ export function Shelf({ books, label, startAt, onOpen }: ShelfProps) {
   );
 }
 
-const Slot = memo(function Slot({ book, index, side, still, onPress, onReach }: {
+const Slot = memo(function Slot({ book, index, side, still, onPress, onPoint, onFocused }: {
   book: ShelfBook;
   index: number;
   side: Side;
   still: boolean;
   onPress: (event: MouseEvent, index: number) => void;
-  onReach: (id: string) => void;
+  onPoint: (event: PointerEvent, id: string) => void;
+  onFocused: (id: string) => void;
 }) {
   return (
     <li data-record={book.id} className="shelf-slot" data-side={side} data-leans={index > 0 && shapeOf(book).leans}>
@@ -129,8 +141,9 @@ const Slot = memo(function Slot({ book, index, side, still, onPress, onReach }: 
         aria-label={book.author ? `${book.title}, ${book.author}` : book.title}
         tabIndex={side === 'here' ? 0 : -1}
         onClick={(event) => onPress(event, index)}
-        onPointerEnter={(event) => { if (event.pointerType === 'mouse') onReach(book.id); }}
-        onFocus={(event) => { if (event.target.matches(':focus-visible')) onReach(book.id); }}
+        onPointerEnter={(event) => onPoint(event, book.id)}
+        onPointerMove={(event) => onPoint(event, book.id)}
+        onFocus={(event) => { if (event.target.matches(':focus-visible')) onFocused(book.id); }}
       >
         <Book3D book={book} turned={side === 'here' && !still} />
       </button>

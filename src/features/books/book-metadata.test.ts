@@ -134,7 +134,7 @@ describe('a book by its ISBN', () => {
   const catalogues = (answers: Record<string, () => Response>) => {
     const fetcher = vi.fn(async (url: string) => {
       const { hostname, pathname } = new URL(url);
-      const answer = answers[hostname === 'www.googleapis.com' ? 'google' : pathname.startsWith('/isbn/') ? 'edition' : 'search'];
+      const answer = answers[hostname === 'www.googleapis.com' ? 'google' : pathname.startsWith('/isbn/') ? 'edition' : pathname.startsWith('/authors/') ? 'author' : 'search'];
       if (!answer) throw new TypeError('offline');
       return answer();
     });
@@ -162,9 +162,18 @@ describe('a book by its ISBN', () => {
     expect((await searchBookMetadata(ISBN)).map((item) => [item.source, item.isbn])).toEqual([['google', ISBN]]);
   });
   it('tells "not in any catalogue" from "could not ask"', async () => {
-    catalogues({ edition: missing, search: none });
+    catalogues({ edition: missing, search: none, google: () => Response.json({}) });
     expect(await searchBookMetadata(ISBN)).toEqual([]);
-    catalogues({});
+    for (const answers of [{}, { edition: missing, search: none }, { search: none, google: () => Response.json({}) }]) {
+      catalogues(answers);
+      await expect(searchBookMetadata(ISBN)).rejects.toThrow('offline');
+    }
+  });
+  it('never offers a book without its author because a source was down', async () => {
+    const edition = () => Response.json({ title: 'An Invented Book', authors: [{ key: '/authors/OL2A' }] });
+    catalogues({ edition, author: () => Response.json({ name: 'Ann Example' }) });
+    expect((await searchBookMetadata(ISBN))[0].volumeInfo.authors).toEqual(['Ann Example']);
+    catalogues({ edition });
     await expect(searchBookMetadata(ISBN)).rejects.toThrow('offline');
   });
   it('leaves out a page count the catalogue does not know', () => {

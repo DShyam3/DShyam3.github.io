@@ -36,11 +36,15 @@ describe('what may be typed', () => {
   });
   it('names the field that is wrong', () => {
     expect(wrong({ isbn: '9780306406158' })).toHaveProperty('isbn');
-    for (const pages of ['0', '1.5', 'many']) expect(wrong({ page_count: pages })).toHaveProperty('page_count');
+    for (const pages of ['0', '1.5', '300.0', '1e3', 'many']) expect(wrong({ page_count: pages })).toHaveProperty('page_count');
     expect(wrong({ category: 'reading', page_count: '300', current_page: '301' })).toHaveProperty('current_page');
     expect(wrong({ category: 'completed', page_count: '200', current_page: '212' })).toEqual({ page_count: 'You were on page 212' });
     expect(wrong({ category: 'completed', started_on: '2026-03-02', finished_on: '2026-03-01' })).toHaveProperty('finished_on');
     expect(wrong({ category: 'reading', started_on: '2026-03-11' })).toHaveProperty('started_on');
+  });
+  it('says what is wrong with a hidden field where it can be seen', () => {
+    expect(wrong({ category: 'future', current_page: 'abc' })).toEqual({ category: 'Page now: Enter a page number' });
+    expect(wrong({ category: 'reading', finished_on: '2026-03-11' })).toEqual({ category: 'Finished: That day has not come yet' });
   });
   it('lets a book finished before be started again', () => {
     expect(wrong({ category: 'reading', started_on: '2026-03-02', finished_on: '2025-01-01' })).toBeNull();

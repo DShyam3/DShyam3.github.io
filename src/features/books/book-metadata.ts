@@ -44,7 +44,7 @@ async function catalogueJson(url: string, signal?: AbortSignal) {
     try {
       const u = new URL(url);
       const provider = u.hostname.includes('openlibrary') ? 'open_library' : 'google_books';
-      const endpoint = u.pathname.replace(/^\/+|\/+$/g, '').replace(/OL\d+[WM]/g, ':id').replace(/\d{13}/, ':isbn') || 'search';
+      const endpoint = u.pathname.replace(/^\/+|\/+$/g, '').replace(/OL\d+[AWM]/g, ':id').replace(/\d{13}/, ':isbn') || 'search';
       return { provider, endpoint };
     } catch {
       return { provider: 'open_library', endpoint: 'search' };
@@ -118,25 +118,36 @@ async function findByIsbn(isbn: string, signal?: AbortSignal): Promise<BookMetad
   const copy = edition.status === 'fulfilled' ? edition.value : undefined;
   const work = works.status === 'fulfilled' ? works.value[0] : undefined;
   const title = copy?.title || work?.volumeInfo.title;
+  let authors = work?.volumeInfo.authors ?? [];
+  const authorKey = copy?.authors?.[0]?.key;
+  if (!authors.length && /^\/authors\/OL\d+A$/.test(authorKey)) {
+    const author = await catalogueJson(`https://openlibrary.org${authorKey}.json`, signal).catch(() => undefined);
+    signal?.throwIfAborted();
+    if (typeof author?.name === 'string') authors = [author.name];
+  }
   const cover = openLibraryCover(copy?.covers?.[0]) ?? work?.volumeInfo.imageLinks?.thumbnail;
   const found: BookMetadataResult[] = title ? [{
     id: isbn, isbn, source: 'openlibrary', workKey: work?.workKey ?? copy?.works?.[0]?.key,
     volumeInfo: {
       ...work?.volumeInfo,
       title,
+      authors,
       pageCount: copy?.number_of_pages ?? work?.volumeInfo.pageCount,
       imageLinks: cover ? { thumbnail: cover, smallThumbnail: cover } : undefined,
     },
   }] : [];
-  if (work?.volumeInfo.authors?.length) return found;
+  if (found.length && authors.length) return found;
+  // "Not there" and "could not ask" are different answers, and only the first may be given as no book.
+  let failure: unknown = [works, edition].flatMap((ask) => ask.status === 'rejected' && !/\(404\)/.test(String(ask.reason)) ? [ask.reason] : [])[0];
+  if (Date.now() < googleRetryAt) failure ??= new Error('Google Books is resting');
   try {
     const google = Date.now() < googleRetryAt ? [] : (await searchGoogle(`isbn:${isbn}`, signal)).filter((item) => item.isbn === isbn);
     if (google.length) return google.slice(0, 1);
-  } catch {
+  } catch (error) {
     signal?.throwIfAborted();
+    failure ??= error;
   }
-  // "Not there" and "could not ask" are different answers.
-  if (!found.length && works.status === 'rejected') throw works.reason;
+  if (failure && (!found.length || works.status === 'rejected')) throw failure;
   return found;
 }
 

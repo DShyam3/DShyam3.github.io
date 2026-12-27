@@ -77,7 +77,7 @@ function Detail<T extends CollectionRow>({ record, config, onUpdate, onRemove }:
         title={title}
         subtitle={card.subtitle?.(record)}
         imageUrl={card.image?.(record)}
-        picture={config.detailPicture?.(record)}
+        picture={config.detailPicture?.(record, Boolean(onUpdate))}
         cleanImage={Boolean(card.cleanImage)}
         link={safeHref(card.href?.(record))}
         badge={card.badge?.(record)}

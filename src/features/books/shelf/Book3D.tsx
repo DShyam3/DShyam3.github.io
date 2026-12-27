@@ -1,22 +1,21 @@
 import { useState, type CSSProperties } from 'react';
-import { cn } from '@/lib/utils';
 import { safeImageSrc } from '@/lib/safe-url';
 import { shapeOf, surnameOf, type ShelfBook } from './shelf-shape';
 import './shelf.css';
 
 /** One book as an object: a spine cut from its own cover, the cover, and the page tops. Drawn only; what holds it names it. */
-export function Book3D({ book, turned, className }: { book: ShelfBook; turned: boolean; className?: string }) {
+export function Book3D({ book, turned, onCoverError }: { book: ShelfBook; turned: boolean; onCoverError?: (cover?: string) => void }) {
   const { thick, tall, cloth, label, face, lines } = shapeOf(book);
   // By address, so a cover that is replaced is tried afresh.
   const [failed, setFailed] = useState<string>();
   const source = safeImageSrc(book.cover?.replace(/^http:/, 'https:'));
   const cover = source === failed ? undefined : source;
-  const picture = cover && { src: cover, alt: '', loading: 'lazy' as const, decoding: 'async' as const, draggable: false, onError: () => setFailed(cover) };
+  const picture = cover && { src: cover, alt: '', loading: 'lazy' as const, decoding: 'async' as const, draggable: false, onError: () => { setFailed(cover); onCoverError?.(book.cover); } };
 
   return (
     <span
       aria-hidden="true"
-      className={cn('book', className)}
+      className="book"
       data-turned={turned}
       data-cloth={cloth}
       data-face={face}

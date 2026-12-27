@@ -24,7 +24,7 @@ export function BooksShelf({ items, allItems, loading, filters, setFilter, searc
   const reading = looking || filters.category === 'reading' || filters.category === ALL ? [] : allItems.filter((book) => book.category === 'reading');
   const status = booksCollection.facets[0].options.find((option) => option.key === filters.category);
   return (
-    <div className="space-y-6 py-2">
+    <div className="space-y-4 py-2 lg:space-y-6">
       <ReadingNow books={reading} onOpen={open} onShowAll={() => setFilter('category', 'reading')} />
       {books.length
         ? <Shelf books={books} label={status?.label ?? 'All books'} startAt={asked} onOpen={open} />
