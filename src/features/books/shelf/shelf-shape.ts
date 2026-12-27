@@ -3,7 +3,8 @@ export interface ShelfBook {
   id: string;
   title: string;
   author?: string;
-  cover?: string;
+  /** Where its cover is, the first that loads. */
+  covers?: string[];
   pages?: number | null;
 }
 

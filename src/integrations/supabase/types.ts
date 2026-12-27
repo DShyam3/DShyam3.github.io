@@ -373,6 +373,7 @@ export type Database = {
         Row: {
           author: string
           category: string
+          cover_path: string | null
           cover_url: string | null
           created_at: string
           current_page: number | null
@@ -392,6 +393,7 @@ export type Database = {
         Insert: {
           author: string
           category?: string
+          cover_path?: string | null
           cover_url?: string | null
           created_at?: string
           current_page?: number | null
@@ -410,6 +412,7 @@ export type Database = {
         Update: {
           author?: string
           category?: string
+          cover_path?: string | null
           cover_url?: string | null
           created_at?: string
           current_page?: number | null

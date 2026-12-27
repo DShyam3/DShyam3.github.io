@@ -4,13 +4,16 @@ import { shapeOf, surnameOf, type ShelfBook } from './shelf-shape';
 import './shelf.css';
 
 /** One book as an object: a spine cut from its own cover, the cover, and the page tops. Drawn only; what holds it names it. */
-export function Book3D({ book, turned, onCoverError }: { book: ShelfBook; turned: boolean; onCoverError?: (cover?: string) => void }) {
+export function Book3D({ book, turned, onCoverError }: { book: ShelfBook; turned: boolean; onCoverError?: () => void }) {
   const { thick, tall, cloth, label, face, lines } = shapeOf(book);
   // By address, so a cover that is replaced is tried afresh.
-  const [failed, setFailed] = useState<string>();
-  const source = safeImageSrc(book.cover?.replace(/^http:/, 'https:'));
-  const cover = source === failed ? undefined : source;
-  const picture = cover && { src: cover, alt: '', loading: 'lazy' as const, decoding: 'async' as const, draggable: false, onError: () => { setFailed(cover); onCoverError?.(book.cover); } };
+  const [failed, setFailed] = useState<string[]>([]);
+  const sources = (book.covers ?? []).flatMap((address) => safeImageSrc(address.replace(/^http:/, 'https:')) ?? []);
+  const cover = sources.find((source) => !failed.includes(source));
+  const picture = cover && { src: cover, alt: '', loading: 'lazy' as const, decoding: 'async' as const, draggable: false, onError: () => {
+    setFailed((before) => [...before, cover]);
+    if (cover === sources.at(-1)) onCoverError?.();
+  } };
 
   return (
     <span

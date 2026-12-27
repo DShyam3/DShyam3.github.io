@@ -28,6 +28,7 @@ interface JobInfo {
 
 export const JOBS: Record<string, JobInfo> = {
   'api-usage-rollup': { name: 'API usage totals' },
+  'books-nightly-fill': { name: 'Book covers and details', unit: 'books filled in' },
   'finance-daily-snapshot': { name: 'Finance daily snapshot' },
   'links-daily-check': { name: 'Saved link checks', unit: 'links checked' },
   'merchant-logo-nightly': { name: 'Merchant logos' },

@@ -20,7 +20,7 @@ const TABLE_APPS: ReadonlyArray<[RegExp, string]> = [
   [/^api_usage_|^rate_limits$|^dev_/, 'Dev'],
   [/^inventory_/, 'Inventory'],
   [/^links$|^link_checks$/, 'Links'],
-  [/^books$/, 'Books'],
+  [/^books$|^book_/, 'Books'],
   [/^articles$/, 'Articles'],
   [/^recipes$/, 'Recipes'],
   [/^inspirations$/, 'Inspiration'],
