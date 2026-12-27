@@ -16,6 +16,8 @@ Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md); the index of every ap
 - **The live pages were not opened from here** (the address is blocked in the container), and nothing was tried signed in.
 - A bug left on a list: FIN-B5, NEW-B9, TRA-B11, SIT-B1. None loses data.
 
+- **Built, not live, same branch:** the first pictures of every collection load in the background for the owner (`src/hooks/warm-pictures.ts`). On a real build, opened on Thoughts with 60 invented books, all covers were in within 18 s and Books opened with every cover drawn. Not included: Watchlist posters, Travel photos. Whether Open Library lets a browser keep its covers was not checked; BOO-F13 keeps our own copies.
+
 ## Next
 1. Suggested to the owner first: stage 1 of SIT-F15, one whole task in each app on every iPhone size. Then Recipes and Photos. Each with its look (SIT-F26) and shown less at once (SIT-F27).
 2. SIT-F1.

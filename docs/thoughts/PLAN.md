@@ -30,6 +30,23 @@ App folder: `src/features/thoughts/`.
 | THO-F10 | P3 | L | Money Hub: sourced city budgets | a licence, and someone to keep them current |
 | THO-F11 | P3 | L | Money Hub: households, and more than one year | rules and worked examples |
 | THO-F13 | P2 | M | **Show less at once.** **The list:** title and one line. **Money Hub:** salary and two cities, then the one answer; currency, payroll and moving costs open when wanted, and a line with no figure is left out. **A year in hours:** the answer and its chart above the sliders, with one group of sliders open at a time | the owner agrees; built with this app's look. The rule is *Show what is needed now* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction) |
+| THO-F14 | P3 | L | **Earth through time.** Asked for by the owner, 2026-12-27; described below | the globe moved out of Travel into shared code; map data with a licence that allows it |
+
+## Earth through time (THO-F14)
+
+The globe with a time wheel under it, from Pangaea to today. Turn the wheel and the land moves; stop, and the map
+shows what began where. The map is the place to look things up, not a page of text.
+
+- **Two stretches, one wheel.** The land: about 250 million years ago to now. People: the last 12,000 years or so. The
+  wheel changes pace between them, or the second would be too thin to touch.
+- **Firsts**, one kind at a time: writing first, then farming, cities, metal, money, printing. A pin where the earliest
+  known example was found; a tap gives what it is, how old, how sure, and the source.
+- **Societies**: when each began and ended, shaded on the map while the wheel is inside those years.
+- **Connected**: a country's page in Travel links to what began there, and a pin links to the country, a book or an article.
+- **Honest**: "earliest known", with a range of years, never a single certain date. Every pin has a source.
+- **First version:** writing only, about ten places, the last 12,000 years on today's map. Moving land comes second.
+- **To check before building:** a source for past coastlines that may be used here (GPlates publishes models), its size on a
+  phone, and whether the hex globe can redraw smoothly while the wheel turns.
 
 ## Cleanups
 

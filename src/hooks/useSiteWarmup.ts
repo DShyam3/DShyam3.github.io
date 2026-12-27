@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useIsRestoring, useQueryClient, type FetchQueryOptions } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
 import { collections } from '@/collections/registry';
+import type { CollectionRow } from '@/collections/types';
 import { collectionQuery } from '@/collections/useCollection';
 import { favouriteTitlesQuery } from '@/features/about/FactCards';
 import { sectionChunks } from '@/features/finance/section-chunks';
@@ -32,19 +33,17 @@ import {
 import { viewingOrdersQueryOptions } from '@/features/watchlist/viewing-orders-query';
 import { prefersSavedData } from '@/lib/idle';
 import { financeReading, promoteFinanceReads } from '@/integrations/supabase/write-tracking-fetch';
-import { imageCacheQuery, storedImageUrl, type ImageCacheRow } from '@/lib/images/image-cache';
+import { imageCacheQuery, type ImageCacheRow } from '@/lib/images/image-cache';
 import { EDUCATION_READ, EXPERIENCE_READ } from './useResume';
 import { ABOUT_READ } from './useSiteContent';
 import { supabaseTableQuery } from './useSupabaseTable';
 
 import { hasRoute } from '@/apps/manifests';
 import { useActiveApp } from '@/apps/useActiveApp';
-import { inventoryCollection } from '@/features/inventory/inventory';
-import type { InventoryRow } from '@/features/inventory/types';
 import { linkChecksQuery } from '@/features/links/LinkCheckStatus';
 import { newsQueries } from '@/features/news/useNewsData';
-import { isInEdc } from '@/features/inventory/edc/categories';
 import { siteQueue, type Task } from './site-queue';
+import { firstPictures, picture } from './warm-pictures';
 import { frequentPages, recordVisit } from './warm-visits';
 
 const optionalPages = [
@@ -104,7 +103,6 @@ export function useSiteWarmup(requestFinance: (requested: boolean) => void) {
     };
     const library = [read(watchlistLibraryQuery), read(watchlistRatingsQuery)];
     const parts = read(collectionPartsQuery);
-    const inventory = collectionQuery(inventoryCollection);
     const images = read(imageCacheQuery as FetchQueryOptions);
     const tasks: Record<string, Task[]> = {
       '/': [
@@ -130,7 +128,16 @@ export function useSiteWarmup(requestFinance: (requested: boolean) => void) {
       '/news': [() => import('@/features/news/NewsPage'), ...newsQueries.map(read)],
     };
     for (const config of collections) {
-      if (owner || !config.adminOnly) tasks[config.path] = [read(collectionQuery(config))];
+      if (!owner && config.adminOnly) continue;
+      const list = read(collectionQuery(config));
+      tasks[config.path] = [list];
+      // The pictures the page opens on follow its list. In the queue each gives way to the page being read.
+      if (owner && config.card.image) tasks[config.path].push(async () => {
+        await Promise.all([list(), config.card.cleanImage && images()]);
+        const rows = client.getQueryData<CollectionRow[]>(collectionQuery(config).queryKey) ?? [];
+        const copies = client.getQueryData<ImageCacheRow[]>(imageCacheQuery.queryKey) ?? [];
+        if (!stopped) queue.add(firstPictures(config, rows, copies).map(picture));
+      });
     }
     tasks['/inventory'].push(images);
     tasks['/links'].push(images);
@@ -184,18 +191,7 @@ export function useSiteWarmup(requestFinance: (requested: boolean) => void) {
         ]);
         queue.add([
           ...optionalPages.flatMap(destination), ...Object.values(sectionChunks),
-          async () => {
-            const rows = client.getQueryData<InventoryRow[]>(inventory.queryKey) ?? [];
-            const cache = client.getQueryData<ImageCacheRow[]>(imageCacheQuery.queryKey) ?? [];
-            const paths = new Map(cache.map(r => [r.source_url, r.storage_path]));
-            for (const row of rows.filter(isInEdc).slice(0, 4)) {
-              const copy = row.image && paths.get(row.image);
-              if (!copy) continue;
-              const image = new Image();
-              image.fetchPriority = 'low';
-              image.src = storedImageUrl(copy);
-            }
-          },
+          () => import('@/features/dev/DevPage'),
         ], 'idle');
       }, 180);
     }

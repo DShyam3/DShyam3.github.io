@@ -233,6 +233,10 @@ immediately. Other automatic loads wait while the current Finance or
 Watchlist page fetches its initial data. Private Finance data stays in
 memory and clears on sign-out.
 
+The other apps' lists follow, with Dev's page and the first pictures of each
+collection: two dozen at most, the book being read first. They wait while the
+page being read is still loading, and stop while the tab is hidden.
+
 On later visits, up to two other frequently opened pages join this first
 group. Each needs at least two visits. The browser keeps small counts for
 known pages separately for each owner, without timestamps or record IDs.
