@@ -10,7 +10,7 @@ App folder: `src/features/finance/`. Sums: `src/lib/finance/`.
 
 ## Next, in order
 
-1. **FIN-F5**, the debt what-if.
+1. **FIN-F5**, the debt what-if, with **FIN-F54**, what it takes to beat the interest.
 2. **FIN-F6**, the rest of the investment prices: Kraken, then EODHD.
 
 The rule behind the order: anything that quietly shows a wrong number goes before anything that shows a
@@ -29,6 +29,7 @@ Found by reading the code on 2026-12-25 and 26. The fixes are live, and one row 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
 | FIN-F5 | P1 | M | Debt what-if: months and interest saved by an extra £X, highest rate first against smallest first | nothing |
+| FIN-F54 | P2 | M | **What it takes to beat the interest**, on each debt: what stops it growing, and what pays it down, shown beside what you pay now. **Student loan:** the salary where the repayment equals the interest, and how far your pay is from it. **Car loan, mortgage, card, personal loan:** the monthly payment that covers the interest, and the pay before tax that would bring in any shortfall. The owner's idea, 2026-12-27 | nothing: the rates, balances and pay are stored. On Plan 2 the interest rises with pay, so the salary is solved for, not divided out. Say when a student loan would be written off first, as beating the interest may then not matter. Facts, never advice |
 | FIN-F6 | P1 | L | Investment prices beyond Trading 212, which has its own update: Kraken next, then EODHD for funds held elsewhere. Then a value-over-time chart for each account and for all of them, performance against a benchmark, and allocation | check that EODHD's free key covers UK funds; see *Prices* |
 | FIN-F8 | P2 | M | Statement and broker files with any columns: the owner matches them once | Lloyds, Nationwide, Starling, Revolut and Barclays are now read directly by their column names (from memory; no real file tried). This is the rest, for good |
 | FIN-F9 | P2 | S | Edit a payment's date | nothing |
