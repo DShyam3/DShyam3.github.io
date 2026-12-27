@@ -5,8 +5,8 @@ Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md).
 Live since 2026-12-27, `main` at `ae1ae65`. It needed no database change and no function.
 DEV-F1 to F4 have been live since 2026-12-26.
 
-## Built, not live: the long sections folded shut (first part of DEV-F6)
-On `claude/elegant-mccarthy-x2jil7`. No database change. Checks are in [the site's state](../site/STATE.md).
+## The long sections folded shut (first part of DEV-F6)
+Live since 2026-12-27, `main` at `1cee1dc6`. No database change. Checks are in [the site's state](../site/STATE.md).
 
 ## Next
 1. The owner presses it once on the phone and opens the zip from Files.

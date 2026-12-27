@@ -5,7 +5,7 @@ Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md).
 - INV-F1 (prices are private) and the catalogue look are on `main` and live since 2026-12-26. Both migrations are on
   hosted: all 144 prices were copied and compared, then the public column was removed for good.
 - A tab opened before that cannot read Inventory until it is reloaded.
-- INV-F2 (warranties ending) is built on `claude/elegant-mccarthy-x2jil7`, **not live**. No database change. Tried in Chromium at
+- INV-F2 (warranties ending) is live since 2026-12-27, `main` at `1cee1dc6`. No database change. Tried in Chromium at
   iPhone size on invented rows; how many real items have a warranty date was not looked at.
 - Next: INV-F3, then INV-F4.
 

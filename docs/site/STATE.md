@@ -8,8 +8,8 @@ Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md); the index of every ap
 - Asked signed out on the live database: a belief's date, earlier versions, Inventory's private details and the owner's functions are refused.
 - The five functions deployed on 2026-12-26 are each one line importing the function from this repository at a fixed commit, so the dashboard shows only that line. `supabase functions deploy <name>` puts the full files back; do it at the next change.
 
-## Built on `claude/elegant-mccarthy-x2jil7`, not live
-- The footer clock shows London's time anywhere (SIT-B1), Links says when an address is already saved (LIN-F1), and Dev's long sections are folded. Articles fill from a pasted link (ART-F1): the author and picture need `links-metadata` deployed again, without it only the title fills. Warranties, "Did this happen?" and the season question are in their apps' states. Tried in Chromium at iPhone size, set to New York, on invented rows. Not on a real iPhone or signed in.
+## Live since 2026-12-27, `main` at `1cee1dc6`
+- The footer clock shows London's time anywhere (SIT-B1), Links says when an address is already saved (LIN-F1), and Dev's long sections are folded. Articles fill from a pasted link (ART-F1): `links-metadata` was deployed again from that commit, and has not been tried on a real article. Warranties, "Did this happen?" and the season question are in their apps' states. Tried in Chromium at iPhone size, set to New York, on invented rows. Not on a real iPhone or signed in.
 
 ## Still open, same as what closed
 - Live since 2026-12-27: the phone menu fits the screen without scrolling, and its list no longer slides over its frame. Tried in Chromium at nine phone sizes, not on a real iPhone. It still scrolls on a small or sideways phone and at the larger size. Reviewed (Opus): 4 findings on this and the pictures, all fixed, the fixes not reviewed again.
@@ -44,5 +44,6 @@ Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md); the index of every ap
 ## Checks
 | Check | Date | Result |
 |---|---|---|
+| Seven small changes, `1cee1dc6` | 2026-12-27 | Lint 0/0, typecheck, 5,067 tests, build, Impeccable 0 issues (3 advisories), CI; `check:layout` on Dev, Links, Books, Inventory, Articles and Travel, standard size, 0 faults; each pressed in Chromium at iPhone size on invented rows. Two reviews (Opus): 9 findings, all fixed, not reviewed again |
 | All thirteen apps joined, `e3ef08a` | 2026-12-26 | Lint 0 errors, 0 warnings; typecheck; 4,967 tests; build; Impeccable 0 issues (3 advisories); `check:layout` on 235 page views at each display size, 0 faults, run before one last small fix to deleting stored files; `typecheck:functions` in CI, green; reviewer (Opus) on the whole join, no blocker, that last fix not reviewed again |
 | This publish, joined, `3aa3442` | 2026-12-26 | Lint 0/0, typecheck, 5,008 tests, build, Impeccable 0 issues (3 advisories); `check:layout` on 235 page views, 0 faults, and at the larger size, 0 faults, both before the last small fixes; ship-check 93, 0 blockers; `typecheck:functions` in CI. All six migrations run in the order above on a throwaway Postgres 16 with the live site's schema files, then the SQL tests for Dev, Beliefs, Inventory and Watchlist, passed. Two reviews (Opus) of the whole join: no blocker, 9 findings, 8 fixed, 1 comment-level point left; the fixes were not reviewed again. Not run: graphify, floorplan |
