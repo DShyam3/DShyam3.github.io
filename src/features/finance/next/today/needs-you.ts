@@ -7,8 +7,10 @@
 import type { AlertSeverity, FinanceAlert } from '@/lib/finance';
 import type { BalanceForecast } from '@/lib/finance/balance-forecast';
 import type { BudgetRebalanceProposal } from '@/lib/finance/budget-drift';
+import type { DateReminder } from '@/lib/finance/date-reminders';
 import { epochDay } from '@/lib/finance/dates';
 import type { FinanceInsight } from '@/lib/finance/insights';
+import { canonicalMerchantName } from '@/lib/finance/merchant';
 import type { TransactionFix } from '@/lib/finance/tx-fixes';
 import { UK_TAX_YEARS, ukTaxYearLabel } from '@/lib/finance/uk-tax-years';
 import { formatDayMonth } from '@/lib/format-date';
@@ -128,6 +130,19 @@ const fromBanks = (behind: readonly BankBehind[]): NeedsYouItem[] => {
   }];
 };
 
+const fromDate = (date: DateReminder): NeedsYouItem => {
+  const when = date.days === 0 ? 'today' : date.days === 1 ? 'tomorrow' : `in ${date.days} days`;
+  const on = formatDayMonth(date.on);
+  const words = date.kind === 'rate'
+    ? { title: `Your ${date.rate}% on ${date.name} ends ${when}`, detail: `${formatGBP(date.owed)} owed, then ${date.then}%`, to: pathForTab('debts'), action: 'Debts', things: [keyOf('debt', date.id)] }
+    : date.kind === 'card_fee'
+      ? { title: `${date.name}'s yearly fee is due ${when}`, detail: `${formatGBP(date.fee)} on ${on}, a year on from opening`, to: pathForTab('accounts'), action: 'Accounts', things: [keyOf('account', date.id)] }
+      : { title: `${date.name} ${date.fee > 0 ? 'renews' : 'runs out'} ${when}`, detail: date.fee > 0 ? `${formatGBP(date.fee)} on ${on}` : `On ${on}`, to: `${pathForTab('accounts')}#memberships`, action: 'Memberships' };
+  return { key: date.key, severity: date.kind === 'rate' ? 'warning' : 'info', dismiss: date.key, ...words };
+};
+
+const sameName = (name: string) => canonicalMerchantName(name).toLowerCase();
+
 /** Below zero this soon comes before everything but pay. */
 const SOON_DAYS = 14;
 
@@ -147,7 +162,7 @@ const fromForecast = (forecast: BalanceForecast | null, today: string): NeedsYou
 
 const ORDER: Record<AlertSeverity, number> = { critical: 0, warning: 1, info: 2 };
 
-export const needsYou = ({ alerts, fixes: suggested, rebalance, insights, asksBills, behind, forecast, today }: {
+export const needsYou = ({ alerts, fixes: suggested, rebalance, insights, asksBills, behind, forecast, today, dates = [], dismissed }: {
   alerts: readonly FinanceAlert[];
   fixes: readonly TransactionFix[];
   rebalance: BudgetRebalanceProposal | null;
@@ -158,8 +173,13 @@ export const needsYou = ({ alerts, fixes: suggested, rebalance, insights, asksBi
   /** Null while there is no figure to trust. */
   forecast: BalanceForecast | null;
   today: string;
+  /** From `dateReminders`, those already put off included. */
+  dates?: readonly DateReminder[];
+  dismissed?: ReadonlySet<string>;
 }): NeedsYouItem[] => {
-  const items: NeedsYouItem[] = [...fromForecast(forecast, today), ...fromBanks(behind)];
+  const items: NeedsYouItem[] = [...fromForecast(forecast, today), ...fromBanks(behind), ...dates.filter(date => !dismissed?.has(date.key)).map(fromDate)];
+  // A renewal with its date typed is not also guessed at from payments, put off or not.
+  const dated = new Set(dates.filter(date => date.kind !== 'rate').map(date => sameName(date.name)));
   // A payment nobody filed is already counted by its alert.
   const fixes = suggested.filter(isFixToFiled);
   for (const alert of alerts) {
@@ -199,6 +219,7 @@ export const needsYou = ({ alerts, fixes: suggested, rebalance, insights, asksBi
     });
   }
   for (const insight of insights) {
+    if (insight.code === 'annual_renewal_soon' && dated.has(sameName(insight.merchantName))) continue;
     items.push({ key: insight.fingerprint, severity: insight.severity, dismiss: insight.fingerprint, ...fromInsight(insight) });
   }
   // Array sort is stable, so each severity keeps the order above.

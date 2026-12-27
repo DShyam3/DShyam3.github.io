@@ -70,6 +70,13 @@ owner sees a line under the items, "Everything owned", that adds up everything
 owned in every category, without the wishlist, whatever the search or filter.
 It is not in the toolbar.
 
+"Used today" in an opened item counts one use a day, and pressing it again takes it back. The owner sees how often it was
+used and, with a price, what each use has cost.
+
+"No longer have it" marks an item sold, given away, broken, lost or replaced, today. It leaves Owned, EDC, the total, the
+warranties, Travel's packing list, the About count and News's "run it yourself", and its cost a month stops that day. It
+stays under the Gone filter with its reason and date, which visitors see too. "I have it again" brings it back.
+
 When a warranty ends within 60 days the owner sees a button above the items, such as "2 warranties ending". It lists them, soonest first, and each opens its item, where the date also says how many days are left. With none ending there is no button. Things only wished for are left out, and visitors never see a warranty.
 
 An owned item with a price and a date bought also shows the owner what it has cost for each month owned so far, such as "£10.00 a month · 12 months", from its second whole month.

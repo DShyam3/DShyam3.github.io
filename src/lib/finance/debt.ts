@@ -12,7 +12,7 @@
  * `toISODate` does.
  */
 
-import { calendarParts, epochDay, getDaysInMonth, localCalendarDay } from './dates';
+import { calendarParts, epochDay, getDaysInMonth, isoOfEpochDay, localCalendarDay } from './dates';
 
 export type StudentLoanPlanKey = 'plan1' | 'plan2' | 'plan4' | 'plan5' | 'postgrad';
 
@@ -182,6 +182,42 @@ export const rateInForce = (
     }
   }
   return best ? best.rate : fallback;
+};
+
+type Rated = { interestRate: number; ratePeriods?: RatePeriod[] };
+
+const nextChange = (periods: RatePeriod[] | undefined, today: string): RatePeriod | undefined =>
+  periods?.filter(p => epochDay(p.effectiveFrom) !== undefined && p.effectiveFrom > today)
+    .sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom))[0];
+
+/** What a form asks of a debt's rate: what it is today, the last day of that, and the rate after. */
+export const rateDeal = ({ interestRate, ratePeriods }: Rated, today: string): { rate: number; ends?: string; then?: number } => {
+  const next = nextChange(ratePeriods, today);
+  return {
+    rate: rateInForce(ratePeriods, interestRate, today),
+    ...(next && { ends: isoOfEpochDay(epochDay(next.effectiveFrom)! - 1), then: next.rate }),
+  };
+};
+
+/** Puts such answers back on a debt. Rates already gone by are kept, as past interest was charged at them. */
+export const withRateDeal = (debt: Rated, deal: { rate: number; ends?: string; then?: number }, today: string): Required<Rated> => {
+  const periods = debt.ratePeriods ?? [];
+  const before = periods.filter(p => p.effectiveFrom <= today);
+  const next = nextChange(periods, today);
+  const lastDay = deal.ends ? epochDay(deal.ends) : undefined;
+  const change = lastDay !== undefined && deal.then !== undefined ? { effectiveFrom: isoOfEpochDay(lastDay + 1), rate: deal.then } : null;
+  const later = [
+    ...(change ? [change] : []),
+    // One due before the deal now ends would cut it short.
+    ...periods.filter(p => p.effectiveFrom > (change?.effectiveFrom ?? today) && p !== next),
+  ];
+  // Until a change has happened the debt's own rate is today's, and is simply corrected.
+  if (before.length === 0) return { interestRate: deal.rate, ratePeriods: later };
+  const changed = rateInForce(periods, debt.interestRate, today) !== deal.rate;
+  return {
+    interestRate: debt.interestRate,
+    ratePeriods: [...(changed ? [...before.filter(p => p.effectiveFrom !== today), { effectiveFrom: today, rate: deal.rate }] : before), ...later],
+  };
 };
 
 /** Stop projecting after this many months even if a balance remains. */

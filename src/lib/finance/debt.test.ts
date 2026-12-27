@@ -3,7 +3,9 @@ import {
   calculateDebtDrift,
   clearedYearOf,
   projectDebtBalance,
+  rateDeal,
   rateInForce,
+  withRateDeal,
   STUDENT_LOAN_WRITE_OFF_YEARS,
 } from './debt';
 
@@ -214,6 +216,32 @@ describe('projectDebtBalance', () => {
       expect(points.find(p => p.year === 2023)!.balance).toBe(45123.45);
       expect(points.find(p => p.year === 2022)!.balance).not.toBe(45123.45);
     });
+  });
+});
+
+describe('a rate that ends', () => {
+  const today = '2026-06-10';
+  const debt = { interestRate: 0, ratePeriods: [{ effectiveFrom: '2026-07-01', rate: 20 }] };
+
+  it('reads and writes the last day of a deal', () => {
+    expect(rateDeal(debt, today)).toEqual({ rate: 0, ends: '2026-06-30', then: 20 });
+    expect(withRateDeal({ interestRate: 0 }, { rate: 0, ends: '2026-06-30', then: 20 }, today)).toEqual(debt);
+    expect(withRateDeal(debt, rateDeal(debt, today), today)).toEqual(debt);
+    expect(withRateDeal(debt, { rate: 0 }, today)).toEqual({ interestRate: 0, ratePeriods: [] });
+    expect(rateDeal({ interestRate: 4 }, today)).toEqual({ rate: 4 });
+  });
+
+  it('keeps the old rate for the past once the deal has ended', () => {
+    const later = '2026-08-01';
+    expect(rateDeal(debt, later)).toEqual({ rate: 20 });
+    expect(withRateDeal(debt, { rate: 20 }, later)).toEqual(debt);
+    expect(withRateDeal(debt, { rate: 18 }, later)).toEqual({ interestRate: 0, ratePeriods: [...debt.ratePeriods, { effectiveFrom: later, rate: 18 }] });
+  });
+
+  it('leaves a second change alone', () => {
+    const two = { interestRate: 0, ratePeriods: [{ effectiveFrom: '2028-01-01', rate: 25 }, ...debt.ratePeriods] };
+    expect(withRateDeal(two, { rate: 0 }, today).ratePeriods).toEqual([{ effectiveFrom: '2028-01-01', rate: 25 }]);
+    expect(withRateDeal(two, { rate: 0, ends: '2029-06-30', then: 21 }, today).ratePeriods).toEqual([{ effectiveFrom: '2029-07-01', rate: 21 }]);
   });
 });
 

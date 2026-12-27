@@ -8,13 +8,12 @@ App folder: `src/features/recipes/`.
 
 ## Next, in order
 
-1. **REC-F4**, "Made it".
+1. **REC-F6**, more meals to choose from, and tags.
 
 ## Features
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
-| REC-F4 | P2 | M | "Made it": date, rating, and a "next time" note | a table, one row per cook |
 | REC-F6 | P2 | S | More meals to choose from, plus style, where it is cooked (oven, hob, grill) and tags | a column |
 | REC-F7 | P3 | S | The kit used, from Inventory | the shared links table |
 | REC-F8 | P2 | S | **Where a dish is from**: a country, and a region or city when known. Typed or picked by hand, never guessed from the name | columns for the country, the region and the pin's place |

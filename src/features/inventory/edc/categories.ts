@@ -1,11 +1,11 @@
 import type { InventoryRow } from '@/features/inventory/types';
 
 /**
- * Everyday carry is what is carried, and a wishlist item is not owned yet, so
- * it never counts as EDC even with `is_edc` set on it.
+ * Everyday carry is what is carried, so an item not owned, yet or any longer,
+ * never counts as EDC even with `is_edc` set on it.
  */
 export function isInEdc(item: InventoryRow): boolean {
-  return Boolean(item.is_edc) && !item.is_wishlist;
+  return Boolean(item.is_edc) && !item.is_wishlist && !item.gone_on;
 }
 
 /** Display the inventory's existing categories consistently in the EDC view and editor. */

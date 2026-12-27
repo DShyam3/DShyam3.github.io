@@ -13,6 +13,8 @@ export interface InventoryDevice {
   brand?: string | null;
   specs: string | null;
   is_wishlist?: boolean | null;
+  /** The day it was sold, lost or otherwise went. */
+  gone_on?: string | null;
 }
 
 export interface Machine {
@@ -116,7 +118,7 @@ const round1 = (n: number) => Math.round(n * 10) / 10;
  * to judge (no memory size).
  */
 export function parseMachine(device: InventoryDevice): Machine | null {
-  if (!device.specs || device.is_wishlist) return null;
+  if (!device.specs || device.is_wishlist || device.gone_on) return null;
   const lines = specLines(device.specs);
   const ram = firstOf(lines, ['ram', 'memory', 'unified memory']);
   const ramGb = gigabytes(ram, true);

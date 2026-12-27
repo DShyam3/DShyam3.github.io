@@ -16,6 +16,11 @@ describe('costPerMonth', () => {
     expect(on('2031-02-11')).toEqual({ months: 1, cost: 120 });
   });
 
+  it('stops counting on the day it went', () => {
+    const gone = costPerMonth({ purchased_on: '2030-03-10', price: 120, is_wishlist: false, gone_on: '2030-09-10' }, new Date(2031, 2, 10));
+    expect(gone).toEqual({ months: 6, cost: 20 });
+  });
+
   it('says nothing without a price, a day, or a thing owned', () => {
     expect([on(null), on('2030-03-10', null), on('2030-03-10', 0), on('2031-03-11'), on('2030-03-10', 120, true)])
       .toEqual([null, null, null, null, null]);

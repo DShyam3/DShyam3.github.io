@@ -1,5 +1,6 @@
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Plus } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { useToast } from '@/hooks/use-toast';
@@ -30,6 +31,10 @@ export default function MembershipsSection() {
   const { toast } = useToast();
   const { askDelete, deleteDialog } = useDeleteConfirm();
   const [open, setOpen] = useState<readonly string[]>([]);
+  const section = useRef<HTMLElement>(null);
+  const { hash } = useLocation();
+  // A renewal reminder on Today lands here.
+  useEffect(() => { if (hash === '#memberships') section.current?.scrollIntoView({ block: 'start' }); }, [hash]);
   const [saving, setSaving] = useState(false);
   const [sheet, setSheet] = useState<{ membership?: Membership; id: string; open: boolean; key: number }>({ id: '', open: false, key: 0 });
   const show = (membership?: Membership) => {
@@ -78,6 +83,7 @@ export default function MembershipsSection() {
 
   return (
     <section
+      ref={section}
       aria-labelledby="memberships"
       className={cn(CARD, 'min-w-0 p-4 [container-type:inline-size] sm:p-6')}
       // One width for every fee, so the figures and the bars line up. The type is one width too.

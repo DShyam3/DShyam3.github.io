@@ -2743,6 +2743,8 @@ export type Database = {
           description: string | null
           edc_order: number | null
           edc_slot: string | null
+          gone_on: string | null
+          gone_reason: string | null
           id: string
           image: string | null
           is_edc: boolean | null
@@ -2761,6 +2763,8 @@ export type Database = {
           description?: string | null
           edc_order?: number | null
           edc_slot?: string | null
+          gone_on?: string | null
+          gone_reason?: string | null
           id?: string
           image?: string | null
           is_edc?: boolean | null
@@ -2778,6 +2782,8 @@ export type Database = {
           description?: string | null
           edc_order?: number | null
           edc_slot?: string | null
+          gone_on?: string | null
+          gone_reason?: string | null
           id?: string
           image?: string | null
           is_edc?: boolean | null
@@ -2827,6 +2833,33 @@ export type Database = {
             foreignKeyName: "inventory_private_item_id_fkey"
             columns: ["item_id"]
             isOneToOne: true
+            referencedRelation: "inventory_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      inventory_uses: {
+        Row: {
+          created_at: string
+          item_id: string
+          used_on: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          item_id: string
+          used_on: string
+        }
+        Update: {
+          created_at?: string
+          item_id?: string
+          used_on?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_uses_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
             referencedRelation: "inventory_items"
             referencedColumns: ["id"]
           },
@@ -3226,6 +3259,42 @@ export type Database = {
           window_start?: string
         }
         Relationships: []
+      }
+      recipe_cooks: {
+        Row: {
+          created_at: string
+          id: string
+          made_on: string
+          next_time: string | null
+          rating: number | null
+          recipe_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          made_on: string
+          next_time?: string | null
+          rating?: number | null
+          recipe_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          made_on?: string
+          next_time?: string | null
+          rating?: number | null
+          recipe_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recipe_cooks_recipe_id_fkey"
+            columns: ["recipe_id"]
+            isOneToOne: false
+            referencedRelation: "recipes"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       recipes: {
         Row: {

@@ -9,6 +9,9 @@ import { priceOf } from '@/lib/price';
 import { safeHref } from '@/lib/safe-url';
 import { formatDate } from '@/lib/format-date';
 import { costPerMonth } from './cost-per-month';
+import { costPerUse } from './cost-per-use';
+import { GONE_REASONS } from './gone';
+import { GoneStatus, PrivateFacts } from './ItemHistory';
 import { priceLeftIn, TRAILING_PRICE, withoutPrices } from './private-details';
 import type { InventoryRow } from './types';
 import { daysLeft, daysUntil, isEnding } from './warranty';
@@ -237,7 +240,7 @@ const SpecTable = ({ lines }: { lines: SpecLine[] }) => {
 
 /** Everything owned, whatever category, search or filter is on screen. */
 export const ownedValue = (all: InventoryRow[]) =>
-  all.reduce((sum, item) => (item.is_wishlist ? sum : sum + Number(item.price ?? 0)), 0);
+  all.reduce((sum, item) => (item.is_wishlist || item.gone_on ? sum : sum + Number(item.price ?? 0)), 0);
 
 const warrantyLine = (day: string | null | undefined): [string, string] => {
   if (!day) return ['Warranty ends', ''];
@@ -251,12 +254,19 @@ const costLine = (item: InventoryRow): [string, string] => {
   return ['Cost so far', owned && owned.months > 1 ? `${formatPrice(owned.cost)} a month · ${owned.months} months` : ''];
 };
 
+const usesLine = (item: InventoryRow, uses = 0): [string, string] => {
+  const each = costPerUse(item.price, uses);
+  const times = uses ? `${uses} ${uses === 1 ? 'time' : 'times'}` : '';
+  return ['Used', [times, each != null && `${formatPrice(each)} a use`].filter(Boolean).join(' · ')];
+};
+
 /** What the owner noted about an item, for its details. */
-const privateLines = (item: InventoryRow): [string, string][] =>
+const privateLines = (item: InventoryRow, uses?: number): [string, string][] =>
   ([
     ['Price', item.price != null ? formatPrice(Number(item.price)) : ''],
     ['Bought', [item.purchased_on && formatDate(item.purchased_on), item.bought_from].filter(Boolean).join(' · ')],
     costLine(item),
+    usesLine(item, uses),
     warrantyLine(item.warranty_ends_on),
     ['Notes', item.notes ?? ''],
   ] as [string, string][]).filter(([, value]) => value);
@@ -268,9 +278,13 @@ const filedUnder = (item: InventoryRow) =>
     SUBCATEGORIES[item.category]?.find((option) => option.key === item.subcategory)?.label,
   ].filter(Boolean).join(' · ');
 
+/** The form's word for no reason, as nothing has gone. */
+const STILL_HERE = 'none';
+const goneReason = (values: Record<string, string>) => Boolean(values.gone_reason) && values.gone_reason !== STILL_HERE;
+
 export const inventoryCollection: CollectionConfig<InventoryRow> = {
   table: 'inventory_items',
-  columns: 'id, name, brand, category, subcategory, image, link, is_new, is_wishlist, description, specs, created_at, is_edc, edc_slot, edc_order',
+  columns: 'id, name, brand, category, subcategory, image, link, is_new, is_wishlist, description, specs, created_at, is_edc, edc_slot, edc_order, gone_on, gone_reason',
   path: '/inventory',
   title: 'Inventory',
   subtitle: 'Things I own',
@@ -310,7 +324,10 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
       options: [
         { key: 'false', label: 'Owned' },
         { key: 'true', label: 'Wishlist' },
+        { key: 'gone', label: 'Gone' },
       ],
+      match: (item, value) =>
+        value === 'gone' ? Boolean(item.gone_on) : !item.gone_on && Boolean(item.is_wishlist) === (value === 'true'),
       // The page is called "things I own", so it opens on what is owned and
       // keeps All as the last stop rather than the first.
       allLast: true,
@@ -379,9 +396,10 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
       item.price != null && Number(item.price) > 0
         ? formatPrice(Number(item.price))
         : undefined,
-    // Wishlist items are things not owned yet, so they sit back until hovered.
-    dimmed: (item) => Boolean(item.is_wishlist),
+    // Things not owned, yet or any longer, sit back until hovered.
+    dimmed: (item) => Boolean(item.is_wishlist || item.gone_on),
     badge: (item) => {
+      if (item.gone_reason) return GONE_REASONS[item.gone_reason];
       if (item.is_wishlist) return 'Wishlist';
       if (isInEdc(item)) return 'EDC';
       return undefined;
@@ -414,8 +432,26 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
       clean: (value, values) =>
         SUBCATEGORIES[values.category]?.some((option) => option.key === value) ? value : '',
     },
-    // Options come from the Ownership facet: Owned, Wishlist.
-    { name: 'is_wishlist', label: 'Ownership', type: 'select', defaultValue: 'false' },
+    // Not the facet's options: an item is marked gone with its day and reason, below.
+    {
+      name: 'is_wishlist',
+      label: 'Ownership',
+      type: 'select',
+      options: [
+        { key: 'false', label: 'Owned' },
+        { key: 'true', label: 'Wishlist' },
+      ],
+      defaultValue: 'false',
+    },
+    { name: 'gone_on', label: 'Gone on', type: 'date', shownWhen: (values) => Boolean(values.gone_on || goneReason(values)) },
+    {
+      name: 'gone_reason',
+      label: 'Why it went',
+      type: 'select',
+      emptyOption: STILL_HERE,
+      options: [{ key: STILL_HERE, label: 'I still have it' }, ...Object.entries(GONE_REASONS).map(([key, label]) => ({ key, label }))],
+      shownWhen: (values) => Boolean(values.gone_on || goneReason(values)),
+    },
     {
       name: 'is_edc',
       label: 'Include in Everyday Carry (EDC)',
@@ -455,6 +491,12 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
     // The table's check constraint holds the same line.
     if (values.is_edc === 'true' && values.is_wishlist === 'true') {
       errors.is_edc = 'Wishlist items cannot be in your EDC';
+    }
+    // The table's check constraints hold these two as well.
+    if (Boolean(values.gone_on) !== goneReason(values)) {
+      errors[values.gone_on ? 'gone_reason' : 'gone_on'] = 'Give both the day and the reason, or clear the day and choose "I still have it"';
+    } else if (values.gone_on && values.is_wishlist === 'true') {
+      errors.is_wishlist = 'Something you no longer have cannot be on the wishlist';
     }
     // A lone "£" reads as blank, and would clear the stored price.
     if (values.price?.trim() && priceOf(values.price) == null) {
@@ -496,12 +538,11 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
     return null;
   },
 
-  renderDetail: (item) => {
+  renderDetail: (item, onUpdate) => {
     // The public rows hold no line prices; taken out again here for a copy from before that.
     const shown = (text: string | null) => (item.forOwner ? text : text && withoutPrices(text)) ?? '';
     const specs = parseSpecs(shown(item.specs));
     const description = shown(item.description);
-    const own = privateLines(item);
     const filed = filedUnder(item);
     return (
       <>
@@ -520,18 +561,8 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
             )}
           </DetailSection>
         )}
-        {own.length > 0 && (
-          <DetailSection label="Only you see this">
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
-              {own.map(([label, value]) => (
-                <Fragment key={label}>
-                  <dt className="text-muted-foreground whitespace-nowrap">{label}</dt>
-                  <dd className="min-w-0 whitespace-pre-wrap break-words">{value}</dd>
-                </Fragment>
-              ))}
-            </dl>
-          </DetailSection>
-        )}
+        <PrivateFacts item={item} lines={(uses) => privateLines(item, uses)} />
+        <GoneStatus item={item} onUpdate={onUpdate} />
       </>
     );
   },

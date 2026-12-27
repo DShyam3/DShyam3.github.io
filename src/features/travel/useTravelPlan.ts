@@ -59,7 +59,7 @@ export function usePackingInventory(owner: string | null) {
     queryKey: ['travel-packing-inventory', owner],
     queryFn: async ({ signal }) => {
       const result = await selectAllPages<{ id: string; name: string }>(async (from, to) =>
-        supabase.from('inventory_items').select('id,name', { count: 'exact' }).or('is_wishlist.is.null,is_wishlist.eq.false')
+        supabase.from('inventory_items').select('id,name', { count: 'exact' }).or('is_wishlist.is.null,is_wishlist.eq.false').is('gone_on', null)
           .order('name').order('id').range(from, to).abortSignal(signal), item => item.id);
       if (result.error) throw new Error('Inventory unavailable.');
       return result.data;

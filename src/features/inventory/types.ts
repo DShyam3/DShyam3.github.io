@@ -19,6 +19,9 @@ export interface InventoryRow extends CollectionRow {
   is_edc?: boolean | null;
   edc_slot?: string | null;
   edc_order?: number | null;
+  /** Set together once it is no longer owned (GONE_REASONS). */
+  gone_on?: string | null;
+  gone_reason?: string | null;
   /** From inventory_private, and only for the signed-in owner (private-details.ts). */
   forOwner?: boolean;
   price?: number | null;

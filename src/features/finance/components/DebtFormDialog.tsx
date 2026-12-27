@@ -23,7 +23,9 @@ import {
   STUDENT_LOAN_PLAN_LABELS,
   STUDENT_LOAN_WRITE_OFF_YEARS,
   loanMonthlyRepayment,
+  rateDeal,
   studentLoanPay,
+  withRateDeal,
   type StudentLoanPlanKey,
 } from '@/lib/finance';
 import { cn } from '@/lib/utils';
@@ -49,6 +51,9 @@ interface FormState {
   balance: string;
   originalAmount: string;
   interestRate: string;
+  /** The last day of that rate, and the one after it. */
+  rateEnds: string;
+  rateThen: string;
   minPayment: string;
   finalPayment: string;
   startDate: string;
@@ -60,7 +65,7 @@ interface FormState {
 
 const str = (n: number | undefined) => (n === undefined || n === 0 ? '' : String(n));
 
-const toForm = (kind: DebtFormKind, debt: Debt | null | undefined, defaultPlan: StudentLoanPlanKey): FormState => ({
+const toForm = (kind: DebtFormKind, debt: Debt | null | undefined, defaultPlan: StudentLoanPlanKey, deal: ReturnType<typeof rateDeal> | null): FormState => ({
   name: debt?.name ?? (kind === 'student' ? 'Student loan' : ''),
   type: debt && debt.type !== 'student' ? debt.type : 'mortgage',
   lender: debt?.lender ?? (kind === 'student' ? 'Student Loans Company' : ''),
@@ -69,7 +74,9 @@ const toForm = (kind: DebtFormKind, debt: Debt | null | undefined, defaultPlan: 
   balance: str(debt?.balance),
   originalAmount: str(debt?.originalAmount),
   // Shown even at nought: a saved 0 is an answer, and a blank is not.
-  interestRate: debt ? String(debt.interestRate) : '',
+  interestRate: deal ? String(deal.rate) : '',
+  rateEnds: deal?.ends ?? '',
+  rateThen: deal?.then === undefined ? '' : String(deal.then),
   minPayment: debt ? String(debt.minPayment) : '',
   finalPayment: str(debt?.finalPayment),
   startDate: debt?.startDate ?? '',
@@ -104,16 +111,16 @@ export function DebtFormDialog({
   const defaultPlan: StudentLoanPlanKey =
     settings.studentLoanPlan && settings.studentLoanPlan !== 'none' ? settings.studentLoanPlan : 'plan2';
 
-  const [form, setForm] = useState<FormState>(() => toForm(kind, debt, defaultPlan));
+  const [form, setForm] = useState<FormState>(() => toForm(kind, debt, defaultPlan, debt ? rateDeal(debt, today) : null));
   const [draw, setDraw] = useState({ date: '', amount: '', label: '' });
 
   // Re-seed on every open, so a cancelled edit does not leak into the next one.
   useEffect(() => {
     if (open) {
-      setForm(toForm(kind, debt, defaultPlan));
+      setForm(toForm(kind, debt, defaultPlan, debt ? rateDeal(debt, today) : null));
       setDraw({ date: '', amount: '', label: '' });
     }
-  }, [open, kind, debt, defaultPlan]);
+  }, [open, kind, debt, defaultPlan, today]);
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm(f => ({ ...f, [key]: value }));
@@ -126,6 +133,7 @@ export function DebtFormDialog({
     balance: priceOf(form.balance),
     original: priceOf(form.originalAmount),
     rate: isStudent ? 0 : priceOf(form.interestRate),
+    then: isStudent ? null : priceOf(form.rateThen),
     payment: isStudent ? 0 : priceOf(form.minPayment),
     balloon: isStudent || form.repaymentType !== 'pcp' ? 0 : priceOf(form.finalPayment),
   };
@@ -146,13 +154,19 @@ export function DebtFormDialog({
   const studentRate = rateNow(form.plan, form.courseEndDate || undefined, studentPay);
 
   const wrong = [typed.balance, typed.rate, typed.payment, typed.balloon].includes(undefined);
-  const wrongInMore = !borrowedFromDraws && typed.original === undefined;
+  const wrongRate = !isStudent && (typed.then === undefined || (form.rateEnds !== '') !== (typed.then != null) || (form.rateEnds !== '' && form.rateEnds < today));
+  const wrongOriginal = !borrowedFromDraws && typed.original === undefined;
+  const wrongInMore = wrongOriginal || wrongRate;
   const message = useId();
   const bad: Partial<Record<keyof FormState, boolean>> = {
     balance: typed.balance === undefined, interestRate: typed.rate === undefined, minPayment: typed.payment === undefined,
-    finalPayment: typed.balloon === undefined, originalAmount: wrongInMore,
+    finalPayment: typed.balloon === undefined, originalAmount: wrongOriginal, rateEnds: wrongRate, rateThen: wrongRate,
   };
-  const alert = <p id={message} role="alert" className="text-xs text-destructive">Type each amount as a number, such as 1250.</p>;
+  const alert = (
+    <p id={message} role="alert" className="text-xs text-destructive">
+      {wrong || wrongOriginal || typed.then === undefined ? 'Type each amount as a number, such as 1250.' : 'Give the day the rate ends, today or later, and the rate after it.'}
+    </p>
+  );
 
   const suggested = kind === 'student' ? 'Student loan' : form.lender.trim() ? `${form.lender.trim()} ${DEBT_TYPE_LABELS[form.type].toLowerCase()}` : DEBT_TYPE_LABELS[form.type];
 
@@ -188,8 +202,8 @@ export function DebtFormDialog({
       : drawTotal > 0 ? drawTotal : typed.original ?? balance;
 
     const saved: Debt = {
-      // Spread first so fields this form does not show (observations, rate
-      // periods, emoji, colour) survive an edit.
+      // Spread first so fields this form does not show (observations, emoji,
+      // colour) survive an edit.
       ...(debt ?? { id: `d_${Date.now()}`, color: 'hsl(var(--destructive))' }),
       name: form.name.trim() || suggested,
       type: isStudent ? 'student' : form.type,
@@ -199,9 +213,6 @@ export function DebtFormDialog({
       writeOffYears: isStudent ? STUDENT_LOAN_WRITE_OFF_YEARS[form.plan] : undefined,
       balance,
       originalAmount: original,
-      interestRate: isStudent
-        ? Math.round(studentRate.rate * 100) / 100
-        : typed.rate ?? 0,
       // A student loan's payment is whatever payroll takes, so it is derived
       // from salary rather than typed; stored so the column stays meaningful.
       minPayment: isStudent ? studentMonthly : typed.payment ?? 0,
@@ -210,7 +221,9 @@ export function DebtFormDialog({
       courseEndDate: isStudent ? form.courseEndDate || undefined : undefined,
       payoffDate: isStudent ? undefined : form.payoffDate || undefined,
       draws: [...form.draws, ...(debt?.draws ?? []).filter(d => !isBorrowing(d))],
-      ratePeriods: debt?.ratePeriods ?? [],
+      ...(isStudent
+        ? { interestRate: Math.round(studentRate.rate * 100) / 100, ratePeriods: debt?.ratePeriods ?? [] }
+        : withRateDeal(debt ?? { interestRate: 0 }, { rate: typed.rate ?? 0, ends: form.rateEnds, then: typed.then ?? undefined }, today)),
       notes: form.notes.trim() || undefined,
     };
     setSaving(true);
@@ -280,6 +293,8 @@ export function DebtFormDialog({
               })}
               {kind === 'standard' && field('startDate', 'Taken on', { type: 'date' })}
               {kind === 'standard' && field('payoffDate', 'Last payment due', { type: 'date' })}
+              {kind === 'standard' && field('rateEnds', 'Rate ends', { type: 'date', min: today })}
+              {kind === 'standard' && field('rateThen', 'Then (% a year)', { inputMode: 'decimal' })}
             </div>
             {wrongInMore && !wrong && alert}
             <fieldset className="flex min-w-0 flex-col gap-4">

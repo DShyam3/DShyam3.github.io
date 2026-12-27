@@ -25,7 +25,7 @@ export function EdcBuilderDialog({ open, onOpenChange, onCloseAutoFocus, allItem
   const pending = useRef(false);
   // Wishlist items are not owned, so they cannot be chosen. One already
   // flagged as EDC stays listed, as Remove only, so it can be cleared.
-  const candidates = allItems.filter((item) => !item.is_wishlist || item.is_edc);
+  const candidates = allItems.filter((item) => !item.gone_on && (!item.is_wishlist || item.is_edc));
   const categories = [...new Set(candidates.map(edcCategoryLabel))].sort();
   const query = search.trim().toLowerCase();
   const filteredItems = candidates.filter((item) =>

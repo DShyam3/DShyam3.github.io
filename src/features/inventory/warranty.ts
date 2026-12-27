@@ -20,7 +20,7 @@ export const daysLeft = (days: number) => (days === 0 ? 'today' : `${days} ${day
 export const endingWarranties = (items: InventoryRow[], today: Date) =>
   items
     .flatMap((item) => {
-      if (item.is_wishlist || !item.warranty_ends_on) return [];
+      if (item.is_wishlist || item.gone_on || !item.warranty_ends_on) return [];
       const days = daysUntil(item.warranty_ends_on, today);
       return isEnding(days) ? [{ item, days }] : [];
     })

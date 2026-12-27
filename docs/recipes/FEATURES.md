@@ -32,6 +32,10 @@ British. Cook mode shows the same.
 "Copy shopping list" copies the ingredients in the amounts chosen, one to a line, ready to paste into Notes or Reminders.
 Headings such as "For the sauce:" are left out.
 
+"Made it" saves a cook for today in one press, for the owner only. Each cook can then be given stars and a "next time" note,
+have its date corrected, or be deleted. The recipe says how often it was made and when last, and shows the newest note
+above the ingredients and on the first step of cook mode. Older cooks open under "Past cooks".
+
 "Cook", on an opened recipe with a method, fills the screen with one step at a time in
 large type and asks the phone to stay awake. Back and Next move through the steps, and
 Ingredients shows the list, in the amounts chosen, to tick off. A time named in a step, such as "simmer for 15

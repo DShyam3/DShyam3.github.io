@@ -6,9 +6,6 @@ Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md); the index of every ap
 - Hosted has the ten migrations `20261227100000` to `20261227190000`, each run with `execute_sql` and recorded at its file's version. Both advisors show only notices of the kinds already accepted.
 - The five functions deployed on 2026-12-26 are each one line importing the function from this repository at a fixed commit, so the dashboard shows only that line. `supabase functions deploy <name>` puts the full files back; do it at the next change.
 
-## Live since 2026-12-27, `main` at `1cee1dc6`
-- The footer clock shows London's time anywhere (SIT-B1), Links says when an address is already saved (LIN-F1), and Dev's long sections are folded. Articles fill from a pasted link (ART-F1): `links-metadata` was deployed again from that commit, and has not been tried on a real article. Warranties, "Did this happen?" and the season question are in their apps' states. Tried in Chromium at iPhone size, set to New York, on invented rows. Not on a real iPhone or signed in.
-
 ## Live since 2026-12-27, `main` at `4580e69`
 - Articles: unread, reading, finished, starred (ART-F2). Recipes: servings and times (REC-F1). Inventory: the cost a month. Pressed in Chromium at iPhone size on invented rows.
 - Drawers no longer pin the page on an iPhone (`noBodyStyles`): a drawer closed by a link inside it left the pin on. It had no visible effect. Swiped in Chromium as an iPhone: the page behind keeps still and keeps its place. Not felt on a real one.
@@ -34,9 +31,9 @@ Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md); the index of every ap
 - Recipes: "Compare measures", cups, ml and grams side by side. No database change. 5,227 tests, build, CI, `check:layout` on Recipes, 0 faults; pressed in Chromium at iPhone size on an invented recipe. Not reviewed separately, not on a real iPhone. Cup weights are the middle of published charts, read through search because the charts' sites are blocked here.
 
 ## Built, not live: on the branch only
-- Messages: the close button sits inside, clear of the words, and messages can be pressed while a panel is open (SIT-B2).
-- Finance: Trading 212 shares priced in pence or dollars get a cost.
-- Being built: Recipes "Made it", Inventory "Used today" and sold or retired, Finance date reminders.
+- Recipes "Made it" (REC-F4). Inventory "Used today" (INV-F3) and gone things (INV-F4). Finance: dates a week ahead in Needs you (FIN-F3), a debt's rate end, Trading 212 costs in pence and dollars (FIN-F4). Messages: the close button is clear of the words and works over an open panel (SIT-B2).
+- **Two migrations are not on hosted**: `20261227230000_recipe_cooks` and `20261227231000_inventory_uses_and_gone`. They go first: the new site cannot read Inventory without them, and the old site works after them.
+- Checks: lint 0/0, typecheck, tests, build, Impeccable 0 issues (3 advisories); both migrations tried on a throwaway Postgres 16, and they agree with the schema files. Pressed in Chromium at iPhone size on invented rows. Review (Opus): 10 findings, all fixed, not reviewed again. Not on a real iPhone or signed in.
 
 ## Still open, same as what closed
 - Live since 2026-12-27: the phone menu fits the screen without scrolling, and its list no longer slides over its frame. Tried in Chromium at nine phone sizes, not on a real iPhone. It still scrolls on a small or sideways phone and at the larger size. Reviewed (Opus): 4 findings on this and the pictures, all fixed, the fixes not reviewed again.

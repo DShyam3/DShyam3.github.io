@@ -1,4 +1,5 @@
 import { createElement, type ReactNode } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { searchRecords } from '@/collections/record-search';
@@ -9,13 +10,15 @@ import { priceLeftIn, splitDetails, withDetails, withoutPrices } from './private
 import type { InventoryRow, PrivateRow } from './types';
 
 vi.mock('@/integrations/supabase/client', () => ({ supabase: {} }));
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ ownerId: 'owner' }) }));
 
 const SPECS = 'CPU: [Chip A](https://example.com/a) (£1,100.50)\nRAM: 64GB\nCase: Box ( £ 50 )';
 const row = (values: Partial<InventoryRow> = {}) =>
   ({ id: 'a', name: 'Example server', brand: 'Acme', category: 'homelab', created_at: '2026-01-01', specs: null, description: null, ...values }) as InventoryRow;
 const details = (values: Partial<PrivateRow> = {}): PrivateRow =>
   ({ item_id: 'a', price: null, purchased_on: null, warranty_ends_on: null, bought_from: null, notes: null, specs: null, description: null, ...values });
-const html = (node: ReactNode) => renderToStaticMarkup(createElement('div', null, node));
+const html = (node: ReactNode) =>
+  renderToStaticMarkup(createElement(QueryClientProvider, { client: new QueryClient() }, createElement('div', null, node)));
 
 describe('a signed-out visitor never gets a price', () => {
   const { card, columns, footer, renderDetail } = inventoryCollection;

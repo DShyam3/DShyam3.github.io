@@ -34,6 +34,7 @@ export const KEYS: Record<string, string[]> = {
   finance_payroll_names: ['role_key'],
   image_cache: ['source_hash'],
   inventory_private: ['item_id'],
+  inventory_uses: ['item_id', 'used_on'],
   link_checks: ['link_id'],
   news_sync_status: ['source'],
   photo_camera_details: ['image_url'],

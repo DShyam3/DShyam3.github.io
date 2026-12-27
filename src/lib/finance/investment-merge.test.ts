@@ -25,6 +25,15 @@ describe('a file of trades', () => {
     const holdings = [held()];
     expect(after(holdings, [trade('a', 'buy', 10)], [trade('a', 'buy', 10)])).toEqual(holdings);
   });
+  it('learns a cost the first import could not read, once and only then', () => {
+    const blank = { ...trade('a', 'buy', 10), unitPriceGbp: undefined };
+    const unknown = [held({ avgPrice: 0, costBasisKnown: false })];
+    expect(after(unknown, [blank], [trade('a', 'buy', 10, '2026-05-01', 90)])).toMatchObject([{ id: 'h', shares: 10, avgPrice: 90, costBasisKnown: true, currentPrice: 130 }]);
+    expect(after(unknown, [blank], [trade('a', 'buy', 10, '2026-05-01', 90), trade('b', 'buy', 10, '2026-06-01', 110)])).toMatchObject([{ shares: 20, avgPrice: 100, costBasisKnown: true }]);
+    expect(after([held({ avgPrice: 70 })], [blank], [trade('a', 'buy', 10, '2026-05-01', 90)])).toEqual([held({ avgPrice: 70 })]);
+    expect(after([held({ shares: 4, avgPrice: 0, costBasisKnown: false })], [blank], [trade('a', 'buy', 10, '2026-05-01', 90)])).toMatchObject([{ shares: 4, costBasisKnown: false }]);
+    expect(after([], [blank], [trade('a', 'buy', 10, '2026-05-01', 90)])).toEqual([]);
+  });
   it('does not count a typed holding twice when the file holds all its trades', () => {
     expect(after([held()], [], [trade('a', 'buy', 10), trade('b', 'buy', 2)], [], true)).toMatchObject([{ shares: 12 }]);
   });

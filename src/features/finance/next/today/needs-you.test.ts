@@ -103,4 +103,29 @@ describe('needsYou', () => {
     const [item] = needsYou({ ...none, alerts: [{ code: 'credit_scores_due', severity: 'info', bureauNames: ['Experian', 'TransUnion'] }] });
     expect(item).toMatchObject({ detail: 'Experian and TransUnion', to: '/finance/wealth/accounts?log=scores' });
   });
+
+  it('words each date reminder, a rate above a renewal, and lets one be put off', () => {
+    const dates = [
+      { kind: 'rate', key: 'date:rate:d1:2026-12-15', id: 'd1', name: 'Example Card', on: '2026-12-15', days: 5, rate: 0, then: 20, owed: 1000 },
+      { kind: 'card_fee', key: 'date:card_fee:c1:2026-12-11', id: 'c1', name: 'Example Card', on: '2026-12-11', days: 1, fee: 100 },
+      { kind: 'renewal', key: 'date:renewal:m1:2026-12-10', id: 'm1', name: 'Example Club', on: '2026-12-10', days: 0, fee: 0 },
+    ] as const;
+    const alerts = [{ code: 'bills_overdue', severity: 'critical', count: 1, total: 10 } as const];
+    const items = needsYou({ ...none, asksBills: false, alerts, dates });
+    expect(items.map(i => [i.severity, i.title])).toEqual([
+      ['critical', '1 bill looks late'],
+      ['warning', 'Your 0% on Example Card ends in 5 days'],
+      ['info', "Example Card's yearly fee is due tomorrow"],
+      ['info', 'Example Club runs out today'],
+    ]);
+    expect(items[1]).toMatchObject({ detail: '£1,000.00 owed, then 20%', to: '/finance/wealth/debts', things: ['debt:d1'], dismiss: dates[0].key });
+    expect(needsYou({ ...none, dates, dismissed: new Set([dates[0].key]) }).map(i => i.key)).toEqual([dates[1].key, dates[2].key]);
+  });
+
+  it('does not also guess at a renewal it has the date of, put off or not', () => {
+    const date = { kind: 'renewal', key: 'date:renewal:m1:2026-12-15', id: 'm1', name: 'Example Club', on: '2026-12-15', days: 5, fee: 50 } as const;
+    const insights = [{ code: 'annual_renewal_soon', fingerprint: 'annual', severity: 'info', merchantName: 'Example Club', slug: 'example-club', amount: 50, daysUntilRenewal: 5, nextExpectedDate: '2026-12-15' } as const];
+    expect(needsYou({ ...none, dates: [date], insights }).map(i => i.key)).toEqual([date.key]);
+    expect(needsYou({ ...none, dates: [date], insights, dismissed: new Set([date.key]) })).toEqual([]);
+  });
 });

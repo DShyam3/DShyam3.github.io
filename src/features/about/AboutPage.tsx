@@ -132,7 +132,7 @@ const Index = () => {
   const citiesText = citiesLoading
     ? 'Loading…'
     : `${visitedCities.length} ${visitedCities.length === 1 ? 'city' : 'cities'}`;
-  const owned = inventoryItems.filter((item) => !item.is_wishlist).length;
+  const owned = inventoryItems.filter((item) => !item.is_wishlist && !item.gone_on).length;
   const inventoryText = inventoryLoading
     ? 'Loading…'
     : `${owned} ${owned === 1 ? 'item' : 'items'}`;

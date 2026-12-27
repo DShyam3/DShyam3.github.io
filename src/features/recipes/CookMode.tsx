@@ -76,13 +76,15 @@ interface CookModeProps {
   scaled: { text: string; aside: string }[];
   /** Said above the steps when their amounts are not the ones chosen. */
   note: string | null;
+  /** What the owner said to do next time, shown with the first step. */
+  reminder: string | null;
 }
 
 /** After an ingredient: that its amount did not change with the rest, or what it is in other measures. */
 export const Aside = ({ children }: { children: string }) => children && <span className="text-muted-foreground"> ({children})</span>;
 
 /** The Cook button, and the one-step-at-a-time screen it opens. */
-export function CookMode({ recipe, scaled, note }: CookModeProps) {
+export function CookMode({ recipe, scaled, note, reminder }: CookModeProps) {
   const steps = cookSteps(recipe.instructions);
   // Ticks are kept by the line as written, so they stay when the servings change.
   const ingredients = (recipe.ingredients ?? '').split('\n')
@@ -304,6 +306,7 @@ export function CookMode({ recipe, scaled, note }: CookModeProps) {
             >
               <span className="sr-only">Step {at + 1} of {steps.length}.</span>
               {note && /\d/.test(current.text) && <p className="pb-2 text-sm text-muted-foreground">{note}</p>}
+              {at === 0 && reminder && <p className="whitespace-pre-wrap pb-4 text-base">Next time: {reminder}</p>}
               {current.heading && <p className="pb-2 text-base font-medium text-muted-foreground">{current.heading}</p>}
               <p className="whitespace-pre-line text-2xl leading-relaxed sm:text-3xl sm:leading-relaxed">{current.text}</p>
             </div>

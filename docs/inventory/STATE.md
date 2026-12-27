@@ -9,7 +9,8 @@ Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md).
   iPhone size on invented rows; how many real items have a warranty date was not looked at.
 - The cost a month (first part of INV-F3) is live since 2026-12-27, `main` at `4580e69`. No database change.
 - Search across every category (INV-F8) is live since 2026-12-27, `main` at `08486fcc`. No database change.
-- Next: the rest of INV-F3 ("Used today"), then INV-F4.
+- Built, not live: "Used today" (INV-F3) and gone things (INV-F4). `20261227231000_inventory_uses_and_gone` is not on hosted and goes first.
+- Next: INV-F14.
 
 ## Not checked
 - Saving an item signed in on the live site.

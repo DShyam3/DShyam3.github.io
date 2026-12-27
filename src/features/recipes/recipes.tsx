@@ -117,5 +117,6 @@ export const recipesCollection: CollectionConfig<RecipeRow> = {
     failed: "Couldn't read that page. Fill in the recipe yourself.",
   },
 
-  renderDetail: (recipe) => <ScaledRecipe key={`${recipe.id}:${recipe.servings}`} recipe={recipe} />,
+  // onUpdate is there for the owner alone.
+  renderDetail: (recipe, onUpdate) => <ScaledRecipe key={`${recipe.id}:${recipe.servings}`} recipe={recipe} owner={!!onUpdate} />,
 };

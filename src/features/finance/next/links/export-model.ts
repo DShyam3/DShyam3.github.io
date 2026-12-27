@@ -1,6 +1,7 @@
 /** Finance as rows for a spreadsheet, headings first. Nothing here names a sort code, an account number or a card number. */
 
 import type { Cell } from '@/lib/csv';
+import { rateInForce } from '@/lib/finance/debt';
 import type { Payslip } from '@/lib/finance/payslip';
 import { taxYearOf } from '@/lib/finance/payslip';
 import type { SplitPart } from '@/lib/finance/tx-splits';
@@ -85,7 +86,7 @@ export function exportRows(what: ExportKey, period: Pick<Period, 'from' | 'to'>,
     ];
     case 'debts': return [
       ['Name', 'Kind', 'Lender', 'Balance', 'Borrowed', 'Interest %', 'Each month', 'Started'],
-      ...data.debts.map(d => [d.name, d.type, d.lender, d.balance, d.originalAmount, d.interestRate, d.minPayment, d.startDate ?? '']),
+      ...data.debts.map(d => [d.name, d.type, d.lender, d.balance, d.originalAmount, rateInForce(d.ratePeriods, d.interestRate, new Date()), d.minPayment, d.startDate ?? '']),
     ];
   }
 }

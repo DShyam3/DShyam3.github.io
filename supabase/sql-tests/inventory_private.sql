@@ -45,7 +45,20 @@ EXCEPTION WHEN check_violation THEN NULL; END $$;
 
 SELECT pg_temp.assert_true(public.inventory_without_prices(U&'RAM: 64GB\00A0(\00A3\202F90)\00A0\000AFan (\00A35) (\00A34)\000AOld (\00A35) box') = U&'RAM: 64GB\000AFan\000AOld (\00A35) box', 'any kind of space, two on a line, and only at the end');
 
+SELECT pg_temp.assert_true(NOT has_table_privilege('anon', 'public.inventory_uses', 'SELECT, INSERT, UPDATE, DELETE'), 'anon has no uses');
+INSERT INTO public.inventory_uses (item_id, used_on) VALUES ('00000000-0000-4000-8000-00000000f001', '2026-03-05');
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.assert_true(NOT EXISTS (SELECT 1 FROM public.inventory_uses), 'signed in without admin sees no uses');
+RESET ROLE;
+SELECT public.save_inventory_item('00000000-0000-4000-8000-00000000f002', '{"gone_on": "2026-04-01", "gone_reason": "sold"}', '{}');
+SELECT pg_temp.assert_true((SELECT gone_on = '2026-04-01' AND gone_reason = 'sold' FROM public.inventory_items WHERE id = '00000000-0000-4000-8000-00000000f002'), 'the form can mark it gone');
+DO $$ BEGIN
+  UPDATE public.inventory_items SET gone_reason = NULL WHERE id = '00000000-0000-4000-8000-00000000f002';
+  RAISE EXCEPTION 'Assertion failed: a day without a reason';
+EXCEPTION WHEN check_violation THEN NULL; END $$;
+
 DELETE FROM public.inventory_items WHERE id = '00000000-0000-4000-8000-00000000f001';
+SELECT pg_temp.assert_true(NOT EXISTS (SELECT 1 FROM public.inventory_uses WHERE item_id = '00000000-0000-4000-8000-00000000f001'), 'uses go with their item');
 SELECT pg_temp.assert_true(NOT EXISTS (SELECT 1 FROM public.inventory_private WHERE item_id = '00000000-0000-4000-8000-00000000f001'), 'details go with their item');
 
 ROLLBACK;

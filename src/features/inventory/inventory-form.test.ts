@@ -53,3 +53,19 @@ it('searches every category by name and brand, never by private details', () => 
   const item = { brand: 'Acme', category: 'home-decor' } as InventoryRow;
   expect(inventoryCollection.card.searchSubtitle!(item)).toBe('Acme · Home Decor');
 });
+
+it('keeps what is gone out of Owned, Wishlist and the total, and under Gone', () => {
+  const owned = inventoryCollection.facets.find((facet) => facet.key === 'owned')!;
+  const gone = { is_wishlist: false, gone_on: '2031-01-02', price: 10 } as InventoryRow;
+  expect(['false', 'true', 'gone'].map((value) => owned.match!(gone, value))).toEqual([false, false, true]);
+  expect(ownedValue([gone])).toBe(0);
+});
+
+it('takes a day and a reason together, and never on a wishlist item', () => {
+  const validate = inventoryCollection.validate!;
+  expect(validate({ gone_on: '2031-01-02', gone_reason: 'sold' })).toBeNull();
+  expect(validate({ gone_on: '', gone_reason: 'sold' })).toHaveProperty('gone_on');
+  expect(validate({ gone_on: '2031-01-02', gone_reason: 'none' })).toHaveProperty('gone_reason');
+  expect(validate({ gone_on: '', gone_reason: 'none' })).toBeNull();
+  expect(validate({ gone_on: '2031-01-02', gone_reason: 'sold', is_wishlist: 'true' })).toHaveProperty('is_wishlist');
+});

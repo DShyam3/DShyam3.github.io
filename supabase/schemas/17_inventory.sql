@@ -26,8 +26,14 @@ CREATE TABLE IF NOT EXISTS "public"."inventory_items" (
     "is_edc" boolean DEFAULT false,
     "edc_slot" "text" DEFAULT 'pockets'::"text",
     "edc_order" integer DEFAULT 0,
+    -- Set together once it is sold or otherwise no longer owned.
+    "gone_on" "date",
+    "gone_reason" "text",
     -- A wishlist item is not owned, so it cannot be carried.
     CONSTRAINT "inventory_items_wishlist_not_edc" CHECK (NOT (COALESCE("is_wishlist", false) AND COALESCE("is_edc", false))),
+    CONSTRAINT "inventory_items_gone_reason_check" CHECK ("gone_reason" IN ('sold', 'given', 'broken', 'lost', 'replaced')),
+    CONSTRAINT "inventory_items_gone_both" CHECK (("gone_on" IS NULL) = ("gone_reason" IS NULL)),
+    CONSTRAINT "inventory_items_wishlist_not_gone" CHECK (NOT (COALESCE("is_wishlist", false) AND "gone_on" IS NOT NULL)),
     -- A line's price goes in inventory_private: this table is public.
     CONSTRAINT "inventory_items_no_line_prices" CHECK (
         "public"."inventory_without_prices"("specs") IS NOT DISTINCT FROM "specs"
@@ -98,6 +104,32 @@ COMMENT ON COLUMN "public"."inventory_private"."specs" IS
 COMMENT ON COLUMN "public"."inventory_private"."description" IS
     'The description as typed, where its lines carry prices. As specs.';
 
+CREATE TABLE IF NOT EXISTS "public"."inventory_uses" (
+    "item_id" "uuid" NOT NULL,
+    "used_on" "date" NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "inventory_uses_pkey" PRIMARY KEY ("item_id", "used_on"),
+    CONSTRAINT "inventory_uses_item_id_fkey"
+        FOREIGN KEY ("item_id") REFERENCES "public"."inventory_items"("id") ON DELETE CASCADE
+);
+
+ALTER TABLE "public"."inventory_uses" OWNER TO "postgres";
+
+ALTER TABLE "public"."inventory_uses" ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Admin Only" ON "public"."inventory_uses"
+    TO "authenticated"
+    USING ((SELECT "public"."is_admin"()))
+    WITH CHECK ((SELECT "public"."is_admin"()));
+
+REVOKE ALL ON TABLE "public"."inventory_uses" FROM "anon";
+REVOKE ALL ON TABLE "public"."inventory_uses" FROM "authenticated";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "public"."inventory_uses" TO "authenticated";
+GRANT ALL ON TABLE "public"."inventory_uses" TO "service_role";
+
+COMMENT ON TABLE "public"."inventory_uses" IS
+    'The days an item was used, one row a day. Admin only.';
+
 -- Saves an item and its private details together, so neither is ever saved alone.
 -- A column left out of either keeps its value. Runs as whoever calls it: both
 -- tables' own rules decide.
@@ -117,7 +149,8 @@ BEGIN
     UPDATE public.inventory_items SET
         name = item.name, brand = item.brand, category = item.category, subcategory = item.subcategory,
         is_wishlist = item.is_wishlist, is_edc = item.is_edc, image = item.image, link = item.link,
-        description = item.description, specs = item.specs
+        description = item.description, specs = item.specs,
+        gone_on = item.gone_on, gone_reason = item.gone_reason
     WHERE id = p_id RETURNING * INTO STRICT item;
 
     INSERT INTO public.inventory_private (item_id) VALUES (p_id) ON CONFLICT (item_id) DO NOTHING;

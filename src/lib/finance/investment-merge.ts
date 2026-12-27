@@ -53,7 +53,8 @@ const replay = (trades: readonly Trade[], opening: Position = { shares: 0, cost:
  * what is held (typed, corrected or synced), nothing in the file says whether
  * its trades are already in that figure: the change is `unsure`, and
  * `includesHeld` is the answer. A file of balances is taken as it is. A known
- * price is never replaced by an unknown one.
+ * price is never replaced by an unknown one, and a trade saved without a price
+ * takes the one the file now gives it.
  */
 export function planInvestmentImport({ holdings, saved, imported, trades, tradeId, accountId, includesHeld }: {
   holdings: readonly InvestmentHolding[];
@@ -93,7 +94,14 @@ export function planInvestmentImport({ holdings, saved, imported, trades, tradeI
 
   if (trades.length === 0) return imported.map(item => settle(heldAs(item), item));
 
-  const savedHere = saved.filter(trade => trade.accountId === accountId);
+  const inFileById = new Map(trades.map(trade => [tradeId(trade), trade]));
+  const priced = new Set<string>();
+  const savedHere = saved.filter(trade => trade.accountId === accountId).map(trade => {
+    const unitPriceGbp = inFileById.get(trade.id)?.unitPriceGbp;
+    if (trade.unitPriceGbp !== undefined || unitPriceGbp === undefined) return trade;
+    priced.add(tradedAsset(trade));
+    return { ...trade, unitPriceGbp };
+  });
   const savedIds = new Set(savedHere.map(trade => trade.id));
   const newByAsset = new Map<string, ImportedInvestmentActivity[]>();
   const seen = new Set<string>();
@@ -104,25 +112,29 @@ export function planInvestmentImport({ holdings, saved, imported, trades, tradeI
     newByAsset.set(tradedAsset(trade), [...(newByAsset.get(tradedAsset(trade)) ?? []), trade]);
   }
 
+  for (const asset of priced) if (!newByAsset.has(asset)) newByAsset.set(asset, []);
+
   return [...newByAsset].flatMap(([asset, added]): HoldingChange[] => {
     const inFile = imported.find(item => tradedAsset(item) === asset);
-    const before = heldAs(inFile ?? added[0]!);
     const earlier = savedHere.filter(trade => tradedAsset(trade) === asset);
+    const named = added[0] ?? earlier[0]!;
+    const before = heldAs(inFile ?? named);
     if (!before && earlier.length === 0) return inFile ? [settle(undefined, inFile)] : [];
 
     const known = replay(earlier).shares;
     const held = before?.shares ?? 0;
     const unsure = Math.abs(known - held) > EPSILON;
     const costKnown = before?.costBasisKnown !== false;
+    // Nothing new was traded: the only thing to learn is a cost that was missing.
+    if (added.length === 0 && (!before || costKnown || unsure || !replay(earlier).costKnown)) return [];
     const now = unsure && !includesHeld
       ? replay(added, { shares: held, cost: costKnown ? held * (before?.avgPrice ?? 0) : 0, costKnown })
       : replay([...earlier, ...added]);
     if (now.short) return before ? [{ asset, before, after: before, unsure, short: true }] : [];
     if (now.shares <= EPSILON) return before ? [{ asset, before, after: null, unsure }] : [];
-    const name = added[0]!;
     return [{ ...settle(before, {
-      name: before?.name ?? name.name,
-      ticker: before?.ticker ?? name.ticker,
+      name: before?.name ?? named.name,
+      ticker: before?.ticker ?? named.ticker,
       shares: Math.round(now.shares * 1e8) / 1e8,
       avgPrice: now.costKnown ? now.cost / now.shares : 0,
       costBasisKnown: now.costKnown,

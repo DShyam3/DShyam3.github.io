@@ -20,10 +20,12 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
+import { toISODate } from '@/lib/finance/dates';
+import { formatDayMonth } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 import type { Debt } from '@/features/finance/finance-types';
 import { formatGBP } from '@/features/finance/utils/calculations';
-import { DEBT_TYPE_LABELS, calculateDebtDrift, clearedYearOf, projectDebtBalance, type DebtProjectionPoint } from '@/lib/finance';
+import { DEBT_TYPE_LABELS, calculateDebtDrift, clearedYearOf, projectDebtBalance, rateDeal, type DebtProjectionPoint } from '@/lib/finance';
 import { useFinanceData } from '../FinanceDataContext';
 import { useAskedToAdd } from '../next/add/useAskedToAdd';
 import { isStudentLoanDebt, useDebtMutations } from '../useDebtMutations';
@@ -57,10 +59,16 @@ const outlookFor = (debt: Debt, currentYear: number, today: Date): DebtOutlook =
   };
 };
 
+/** Today's rate, and what it becomes when a deal ends. */
+const rateLine = (debt: Debt) => {
+  const { rate, ends, then } = rateDeal(debt, toISODate(new Date()));
+  return `${rate.toFixed(2)}%${ends && then !== undefined ? ` until ${formatDayMonth(ends, { withYear: true })}, then ${then.toFixed(2)}%` : ''}`;
+};
+
 const repaymentLine = (debt: Debt) =>
   debt.repaymentType === 'pcp'
-    ? `${formatGBP(debt.minPayment)} a month at ${debt.interestRate.toFixed(2)}%, then a ${formatGBP(debt.finalPayment ?? 0)} balloon`
-    : `${formatGBP(debt.minPayment)} a month at ${debt.interestRate.toFixed(2)}%`;
+    ? `${formatGBP(debt.minPayment)} a month at ${rateLine(debt)}, then a ${formatGBP(debt.finalPayment ?? 0)} balloon`
+    : `${formatGBP(debt.minPayment)} a month at ${rateLine(debt)}`;
 
 export default function DebtsSurface() {
   const { debts, hasLoaded } = useFinanceData();
@@ -223,7 +231,7 @@ function DebtDetail({ outlook, currentYear, onEdit, onDelete }: {
     },
     { label: 'Still to pay', value: formatGBP(paidToGo + balloon), note: balloon > 0 ? `Including the ${formatGBP(balloon)} balloon` : 'Every payment from here' },
     { label: 'Interest to come', value: formatGBP(interestToGo), note: 'What borrowing still costs' },
-    { label: 'Monthly', value: formatGBP(debt.minPayment), note: `At ${debt.interestRate.toFixed(2)}% a year` },
+    { label: 'Monthly', value: formatGBP(debt.minPayment), note: `At ${rateLine(debt)}` },
   ];
 
   return (

@@ -4,6 +4,7 @@ import { evidenceOf, settledBillIdsForCurrentMonth, weeksThisMonth } from '@/lib
 import { monthlyCashFlow } from '@/lib/finance/cash-flow';
 import { deriveFinanceChangeSummary } from '@/lib/finance/change-summary';
 import { cardLimits } from '@/lib/finance/credit-health';
+import { dateReminders } from '@/lib/finance/date-reminders';
 import { deriveFinanceInsights } from '@/lib/finance/insights';
 import { billPaymentsIn, billsGone, billsToAsk, monthMoney } from '@/lib/finance/month-money';
 import { detectSubscriptionLifecycles } from '@/lib/finance/subscription-lifecycle';
@@ -30,7 +31,7 @@ import { useSafeToSpend } from './useSafeToSpend';
 
 /** Today: what is safe to spend, one question at a time, where the month's money goes, and every day of it. */
 export default function TodayPage({ review, connections }: { review: ReviewLists; connections: readonly TrueLayerConnection[] }) {
-  const { bankAccounts, goals, budgetCategories, recurrings, transactionFixes, dismissedSuggestions, hiddenSuggestionsFailed, unloaded } = useFinanceData();
+  const { bankAccounts, goals, budgetCategories, recurrings, memberships, debts, transactionFixes, dismissedSuggestions, hiddenSuggestionsFailed, unloaded } = useFinanceData();
   const { ledger, categoryLedger, exclusionsUnreliable } = useSpendingLedger();
   const everydayLedger = useEverydayLedger();
   const { currentMonth, spendingBudget } = useFinanceTotals();
@@ -40,6 +41,15 @@ export default function TodayPage({ review, connections }: { review: ReviewLists
   const asksBills = notReady === null && forecast.available === true;
   const month = today.slice(0, 7);
   const alerts = useFinanceAlerts(today, review);
+  const asks = asksBills ? billsToAsk(forecast, today) : [];
+  // With no list of what was put off, one already dismissed would come back.
+  const dates = hiddenSuggestionsFailed ? [] : dateReminders({
+    memberships: unloaded.includes('memberships') ? [] : memberships,
+    accounts: unloaded.includes('bank_accounts') ? [] : bankAccounts,
+    debts: unloaded.includes('debts') ? [] : debts,
+  }, today)
+    // A bill of the same name being asked about today says it already.
+    .filter(date => date.kind === 'rate' || !asks.some(ask => recurrings.some(bill => bill.id === ask.billId && bill.name.trim().toLowerCase() === date.name.trim().toLowerCase())));
 
   // These read the whole ledger, and the alerts are a new list on every render, so they are kept apart from them.
   // Without the hidden list, a suggestion already dismissed would come back. Budgets hides its card too while own transfers may be counted as spending.
@@ -96,8 +106,8 @@ export default function TodayPage({ review, connections }: { review: ReviewLists
         {/* The dial is the tall one, so the other two stack beside it. */}
         <div className="flex min-w-0 flex-col [@container(min-width:56rem)]:row-span-2"><Dial safe={safe} why={why} today={today} /></div>
         <NeedsYou
-          items={needsYou({ alerts, fixes: transactionFixes, rebalance, insights, asksBills, today, behind: banksBehind(connections, bankAccounts, Date.now()), forecast: notReady === null ? forecast : null })}
-          bills={asksBills ? billsToAsk(forecast, today) : []}
+          items={needsYou({ alerts, dates, dismissed: dismissedSuggestions, fixes: transactionFixes, rebalance, insights, asksBills, today, behind: banksBehind(connections, bankAccounts, Date.now()), forecast: notReady === null ? forecast : null })}
+          bills={asks}
           review={review}
           today={today}
           incomplete={unloaded.length > 0}

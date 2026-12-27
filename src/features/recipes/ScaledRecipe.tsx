@@ -5,6 +5,9 @@ import { PillSwitch } from '@/components/shared/PillSwitch';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/hooks/use-toast';
 import { Aside, CookMode } from './CookMode';
+import { MadeIt } from './MadeIt';
+import { latestNote } from './made-it';
+import { useCooks } from './useCooks';
 import { otherMeasures } from './compare-measures';
 import { RECIPE_NUMBERS, recipeFacts } from './recipe-facts';
 import { canScale, scaleLine, shoppingList, staysAsWritten } from './scale-ingredients';
@@ -18,7 +21,8 @@ let last: { of: string; chosen: number | null } | undefined;
 let comparing = false;
 
 /** An opened recipe, with its amounts scaled for this visit. Nothing is saved. */
-export function ScaledRecipe({ recipe }: { recipe: RecipeRow }) {
+export function ScaledRecipe({ recipe, owner }: { recipe: RecipeRow; owner: boolean }) {
+  const cooks = useCooks(recipe.id, owner);
   const { servings } = recipe;
   // People to serve when the recipe says how many it serves, otherwise a multiple.
   const of = `${recipe.id}:${servings}`;
@@ -58,7 +62,8 @@ export function ScaledRecipe({ recipe }: { recipe: RecipeRow }) {
   return (
     <>
       {facts && <p className="text-sm text-muted-foreground">{facts}</p>}
-      <CookMode recipe={recipe} scaled={ingredients} note={methodNote} />
+      <CookMode recipe={recipe} scaled={ingredients} note={methodNote} reminder={latestNote(cooks.list ?? [])} />
+      <MadeIt cooks={cooks} />
       {recipe.description && (
         <DetailSection label="Description">
           <p className="whitespace-pre-wrap">{recipe.description}</p>
