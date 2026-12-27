@@ -1,5 +1,7 @@
 import { ALL, filtersIn } from '@/collections/facets';
 import type { CollectionConfig, CollectionRow } from '@/collections/types';
+import type { BookRow } from '@/features/books/books';
+import { onShelf } from '@/features/books/shelf-book';
 import { storedImageUrl, type ImageCacheRow } from '@/lib/images/image-cache';
 import { photoPreviewUrl } from '@/lib/storage';
 import type { Task } from './site-queue';
@@ -23,7 +25,8 @@ export function firstPictures<T extends CollectionRow>(config: CollectionConfig<
   const opening = rows.filter(opensOn);
   if (config.sortOptions?.length) opening.sort(config.sortOptions[0].compare);
   for (const row of [...led, ...opening]) {
-    const source = image(row);
+    // The shelf shows our own copy of a cover where there is one.
+    const source = config.path === '/books' ? onShelf(row as unknown as BookRow).covers?.[0] : image(row);
     // Without its copy, a picture kept in our own bucket is left for its card to fetch and copy.
     const path = source && paths?.get(source);
     const shown = paths ? path && storedImageUrl(path) : source?.replace(/^http:/, 'https:');

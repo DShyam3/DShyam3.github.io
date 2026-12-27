@@ -22,6 +22,10 @@ describe('firstPictures', () => {
     expect(firstPictures(booksCollection, rows, [])).toEqual(['https://covers.example/3.jpg', 'https://covers.example/1.jpg']);
   });
 
+  it('asks for our own copy of a cover, as the shelf does', () => {
+    expect(firstPictures(booksCollection, [{ ...book('kept', 'completed', 'https://covers.example/1.jpg'), cover_path: 'copy.jpg' }], [])).toEqual(['https://backend.example/copy.jpg']);
+  });
+
   it('stops at the first two dozen', () => {
     expect(firstPictures(booksCollection, Array.from({ length: 60 }, (_, n) => book(`${n}`, 'completed', `https://covers.example/${n}.jpg`)), [])).toHaveLength(24);
   });
