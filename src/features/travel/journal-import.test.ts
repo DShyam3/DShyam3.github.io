@@ -83,8 +83,14 @@ describe('travel CSV import', () => {
     expect(unclear.rows).toEqual([]);
     expect(unclear.issues[0].message).toContain('Type column');
     expect(parseTravelCsv('Date,Type,Title\n2026-01-01,Hovercraft,Crossing').issues[0].message).toContain('Hovercraft');
-    // Codes, an airline or a flight number still say flight, under the identity earlier imports saved.
-    expect(kinds('Date,From,To\n2026-01-01,AAA,BBB')).toEqual(['flight']);
+    // An airline, an airport or a flight number still say flight, under the identity earlier imports saved.
+    // Station codes look the same, so codes are asked about too.
+    expect(kinds('Date,From,To\n2026-01-01,KGX,YRK')).toEqual([]);
+    expect(kinds('Date,Title,From,To\n2026-01-01,KGX to YRK,KGX,YRK')).toEqual([]);
+    expect(kinds('Date,Airline,Flight,From,To\n2026-01-01,,,AAA,BBB')).toEqual(['flight']);
+    expect(kinds('Date,From,Arrival Airport\n2026-01-01,AAA,BBB')).toEqual(['flight']);
+    expect(kinds('Date,Departure Airport,To\n2026-01-01,AAA,BBB')).toEqual(['flight']);
+    expect(kinds('Date,Type,From,To\n2026-01-01,Flight,AAA,BBB')).toEqual(['flight']);
     expect(parseTravelCsv('Date,Airline,Flight,From,To\n2026-01-01,ZZ,12,Exampleton,Sampleville').rows[0])
       .toMatchObject({ kind: 'flight', source_key: 'csv:["2026-01-01","ZZ","12","Exampleton","Sampleville",""]' });
   });

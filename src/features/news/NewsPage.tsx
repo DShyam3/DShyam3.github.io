@@ -382,7 +382,7 @@ function Headlines({ items, sources, loading, failed }: {
     <NewsSection
       id="news-headlines"
       title="HEADLINES"
-      info={sources.length ? <p>Checked every two hours across {sources.map((s) => s.name).join(', ')}.</p> : undefined}
+      info={sources.length ? <p>Checked every hour across {sources.map((s) => s.name).join(', ')}.</p> : undefined}
       actions={isAdmin && <FollowSite sources={sources} />}
     >
       {loading ? <LoadingRows rows={5} /> : items.length === 0 ? (failed ? <LoadFailed what="the headlines" /> : <Empty>No headlines yet.</Empty>) : (

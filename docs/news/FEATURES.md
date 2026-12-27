@@ -30,7 +30,7 @@ headlines". The info button lists the sources.
 For the owner, a bookmark on each headline saves it to Articles as unread, with the
 page's author and picture where it gives them. Once saved, the bookmark is filled in and
 opens it there. "Follow a site" takes a site's address, finds its RSS feed and adds it;
-its headlines arrive at the next refresh, within two hours. The same place stops following
+its headlines arrive at the next refresh, within the hour. The same place stops following
 one, which takes its headlines away. Visitors see the headlines, not these controls.
 
 **New releases** lists models added to OpenRouter in the last 30 days. Each row
@@ -50,9 +50,9 @@ dense model that runs at 4-bit at full speed. Below is a table of open-weight
 models with their size (total and active), the memory needed at 4-bit and 8-bit,
 and for each machine a verdict: Runs well (20 tokens a second or more), Usable
 (5 or more), Too slow, Fits (it fits, but the machine's memory speed is not
-known, or the model does not say how much of it is active, so there is no speed
+known, or the model does not say how much of it is active, which over 150B is assumed unless it says otherwise, so there is no speed
 estimate), or Won't fit. A model that spills into
-system RAM is called Too slow whenever the RAM alone would hold it under 5
+system RAM is called Too slow, where its active size is known, whenever the RAM alone would hold it under 5
 tokens a second. A row also gives the precision, whether it
 spills into system RAM, and an estimated tokens a second. "Runs on mine" is the
 default; "All open models" removes the filter. The info button explains the

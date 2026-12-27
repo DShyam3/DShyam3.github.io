@@ -89,10 +89,13 @@ export function parseTravelCsv(text: string, mapping?: TravelColumnMapping, sour
       if (!kind) { issue(`Unrecognised type "${type.slice(0, 40)}"; use flight, train, ferry, bus, drive, stay or activity, or set Type to Not provided.`); return; }
       row.kind = kind;
     } else if (journey) {
-      // From and To alone could be a train or a bus, so a flight needs a sign of its own.
-      const flightColumn = [flight && columns.flightNumber, airline && columns.airline, row.origin && columns.origin].some(header => header && /flight|airline|airport/i.test(header));
+      // From and To alone could be a train or a bus, so a flight needs a sign of its own. Three-letter codes are
+      // none, in the title either: KGX, PAD and LDS are stations here and airports elsewhere. In a file about flights they are.
+      const flightHeader = (header?: string) => Boolean(header && /flight|airline|airport/i.test(header));
+      const flightColumn = [flight && columns.flightNumber, airline && columns.airline, row.origin && columns.origin, row.destination && columns.destination].some(header => flightHeader(header || undefined));
+      const flightFile = flightHeader(columns.flightNumber) || flightHeader(columns.airline);
       const codes = [row.origin, row.destination].every(place => /^[A-Z]{3}$/.test(place ?? ''));
-      if (!flighty && !flightColumn && !codes && !isFlightLikeSummary(get('title'))) { issue('Cannot tell a flight from a train or bus. Add a Type column with flight, train, ferry, bus or drive.'); return; }
+      if (!flighty && !flightColumn && !(flightFile && codes) && !saysFlight(get('title'))) { issue('Cannot tell a flight from a train or bus. Add a Type column with flight, train, ferry, bus or drive.'); return; }
       row.kind = 'flight';
     }
     row.carrier = airline ? airline.slice(0, 120) : null;
@@ -168,9 +171,11 @@ function calendarDate(property: CalendarValue): { date: string; time: string | n
 }
 const calendarText = (value: string) => value.replace(/\\[nN]/g, '\n').replace(/\\([,;\\])/g, '$1');
 
+const saysFlight = (title: string) => /\bflight\b/i.test(title) || title.includes('✈');
+
 /** Classify flight-like calendar summaries so flights imported from .ics stay private under the flights-never-public rule. */
 function isFlightLikeSummary(title: string): boolean {
-  if (/\bflight\b/i.test(title) || title.includes('✈')) return true;
+  if (saysFlight(title)) return true;
   if (/\b[A-Z]{3}\s*(?:→|->|–|—|-|\bto\b)\s*[A-Z]{3}\b/.test(title)) return true;
   return false;
 }

@@ -130,7 +130,7 @@ const ago = hours => new Date(Date.now() - hours * 3600e3).toISOString();
 const job = (name, schedule, hours, outcome, extra = {}) => ({ job: name, schedule, active: true, started_at: ago(hours), outcome, evidence: 'record', duration_ms: 4200, items: 1234, ...extra });
 const RPC = {
   get_scheduled_jobs: [
-    job('news-sync', '15 */2 * * *', 1, 'worked'),
+    job('news-sync', '15 * * * *', 1, 'worked'),
     job('truelayer-daily-sync', '0 5 * * *', 3, 'partly'),
     job('watchlist-daily-sync-0', '0 6 * * *', 2, 'failed'),
     job('uk-bank-holidays-quarterly-sync', '0 5 1 1,4,7,10 *', 900, 'unknown', { duration_ms: null, items: null }),

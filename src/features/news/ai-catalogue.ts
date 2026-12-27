@@ -209,12 +209,16 @@ export interface ModelSize {
   activeB: number | null;
 }
 
+/** A guess: past this most models are a mixture of experts, so one that does not say is given no speed. A few dense ones lose theirs. */
+const DENSE_MAX_B = 150;
+
 /**
  * Size from the name where it states one ("Qwen4 35B A3B": 35 total, 3
  * active), else the stored weights. The name wins because a checkpoint's
  * stored total can include vision or draft heads a text runner never loads.
  * The repo id fills what both leave out ("…-120B-A12B", or "17B-128E" for 17
- * active). A mixture of experts whose active size is nowhere stays unknown.
+ * active). A mixture of experts whose active size is nowhere stays unknown, and
+ * so does a very large model that does not say whether it is one.
  */
 export function modelSize(
   { name, parameters_b: storedB, hugging_face_id, mixture_of_experts }:
@@ -226,7 +230,8 @@ export function modelSize(
   const repoB = inRepo ? Number(inRepo[1]) * (inRepo[2].toLowerCase() === 't' ? 1000 : 1) : null;
   const active = `${name} ${repo}`.match(/(?<![a-z\d])a(\d+(?:\.\d+)?)b\b/i) ?? repo.match(/(?<![a-z\d.])(\d+)b-\d+e\b/i);
   const totalB = named ? Number(named[1]) : storedB ?? repoB;
-  const activeB = active ? Number(active[1]) : mixture_of_experts ? null : totalB;
+  const mixture = mixture_of_experts ?? (totalB !== null && totalB > DENSE_MAX_B);
+  const activeB = active ? Number(active[1]) : mixture ? null : totalB;
   return { totalB, activeB: activeB !== null && totalB !== null ? Math.min(activeB, totalB) : activeB };
 }
 

@@ -22,12 +22,15 @@ Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md); the index of every ap
 - Two reviews (Opus), all findings fixed; the last fixes not reviewed again. Left on purpose: a shared link fills the form without a press, and never saves by itself.
 - Checks: lint 0/0, typecheck, 5,109 tests, build, Impeccable 0 issues (3 advisories), CI, `check:layout` on News, Articles and Recipes, 0 faults. Pressed in Chromium at iPhone size on invented rows. Not tried on a real iPhone: the shortcut, the timer's sound (iOS may mute it on silent), the screen staying awake.
 
+## Built, not live: on the branch only
+- News refreshes every hour (`20261227210000_news_sync_hourly.sql`, not on hosted). NEW-B9: a model over 150B that does not say how it is built shows no speed. TRA-B11: a CSV of three-letter codes with no Type asks what it is. To publish: the migration, then `main`. `news-sync` differs by a comment only.
+
 ## Still open, same as what closed
 - Live since 2026-12-27: the phone menu fits the screen without scrolling, and its list no longer slides over its frame. Tried in Chromium at nine phone sizes, not on a real iPhone. It still scrolls on a small or sideways phone and at the larger size. Reviewed (Opus): 4 findings on this and the pictures, all fixed, the fixes not reviewed again.
 - The menu fix (smooth scrolling on a phone, Dev listed for the owner) is not felt on a real iPhone yet. With the menu open on Travel, Chromium's main thread went from 101% busy to about 10%.
 - The first nightly runs on the new code, 2026-12-27: bank, Watchlist, Links, News and logos all finished without an error.
 - **The live pages were not opened from here** (the address is blocked in the container), and nothing was tried signed in.
-- A bug left on a list: FIN-B5, NEW-B9, TRA-B11. None loses data.
+- One bug left on a list: FIN-B5, which needs a real Trading 212 export from the owner.
 - Live since 2026-12-27: the first pictures of every collection load in the background for the owner (`src/hooks/warm-pictures.ts`). On a real build, opened on Thoughts with 60 invented books, all covers were in within about 10 s and Books opened with every cover drawn. Not included: Watchlist posters, Travel photos. Covers load from our own copies as BOO-F13 makes them.
 
 ## Next

@@ -15,7 +15,7 @@ export interface OldestSync {
   syncedAt: string | null;
 }
 
-/** The job runs every two hours, so this is three missed refreshes in a row. */
+/** The job runs every hour, so this is several missed refreshes in a row. */
 const STALE_AFTER_MS = 6 * 3_600_000;
 
 /**

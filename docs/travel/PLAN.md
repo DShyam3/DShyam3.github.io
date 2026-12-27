@@ -16,7 +16,6 @@ App folder: `src/features/travel/`.
 
 | ID | Pri | Size | What goes wrong | Where and how |
 |---|---|---|---|---|
-| TRA-B11 | P3 | S | A CSV with no Type column whose From and To are both three capital letters is still read as flights, so trains listed by station code need a Type column | `journal-import.ts`, `parseTravelCsv`. Compare the codes with the airport table |
 
 ## Features
 

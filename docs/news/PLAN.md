@@ -14,7 +14,6 @@ App folder: `src/features/news/`.
 
 | ID | Pri | Size | What goes wrong | Where and how |
 |---|---|---|---|---|
-| NEW-B9 | P3 | S | A mixture-of-experts model whose config Hugging Face will not show, and whose name and repo give no active size, is still judged on its full size | `modelSize` in `ai-catalogue.ts`; `mixture_of_experts` is null for these. Treating every null as unknown would also hide the speed of gated dense models |
 
 ## Features
 
@@ -36,7 +35,7 @@ App folder: `src/features/news/`.
 | ID | Size | What |
 |---|---|---|
 | NEW-C3 | S | `RUNNABLE` is written twice; `hasVotes` and some rating columns are unused |
-| NEW-C4 | S | The sync rewrites every row every two hours. Write only what changed, as `_shared/changed-rows.ts` does |
+| NEW-C4 | S | The sync rewrites every row every hour. Write only what changed, as `_shared/changed-rows.ts` does |
 
 ## Decisions that bind
 
@@ -53,7 +52,7 @@ App folder: `src/features/news/`.
 | Part | Place |
 |---|---|
 | Page | `src/features/news/` |
-| Function | `supabase/functions/news-sync`, every two hours |
+| Function | `supabase/functions/news-sync`, every hour |
 | Tables | `supabase/schemas/50_news.sql` |
 
 ## Not checked

@@ -111,7 +111,7 @@ describe('modelSize', () => {
   });
 
   it('falls back to the stored size, then to nothing', () => {
-    expect(size('GLM 5.4', 744)).toEqual({ totalB: 744, activeB: 744 });
+    expect(size('Acme Medium', 74)).toEqual({ totalB: 74, activeB: 74 });
     expect(size('Step 5', null)).toEqual({ totalB: null, activeB: null });
   });
 
@@ -125,6 +125,10 @@ describe('modelSize', () => {
 
   it('leaves the active size of a mixture of experts unknown when nothing states it', () => {
     expect(size('Acme Coder Next', 79.67, 'acme/Coder-Next', true)).toEqual({ totalB: 79.67, activeB: null });
+    // One that does not say: unknown when very large, dense otherwise.
+    expect(size('Acme Large 675B', null)).toEqual({ totalB: 675, activeB: null });
+    expect(size('Acme Large 405B', null, null, false)).toEqual({ totalB: 405, activeB: 405 });
+    expect(size('Acme Command', 111, 'acme/command')).toEqual({ totalB: 111, activeB: 111 });
     expect(size('Acme 8B', 8.1, 'acme/8b', false)).toEqual({ totalB: 8, activeB: 8 });
   });
 });

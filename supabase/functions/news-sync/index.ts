@@ -23,7 +23,7 @@ import {
  * Code/WebDev, Vision, and Epoch AI's Capabilities Index). Each part runs on
  * its own, so one source failing leaves the others fresh, and each success is
  * dated in `news_sync_status` so the page can show the oldest. Called by
- * pg_cron every two hours, or by the admin.
+ * pg_cron every hour, or by the admin.
  */
 
 const USER_AGENT = 'DShyamNews/1.0 (+https://dshyam3.github.io/news)'

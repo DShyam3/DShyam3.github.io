@@ -50,7 +50,7 @@ export function FollowSite({ sources }: { sources: readonly NewsSourceRow[] }) {
       if (error) throw error;
       await client.invalidateQueries({ queryKey: ['news_sources'] });
       setAddress('');
-      return { text: `Following ${feed.name}. Its headlines arrive within two hours.` };
+      return { text: `Following ${feed.name}. Its headlines arrive within the hour.` };
     });
   };
 
