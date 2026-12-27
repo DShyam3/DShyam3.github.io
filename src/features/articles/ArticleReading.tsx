@@ -47,7 +47,7 @@ export function ArticleReading({ article, onUpdate }: {
             </>
           )}
           {article.status === 'reading' && <Button type="button" disabled={saving} onClick={finish}>Finished today</Button>}
-          <Button type="button" variant="ghost" aria-pressed={article.starred} disabled={saving} onClick={() => void save({ starred: !article.starred })}>
+          <Button type="button" variant="ghost" aria-pressed={article.starred} aria-disabled={saving} className="aria-disabled:opacity-50" onClick={() => void save({ starred: !article.starred })}>
             <Star aria-hidden="true" className={cn(article.starred && 'fill-current text-primary')} />
             Star
           </Button>

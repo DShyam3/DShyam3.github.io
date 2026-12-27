@@ -20,7 +20,9 @@ export const finishedLabel = ({ status, finished_on }: Pick<ArticleRow, 'status'
   status === 'finished' && finished_on ? `Finished ${formatDayMonth(finished_on, { withYear: true })}` : null;
 
 export function readingFormErrors(values: FormValues, today = toISODate(new Date())): Record<string, string> | null {
-  if ((values.finished_on ?? '') <= today) return null;
+  const day = values.finished_on ?? '';
+  // A six-digit year, which some date boxes allow, would sort as the past.
+  if (!day || (day <= today && day.length === 10)) return null;
   const wrong = 'That day has not come yet';
   // The day is hidden unless finished, but still saved, so it is said at the status.
   return values.status === 'finished' ? { finished_on: wrong } : { status: `Finished: ${wrong}` };

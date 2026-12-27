@@ -62,7 +62,7 @@ export const articlesCollection: CollectionConfig<ArticleRow> = {
   // bucket, which avoids depending on a third-party URL staying alive.
   uploadFile: uploadPhoto,
 
-  // The status moves from the opened article, so an old tab must not put an earlier one back.
+  // The status moves from the opened article, so editing in an old tab must not put an earlier one back.
   savesChangesOnly: true,
 
   // The link comes first: pasting it fills in the fields below.

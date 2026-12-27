@@ -24,6 +24,7 @@ describe('readingFormErrors', () => {
     expect(readingFormErrors({ status: 'finished', finished_on: today }, today)).toBeNull();
     expect(readingFormErrors({ status: 'finished', finished_on: '' }, today)).toBeNull();
     expect(readingFormErrors({ status: 'finished', finished_on: '2026-12-11' }, today)).toHaveProperty('finished_on');
+    expect(readingFormErrors({ status: 'finished', finished_on: '12026-12-10' }, today)).toHaveProperty('finished_on');
     expect(readingFormErrors({ status: 'unread', finished_on: '2026-12-11' }, today)).toHaveProperty('status');
   });
 });

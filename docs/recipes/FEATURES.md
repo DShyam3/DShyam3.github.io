@@ -16,4 +16,5 @@ source, and a recipe left unset is the owner's own.
 
 An opened recipe starts with how many it serves and how long it takes, such as
 "Serves 4 · 15 min preparation · 1 hr 30 min cooking", leaving out what is not known. A
-page that gives only a total time fills in neither.
+page that gives only a total time fills in neither, and a yield that is not people, such as
+"1 loaf", leaves Serves empty.

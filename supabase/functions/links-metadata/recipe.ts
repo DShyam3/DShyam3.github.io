@@ -89,23 +89,22 @@ function facts(value: unknown): unknown[] {
     .filter((item) => typeof item !== 'string' || item.length <= MAX_FACT)
 }
 
-/** The first number as written, with any decimal or fraction marks, so "1.5" is never read as 1 or 5. */
-const AMOUNT = /[.,]?\d[\d.,/⁄]*/
-/** What makes the number before it only part of an amount: "1 1/2", "1½", "1 and ½". */
-const REST_OF_FRACTION = /^\s*(?:(?:and|&)\s*)?(?:[¼-¾⅐-⅞]|\d+\s*[/⁄])/
+/** Not the start of "1/2", "1.5", "1 1/2" or "1½". */
+const WHOLE = String.raw`(?!\s*\d*\s*[/⁄¼-¾⅐-⅞]|[.,]?\d)`
+/** "Serves 4", "4 servings", "4-6 people": an amount said to be a number of people. */
+const SERVES = new RegExp(String.raw`\b(?:serves|feeds|servings?|portions?)\s*:?\s*(\d{1,3})${WHOLE}`, 'i')
+const PEOPLE = /(?<![\d.,/⁄¼-¾⅐-⅞-])(\d{1,3})(?:\s*(?:[-–]|to)\s*\d{1,3})?\s*(?:servings?|portions?|people|persons?)\b/i
+const BARE = /^(\d{1,3})(?:\s*(?:[-–]|to)\s*\d{1,3})?$/
 
-/** How many a recipeYield says it serves: the first whole number of the first entry that has one. */
+/**
+ * How many a recipeYield says it serves. A number alone is taken as people only
+ * when nothing beside it says otherwise: "1 loaf" and "20cm cake" serve nobody knows.
+ */
 function servings(value: unknown): number | null {
-  for (const item of facts(value)) {
-    if (typeof item === 'number') return inRange(item, MAX_SERVINGS)
-    const text = oneLine(item)
-    const found = text ? AMOUNT.exec(text) : null
-    if (!text || !found) continue
-    // A full stop or comma after the number ends a sentence or clause.
-    if (!/^\d+[.,]?$/.test(found[0]) || REST_OF_FRACTION.test(text.slice(found.index + found[0].length))) continue
-    return inRange(parseInt(found[0], 10), MAX_SERVINGS)
-  }
-  return null
+  const entries = facts(value).map((item) => (typeof item === 'number' ? String(item) : oneLine(item))).filter((text) => text !== null)
+  const said = entries.map((text) => PEOPLE.exec(text) ?? SERVES.exec(text)).find(Boolean)
+  const found = said ?? (entries.every((text) => BARE.test(text)) ? BARE.exec(entries[0] ?? '') : null)
+  return found ? inRange(Number(found[1]), MAX_SERVINGS) : null
 }
 
 /** An ISO 8601 duration of days, hours, minutes and seconds; some sites write "P0Y0M0DT0H35M0.000S". */

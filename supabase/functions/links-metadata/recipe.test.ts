@@ -208,7 +208,7 @@ Deno.test('no step is lost to an odd wrapper or a step that has both text and pa
   assertJsonEquals(recipe.instructions, ['1. Whisk.', '2. Make the dough. Mix the flour.', '3. Rest.', 'To finish', '4. Bake.'])
 })
 
-Deno.test('servings are the first whole number of the yield, never part of a fraction or decimal', () => {
+Deno.test('servings are a number of people, never an amount of something else or part of a fraction', () => {
   const read = (recipeYield: unknown) => parse(ld({ '@type': 'Recipe', name: 'X', recipeYield })).servings
   const cases: [unknown, number | null][] = [
     [4, 4],
@@ -216,7 +216,22 @@ Deno.test('servings are the first whole number of the yield, never part of a fra
     ['Serves 4.', 4],
     ['4 servings', 4],
     ['4-6 servings', 4],
-    ['Makes 12 cookies', 12],
+    ['Serves: 4 to 6', 4],
+    ['1 (9-inch) cake, 8 servings', 8],
+    [['1 loaf', '10 portions'], 10],
+    ['4 servings (1/2 cup each)', 4],
+    ['4-6', 4],
+    ['Makes 12 cookies', null],
+    ['1 loaf', null],
+    [['1', '1 loaf'], null],
+    ['20cm cake', null],
+    ['1-1/2 cups', null],
+    ['1-1/2 servings', null],
+    ['Serves 1 1/2', null],
+    ['Serves 1.5', null],
+    ['Serves 1000', null],
+    ['1000 servings', null],
+    ['0 servings', null],
     [['4', '4 servings'], 4],
     [['A crowd', 'Serves 8'], 8],
     ['1/2 cup', null],
