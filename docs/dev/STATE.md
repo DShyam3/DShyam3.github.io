@@ -2,11 +2,11 @@
 Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md).
 
 ## Last closed: one-button backup (SIT-F1)
-On `claude/elegant-mccarthy-x2jil7`. **Not live.** It needs no database change and no function, only the site published.
+Live since 2026-12-27, `main` at `ae1ae65`. It needed no database change and no function.
 DEV-F1 to F4 have been live since 2026-12-26.
 
 ## Next
-1. After publishing, the owner presses it once on the phone and opens the zip from Files.
+1. The owner presses it once on the phone and opens the zip from Files.
 2. DEV-F6 with DEV-F8.
 3. On the live `/dev` page: jobs list, a Run press and its cooldown, Room left.
 

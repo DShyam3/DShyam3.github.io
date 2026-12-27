@@ -2,7 +2,7 @@
 Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md); the index of every app is [docs/README.md](../README.md).
 
 ## Last closed: Dev, Beliefs, About, Inventory, Watchlist, Finance and record links, published 2026-12-26
-- `main` at `5d464d6` is live on GitHub Pages: prices private, a public switch on each belief, joined seasons, several platforms, the printed CV, Dev's jobs and storage, everything named in Finance opens, the ISA figure by hand, Books' shelf, and an address for every record.
+- `main` at `ae1ae65` is live on GitHub Pages: prices private, a public switch on each belief, joined seasons, several platforms, the printed CV, Dev's jobs and storage, everything named in Finance opens, the ISA figure by hand, Books' shelf, and an address for every record.
 - Hosted has the ten migrations `20261227100000` to `20261227190000`, each run with `execute_sql` and recorded at its file's version. Both advisors show only notices of the kinds already accepted.
 - `watchlist-cron-sync` (version 62) is deployed from that commit. It starts, and refuses a caller with no sign-in.
 - Asked signed out on the live database: a belief's date, earlier versions, Inventory's private details and the owner's functions are refused.
@@ -20,7 +20,7 @@ Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md); the index of every ap
 
 ## Next
 1. Suggested to the owner first: stage 1 of SIT-F15, one whole task in each app on every iPhone size. Then Recipes and Photos. Each with its look (SIT-F26) and shown less at once (SIT-F27).
-2. The one-button backup is built, not live: see [Dev](../dev/STATE.md).
+2. The one-button backup is live and waits for one try on the owner's phone: see [Dev](../dev/STATE.md).
 
 ## Not checked (carried forward)
 - Real devices: iPhone Safari's toolbar and keyboard, iPad split view, the larger size, 200% zoom. `check:layout` does not see clipped words or one figure printed over another.
