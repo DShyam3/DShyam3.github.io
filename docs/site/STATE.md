@@ -30,10 +30,10 @@ Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md); the index of every ap
 - Recipes: "Copy shopping list", `main` at `6bba75ec`. 5,228 tests, build, CI, `check:layout` on Recipes, 0 faults; pressed in Chromium at iPhone size.
 - Recipes: "Compare measures", cups, ml and grams side by side. No database change. 5,227 tests, build, CI, `check:layout` on Recipes, 0 faults; pressed in Chromium at iPhone size on an invented recipe. Not reviewed separately, not on a real iPhone. Cup weights are the middle of published charts, read through search because the charts' sites are blocked here.
 
-## Built, not live: on the branch only
+## Live since 2026-12-27, `main` at `139ed2fb`
 - Recipes "Made it" (REC-F4). Inventory "Used today" (INV-F3) and gone things (INV-F4). Finance: dates a week ahead in Needs you (FIN-F3), a debt's rate end, Trading 212 costs in pence and dollars (FIN-F4). Messages: the close button is clear of the words and works over an open panel (SIT-B2).
-- **Two migrations are not on hosted**: `20261227230000_recipe_cooks` and `20261227231000_inventory_uses_and_gone`. They go first: the new site cannot read Inventory without them, and the old site works after them.
-- Checks: lint 0/0, typecheck, tests, build, Impeccable 0 issues (3 advisories); both migrations tried on a throwaway Postgres 16, and they agree with the schema files. Pressed in Chromium at iPhone size on invented rows. Review (Opus): 10 findings, all fixed, not reviewed again. Not on a real iPhone or signed in.
+- `20261227230000_recipe_cooks` and `20261227231000_inventory_uses_and_gone` are on hosted, run with `execute_sql` and recorded at their own versions. Signed out, Inventory reads with the new columns, and cooks and uses are refused.
+- Checks: lint 0/0, typecheck, 5,263 tests, build, Impeccable 0 issues (3 advisories), CI, `check:layout` on Recipes, Inventory, Debts and Today, 0 faults; both migrations tried on a throwaway Postgres 16, and they agree with the schema files. Pressed in Chromium at iPhone size on invented rows. Review (Opus): 10 findings, all fixed, not reviewed again. Not on a real iPhone or signed in.
 
 ## Still open, same as what closed
 - Live since 2026-12-27: the phone menu fits the screen without scrolling, and its list no longer slides over its frame. Tried in Chromium at nine phone sizes, not on a real iPhone. It still scrolls on a small or sideways phone and at the larger size. Reviewed (Opus): 4 findings on this and the pictures, all fixed, the fixes not reviewed again.
