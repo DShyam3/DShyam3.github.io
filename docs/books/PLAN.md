@@ -16,6 +16,7 @@ App folder: `src/features/books/`.
 |---|---|---|---|---|
 | BOO-F3 | P1 | S | Rating and a three-line takeaway, asked for only once a book is finished | two columns |
 | BOO-F4 | P2 | M | Year in Books: books, pages, subjects, pace | finished dates, which only books finished from now on have |
+| BOO-F14 | P2 | S | **Ask Google Books as well** at night, for what Open Library does not have. 42 books have no cover and most page counts are missing | owner: a free Google Books key, kept on the server |
 | BOO-F5 | P2 | S | Series and number in it, "book 3 of 5" | two columns |
 | BOO-F6 | P2 | M | Quotes with a page number | a table |
 | BOO-F7 | P3 | M | Given up, read again, and a Goodreads import | nothing |
