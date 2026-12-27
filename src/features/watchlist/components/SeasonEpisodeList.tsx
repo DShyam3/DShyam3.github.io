@@ -9,6 +9,7 @@ import { currentSeasonNumber, hasEpisodeAired, seasonToggle } from '@/features/w
 import type { WatchedWhen } from '@/features/watchlist/watched-when';
 import { WatchedWhenMenu } from './WatchedWhenMenu';
 import { averageScore } from '../rating-summary';
+import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import {
   buildEpisodeMatrix,
   defaultRatingSource,
@@ -75,6 +76,7 @@ export function SeasonEpisodeList({
     });
   };
 
+  const { askDelete, deleteDialog } = useDeleteConfirm();
   const currentSeason = seasons.find((s) => s.season_number === selectedSeason);
   const hasPlottableSeasons = useMemo(
     () => seasons.some((s) => s.season_number >= 0 && s.episodes.length > 0),
@@ -411,7 +413,12 @@ export function SeasonEpisodeList({
           onClick={() => {
             const completedNumber = currentSeason.season_number;
             onSelectSeason(completedNumber);
-            void toggleSeasonWatched(showId, completedNumber);
+            askDelete({
+              title: `Mark ${completedNumber === 0 ? 'Specials' : `season ${completedNumber}`} as not watched?`,
+              description: `The dates you watched ${currentSeason.episodes.length === 1 ? 'its episode' : `its ${currentSeason.episodes.length} episodes`} go too.`,
+              confirmLabel: 'Not watched',
+              onConfirm: () => toggleSeasonWatched(showId, completedNumber),
+            });
           }}
           className="min-h-8 h-auto w-full gap-2 py-2 whitespace-normal text-center text-xs text-muted-foreground"
         >
@@ -419,6 +426,7 @@ export function SeasonEpisodeList({
           <span>Season complete</span>
         </Button>
       )}
+      {deleteDialog}
     </div>
   ) : null;
 

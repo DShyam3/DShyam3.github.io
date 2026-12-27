@@ -1,6 +1,6 @@
 import { DetailSection } from '@/components/cards/CardDetailDialog';
 import { uploadPhoto } from '@/lib/storage';
-import { AlreadySaved } from './AlreadySaved';
+import { AlreadySaved } from '@/collections/components/AlreadySaved';
 import { LinkCheckStatus } from './LinkCheckStatus';
 import { buildHighDpiFaviconUrl, parseLinkUrl, resolveLinkIcon } from '@/collections/link-icons';
 import { iconForAddress } from './link-icon-field';
@@ -81,7 +81,10 @@ export const linksCollection: CollectionConfig<LinkRow> = {
       type: 'url',
       required: true,
       placeholder: 'https://figma.com',
-      below: (values, item) => <AlreadySaved config={linksCollection} address={values.url ?? ''} editing={item?.id} labelFor={labelFor} />,
+      below: (values, item) => (
+        <AlreadySaved config={linksCollection} address={values.url ?? ''} editing={item?.id}
+          describe={(link) => ({ url: link.url, name: link.name, where: labelFor(link.category) })} />
+      ),
     },
     { name: 'name', label: 'Name', type: 'text', required: true, placeholder: 'Figma' },
     {

@@ -1,4 +1,4 @@
-import { parseLinkUrl } from '@/collections/link-icons';
+import { parseLinkUrl } from './link-icons';
 
 /** Added by whoever shared the link; they do not change the page. */
 const TRACKING = /^(utm_.+|fbclid|gclid|igshid|igsh|si)$/;
@@ -12,7 +12,7 @@ function pageOf(address: string): string | null {
 }
 
 /** The saved link that opens the same page, leaving out the one being edited. */
-export function savedAs<T extends { id: string; url: string }>(address: string, links: readonly T[], editing?: string): T | undefined {
+export function savedAs<T extends { id: string; url: string | null }>(address: string, links: readonly T[], editing?: string): T | undefined {
   const page = pageOf(address);
-  return page === null ? undefined : links.find((link) => link.id !== editing && pageOf(link.url) === page);
+  return page === null ? undefined : links.find((link) => link.id !== editing && pageOf(link.url ?? '') === page);
 }

@@ -1,6 +1,9 @@
 import { FileText } from 'lucide-react';
 import { DetailSection } from '@/components/cards/CardDetailDialog';
+import { AlreadySaved } from '@/collections/components/AlreadySaved';
+import { parseLinkUrl } from '@/collections/link-icons';
 import { uploadPhoto } from '@/lib/storage';
+import { fetchArticle } from './article-metadata';
 import type { CollectionConfig, CollectionRow } from '@/collections/types';
 
 export interface ArticleRow extends CollectionRow {
@@ -49,14 +52,37 @@ export const articlesCollection: CollectionConfig<ArticleRow> = {
   // bucket, which avoids depending on a third-party URL staying alive.
   uploadFile: uploadPhoto,
 
+  // The link comes first: pasting it fills in the fields below.
   fields: [
+    {
+      name: 'link',
+      label: 'Link',
+      type: 'url',
+      below: (values, item) => (
+        <AlreadySaved config={articlesCollection} address={values.link ?? ''} editing={item?.id}
+          describe={(article) => ({ url: article.link, name: article.title })} />
+      ),
+    },
     { name: 'title', label: 'Title', type: 'text', required: true },
     { name: 'author', label: 'Author', type: 'text' },
     { name: 'category', label: 'Type', type: 'select', defaultValue: 'articles' },
-    { name: 'link', label: 'Link', type: 'url' },
     { name: 'image_url', label: 'Image URL', type: 'image' },
     { name: 'notes', label: 'What I liked about it', type: 'textarea' },
   ],
+
+  fillFrom: {
+    field: 'link',
+    fill: (value) => {
+      const parsed = parseLinkUrl(value);
+      const readable = parsed && (parsed.protocol === 'https:' || parsed.protocol === 'http:');
+      return readable ? fetchArticle(parsed.href) : Promise.resolve(null);
+    },
+    hint: 'Pasting a link fills in the empty fields.',
+    pending: 'Reading the page…',
+    filled: 'Filled in from the page.',
+    nothing: 'The page gives no title.',
+    failed: "Couldn't read that page. Fill it in yourself.",
+  },
 
   renderDetail: (article) =>
     article.notes ? (

@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { formatDayMonth } from '@/lib/format-date';
 import { useChoice } from '@/hooks/useChoice';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
+import { TravelDidItHappen } from './TravelDidItHappen';
 import { TravelJournalEditor, type JournalEdit } from './TravelJournalEditor';
 import { ItineraryLog, ItineraryRows } from './TravelItineraryList';
 import type { CityIdentity, TravelItinerary, TravelTrip } from './journal-types';
@@ -60,6 +61,7 @@ export function TravelJournalWorkspace({ journal, isAdmin, cities = [], onSelect
   const hasResults = filtered.length > 0 || unassigned.length > 0;
 
   return <section className="min-w-0 space-y-4 [overflow-wrap:anywhere]" aria-label="Travel trips and itineraries">
+    {isAdmin && !journal.error && <TravelDidItHappen journal={journal} />}
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       {trip && <Button size="sm" variant="ghost" onClick={() => {
         setSelectedId('');

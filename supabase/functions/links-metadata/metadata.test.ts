@@ -1,6 +1,6 @@
 import type { Resolver } from '../_shared/public-address.ts'
 import { assertEquals, assertJsonEquals } from '../_shared/test-assert.ts'
-import { cleanText, MAX_DESCRIPTION, MAX_HEAD_BYTES, parseMetadata, readHead, readLinkMetadata, truncate, USER_AGENT } from './metadata.ts'
+import { cleanText, MAX_DESCRIPTION, MAX_HEAD_BYTES, parseArticle, parseMetadata, readHead, readLinkMetadata, truncate, USER_AGENT } from './metadata.ts'
 
 const publicResolver: Resolver = (hostname) =>
   hostname === 'internal.example' ? Promise.resolve(['10.0.0.8']) : Promise.resolve(['93.184.215.14'])
@@ -146,7 +146,7 @@ Deno.test('readLinkMetadata follows a redirect and reads the page it ends on', a
     'https://www.site.example/uk/': page('<head><meta property="og:site_name" content="Site"><title>Site | Welcome</title></head>'),
   })
   // Pasted as the home page, so the site name, though it ended on /uk/.
-  assertJsonEquals(await read('https://site.example/', impl), { ok: true, name: 'Site', description: null })
+  assertJsonEquals(await read('https://site.example/', impl), { ok: true, name: 'Site', description: null, article: { title: 'Welcome', author: null, image: null } })
   assertJsonEquals(seen.map((s) => [s.redirect, s.agent]), [['manual', USER_AGENT], ['manual', USER_AGENT]])
 })
 
@@ -192,4 +192,24 @@ Deno.test('a very long site name or title is cut, not compiled into anything', (
   const site = 'S'.repeat(70_000)
   const parsed = parseMetadata(`<meta property="og:site_name" content="${site}"><title>${site} - Page</title>`, new URL('https://site.example/page'))
   assertEquals(Array.from(parsed.name ?? '').length <= 80, true)
+})
+
+Deno.test('an article gives its whole title, its author and its picture', () => {
+  const article = (head: string) => parseArticle(`<head>${head}</head>`, new URL('https://news.example/2026/story'))
+  assertJsonEquals(
+    article(`<meta property="og:site_name" content="Example News">
+      <meta property="og:title" content="Rivers: how they move - Example News">
+      <meta name="author" content="By Ann Example">
+      <meta property="og:image" content="/pictures/river.jpg?w=1200&amp;h=630">`),
+    { title: 'Rivers: how they move', author: 'Ann Example', image: 'https://news.example/pictures/river.jpg?w=1200&h=630' },
+  )
+  // A profile's address is not a name, and only an https picture is kept.
+  assertJsonEquals(
+    article(`<title>Plain</title>
+      <meta property="article:author" content="https://social.example/ann">
+      <meta property="og:image" content="http://news.example/a.jpg">
+      <meta name="twitter:image" content="javascript:alert(1)">`),
+    { title: 'Plain', author: null, image: null },
+  )
+  assertJsonEquals(article(''), { title: null, author: null, image: null })
 })

@@ -15,12 +15,20 @@ export const USER_AGENT = 'DShyamLinkPreview/1.0 (+https://dshyam3.github.io/lin
 export type MetadataError = PublicFetchError | 'http_error' | 'not_html' | 'challenged'
 
 export type LinkMetadata =
-  | { ok: true; name: string | null; description: string | null }
+  | { ok: true; name: string | null; description: string | null; article: ArticleMetadata }
   | { ok: false; reason: MetadataError }
+
+/** What an article's page declares, for the Articles form. The title is whole, where `name` stops at the first separator. */
+export interface ArticleMetadata {
+  title: string | null
+  author: string | null
+  image: string | null
+}
 
 /** Most heads end well inside this. A page that never closes its head is read this far and no further. */
 export const MAX_HEAD_BYTES = 512 * 1024
 export const MAX_NAME = 80
+export const MAX_TITLE = 200
 export const MAX_DESCRIPTION = 280
 
 const HTML_TYPES = new Set(['text/html', 'application/xhtml+xml'])
@@ -32,7 +40,7 @@ const APP_STORE_HOSTS = new Set(['apps.apple.com'])
 export async function readLinkMetadata(url: string, deps: PublicFetchDeps): Promise<LinkMetadata> {
   const page = await readPage(url, deps, MAX_HEAD_BYTES, true)
   if (!page.ok) return page
-  return { ok: true, ...parseMetadata(page.html, page.pasted, page.final) }
+  return { ok: true, ...parseMetadata(page.html, page.pasted, page.final), article: parseArticle(page.html, page.final) }
 }
 
 export type PageRead =
@@ -157,6 +165,38 @@ export function parseMetadata(
     name: nameFor(siteName, title, isHome, final.hostname),
     description: description === null ? null : truncate(description, MAX_DESCRIPTION),
   }
+}
+
+/** The article's own title, author and picture. `final` is where the redirects ended, for a picture given by path. */
+export function parseArticle(html: string, final: URL): ArticleMetadata {
+  const { title: titleTag, meta } = scanHead(html)
+  const siteName = firstText(meta.get('og:site_name'), meta.get('application-name'))
+  const title = firstText(meta.get('og:title'), meta.get('twitter:title'), titleTag)
+  // Some sites give the author as the address of a profile, which is not a name.
+  const author = [meta.get('author'), meta.get('article:author'), meta.get('parsely-author')]
+    .map((value) => (value === undefined ? '' : cleanText(value).replace(/^by\s+/i, '')))
+    .find((value) => value && !/^(https?:)?\/\//i.test(value) && !value.startsWith('@'))
+  return {
+    title: title && truncate(siteName ? withoutSiteName(title, siteName) : title, MAX_TITLE),
+    author: author ? truncate(author, MAX_NAME) : null,
+    image: pictureOf([meta.get('og:image:secure_url'), meta.get('og:image'), meta.get('og:image:url'), meta.get('twitter:image')], final),
+  }
+}
+
+/** The first picture address that is https, since the site shows no other. */
+function pictureOf(values: (string | undefined)[], final: URL): string | null {
+  for (const value of values) {
+    const address = value === undefined ? '' : cleanText(value)
+    // One as long as the longest value read was probably cut short.
+    if (!address || address.length >= MAX_VALUE) continue
+    try {
+      const url = new URL(address, final)
+      if (url.protocol === 'https:' && !url.username && !url.password) return url.href
+    } catch {
+      // Not an address.
+    }
+  }
+  return null
 }
 
 const isRoot = (url: URL) => url.pathname === '/' || url.pathname === ''

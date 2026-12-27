@@ -10,6 +10,8 @@ import { safeHref } from '@/lib/safe-url';
 import { formatDate } from '@/lib/format-date';
 import { priceLeftIn, TRAILING_PRICE, withoutPrices } from './private-details';
 import type { InventoryRow } from './types';
+import { daysLeft, daysUntil, isEnding } from './warranty';
+import { WarrantyStatus } from './WarrantyStatus';
 import type { CollectionConfig } from '@/collections/types';
 
 /**
@@ -236,12 +238,19 @@ const SpecTable = ({ lines }: { lines: SpecLine[] }) => {
 export const ownedValue = (all: InventoryRow[]) =>
   all.reduce((sum, item) => (item.is_wishlist ? sum : sum + Number(item.price ?? 0)), 0);
 
+const warrantyLine = (day: string | null | undefined): [string, string] => {
+  if (!day) return ['Warranty ends', ''];
+  const days = daysUntil(day, new Date());
+  if (days < 0) return ['Warranty ended', formatDate(day)];
+  return ['Warranty ends', [formatDate(day), isEnding(days) && daysLeft(days)].filter(Boolean).join(' · ')];
+};
+
 /** What the owner noted about an item, for its details. */
 const privateLines = (item: InventoryRow): [string, string][] =>
   ([
     ['Price', item.price != null ? formatPrice(Number(item.price)) : ''],
     ['Bought', [item.purchased_on && formatDate(item.purchased_on), item.bought_from].filter(Boolean).join(' · ')],
-    ['Warranty ends', item.warranty_ends_on ? formatDate(item.warranty_ends_on) : ''],
+    warrantyLine(item.warranty_ends_on),
     ['Notes', item.notes ?? ''],
   ] as [string, string][]).filter(([, value]) => value);
 
@@ -261,6 +270,9 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
   noun: { singular: 'Item', plural: 'Items' },
 
   searchFields: ['name', 'brand'],
+
+  // Every item, not the filtered ones. Warranty dates are on the rows for the owner only.
+  summary: (_shown, isAdmin, all) => (isAdmin ? <WarrantyStatus items={all} /> : null),
 
   facets: [
     {
