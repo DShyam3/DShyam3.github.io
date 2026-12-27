@@ -21,7 +21,7 @@ App folder: `src/features/news/`.
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
-| NEW-F1 | P1 | S | Save a headline to Articles | the unread state, ART-F2, makes it better |
+| NEW-F1 | P1 | S | Save a headline to Articles | nothing: a saved article starts as unread |
 | NEW-F2 | P2 | S | Choose 4-bit, 8-bit or full precision, and the context length | nothing |
 | NEW-F3 | P2 | M | Compare two or three models side by side | nothing |
 | NEW-F4 | P2 | S | Show a score's interval and vote count again; both are stored | nothing |

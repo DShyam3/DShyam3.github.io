@@ -20,8 +20,8 @@ Then the features, in the order they pay back:
 
 | Size | Do |
 |---|---|
-| Small | **REC-F1** servings and times, **ART-F2** unread and read, **FIN-F3** date reminders on Today |
-| Medium | **INV-F3** cost per use |
+| Small | **FIN-F3** date reminders on Today |
+| Medium | **INV-F3** "Used today" and cost per use |
 | Large | **WAT-F3** rewatches, **FIN-F6** investment prices, then a new app from [ideas](ideas/PLAN.md) |
 
 **Waiting on the owner:** the questions under *Owner decides* in [Finance](finance/PLAN.md) and

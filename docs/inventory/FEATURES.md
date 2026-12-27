@@ -69,3 +69,5 @@ owned in every category, without the wishlist, whatever the search or filter.
 It is not in the toolbar.
 
 When a warranty ends within 60 days the owner sees a button above the items, such as "2 warranties ending". It lists them, soonest first, and each opens its item, where the date also says how many days are left. With none ending there is no button. Things only wished for are left out, and visitors never see a warranty.
+
+An owned item with a price and a date bought also shows the owner what it has cost for each month owned so far, such as "£10.00 a month · 12 months", from its second whole month.

@@ -7,8 +7,7 @@ App folder: `src/features/articles/`.
 
 ## Next, in order
 
-1. **ART-F2**, unread, reading, finished, starred.
-2. **ART-F3**, reading time.
+1. **ART-F3**, reading time.
 
 ## Bugs
 
@@ -18,7 +17,6 @@ None of its own found on 2026-12-25. The shared form's bugs are in the [site pla
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
-| ART-F2 | P1 | S | Unread, reading, finished, starred, with the day finished | `status`, `finished_on` |
 | ART-F3 | P2 | S | Reading time from the page's word count | `links-metadata`, which reads only the head of an article today |
 | ART-F4 | P2 | M | Up to three highlights and a one-line takeaway | two columns |
 | ART-F5 | P2 | M | Save in one tap from the phone or browser, through `/articles?url=` | nothing: a pasted link already fills the form |

@@ -11,6 +11,10 @@ Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md); the index of every ap
 ## Live since 2026-12-27, `main` at `1cee1dc6`
 - The footer clock shows London's time anywhere (SIT-B1), Links says when an address is already saved (LIN-F1), and Dev's long sections are folded. Articles fill from a pasted link (ART-F1): `links-metadata` was deployed again from that commit, and has not been tried on a real article. Warranties, "Did this happen?" and the season question are in their apps' states. Tried in Chromium at iPhone size, set to New York, on invented rows. Not on a real iPhone or signed in.
 
+## Built on `claude/elegant-mccarthy-x2jil7`, not live
+- Articles: unread, reading, finished, starred (ART-F2). Recipes: servings and times (REC-F1). Inventory: the cost a month. Pressed in Chromium at iPhone size on invented rows.
+- **In this order:** run `20261227200000_articles_reading_recipe_times.sql` on hosted (tried only on a throwaway Postgres 16), then deploy `links-metadata`, then publish the site. Both pages read the new columns and fail without them. It marks every article saved until now as finished, with no day.
+
 ## Still open, same as what closed
 - Live since 2026-12-27: the phone menu fits the screen without scrolling, and its list no longer slides over its frame. Tried in Chromium at nine phone sizes, not on a real iPhone. It still scrolls on a small or sideways phone and at the larger size. Reviewed (Opus): 4 findings on this and the pictures, all fixed, the fixes not reviewed again.
 - The menu fix (smooth scrolling on a phone, Dev listed for the owner) is not felt on a real iPhone yet. With the menu open on Travel, Chromium's main thread went from 101% busy to about 10%.

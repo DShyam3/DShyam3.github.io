@@ -8,17 +8,15 @@ App folder: `src/features/recipes/`.
 
 ## Next, in order
 
-1. **REC-F1**, keep servings and times. Every import until then loses them.
-2. **REC-F2**, cook mode. It needs no database change.
-3. **REC-F3**, the serving scaler.
+1. **REC-F2**, cook mode. It needs no database change.
+2. **REC-F3**, the serving scaler.
 
 ## Features
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
-| REC-F1 | P1 | S | Keep servings, preparation and cooking time on import | `servings`, `prep_minutes`, `cook_minutes` |
 | REC-F2 | P1 | M | **Cook mode.** One large step at a time, screen kept on (Wake Lock), ingredients crossed off, timers read from the step ("simmer 15 minutes") | nothing |
-| REC-F3 | P2 | M | Serving scaler: half, double, or a number of people. Reads the amount out of each typed line; a line with no number stays as written | REC-F1; a tested reader of amounts |
+| REC-F3 | P2 | M | Serving scaler: half, double, or a number of people. Reads the amount out of each typed line; a line with no number stays as written | a tested reader of amounts; `servings` is kept |
 | REC-F4 | P2 | M | "Made it": date, rating, and a "next time" note | a table, one row per cook |
 | REC-F5 | P2 | S | Copy the shopping list | nothing |
 | REC-F6 | P2 | S | More meals to choose from, plus style, where it is cooked (oven, hob, grill) and tags | a column |

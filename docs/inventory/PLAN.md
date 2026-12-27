@@ -8,7 +8,7 @@ App folder: `src/features/inventory/`.
 
 ## Next, in order
 
-1. **INV-F3** cost per use, **INV-F4** sold and retired.
+1. **INV-F3** "Used today" and cost per use, **INV-F4** sold and retired.
 
 ## Bugs
 
@@ -19,7 +19,7 @@ None is open.
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
-| INV-F3 | P1 | S | Cost per use. Smallest: price divided by months owned. Then "Used today", one row per item per day, and price divided by uses | a tested sum |
+| INV-F3 | P1 | S | Cost per use: "Used today", one row per item per day, and price divided by uses. The cost a month is shown already | a table |
 | INV-F4 | P1 | S | Sold or retired instead of deleted, with the reason | a column and a filter |
 | INV-F5 | P2 | S | Wishlist rank and "waiting for" | nothing |
 | INV-F6 | P2 | M | Named kits (work bag, desk, weekend flight, gym) | two tables |

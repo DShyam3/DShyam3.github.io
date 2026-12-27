@@ -4,6 +4,12 @@ Articles is a public list of pieces worth reading, each with a title, author,
 type, link, picture and a note on what was good about it. The type is Articles or
 Publications and is used as the filter. Search covers the title and author.
 
+Each article is unread, being read or finished, and can be starred. Filters narrows the
+list to one of those or to the starred. A card says Unread or Reading beside the author, and
+nothing once finished. Opening one gives the owner the next step, "Start reading" or
+"Finished today", and a star; the day it was finished is shown when it is known. A new
+article starts as unread.
+
 Each card shows a wide picture, the title, the author, the type and the note, and
 opens its details. The title links to the piece.
 
