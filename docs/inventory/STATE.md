@@ -7,7 +7,7 @@ Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md).
 - A tab opened before that cannot read Inventory until it is reloaded.
 - INV-F2 (warranties ending) is live since 2026-12-27, `main` at `1cee1dc6`. No database change. Tried in Chromium at
   iPhone size on invented rows; how many real items have a warranty date was not looked at.
-- The cost a month (first part of INV-F3) is built on `claude/elegant-mccarthy-x2jil7`, **not live**. No database change.
+- The cost a month (first part of INV-F3) is live since 2026-12-27, `main` at `4580e69`. No database change.
 - Next: the rest of INV-F3 ("Used today"), then INV-F4.
 
 ## Not checked
