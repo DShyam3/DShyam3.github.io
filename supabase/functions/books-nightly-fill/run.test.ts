@@ -1,11 +1,11 @@
 import { assertEquals, assertJsonEquals } from '../_shared/test-assert.ts'
-import { Unavailable, type Get } from './catalogue.ts'
-import { MAX_COPIES, MAX_LOOKUPS, plan, run, RUN_MS, unused, WAIT_MS, type Book, type Facts, type Lookup, type Store } from './run.ts'
+import { Stop, Unavailable, type Get } from './catalogue.ts'
+import { FAILED_WAIT_MS, MAX_COPIES, MAX_LOOKUPS, plan, run, RUN_MS, unused, WAIT_MS, type Book, type Facts, type Lookup, type Store } from './run.ts'
 
 const NOW = Date.parse('2026-12-27T01:35:00Z')
 const COVER = 'https://covers.openlibrary.org/b/id/7-L.jpg?default=false'
 const full: Book = { id: 'a', title: 'An Invented Book', author: 'Ann Example', cover_url: COVER, cover_path: 'kept.jpg', page_count: 1, isbn: 'x', description: 'x' }
-const lookup = (more: Partial<Lookup>): Lookup => ({ book_id: 'a', title: full.title, author: full.author, looked_up_at: null, no_copy_of: null, no_copy_at: null, ...more })
+const lookup = (more: Partial<Lookup>): Lookup => ({ book_id: 'a', title: full.title, author: full.author, looked_up_at: null, no_copy_of: null, no_copy_at: null, failed_at: null, ...more })
 const ago = (ms: number) => new Date(NOW - ms).toISOString()
 
 Deno.test('looks up only what is missing something, and waits a month after asking', () => {
@@ -36,7 +36,7 @@ Deno.test('a book with no cover goes first', () => {
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0])
 const openLibrary: Get = (url) => Promise.resolve(
   url.includes('/search.json') ? Response.json({ docs: [{ key: '/works/OL1W', title: full.title, author_name: [full.author], cover_i: 7, number_of_pages_median: 300 }] })
-    : url.includes('covers.') ? new Response(JPEG) : Response.json({}))
+    : url.includes('covers.') ? new Response(JPEG) : Response.json({ entries: [] }))
 /** A store that keeps what it was told, and fills whatever `filled` says. */
 const keeping = (filled: (facts: Facts) => string[] = (facts) => Object.keys(facts).flatMap((name) => ({ cover_url: 'cover', copy_of: 'copy', page_count: 'pages' })[name] ?? [])) => {
   const log: string[] = [], facts: Facts[] = []
@@ -78,7 +78,7 @@ Deno.test('remembers a dead cover, and not one it could not reach', async () => 
   assertJsonEquals(dead.log, ['a no_copy_of,no_copy_at'])
   const down = keeping()
   assertEquals((await run([{ ...full, cover_path: null }], [], deps(down.store, () => Promise.reject(new Unavailable())))).failed, 1)
-  assertJsonEquals(down.log, [])
+  assertJsonEquals(down.log, ['a failed_at'])
 })
 
 Deno.test('stops asking a catalogue that is down or has had enough, and leaves the rest for tomorrow', async () => {
@@ -87,6 +87,24 @@ Deno.test('stops asking a catalogue that is down or has had enough, and leaves t
   assertJsonEquals(down, { total: MAX_LOOKUPS, done: 3, filled: 0, failed: 3, remaining: 40 })
   const limited = await run(books, [], deps(keeping().store, () => Promise.resolve(new Response('', { status: 429 }))))
   assertEquals(limited.done, 1)
+  const late = keeping()
+  await run(books, [], deps(late.store, () => Promise.reject(new Stop())))
+  assertJsonEquals(late.log, [])
+})
+
+Deno.test('a book that failed lets the others go first for a few days', () => {
+  const books = [{ ...full, cover_path: null, isbn: null }]
+  const due = (ms: number) => { const { lookUps, copies } = plan(books, [lookup({ failed_at: ago(ms) })], NOW); return lookUps.length + copies.length }
+  assertEquals(due(1000), 0)
+  assertEquals(due(FAILED_WAIT_MS + 1000), 2)
+})
+
+Deno.test('keeps the rest of what it found when the cover will not come', async () => {
+  const { store, log, facts } = keeping()
+  const result = await run([{ ...full, cover_url: null, cover_path: null, page_count: null }], [], deps(store, (url) => url.includes('covers.') ? Promise.reject(new Unavailable()) : openLibrary(url)))
+  assertJsonEquals(facts, [{ page_count: 300 }])
+  assertJsonEquals(log, ['a failed_at'])
+  assertEquals(result.failed, 1)
 })
 
 Deno.test('one book that cannot be saved does not stop the others', async () => {

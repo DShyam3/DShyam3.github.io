@@ -1,4 +1,4 @@
-import { coverSource, fetchCover, isBlank, lookUp, missingFrom, RateLimited, Unavailable, type Cover, type Get, type Wanted } from './catalogue.ts'
+import { coverSource, fetchCover, isBlank, lookUp, missingFrom, Stop, Unavailable, type Cover, type Get, type Wanted } from './catalogue.ts'
 
 /**
  * One night's work: a few books looked up, a few covers copied. What it may
@@ -19,6 +19,8 @@ export interface Lookup {
   looked_up_at: string | null
   no_copy_of: string | null
   no_copy_at: string | null
+  /** The last time it could not be asked for or saved. */
+  failed_at: string | null
 }
 
 export interface Facts {
@@ -36,13 +38,15 @@ export interface Store {
   remove(path: string): Promise<void>
   /** The names of what was empty and is now filled. */
   fill(book: Book, facts: Facts): Promise<string[]>
-  remember(book: Book, learnt: Partial<Pick<Lookup, 'looked_up_at' | 'no_copy_of' | 'no_copy_at'>>): Promise<void>
+  remember(book: Book, learnt: Partial<Pick<Lookup, 'looked_up_at' | 'no_copy_of' | 'no_copy_at' | 'failed_at'>>): Promise<void>
 }
 
 export interface Result { total: number; done: number; filled: number; failed: number; remaining: number }
 
 /** A book not found, or a cover that would not come, is left alone this long. */
 export const WAIT_MS = 30 * 24 * 60 * 60 * 1000
+/** And one that failed, this long, so that a few of them cannot stand at the front of the queue every night. */
+export const FAILED_WAIT_MS = 3 * 24 * 60 * 60 * 1000
 export const MAX_LOOKUPS = 15
 export const MAX_COPIES = 30
 /** No book is looked up after the first, or copied after the second; the platform stops a function at 150 s. */
@@ -60,11 +64,12 @@ export function plan(books: Book[], lookups: Lookup[], now: number) {
     const lookup = known.get(book.id)
     return lookup?.title === book.title && lookup.author === book.author ? lookup : undefined
   }
-  const lookUps = books
+  const ready = books.filter((book) => since(known.get(book.id)?.failed_at, now) > FAILED_WAIT_MS)
+  const lookUps = ready
     .filter((book) => Object.values(missingFrom(book)).some(Boolean) && since(learnt(book)?.looked_up_at, now) > WAIT_MS)
     // A book with no cover first: that is what is seen.
     .sort((a, b) => Number(isBlank(b.cover_url)) - Number(isBlank(a.cover_url)))
-  const copies = books.filter((book) => !book.cover_path && coverSource(book.cover_url)
+  const copies = ready.filter((book) => !book.cover_path && coverSource(book.cover_url)
     && !(known.get(book.id)?.no_copy_of === book.cover_url && since(known.get(book.id)?.no_copy_at, now) <= WAIT_MS))
   return { lookUps, copies }
 }
@@ -101,7 +106,14 @@ export async function run(
     const found = await lookUp(book, get)
     const wants = missingFrom(book)
     // An address with no picture behind it is no cover.
-    const cover = wants.cover && found?.cover ? await fetchCover(found.cover, get) : null
+    let cover: Cover | null = null
+    let coverFailed: unknown
+    try {
+      if (wants.cover && found?.cover) cover = await fetchCover(found.cover, get)
+    } catch (error) {
+      // The rest of what was found is still good.
+      coverFailed = error
+    }
     const facts: Facts = {
       ...(cover && { cover_url: found?.cover }),
       ...(wants.pages && found?.pages && { page_count: found.pages }),
@@ -109,6 +121,7 @@ export async function run(
       ...(wants.description && found?.description && { description: found.description }),
     }
     const filled = Object.keys(facts).length > 0 && await save(book, facts, cover)
+    if (coverFailed) throw coverFailed
     await store.remember(book, { looked_up_at: new Date(now()).toISOString() })
     return filled
   }
@@ -130,9 +143,11 @@ export async function run(
         inARow = 0
       } catch (error) {
         result.failed++
-        if (!(error instanceof RateLimited || error instanceof Unavailable)) console.error('books-nightly-fill: a book was not saved:', error instanceof Error ? error.message : error)
+        if (error instanceof Stop) { result.done++; break }
+        await store.remember(book, { failed_at: new Date(now()).toISOString() }).catch(() => {})
+        if (!(error instanceof Unavailable)) console.error('books-nightly-fill: a book was not saved:', error instanceof Error ? error.message : error)
         // The other queue may still go: the pictures come from other machines than the catalogue.
-        if (error instanceof RateLimited || ++inARow >= GIVE_UP_AFTER) { result.done++; break }
+        if (++inARow >= GIVE_UP_AFTER) { result.done++; break }
       }
       result.done++
     }

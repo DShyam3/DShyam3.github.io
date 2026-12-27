@@ -5,7 +5,7 @@ import { requireAdmin } from '../_shared/require-admin.ts'
 import { selectAllPages } from '../_shared/select-all-pages.ts'
 import { isServiceRoleRequest } from '../_shared/service-role.ts'
 import { corsOriginHeader } from '../_shared/site-origins.ts'
-import { Unavailable, type Get } from './catalogue.ts'
+import { Stop, Unavailable, type Get } from './catalogue.ts'
 import { run, unused, type Book, type Lookup, type Store } from './run.ts'
 
 // Fills in what a book is missing -- cover, pages, ISBN, blurb -- and keeps a
@@ -23,6 +23,8 @@ const JOB = 'books-nightly-fill'
 const SPACING_MS = 1100
 const COVER_SPACING_MS = 250
 const PER_REQUEST_MS = 8_000
+/** Nothing is asked for after this, a book half done included: the platform stops a function at 150 s, with nothing written down. */
+const DEADLINE_MS = 115_000
 
 serve(async (req) => {
   const corsHeaders = {
@@ -35,6 +37,7 @@ serve(async (req) => {
 
   if (req.method === 'OPTIONS') return new Response(null, { headers: corsHeaders })
 
+  const deadline = Date.now() + DEADLINE_MS
   let usage = createUsageBatcher('edge')
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')
@@ -55,7 +58,11 @@ serve(async (req) => {
     // One run at a time: a run is over well within this.
     const { data: overLimit, error: limitError } = await admin.rpc('check_rate_limit', { p_key: JOB, p_limit: 1, p_window_seconds: 300 })
     if (limitError) throw limitError
-    if (overLimit === true) return json({ error: 'Too many requests', retry_after: 300 }, 429)
+    // The limit counts in fixed five minutes, so two runs can stand either side of a mark.
+    const { data: running, error: runningError } = await admin.from('job_runs').select('id')
+      .eq('job', JOB).is('finished_at', null).gte('started_at', new Date(Date.now() - 150_000).toISOString()).limit(1)
+    if (runningError) throw runningError
+    if (overLimit === true || running.length) return json({ error: 'Too many requests', retry_after: 300 }, 429)
 
     const [books, lookups] = await Promise.all([
       selectAllPages<Book>(
@@ -63,7 +70,7 @@ serve(async (req) => {
         (row) => row.id,
       ),
       selectAllPages<Lookup>(
-        (from, to) => admin.from('book_lookups').select('book_id, title, author, looked_up_at, no_copy_of, no_copy_at', { count: 'exact' }).order('book_id').range(from, to),
+        (from, to) => admin.from('book_lookups').select('book_id, title, author, looked_up_at, no_copy_of, no_copy_at, failed_at', { count: 'exact' }).order('book_id').range(from, to),
         (row) => row.book_id,
       ),
     ])
@@ -76,13 +83,14 @@ serve(async (req) => {
       const spacing = hostname === 'openlibrary.org' ? SPACING_MS : COVER_SPACING_MS
       await new Promise((resolve) => setTimeout(resolve, Math.max(0, last + spacing - Date.now())))
       last = Date.now()
+      if (last >= deadline) throw new Stop()
       const call = hostname === 'openlibrary.org'
         ? { provider: 'open_library', endpoint: pathname.replace(/OL\d+[MW]/, ':id').replace(/\d{13}/, ':isbn') }
         : { provider: 'open_library_covers', endpoint: 'cover' }
       try {
         const response = await fetch(url, {
           redirect: 'manual',
-          signal: AbortSignal.timeout(PER_REQUEST_MS),
+          signal: AbortSignal.timeout(Math.min(PER_REQUEST_MS, deadline - last)),
           headers: { 'User-Agent': 'PersonalLibrary/1.0 (nightly, one request a second)', ...headers },
         })
         usage.record({ ...call, statusCode: response.status, durationMs: Date.now() - last })
@@ -133,6 +141,11 @@ serve(async (req) => {
       },
     })
 
+    const { error: recordError } = await admin.from('job_runs')
+      .update({ finished_at: new Date().toISOString(), done: result.done, filled: result.filled, failed: result.failed })
+      .eq('id', runId)
+    if (recordError) throw recordError
+
     // Copies whose book was deleted, or given another cover. The books are read after the files, and whole, or nothing goes.
     const { data: kept, error: listError } = await files.list('', { limit: 1000 })
     if (listError) console.warn('books-nightly-fill: could not list the covers:', listError.message)
@@ -145,10 +158,6 @@ serve(async (req) => {
       if (names.length) await Promise.all(names.map(store.remove))
     }
 
-    const { error: recordError } = await admin.from('job_runs')
-      .update({ finished_at: new Date().toISOString(), done: result.done, filled: result.filled, failed: result.failed })
-      .eq('id', runId)
-    if (recordError) throw recordError
     return json(result)
   } catch (error) {
     // Generic on the wire, detail in the function logs.

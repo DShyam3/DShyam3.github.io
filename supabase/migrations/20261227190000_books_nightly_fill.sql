@@ -30,7 +30,8 @@ CREATE OR REPLACE TRIGGER "books_drop_old_cover_copy" BEFORE UPDATE ON "public".
     FOR EACH ROW EXECUTE FUNCTION "public"."books_drop_old_cover_copy"();
 
 -- What books-nightly-fill has learnt about each book, so a book not found and a
--- cover that would not come are left alone for a month. The title and author are
+-- cover that would not come are left alone for a month, and one that could not
+-- be asked for a few days. The title and author are
 -- those it was looked up by: correct them, and it is looked up again.
 CREATE TABLE IF NOT EXISTS "public"."book_lookups" (
     "book_id" "uuid" NOT NULL,
@@ -39,6 +40,7 @@ CREATE TABLE IF NOT EXISTS "public"."book_lookups" (
     "looked_up_at" timestamp with time zone,
     "no_copy_of" "text",
     "no_copy_at" timestamp with time zone,
+    "failed_at" timestamp with time zone,
     CONSTRAINT "book_lookups_pkey" PRIMARY KEY ("book_id"),
     CONSTRAINT "book_lookups_book_id_fkey" FOREIGN KEY ("book_id") REFERENCES "public"."books"("id") ON DELETE CASCADE
 );
