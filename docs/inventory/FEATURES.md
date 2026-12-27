@@ -67,3 +67,5 @@ While EDC loads it shows placeholder cards rather than the empty message. The
 owner sees a line under the items, "Everything owned", that adds up everything
 owned in every category, without the wishlist, whatever the search or filter.
 It is not in the toolbar.
+
+When a warranty ends within 60 days the owner sees a button above the items, such as "2 warranties ending". It lists them, soonest first, and each opens its item, where the date also says how many days are left. With none ending there is no button. Things only wished for are left out, and visitors never see a warranty.

@@ -60,7 +60,7 @@ Tables: `wardrobe_looks`, `wardrobe_look_items` and, later, `wardrobe_wear_logs`
 ## Life Admin
 
 Passport, insurance, MOT and service dates, appointments. Dates about a thing owned belong to Inventory
-(INV-F2). Decide whether the rest is its own app or part of Today.
+(Inventory shows it). Decide whether the rest is its own app or part of Today.
 
 ## Goals & Habits
 

@@ -8,7 +8,7 @@ App folder: `src/features/inventory/`.
 
 ## Next, in order
 
-1. **INV-F2** warranty, **INV-F3** cost per use, **INV-F4** sold and retired.
+1. **INV-F3** cost per use, **INV-F4** sold and retired.
 
 ## Bugs
 
@@ -19,7 +19,6 @@ None is open.
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
-| INV-F2 | P1 | S | Warranty: "expires in N days" on the item, and a list of what is ending | nothing |
 | INV-F3 | P1 | S | Cost per use. Smallest: price divided by months owned. Then "Used today", one row per item per day, and price divided by uses | a tested sum |
 | INV-F4 | P1 | S | Sold or retired instead of deleted, with the reason | a column and a filter |
 | INV-F5 | P2 | S | Wishlist rank and "waiting for" | nothing |
@@ -33,7 +32,6 @@ None is open.
 | INV-F14 | P2 | S | Paste a product link and have the name and picture filled in | name from `links-metadata`, picture from `item-image`, which already finds one for a dead picture. Many shops refuse to be read |
 | INV-F15 | P3 | S | Sports gear by sport | owner: which |
 | INV-F13 | P3 | S | Quantity; CSV export | nothing |
-| INV-F16 | P2 | S | **Show less at once.** A warranty shows on the page only when it is ending (INV-F2) | INV-F2. The rule is *Show what is needed now* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction) |
 
 Outfits and a wear log are a separate app: Wardrobe in [ideas](../ideas/PLAN.md).
 

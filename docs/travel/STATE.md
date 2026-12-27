@@ -1,13 +1,14 @@
 # Travel state
-Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md).
+Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md).
 
 ## Now
+- TRA-F1 ("Did this happen?") is built on `claude/elegant-mccarthy-x2jil7`, **not live**. No database change. Tried in Chromium at iPhone size on invented trips: Yes pressed twice saves once, Undo, Later. Saying Yes to a flight adds it to Wrapped, which counts the countries it touched, layovers too, as before.
 - TRA-B1 to TRA-B10 are fixed, on `main` and live since 2026-12-26. TRA-B11 is open.
 - Tried in the real app on a phone-size screen, with invented trips and a stand-in database: publish, undo, unpublish, a failed publish, clearing a track, the import match, removing a country and a failed removal.
 - The reviewer (Opus) found six points on 2026-12-26. Five are fixed. The sixth is TRA-B11. The fixes were not reviewed again.
 
 ## Next
-1. TRA-F1 and TRA-F2, then TRA-F3.
+1. TRA-F2, then TRA-F3.
 - Open: TRA-B11 (a CSV with no Type column, trains listed by station code, still read as flights).
 
 ## Checks, 2026-12-26

@@ -9,7 +9,7 @@ Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md); the index of every ap
 - The five functions deployed on 2026-12-26 are each one line importing the function from this repository at a fixed commit, so the dashboard shows only that line. `supabase functions deploy <name>` puts the full files back; do it at the next change.
 
 ## Built on `claude/elegant-mccarthy-x2jil7`, not live
-- The footer clock shows London's time anywhere (SIT-B1), Links says when an address is already saved (LIN-F1), and Dev's long sections are folded. Tried in Chromium at iPhone size, set to New York, on invented rows. Not on a real iPhone or signed in.
+- The footer clock shows London's time anywhere (SIT-B1), Links says when an address is already saved (LIN-F1), and Dev's long sections are folded. Articles fill from a pasted link (ART-F1): the author and picture need `links-metadata` deployed again, without it only the title fills. Warranties, "Did this happen?" and the season question are in their apps' states. Tried in Chromium at iPhone size, set to New York, on invented rows. Not on a real iPhone or signed in.
 
 ## Still open, same as what closed
 - Live since 2026-12-27: the phone menu fits the screen without scrolling, and its list no longer slides over its frame. Tried in Chromium at nine phone sizes, not on a real iPhone. It still scrolls on a small or sideways phone and at the larger size. Reviewed (Opus): 4 findings on this and the pictures, all fixed, the fixes not reviewed again.

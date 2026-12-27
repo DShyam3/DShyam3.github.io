@@ -9,7 +9,7 @@ App folder: `src/features/travel/`.
 
 ## Next, in order
 
-1. **TRA-F1 and TRA-F2**, which turn flights already imported into dated visits.
+1. **TRA-F2**, which turns flights already imported into dated visits.
 2. **TRA-F3**, one backup for all of Travel.
 
 ## Bugs
@@ -22,7 +22,6 @@ App folder: `src/features/travel/`.
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
-| TRA-F1 | P1 | S | "Did this happen?" on a planned trip or flight whose date has passed | nothing |
 | TRA-F2 | P1 | M | Suggest dated city visits from flights, each confirmed by hand | the rule below: a night there makes it a visit |
 | TRA-F3 | P1 | M | One backup for all of Travel, with saved places and packing lists | nothing |
 | TRA-F18 | P2 | S | **"How I count"**: the owner's rules in a few words beside the country count, for visitors too. First rule: "Only if I slept there" | nothing |

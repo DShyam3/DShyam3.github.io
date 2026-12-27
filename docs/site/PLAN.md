@@ -45,7 +45,7 @@ Anything about the whole site, or that two apps share. An idea for one app goes 
 | SIT-F5 | P2 | M | Draft or private, per record | an access rule on each table; owner: which lists |
 | SIT-F6 | P2 | S | Choose the order of a list | nothing |
 | SIT-F7 | P2 | M | Copy a pasted picture into the site's own storage in every list, as Inventory and Links do, with the same choice to clear its background. Never for photos or recipes. One list of the records with a missing or dead picture; a dead one is marked on its card today | nothing |
-| SIT-F8 | P2 | M | One countdown and one list of changes, shared | when a second app needs each: TRA-F6 and INV-F2 are the first |
+| SIT-F8 | P2 | M | One countdown and one list of changes, shared | when a second app needs each: TRA-F6 is the first; Inventory's warranties count their own days in `warranty.ts` |
 | SIT-F9 | P2 | L | **Links between records**, confirmed by hand: `entity_links`, taking the stricter privacy of its two sides. The owner wants the site to feel connected, 2026-12-26 | the pairs and their order are in *How things join up* below; the first real pair is a recipe and its cookbook, REC-F10 |
 | SIT-F10 | P3 | S | "Last updated" when shown from the saved copy | nothing |
 | SIT-F11 | P2 | M | Sign in with a passkey: Face ID or Touch ID, no password | Supabase has it in beta since May 2026, so its calls may change. Keep the password until it is settled. Check that it counts as the second step (`aal2`); never loosen `is_admin()` for it |
@@ -116,7 +116,7 @@ For SIT-F27. Each app's plan has its own row saying what comes first and what wa
 size with invented rows, 2026-12-26, so real pages may differ; not agreed yet. In this order, most crowded or most used first:
 
 [WAT-F19](../watchlist/PLAN.md), [FIN-F52](../finance/PLAN.md), [NEW-F10](../news/PLAN.md), [DEV-F6](../dev/PLAN.md),
-[THO-F13](../thoughts/PLAN.md), [BOO-F12](../books/PLAN.md), [REC-F11](../recipes/PLAN.md), [INV-F16](../inventory/PLAN.md), [TRA-F28](../travel/PLAN.md),
+[THO-F13](../thoughts/PLAN.md), [BOO-F12](../books/PLAN.md), [REC-F11](../recipes/PLAN.md), [TRA-F28](../travel/PLAN.md),
 [PHO-F7](../photos/PLAN.md), [PRO-F8](../projects/PLAN.md), [ART-F8](../articles/PLAN.md), [LIN-F10](../links/PLAN.md), [INS-F6](../inspiration/PLAN.md).
 
 What every list app shares is done once, here: edit and delete move off each card into the opened card on a phone, a

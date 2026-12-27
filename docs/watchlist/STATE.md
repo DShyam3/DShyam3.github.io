@@ -11,7 +11,8 @@ Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md).
   Its first nightly run on the new code, 06:00 to 06:20 UTC on 2026-12-27, finished without an error in all three parts.
 - Jury Duty reads "Ended" because TMDB says so of its newest part, though a third season was announced in May 2026.
   The status can be set by hand and is kept until TMDB's changes. If TMDB lists season 3 as a show of its own, join it too.
-- Next: WAT-F2 (undo for "Season complete"), then WAT-F3.
+- WAT-F2 (ask before a finished season is marked not watched) is built on `claude/elegant-mccarthy-x2jil7`, **not live**. Tried in Chromium at iPhone size.
+- Next: WAT-F3.
 
 ## Not checked
 - The eleven fixes signed in on a phone: an edit made during a library refresh, marking a season still airing

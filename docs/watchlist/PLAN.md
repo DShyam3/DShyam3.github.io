@@ -9,9 +9,8 @@ App folder: `src/features/watchlist/`.
 
 ## Next, in order
 
-1. **WAT-F2**, undo for "Season complete".
-2. **WAT-F3**, the rewatch log. It is the largest and changes how a watch is stored.
-3. The signed-in browser checks under *Not checked*: they have waited since November.
+1. **WAT-F3**, the rewatch log. It is the largest and changes how a watch is stored.
+2. The signed-in browser checks under *Not checked*: they have waited since November.
 
 ## Bugs
 
@@ -22,7 +21,6 @@ Discover's scoring was read but not hunted for bugs.
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
-| WAT-F2 | P1 | S | Ask before "Season complete", or offer undo | nothing |
 | WAT-F3 | P1 | L | Rewatch log: a second and third date, without losing the first | a table; one row per watch |
 | WAT-F4 | P2 | S | A one-line note on a title or a watch | a column |
 | WAT-F5 | P2 | S | Pin a countdown. The reading side exists; nothing sets it | nothing |
