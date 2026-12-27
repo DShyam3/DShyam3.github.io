@@ -9,7 +9,7 @@ App folder: `src/features/watchlist/`.
 
 ## Next, in order
 
-1. **WAT-F1**, mark the next episode from Today, then **WAT-F2**, undo for "Season complete".
+1. **WAT-F2**, undo for "Season complete".
 2. **WAT-F3**, the rewatch log. It is the largest and changes how a watch is stored.
 3. The signed-in browser checks under *Not checked*: they have waited since November.
 
@@ -22,7 +22,6 @@ Discover's scoring was read but not hunted for bugs.
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
-| WAT-F1 | P1 | S | Mark the next episode watched from Today and Your Week | nothing |
 | WAT-F2 | P1 | S | Ask before "Season complete", or offer undo | nothing |
 | WAT-F3 | P1 | L | Rewatch log: a second and third date, without losing the first | a table; one row per watch |
 | WAT-F4 | P2 | S | A one-line note on a title or a watch | a column |
@@ -33,7 +32,6 @@ Discover's scoring was read but not hunted for bugs.
 | WAT-F9 | P3 | M | Edit several titles at once | nothing |
 | WAT-F10 | P3 | M | Releases as a calendar feed | share the mechanism with the Finance calendar link |
 | WAT-F11 | P3 | S | A yearly goal | nothing |
-| WAT-F14 | P2 | S | **IMDb and TMDB averages for a season** back in its header, marked `avg`, beside your own. The owner said yes on 2026-12-26 | nothing: the episode scores are stored and loaded. Say how many episodes each average covers; a few have none |
 | WAT-F15 | P3 | S | Fill the IMDb scores that are missing. Suspected: OMDb, the free source, is slow to add new titles. On 2026-12-26, 25 titles with 200 or more TMDB votes had been asked about and had none, most of them from 2026 | ask OMDb for two of them by hand first. A series TMDB gives no IMDb id for needs one typed in |
 | WAT-F16 | P2 | M | **When you watch**, all years together: day of the week, season, how long a series takes, and time of day once enough watches have one. Year in review already has months, the busiest day and films against series | few watches hold a time, so WAT-F17 first for hours. Leave out dates that only copy the day it aired |
 | WAT-F17 | P2 | M | **What you watched on Netflix, Prime Video and Disney+**, from their files, through the same review list as Letterboxd and Trakt | Netflix gives a file on the account page. Prime Video needs the script the owner found (`caret-collective/watch-history-exporter-for-amazon-prime-video`), which gives date and time: read it first, run it once by hand on Amazon's page, and only the file reaches the site, unlike the standing link refused in 8.J. Disney+ has an export on request, a PDF to turn into a CSV. Test each with a real file; keep none in the repository |

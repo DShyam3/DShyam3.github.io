@@ -6,8 +6,9 @@ On `main` and live since 2026-12-26, with its migrations on hosted and `truelaye
 FIN-F53, and the ISA figure by hand (FIN-B9, with `20261227173000_finance_isa_paid_in` on hosted), are on `main` and live since the same day.
 
 ## Now
+- FIN-F1 and FIN-F2 (a bank out of date, and going below zero, in Needs you) are built on `claude/elegant-mccarthy-x2jil7`, **not live**. No database change. All five banks were in date on 2026-12-27, so neither has been seen on real rows.
 - FIN-B1 to FIN-B24 are fixed, except what PLAN keeps: FIN-B5 (one real Trading 212 export not tried).
-- Next: FIN-F1, FIN-F2 and FIN-F3. FIN-F52 waits for the owner to agree it.
+- Next: FIN-F3, which needs the owner's days of notice. FIN-F52 waits for the owner to agree it.
 
 ## Known limits
 - Payments deleted or misdated before this change can come back, or stay misdated.
@@ -38,6 +39,7 @@ FIN-F53, and the ISA figure by hand (FIN-B9, with `20261227173000_finance_isa_pa
 ## Checks
 | Check | Date | Result |
 |---|---|---|
+| FIN-F1, FIN-F2 with WAT-F1, WAT-F14 | 2026-12-27 | Lint 0 errors, 0 warnings; typecheck; TESTS tests; build; Impeccable 0 (3 advisories); `check:layout` on `/finance` and `/watchlist`, standard size, 0 faults; both warnings seen in Chromium on invented rows. Review (Opus): 7 findings, all fixed, not reviewed again |
 | FIN-B9, live | 2026-12-26 | Lint 0 errors, 0 warnings; typecheck; 5,009 tests; build; Impeccable 0; `check:layout` on `/finance` at 5 widths and both sizes, 0 faults; the form pressed in Chromium at 402 and 1280px on invented rows, a refused amount and a failed save included. Migration run twice, and its rule tried, on a throwaway Postgres 16. Reviewer (Opus) 4 findings: 3 fixed, 1 under Known limits. Not checked: signed in, hosted, a real phone, a real ISA's payments; ship-check, graphify and floorplan not run |
 | FIN-F53, on its own branch before the join | 2026-12-26 | Lint 0 errors, 0 warnings; typecheck; 4,995 tests; build; ship-check 93, 0 blockers; Impeccable 0; most new links pressed in Chromium at 402px on invented rows, with Back tried (not a Needs you title, a refund in Review, or a past month's calendar total). Reviewer (Opus) 12 findings: 11 fixed, 1 left as Known, not reviewed again. `check:layout` on `/finance` at 5 widths and both sizes, 0 faults. Functions and SQL not run; nothing changed there. graphify and floorplan not installed here |
 | FIN-B1 to FIN-B24, with the other apps' fixes merged in | 2026-12-26 | Lint 0 errors, 0 warnings; typecheck; 4,967 tests; 117 server tests; `deno check` of every function, with stand-ins for two hosts this machine cannot reach; build; Impeccable 0; `check:layout` on `/finance` at 5 widths and both sizes, 0 faults. Before that merge: SQL tests for the deleted-payments table and followed savings on a throwaway Postgres 16; ship-check 93, 0 blockers; the broker import opened in Chromium at phone width on invented rows. Reviewer (Opus) 12 findings, all fixed, not reviewed again. graphify and floorplan not run (not installed here) |

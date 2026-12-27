@@ -10,7 +10,7 @@ App folder: `src/features/finance/`. Sums: `src/lib/finance/`.
 
 ## Next, in order
 
-1. **FIN-F1, FIN-F2 and FIN-F3**, three warnings on Today from data already held.
+1. **FIN-F3**, date reminders on Today, once the owner says how many days ahead.
 2. **FIN-F4 and FIN-F5**, a broker import that knows pence, then the debt what-if.
 3. **FIN-F26**, the emergency fund in months.
 4. **FIN-F6**, the rest of the investment prices: Kraken, then EODHD.
@@ -30,8 +30,6 @@ Found by reading the code on 2026-12-25 and 26. The fixes are live, and one row 
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
-| FIN-F1 | P1 | S | Today says when a bank has not synced | nothing |
-| FIN-F2 | P1 | S | Low-balance warning on Today, from the forecast's `firstBelowZero` | nothing |
 | FIN-F3 | P1 | S | Date reminders: membership renewals, yearly card fees, fixed and 0% rates ending, card offers ending | owner: days of notice |
 | FIN-F4 | P1 | S | Broker import reads prices in pence and the file's own GBP total, instead of "Cost unknown" | nothing |
 | FIN-F5 | P1 | M | Debt what-if: months and interest saved by an extra £X, highest rate first against smallest first | nothing |
@@ -58,7 +56,7 @@ Found by reading the code on 2026-12-25 and 26. The fixes are live, and one row 
 | FIN-F34 | P2 | M | **Help to set a budget** from take-home pay: start from what was spent lately or a plain split of needs, wants and savings, then adjust | Rules only, no model |
 | FIN-F35 | P2 | S | Banks refreshed when Finance opens and the last sync is hours old | how often each bank allows it; see *Knowing sooner* |
 | FIN-F36 | P2 | M | **Payslips from any employer**: when a figure is read wrong, point at the right one and it is remembered for that layout | made-up payslips from several payroll systems as tests |
-| FIN-F46 | P2 | S | The date of each account's last payment, and "from a file" told apart from "by hand" | nothing: accounts already say Linked, Not updating, From payments or By hand. Pairs with FIN-F1 |
+| FIN-F46 | P2 | S | The date of each account's last payment, and "from a file" told apart from "by hand" | nothing: accounts already say Linked, Not updating, From payments or By hand |
 | FIN-F51 | P3 | S | A savings rate with the day it changed, so older days keep the older rate. Until then, type the balance on the day the rate changes | a table of dated rates |
 | FIN-F47 | P2 | M | **What happens as you earn more**: one graph of take-home against pay, with tax, National Insurance, student loan and pension, and your own pay marked | the owner asked again on 2026-12-26 for a graph dropped on 2026-12-13. Start from `keptBands` (`calculator-model.ts`). The Calculator already has "What each extra £10k is worth" (`KeptChart.tsx`): the new graph takes its place, not a third view. Two drawings for the owner first |
 | FIN-F48 | P2 | M | **How you compare**: pay beside the UK middle for your age, savings and wealth beside households of your age, and pay beside the world. The middle person first, the average second | official tables kept in the code with their year, compared in the browser, nothing sent. Year of birth is in Plan's settings. ONS has pay by age; the wealth by age found is for whole households, 2020 to 2022. A world source is still to be chosen |

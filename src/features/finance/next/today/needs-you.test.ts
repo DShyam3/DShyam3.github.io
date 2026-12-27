@@ -32,12 +32,15 @@ describe('needsYou', () => {
   });
 
   it('warns before the current accounts go below zero, first of all when it is near', () => {
-    const forecast = { available: true, payModelled: true, firstBelowZero: '2026-12-20', lowest: { date: '2026-12-22', balance: -45.5 } } as never;
+    const forecast = { available: true, payModelled: true, startBalance: 100, firstBelowZero: '2026-12-20', lowest: { date: '2026-12-22', balance: -45.5 } };
     const alerts = [{ code: 'over_budget', severity: 'warning', overBy: 5 } as const];
-    expect(needsYou({ ...none, alerts, forecast })).toMatchObject([
+    const ask = (over = {}, today = none.today) => needsYou({ ...none, today, forecast: { ...forecast, ...over } as never });
+    expect(needsYou({ ...none, alerts, forecast: forecast as never })).toMatchObject([
       { key: 'below_zero', severity: 'critical', title: 'Current accounts go below zero on 20 Dec', detail: 'As low as -£45.50 on 22 Dec, before everyday spending' }, { key: 'over_budget' }]);
-    expect(needsYou({ ...none, forecast, today: '2026-11-30' })[0]!.severity).toBe('warning');
-    expect(needsYou({ ...none, forecast, today: '2026-12-20' })[0]!.title).toBe('Current accounts are below zero');
+    expect(ask({}, '2026-11-30')[0]!.severity).toBe('warning');
+    // A bill due today has not been taken yet.
+    expect(ask({}, '2026-12-20')[0]!.title).toBe('Current accounts go below zero today');
+    expect(ask({ startBalance: -5 }, '2026-12-20')[0]!.title).toBe('Current accounts are below zero');
   });
 
   it('gives no warning from a forecast with no pay in it, or one that stays above zero', () => {

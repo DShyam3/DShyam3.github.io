@@ -160,7 +160,8 @@ describe('banksBehind', () => {
       link('Birch', '2026-12-08T05:00:00Z'),
       link('Cedar', '2026-12-10T05:00:00Z', { consent_expires_at: '2026-12-10T06:00:00Z' }),
       link('Dogwood', null),
-      link('Elm', null, { created_at: '2026-12-10T11:59:00Z' }),
+      link('Elm', null, { backfilled_from: '2026-12-10T11:59:00Z' }),
+      link('Birch', '2026-12-01T05:00:00Z'),
     ], accounts, now)).toEqual([
       { name: 'Birch', why: 'late', since: '2026-12-08T05:00:00Z' },
       { name: 'Cedar', why: 'stopped', since: '2026-12-10T06:00:00Z' },

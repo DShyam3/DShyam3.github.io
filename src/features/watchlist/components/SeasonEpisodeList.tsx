@@ -125,7 +125,8 @@ export function SeasonEpisodeList({
   const averages = currentSeason ? [
     { from: 'IMDb', score: averageScore(currentSeason.episodes.map((ep) => ep.imdb_rating)) },
     { from: 'TMDB', score: averageScore(currentSeason.episodes.map((ep) => ep.tmdb_rating)) },
-    { from: 'You', score: averageScore(currentSeason.episodes.map((ep) => ep.personal_rating)) },
+    // To a visitor, "You" would be somebody else's scores.
+    { from: 'You', score: onRate ? averageScore(currentSeason.episodes.map((ep) => ep.personal_rating)) : null },
   ].flatMap(({ from, score }) => score ? [{ from, ...score }] : []) : [];
 
   const advanceAfterSeason = (completedSeasonNumber: number) => {
@@ -176,7 +177,7 @@ export function SeasonEpisodeList({
             {seasonRuntimeMinutes > 0 ? ` · ${formatRuntime(seasonRuntimeMinutes)}` : ''}
           </span>
           {averages.length > 0 && (
-            <span className="flex w-full flex-wrap gap-x-3 pt-1 font-mono text-[11px] tabular-nums text-muted-foreground">
+            <span className="flex w-full flex-wrap gap-x-3 pt-1 font-mono text-xs tabular-nums text-muted-foreground">
               {averages.map(({ from, average, rated, total }) => (
                 <span key={from} className="whitespace-nowrap">
                   {from} <span className="text-foreground">{average.toFixed(1)}</span> avg{rated < total ? ` (${rated}/${total})` : ''}

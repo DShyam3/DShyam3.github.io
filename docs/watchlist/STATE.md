@@ -2,13 +2,16 @@
 Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md).
 
 ## Now
+- WAT-F1 (tick the next episode on Today and in Your Week, with Undo) and WAT-F14 (season averages) are built on
+  `claude/elegant-mccarthy-x2jil7`, **not live**. No database change. Tried in Chromium at iPhone size on invented rows: a
+  double press marks one episode, Undo takes it back. Not tried offline, signed in, or on a real iPhone. Checks: Finance's STATE.
 - WAT-F20 and WAT-F22 are on `main` and live since 2026-12-26, with `20261227170000_watchlist_joined_shows` on hosted
   and `watchlist-cron-sync` deployed again. Jury Duty is the first real join: 2 seasons, 8 episodes each.
 - WAT-B1 to WAT-B11 are fixed, on `main` and live since 2026-12-26, with `watchlist-cron-sync` deployed.
   Its first nightly run on the new code, 06:00 to 06:20 UTC on 2026-12-27, finished without an error in all three parts.
 - Jury Duty reads "Ended" because TMDB says so of its newest part, though a third season was announced in May 2026.
   The status can be set by hand and is kept until TMDB's changes. If TMDB lists season 3 as a show of its own, join it too.
-- Next: WAT-F1 with WAT-F2 (mark the next episode from Today; undo for "Season complete"), then WAT-F3.
+- Next: WAT-F2 (undo for "Season complete"), then WAT-F3.
 
 ## Not checked
 - The eleven fixes signed in on a phone: an edit made during a library refresh, marking a season still airing

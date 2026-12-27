@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
@@ -6,6 +6,10 @@ import { nextEpisodeToWatch } from '@/features/watchlist/library-state';
 import { useWatchlist, type WatchlistItem } from '@/features/watchlist/useWatchlist';
 import { displayTitle } from '@/features/watchlist/watchlist-utils';
 import { useToast } from '@/hooks/use-toast';
+
+/** Shared by every button: the next episode, or another show's card, takes a pressed one's place at once, so a double press must not mark both. */
+let lastPress = -Infinity;
+const AGAIN_AFTER_MS = 700;
 
 /**
  * Marks the next episode of a series watched, for the owner, with a way back. `only` hides it unless that is the
@@ -16,7 +20,6 @@ export function MarkNextEpisode({ item, only, icon }: { item: WatchlistItem; onl
   const { isEpisodeWatched, toggleEpisodeWatched } = useWatchlist();
   const { toast } = useToast();
   const [busy, setBusy] = useState(false);
-  const pressed = useRef(false);
   if (!isAdmin || item.category !== 'TV Shows') return null;
   const next = nextEpisodeToWatch(item, new Date(), (season, episode) => isEpisodeWatched(item.id, season, episode.episode_number));
   if (!next || (only && (only.season !== next.season || only.episode !== next.episode.episode_number))) return null;
@@ -25,11 +28,10 @@ export function MarkNextEpisode({ item, only, icon }: { item: WatchlistItem; onl
   const title = displayTitle(item.title, item.year);
 
   const mark = async () => {
-    // The episode after this one takes the button's place at once, so a double press must not mark both.
-    if (pressed.current) return;
-    pressed.current = true;
+    if (performance.now() - lastPress < AGAIN_AFTER_MS) return;
+    lastPress = performance.now();
     setBusy(true);
-    window.setTimeout(() => { pressed.current = false; setBusy(false); }, 700);
+    window.setTimeout(() => setBusy(false), AGAIN_AFTER_MS);
     if (await toggleEpisodeWatched(item.id, season, episode, true)) {
       toast({ title: `${title} ${code} watched`, action: { label: 'Undo', onClick: () => void toggleEpisodeWatched(item.id, season, episode, false) } });
     }

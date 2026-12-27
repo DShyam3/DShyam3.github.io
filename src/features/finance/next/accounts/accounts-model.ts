@@ -126,11 +126,15 @@ export function banksBehind(connections: readonly TrueLayerConnection[], account
   return connections.flatMap((connection): BankBehind[] => {
     const { key, name } = bankOf(connection.provider_name);
     if (!kept.has(key)) return [];
+    const found = (why: BankBehind['why'], since: string): BankBehind[] => {
+      kept.delete(key); // A bank linked twice is named once.
+      return [{ name, why, since }];
+    };
     const link = bankLink(connection, now);
-    if (link.state === 'stopped') return [{ name, why: 'stopped', since: link.endsAt! }];
-    // One linked a moment ago has not had its first sync yet.
-    const last = connection.last_synced_at ?? connection.created_at;
-    return last && now - Date.parse(last) >= BEHIND ? [{ name, why: 'late', since: last }] : [];
+    if (link.state === 'stopped') return found('stopped', link.endsAt!);
+    // One linked or renewed a moment ago has not synced yet. Renewing keeps `created_at` and moves `backfilled_from` to that day.
+    const last = connection.last_synced_at ?? connection.backfilled_from ?? connection.created_at;
+    return last && now - Date.parse(last) >= BEHIND ? found('late', last) : [];
   });
 }
 

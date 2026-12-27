@@ -138,7 +138,7 @@ const fromForecast = (forecast: BalanceForecast | null, today: string): NeedsYou
   return [{
     key: 'below_zero',
     severity: epochDay(first)! - epochDay(today)! <= SOON_DAYS ? 'critical' : 'warning',
-    title: first <= today ? 'Current accounts are below zero' : `Current accounts go below zero on ${formatDayMonth(first)}`,
+    title: forecast.startBalance < 0 ? 'Current accounts are below zero' : `Current accounts go below zero ${first === today ? 'today' : `on ${formatDayMonth(first)}`}`,
     detail: `As low as ${formatGBP(lowest.balance)} on ${formatDayMonth(lowest.date)}, before everyday spending`,
     to: pathForTab('forecast'),
     action: 'See why',

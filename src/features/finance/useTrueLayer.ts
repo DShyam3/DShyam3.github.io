@@ -85,6 +85,8 @@ export const TRUELAYER_CONNECTION_QUERY_KEY = ['finance', 'truelayer-connection'
 export const trueLayerConnectionQuery = queryOptions<TrueLayerStatus | null>({
   queryKey: TRUELAYER_CONNECTION_QUERY_KEY,
   staleTime: 10 * 60_000,
+  // The site turns this off. A tab left open for days would say a bank has not synced when it has.
+  refetchOnWindowFocus: true,
   queryFn: async () => {
     try {
       const data = await callTrueLayerEdgeFunction('check_connection');
