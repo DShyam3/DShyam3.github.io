@@ -3,7 +3,7 @@ import type { NetWorthHistoryPoint } from '@/lib/finance/net-worth-history';
 import { toISODate } from '@/lib/finance/dates';
 import type { BankAccount, MockTransaction, TrueLayerConnection } from '../../finance-types';
 import { priceOf } from '../../utils/calculations';
-import { accountTail, bankLink, compact, datedPoints, feedOf, followedAccounts, linkNote, linksByBank, linkSentence, milestoneLabel, pounds, rateOf, spacedMilestones, splitWords, stampTyped, typedBalance, wholeCash } from './accounts-model';
+import { accountTail, bankLink, banksBehind, compact, datedPoints, feedOf, followedAccounts, linkNote, linksByBank, linkSentence, milestoneLabel, pounds, rateOf, spacedMilestones, splitWords, stampTyped, typedBalance, wholeCash } from './accounts-model';
 
 const NOW = Date.parse('2026-12-23T12:00:00Z');
 const connection = (id: string, provider_name: string, consent_expires_at: string | null, created_at?: string): TrueLayerConnection => ({
@@ -144,5 +144,32 @@ describe('followedAccounts', () => {
     expect(follows({ closedOn: '2026-12-20' })).toBe(false);
     expect(follows({ type: 'checking' })).toBe(false);
     expect(follows({ balanceTyped: null, balanceTypedOn: null })).toBe(false);
+  });
+});
+
+describe('banksBehind', () => {
+  const now = Date.parse('2026-12-10T12:00:00Z');
+  const link = (provider_name: string, last_synced_at: string | null, more = {}) =>
+    ({ id: provider_name, provider_name, last_synced_at, consent_expires_at: '2027-02-01T00:00:00Z', created_at: '2026-11-01T00:00:00Z', ...more }) as TrueLayerConnection;
+  const at = (issuer: string, more = {}) => ({ id: `tl_${issuer}`, issuer, name: issuer, type: 'checking', balance: 0, ...more }) as BankAccount;
+
+  it('waits for two missed nights, and says when sharing ended', () => {
+    const accounts = ['Acorn', 'Birch', 'Cedar', 'Dogwood', 'Elm'].map(name => at(name));
+    expect(banksBehind([
+      link('Acorn', '2026-12-09T05:00:00Z'),
+      link('Birch', '2026-12-08T05:00:00Z'),
+      link('Cedar', '2026-12-10T05:00:00Z', { consent_expires_at: '2026-12-10T06:00:00Z' }),
+      link('Dogwood', null),
+      link('Elm', null, { created_at: '2026-12-10T11:59:00Z' }),
+    ], accounts, now)).toEqual([
+      { name: 'Birch', why: 'late', since: '2026-12-08T05:00:00Z' },
+      { name: 'Cedar', why: 'stopped', since: '2026-12-10T06:00:00Z' },
+      { name: 'Dogwood', why: 'late', since: '2026-11-01T00:00:00Z' },
+    ]);
+  });
+
+  it('says nothing of a bank with no open account here that it keeps up to date', () => {
+    const old = link('Acorn', '2026-11-01T00:00:00Z');
+    expect(banksBehind([old], [at('Acorn', { closedOn: '2026-10-01' }), at('Acorn', { id: 'typed' }), at('Birch')], now)).toEqual([]);
   });
 });

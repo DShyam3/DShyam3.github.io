@@ -849,11 +849,11 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
     showId: string,
     seasonNumber: number,
     episodeNumber: number,
+    watched?: boolean,
   ) => {
-    if (!isAdmin) return;
+    if (!isAdmin) return false;
     const episodeKey = `${showId}-s${seasonNumber}-e${episodeNumber}`;
-    const isCurrentlyWatched = watchedEpisodes.has(episodeKey);
-    const nextWatched = !isCurrentlyWatched;
+    const nextWatched = watched ?? !watchedEpisodes.has(episodeKey);
     const show = watchlist.find((s) => isShowWithId(s, showId));
     const restoreShow = () => {
       if (!show) return;
@@ -877,10 +877,12 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
         // Offline queue owns the pending visual overlay via withOfflineEdits.
         restoreShow();
       }
+      return true;
     } catch (error) {
       restoreShow();
       console.error(error);
       toast({ title: 'Error', description: 'Failed to update watched progress', variant: 'destructive' });
+      return false;
     }
   };
 

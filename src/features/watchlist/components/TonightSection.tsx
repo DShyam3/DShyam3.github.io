@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Clock, RefreshCw, Sparkles, X } from 'lucide-react';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { Button } from '@/components/ui/button';
+import { MarkNextEpisode } from '@/features/watchlist/components/MarkNextEpisode';
 import { PlatformBadge } from '@/features/watchlist/components/PlatformLogo';
 import type { LibraryType } from '@/features/watchlist/library-state';
 import {
@@ -155,23 +156,26 @@ export function TonightSection({ type, onSelect }: TonightSectionProps) {
                         <PlatformBadge platform={platformToShow} size={14} />
                       )}
                     </div>
-                    <p className="truncate text-sm font-medium text-foreground">{title}</p>
+                    <p className="line-clamp-2 break-words text-sm font-medium text-foreground">{title}</p>
                     <p className="truncate text-xs text-muted-foreground" title={pick.reason}>
                       {pick.reason}
                     </p>
                   </div>
                 </button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Not tonight: ${title}`}
-                  title="Not tonight (hides for 24 hours)"
-                  onClick={() => handleSnooze(pick.key)}
-                  className="h-9 w-9 shrink-0 rounded-full text-muted-foreground hover:text-foreground"
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </Button>
+                <div className="flex shrink-0 flex-col sm:flex-row">
+                  {pick.kind === 'continue' && <MarkNextEpisode item={pick.item} icon />}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Not tonight: ${title}`}
+                    title="Not tonight (hides for 24 hours)"
+                    onClick={() => handleSnooze(pick.key)}
+                    className="h-9 w-9 shrink-0 rounded-full text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                </div>
               </div>
             );
           })}

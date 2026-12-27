@@ -38,7 +38,7 @@ interface WatchlistCardProps {
     showId: string,
     seasonNumber: number,
     episodeNumber: number,
-  ) => void | Promise<void>;
+  ) => void | Promise<unknown>;
   toggleSeasonWatched?: (showId: string, seasonNumber: number) => void | Promise<void>;
   isEpisodeWatched: (
     showId: string,

@@ -22,6 +22,7 @@ describe('calendar episode plans', () => {
       ['2026-10-11', 'S1E6 · Episode 6'], ['2026-10-18', 'S1E7 · Episode 7'],
       ['2026-10-25', 'S1E8 · Episode 8'],
     ]);
+    expect(events[0].episode).toEqual({ season: 1, episode: 4 });
     expect(events.some((event) => event.date.startsWith('2027'))).toBe(false);
   });
   it('removes a caught-up completed run without deleting the saved preference', () => {

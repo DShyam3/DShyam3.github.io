@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { FinanceAlert } from '@/lib/finance';
+import { pathForTab } from '../../surfaces';
 import { needsYou } from './needs-you';
 
-const none = { alerts: [], fixes: [], rebalance: null, insights: [], asksBills: true };
+const none = { alerts: [], fixes: [], rebalance: null, insights: [], asksBills: true, behind: [], forecast: null, today: '2026-12-10' };
 const fix = (kind: 'refund_match' | 'category_fix', fromCategory = 'Travel') => ({ kind, fingerprint: kind, fromCategory }) as never;
 const suggestion = (categoryName: string, direction: 'up' | 'down' = 'up') => ({
   categoryId: categoryName, categoryName, currentBudget: 200, suggestedBudget: 260, delta: 60, threeMonthAvg: 258.4, direction,
@@ -28,6 +29,29 @@ describe('needsYou', () => {
     expect(items.map(i => i.key)).toEqual(['over_budget', 'fixes', 'hike', 'no_budget', 'drift']);
     expect(items[1]).toMatchObject({ title: '3 payments to fix', detail: '1 refund to match and 2 categories to change', to: '/finance/spending/review?show=fixes' });
     expect(items[4]).toMatchObject({ title: 'Groceries budget looks low', detail: '£258.40 a month lately, £200.00 set' });
+  });
+
+  it('warns before the current accounts go below zero, first of all when it is near', () => {
+    const forecast = { available: true, payModelled: true, firstBelowZero: '2026-12-20', lowest: { date: '2026-12-22', balance: -45.5 } } as never;
+    const alerts = [{ code: 'over_budget', severity: 'warning', overBy: 5 } as const];
+    expect(needsYou({ ...none, alerts, forecast })).toMatchObject([
+      { key: 'below_zero', severity: 'critical', title: 'Current accounts go below zero on 20 Dec', detail: 'As low as -£45.50 on 22 Dec, before everyday spending' }, { key: 'over_budget' }]);
+    expect(needsYou({ ...none, forecast, today: '2026-11-30' })[0]!.severity).toBe('warning');
+    expect(needsYou({ ...none, forecast, today: '2026-12-20' })[0]!.title).toBe('Current accounts are below zero');
+  });
+
+  it('gives no warning from a forecast with no pay in it, or one that stays above zero', () => {
+    const forecast = { available: true, payModelled: false, firstBelowZero: '2026-12-20', lowest: { date: '2026-12-22', balance: -45.5 } };
+    expect(needsYou({ ...none, forecast: forecast as never })).toEqual([]);
+    expect(needsYou({ ...none, forecast: { ...forecast, payModelled: true, firstBelowZero: null } as never })).toEqual([]);
+  });
+
+  it('names a bank that is out of date, and counts several in one line', () => {
+    const late = { name: 'Acorn', why: 'late', since: '2026-12-07T05:00:00Z' } as const;
+    const stopped = { name: 'Birch', why: 'stopped', since: '2026-12-02T09:00:00Z' } as const;
+    expect(needsYou({ ...none, behind: [late] })).toMatchObject([{ severity: 'critical', title: 'Acorn has not synced', detail: 'Last on 7 Dec. New payments are missing', to: pathForTab('accounts') }]);
+    expect(needsYou({ ...none, behind: [stopped] })).toMatchObject([{ title: 'Birch stopped sharing', detail: 'On 2 Dec. Reconnect it to see new payments' }]);
+    expect(needsYou({ ...none, behind: [late, stopped] })).toMatchObject([{ title: '2 banks are out of date', detail: 'Acorn and Birch. New payments are missing' }]);
   });
 
   it('leaves out bills due soon, which Coming up already lists', () => {

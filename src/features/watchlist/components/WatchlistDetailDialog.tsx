@@ -54,7 +54,7 @@ interface WatchlistDetailDialogProps {
     showId: string,
     seasonNumber: number,
     episodeNumber: number,
-  ) => void | Promise<void>;
+  ) => void | Promise<unknown>;
   toggleSeasonWatched?: (showId: string, seasonNumber: number, when?: WatchedWhen) => void | Promise<void>;
   isEpisodeWatched: (
     showId: string,

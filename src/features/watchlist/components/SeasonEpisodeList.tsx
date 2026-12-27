@@ -8,7 +8,7 @@ import type { Season } from '@/features/watchlist/useWatchlist';
 import { currentSeasonNumber, hasEpisodeAired, seasonToggle } from '@/features/watchlist/watchlist-utils';
 import type { WatchedWhen } from '@/features/watchlist/watched-when';
 import { WatchedWhenMenu } from './WatchedWhenMenu';
-import { summarizeRatings } from '../rating-summary';
+import { averageScore } from '../rating-summary';
 import {
   buildEpisodeMatrix,
   defaultRatingSource,
@@ -24,7 +24,7 @@ interface SeasonEpisodeListProps {
     showId: string,
     seasonNumber: number,
     episodeNumber: number,
-  ) => void | Promise<void>;
+  ) => void | Promise<unknown>;
   toggleSeasonWatched?: (showId: string, seasonNumber: number, when?: WatchedWhen) => void | Promise<void>;
   isEpisodeWatched: (
     showId: string,
@@ -122,9 +122,11 @@ export function SeasonEpisodeList({
     seasonFullyWatched &&
     currentSeason.personal_rating == null &&
     !skippedSeasons.has(currentSeason.season_number);
-  const episodeRatingSummary = currentSeason
-    ? summarizeRatings(currentSeason.episodes.map((ep) => ep.personal_rating))
-    : null;
+  const averages = currentSeason ? [
+    { from: 'IMDb', score: averageScore(currentSeason.episodes.map((ep) => ep.imdb_rating)) },
+    { from: 'TMDB', score: averageScore(currentSeason.episodes.map((ep) => ep.tmdb_rating)) },
+    { from: 'You', score: averageScore(currentSeason.episodes.map((ep) => ep.personal_rating)) },
+  ].flatMap(({ from, score }) => score ? [{ from, ...score }] : []) : [];
 
   const advanceAfterSeason = (completedSeasonNumber: number) => {
     const isWatchedAfter = (season: Season) =>
@@ -173,6 +175,15 @@ export function SeasonEpisodeList({
             {formatSeasonDate(currentSeason.release_date)}
             {seasonRuntimeMinutes > 0 ? ` · ${formatRuntime(seasonRuntimeMinutes)}` : ''}
           </span>
+          {averages.length > 0 && (
+            <span className="flex w-full flex-wrap gap-x-3 pt-1 font-mono text-[11px] tabular-nums text-muted-foreground">
+              {averages.map(({ from, average, rated, total }) => (
+                <span key={from} className="whitespace-nowrap">
+                  {from} <span className="text-foreground">{average.toFixed(1)}</span> avg{rated < total ? ` (${rated}/${total})` : ''}
+                </span>
+              ))}
+            </span>
+          )}
         </div>
         {!seasonFullyWatched && currentSeason.episodes.length > 0 ? (
           <button
@@ -363,11 +374,6 @@ export function SeasonEpisodeList({
                 : undefined
             }
           />
-          {episodeRatingSummary && episodeRatingSummary.average !== null && (
-            <p className="text-[11px] tabular-nums text-muted-foreground">
-              Your ep avg: {episodeRatingSummary.average}/10 ({episodeRatingSummary.rated}/{episodeRatingSummary.total})
-            </p>
-          )}
         </div>
       )}
 

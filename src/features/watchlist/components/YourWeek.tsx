@@ -8,6 +8,7 @@ import type { ScheduleItem as ScheduleEntry } from '@/features/watchlist/useSche
 import type { WatchlistItem } from '@/features/watchlist/useWatchlist';
 import { isSameTitle } from '@/features/watchlist/title-ref';
 import { buildCalendarEvents, calendarDateKey, calendarWeekStart, type CalendarEvent } from '@/features/watchlist/calendar';
+import { MarkNextEpisode } from './MarkNextEpisode';
 import { ScheduleItem } from './ScheduleItem';
 import { SmartScheduleDialog } from './SmartScheduleDialog';
 import { WatchlistDetailDialog } from './WatchlistDetailDialog';
@@ -118,6 +119,7 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
       <div className="space-y-1 px-2 text-xs text-muted-foreground">
         <p>{event.kind === 'plan' ? 'Planned' : 'Suggested'} · {event.label}</p>
         <p>{event.kind === 'plan' ? releaseCaption(event) : suggestionStatus(event)}</p>
+        {event.episode && <MarkNextEpisode item={event.item} only={event.episode} />}
       </div>
       {event.kind === 'suggestion' && (
         <div className="flex flex-wrap items-center gap-x-3 px-2">

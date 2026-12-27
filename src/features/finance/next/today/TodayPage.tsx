@@ -9,11 +9,12 @@ import { billPaymentsIn, billsGone, billsToAsk, monthMoney } from '@/lib/finance
 import { detectSubscriptionLifecycles } from '@/lib/finance/subscription-lifecycle';
 import { cn } from '@/lib/utils';
 import { useFinanceData } from '../../FinanceDataContext';
-import type { MockTransaction } from '../../finance-types';
+import type { MockTransaction, TrueLayerConnection } from '../../finance-types';
 import { billsThisMonth, isDueThisMonth } from '../../finance-defaults';
 import { useFinanceAlerts } from '../../useFinanceAlerts';
 import { useFinanceTotals } from '../../useFinanceTotals';
 import { useEverydayLedger, useSpendingLedger } from '../../useSpendingLedger';
+import { banksBehind } from '../accounts/accounts-model';
 import { MoneyCalendar } from '../calendar/MoneyCalendar';
 import { STACK } from '../ui';
 import { categoryKey, keyOf } from '../links/things';
@@ -28,7 +29,7 @@ import { limitRows } from './today-model';
 import { useSafeToSpend } from './useSafeToSpend';
 
 /** Today: what is safe to spend, one question at a time, where the month's money goes, and every day of it. */
-export default function TodayPage({ review }: { review: ReviewLists }) {
+export default function TodayPage({ review, connections }: { review: ReviewLists; connections: readonly TrueLayerConnection[] }) {
   const { bankAccounts, goals, budgetCategories, recurrings, transactionFixes, dismissedSuggestions, hiddenSuggestionsFailed, unloaded } = useFinanceData();
   const { ledger, categoryLedger, exclusionsUnreliable } = useSpendingLedger();
   const everydayLedger = useEverydayLedger();
@@ -95,7 +96,7 @@ export default function TodayPage({ review }: { review: ReviewLists }) {
         {/* The dial is the tall one, so the other two stack beside it. */}
         <div className="flex min-w-0 flex-col [@container(min-width:56rem)]:row-span-2"><Dial safe={safe} why={why} today={today} /></div>
         <NeedsYou
-          items={needsYou({ alerts, fixes: transactionFixes, rebalance, insights, asksBills })}
+          items={needsYou({ alerts, fixes: transactionFixes, rebalance, insights, asksBills, today, behind: banksBehind(connections, bankAccounts, Date.now()), forecast: notReady === null ? forecast : null })}
           bills={asksBills ? billsToAsk(forecast, today) : []}
           review={review}
           today={today}

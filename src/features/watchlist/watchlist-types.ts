@@ -223,11 +223,13 @@ export interface WatchlistContextType {
   /** Fills in missing TMDB facts on existing favourites. Admin-only. */
   syncFavouriteFacts: () => Promise<void>;
   removeFavourite: (id: string) => Promise<void>;
+  /** `watched` sets the mark rather than flipping it. False when it was not saved. */
   toggleEpisodeWatched: (
     showId: string,
     seasonNumber: number,
     episodeNumber: number,
-  ) => Promise<void>;
+    watched?: boolean,
+  ) => Promise<boolean>;
   /** `when` applies only when marking watched; unmarking clears the date. */
   toggleSeasonWatched: (
     showId: string,

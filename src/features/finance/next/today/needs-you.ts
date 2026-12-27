@@ -5,13 +5,16 @@
  * rules that find them live in lib/finance.
  */
 import type { AlertSeverity, FinanceAlert } from '@/lib/finance';
+import type { BalanceForecast } from '@/lib/finance/balance-forecast';
 import type { BudgetRebalanceProposal } from '@/lib/finance/budget-drift';
+import { epochDay } from '@/lib/finance/dates';
 import type { FinanceInsight } from '@/lib/finance/insights';
 import type { TransactionFix } from '@/lib/finance/tx-fixes';
 import { UK_TAX_YEARS, ukTaxYearLabel } from '@/lib/finance/uk-tax-years';
 import { formatDayMonth } from '@/lib/format-date';
 import { formatGBP } from '../../utils/calculations';
 import { CREDIT_PATH, pathForTab } from '../../surfaces';
+import type { BankBehind } from '../accounts/accounts-model';
 import { pathForIncome } from '../income/paths';
 import { keyOf, type ThingKey } from '../links/things';
 import { isFixToFiled } from '../spending/review-model';
@@ -109,17 +112,54 @@ const fromInsight = (insight: FinanceInsight): Omit<NeedsYouItem, 'key' | 'sever
   }
 };
 
+const fromBanks = (behind: readonly BankBehind[]): NeedsYouItem[] => {
+  const [first] = behind;
+  if (!first) return [];
+  const on = formatDayMonth(first.since);
+  return [{
+    key: 'banks_behind',
+    // Before the bills: one the bank has already taken would be asked about as late.
+    severity: 'critical',
+    ...(behind.length > 1 ? { title: `${behind.length} banks are out of date`, detail: `${listOf(behind.map(bank => bank.name))}. New payments are missing` }
+      : first.why === 'stopped' ? { title: `${first.name} stopped sharing`, detail: `On ${on}. Reconnect it to see new payments` }
+      : { title: `${first.name} has not synced`, detail: `Last on ${on}. New payments are missing` }),
+    to: pathForTab('accounts'),
+    action: 'Accounts',
+  }];
+};
+
+/** Below zero this soon comes before everything but pay. */
+const SOON_DAYS = 14;
+
+const fromForecast = (forecast: BalanceForecast | null, today: string): NeedsYouItem[] => {
+  // With no pay in it, every forecast ends below zero.
+  if (forecast?.available !== true || !forecast.payModelled || !forecast.firstBelowZero) return [];
+  const { firstBelowZero: first, lowest } = forecast;
+  return [{
+    key: 'below_zero',
+    severity: epochDay(first)! - epochDay(today)! <= SOON_DAYS ? 'critical' : 'warning',
+    title: first <= today ? 'Current accounts are below zero' : `Current accounts go below zero on ${formatDayMonth(first)}`,
+    detail: `As low as ${formatGBP(lowest.balance)} on ${formatDayMonth(lowest.date)}, before everyday spending`,
+    to: pathForTab('forecast'),
+    action: 'See why',
+  }];
+};
+
 const ORDER: Record<AlertSeverity, number> = { critical: 0, warning: 1, info: 2 };
 
-export const needsYou = ({ alerts, fixes: suggested, rebalance, insights, asksBills }: {
+export const needsYou = ({ alerts, fixes: suggested, rebalance, insights, asksBills, behind, forecast, today }: {
   alerts: readonly FinanceAlert[];
   fixes: readonly TransactionFix[];
   rebalance: BudgetRebalanceProposal | null;
   insights: readonly FinanceInsight[];
   /** Late bills are asked about one by one, so they need no line here. */
   asksBills: boolean;
+  behind: readonly BankBehind[];
+  /** Null while there is no figure to trust. */
+  forecast: BalanceForecast | null;
+  today: string;
 }): NeedsYouItem[] => {
-  const items: NeedsYouItem[] = [];
+  const items: NeedsYouItem[] = [...fromForecast(forecast, today), ...fromBanks(behind)];
   // A payment nobody filed is already counted by its alert.
   const fixes = suggested.filter(isFixToFiled);
   for (const alert of alerts) {

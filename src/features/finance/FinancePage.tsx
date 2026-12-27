@@ -853,7 +853,7 @@ function FinanceView() {
               notice above can name it, so a reload is offered only after. */}
           {!nothingLoaded && <HeadSlotsContext.Provider value={headSlots}><FinanceSectionBoundary key={activeSurface === 'plan' ? 'plan' : activeTab}>
             {!hasLoaded ? <FinanceSectionLoading slowAfterMs={60_000} /> : <Suspense fallback={<FinanceSectionLoading />}>
-              {activeTab === 'dashboard' && <TodaySurface key={profileId} review={review} />}
+              {activeTab === 'dashboard' && <TodaySurface key={profileId} review={review} connections={trueLayerStatus?.connections ?? []} />}
               {activeTab === 'tax-income' && <IncomeSurface />}
               {activeTab === 'budget' && <BudgetsPage />}
               {activeTab === 'cash-flow' && <CashFlowPage />}

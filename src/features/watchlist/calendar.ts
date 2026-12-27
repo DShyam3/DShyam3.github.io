@@ -9,6 +9,8 @@ export interface CalendarEvent {
   item: WatchlistItem;
   schedule?: ScheduleItem;
   label: string;
+  /** The episode it stands for, when the plan knows it. */
+  episode?: { season: number; episode: number };
   releaseDate?: string;
   kind: 'plan' | 'suggestion';
   unreleased: boolean;
@@ -49,8 +51,8 @@ export function buildCalendarEvents(
   for (const entry of schedule) {
     const item = watchlistByKey.get(titleKey({ id: entry.watchlistItemId, category: entry.category }));
     if (!item || (item.library_state && item.library_state !== 'active')) continue;
-    const push = (date: string, label: string, releaseDate?: string) => events.push({
-      id: `${entry.id}:${date}`, date, item, schedule: entry, label, releaseDate,
+    const push = (date: string, label: string, releaseDate?: string, episode?: CalendarEvent['episode']) => events.push({
+      id: `${entry.id}:${date}`, date, item, schedule: entry, label, releaseDate, episode,
       kind: 'plan', unreleased: !!releaseDate && releaseDate > todayKey,
     });
     if (entry.mode === 'date') {
@@ -92,7 +94,7 @@ export function buildCalendarEvents(
         const seasonRelease = validDate(season.release_date) ? season.release_date : undefined;
         if (release ?? seasonRelease) onReleaseWeekday((release ?? seasonRelease)!);
         const label = `S${season.season_number}E${episode.episode_number}${episode.title ? ` · ${episode.title}` : ''}`;
-        push(calendarDateKey(cursor), `${label}${release ? '' : ' · release date TBC'}`, release);
+        push(calendarDateKey(cursor), `${label}${release ? '' : ' · release date TBC'}`, release, { season: season.season_number, episode: episode.episode_number });
         cursor = addDays(cursor, 7);
         // Without a date we cannot project subsequent episodes reliably.
         if (!release) break;

@@ -115,6 +115,25 @@ export function linksByBank(connections: readonly TrueLayerConnection[], now: nu
   return byBank;
 }
 
+/** Banks sync every night, so this long without is two nights missed. */
+const BEHIND = 2 * DAY;
+
+export interface BankBehind { name: string; why: 'stopped' | 'late'; since: string }
+
+/** Banks whose newest payments are missing: sharing has ended, or nothing has come for two nights. Only those that keep an open account here. */
+export function banksBehind(connections: readonly TrueLayerConnection[], accounts: readonly BankAccount[], now: number): BankBehind[] {
+  const kept = new Set(accounts.filter(account => account.id.startsWith('tl_') && !account.closedOn).map(account => bankOf(account.issuer?.trim() || account.name).key));
+  return connections.flatMap((connection): BankBehind[] => {
+    const { key, name } = bankOf(connection.provider_name);
+    if (!kept.has(key)) return [];
+    const link = bankLink(connection, now);
+    if (link.state === 'stopped') return [{ name, why: 'stopped', since: link.endsAt! }];
+    // One linked a moment ago has not had its first sync yet.
+    const last = connection.last_synced_at ?? connection.created_at;
+    return last && now - Date.parse(last) >= BEHIND ? [{ name, why: 'late', since: last }] : [];
+  });
+}
+
 /** Whether the bank keeps an account up to date. Only accounts it made, ids `tl_`, can be. */
 export const feedOf = (account: BankAccount, link: BankLink | undefined, follows = false): 'linked' | 'stopped' | 'payments' | 'hand' =>
   (!account.id.startsWith('tl_') ? (follows ? 'payments' : 'hand') : link && link.state !== 'stopped' ? 'linked' : 'stopped');
