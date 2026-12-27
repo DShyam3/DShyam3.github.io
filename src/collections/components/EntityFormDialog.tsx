@@ -575,6 +575,7 @@ export function EntityFormDialog<T extends CollectionRow>({
             </span>
           </p>
         )}
+        {field.below?.(values, item ?? undefined)}
         {field.type === 'image' && imageFailed[field.name] && (
           <p className="text-xs text-destructive">
             Couldn't load an image from that URL

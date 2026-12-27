@@ -6,6 +6,7 @@ import { ScheduledJobs } from './ScheduledJobs';
 import { Backup } from './Backup';
 import { RoomLeft } from './RoomLeft';
 import { BuildInfo } from './BuildInfo';
+import { Fold } from './Fold';
 import { AppShell } from '@/components/layout/AppShell';
 import { NotOwner } from '@/components/layout/NotOwner';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
@@ -297,7 +298,10 @@ export default function Dev() {
 
   const inspectLogsFor = (serviceId: ServiceId) => {
     setLogServiceFilter(serviceId);
-    document.getElementById('dev-log-debugger')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const logs = document.getElementById('dev-log-debugger');
+    // Opened here too: it may have been closed with this service already chosen.
+    if (logs instanceof HTMLDetailsElement) logs.open = true;
+    logs?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const handleRefresh = async () => {
@@ -335,7 +339,7 @@ export default function Dev() {
         ? `${counts.problem} failing`
         : counts.warning > 0
           ? `${counts.warning} warning${counts.warning === 1 ? '' : 's'}`
-          : 'All systems clear';
+          : 'All services clear';
 
   const overallTone = counts.problem > 0 || allStatusFailed
     ? 'text-destructive'
@@ -481,8 +485,12 @@ export default function Dev() {
 
         <LoadingPanel />
 
-        {/* Service Health Grid */}
-        <div className="space-y-4">
+        <Fold
+          id="dev-services"
+          title="SERVICES"
+          wanted={statusFilter !== 'all'}
+          note={!anyPending && `${counts.healthy} healthy · ${counts.idle} idle`}
+        >
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <PillSwitch
               label="Filter APIs by status"
@@ -524,7 +532,7 @@ export default function Dev() {
               ))}
             </section>
           )}
-        </div>
+        </Fold>
 
         <BuildInfo />
       </div>

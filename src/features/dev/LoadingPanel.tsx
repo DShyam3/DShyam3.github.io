@@ -1,4 +1,5 @@
 import { loads } from '@/lib/load-metrics';
+import { Fold } from './Fold';
 
 export function LoadingPanel() {
   const used = loads.reused + loads.joined;
@@ -11,10 +12,7 @@ export function LoadingPanel() {
     ['Query errors', loads.errors], ['Finance ledger', loads.finance], ['First Finance visit', loads.financeEntry],
   ];
   return (
-    <details className="min-w-0 rounded-xl bg-card shadow-card px-4">
-      <summary className="min-h-11 cursor-pointer py-3 font-semibold focus-visible:outline-ring">
-        Loading and saves
-      </summary>
+    <Fold id="dev-loading" title="LOADING & SAVES" alert={loads.writeErrors > 0} note={loads.writeErrors > 0 && `${loads.writeErrors} failed`}>
       <p className="text-sm text-muted-foreground">
         Each completed preload counts once when a view uses it in this tab. One query can make several requests.
         Finance tracks the ledger separately.
@@ -42,6 +40,6 @@ export function LoadingPanel() {
           </div>
         ))}
       </dl>
-    </details>
+    </Fold>
   );
 }

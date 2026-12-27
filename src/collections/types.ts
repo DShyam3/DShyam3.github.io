@@ -123,6 +123,8 @@ export interface FieldDef<T> {
   editOnly?: boolean;
   /** Drawn only while this holds, e.g. a finish date once the status says finished. A hidden field keeps its value. */
   shownWhen?: (values: FormValues) => boolean;
+  /** Drawn under the input, about what is in the form; `item` is the row being edited. */
+  below?: (values: FormValues, item?: T) => ReactNode;
   /** Rows for `textarea`. */
   rows?: number;
   /** Options for `select`. Defaults to the matching facet's options. */

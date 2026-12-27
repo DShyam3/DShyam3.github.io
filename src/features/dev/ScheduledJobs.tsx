@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Play } from 'lucide-react';
-import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { Button } from '@/components/ui/button';
 import { InfoTip } from '@/components/ui/info-tip';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -9,6 +8,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { formatRelativeTime } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 import { formatDuration } from './api-status';
+import { Fold } from './Fold';
 import { JOBS, NEEDS_ATTENTION, STATE_LABELS, canRun, evidenceNote, formatWait, jobName, jobState, nextRun, sortJobs, type JobState, type ScheduledJob } from './jobs';
 
 const STATE_TONE: Record<JobState, string> = {
@@ -59,26 +59,19 @@ export function ScheduledJobs({ nowMs }: { nowMs: number }) {
   const attention = rows.filter((row) => NEEDS_ATTENTION.includes(jobState(row, nowMs))).length;
 
   return (
-    <section aria-labelledby="dev-jobs-heading" className="min-w-0 space-y-4 rounded-2xl bg-card shadow-card p-4 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <div className="flex items-center gap-2">
-          <h2 id="dev-jobs-heading" className="text-[1.4rem] leading-none">
-            <DotMatrixText text="SCHEDULED JOBS" size="sm" />
-          </h2>
-          <InfoTip title="Scheduled jobs">
-            <p>
-              Worked comes from what each job recorded. Failed also covers an error answer, or nothing recorded.
-              Unknown means nothing shows how it went. Last and next run are the schedule's own: a run you start here
-              is not listed as the last run.
-            </p>
-          </InfoTip>
-        </div>
-        {jobs.data && (
-          <span className={cn('font-mono text-xs', attention ? 'text-destructive' : 'text-muted-foreground')}>
-            {attention ? `${attention} need${attention === 1 ? 's' : ''} attention` : `${rows.length} jobs`}
-          </span>
-        )}
-      </div>
+    <Fold
+      id="dev-jobs"
+      title="SCHEDULED JOBS"
+      alert={jobs.isError || attention > 0}
+      note={jobs.isError ? 'Could not read them' : attention ? `${attention} need${attention === 1 ? 's' : ''} attention` : jobs.data && `${rows.length} jobs`}
+    >
+      <InfoTip title="Scheduled jobs">
+        <p>
+          Worked comes from what each job recorded. Failed also covers an error answer, or nothing recorded.
+          Unknown means nothing shows how it went. Last and next run are the schedule's own: a run you start here
+          is not listed as the last run.
+        </p>
+      </InfoTip>
 
       {jobs.isPending ? (
         <Skeleton className="h-40 w-full rounded-xl" />
@@ -130,6 +123,6 @@ export function ScheduledJobs({ nowMs }: { nowMs: number }) {
           })}
         </ul>
       )}
-    </section>
+    </Fold>
   );
 }

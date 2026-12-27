@@ -1,5 +1,6 @@
 import { DetailSection } from '@/components/cards/CardDetailDialog';
 import { uploadPhoto } from '@/lib/storage';
+import { AlreadySaved } from './AlreadySaved';
 import { LinkCheckStatus } from './LinkCheckStatus';
 import { buildHighDpiFaviconUrl, parseLinkUrl, resolveLinkIcon } from '@/collections/link-icons';
 import { iconForAddress } from './link-icon-field';
@@ -74,7 +75,14 @@ export const linksCollection: CollectionConfig<LinkRow> = {
 
   // The URL comes first: pasting it fills in the name and description below.
   fields: [
-    { name: 'url', label: 'URL', type: 'url', required: true, placeholder: 'https://figma.com' },
+    {
+      name: 'url',
+      label: 'URL',
+      type: 'url',
+      required: true,
+      placeholder: 'https://figma.com',
+      below: (values, item) => <AlreadySaved config={linksCollection} address={values.url ?? ''} editing={item?.id} labelFor={labelFor} />,
+    },
     { name: 'name', label: 'Name', type: 'text', required: true, placeholder: 'Figma' },
     {
       name: 'description',

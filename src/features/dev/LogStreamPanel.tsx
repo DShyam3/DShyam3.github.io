@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { Check, CheckCircle2, ChevronDown, ChevronRight, Copy, Search, Terminal, X } from 'lucide-react';
-import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { Button } from '@/components/ui/button';
 import { InfoTip } from '@/components/ui/info-tip';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -9,6 +8,7 @@ import type { ClientUsageSample } from '@/integrations/supabase/api-usage-fetch'
 import { useChoice } from '@/hooks/useChoice';
 import { formatRelativeTime } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
+import { Fold } from './Fold';
 import {
   SERVICES,
   callsIn,
@@ -161,30 +161,20 @@ export function LogStreamPanel({
   };
 
   return (
-    <section
-      id="dev-log-debugger"
-      aria-labelledby="dev-logs-heading"
-      className="min-w-0 space-y-4 rounded-2xl bg-card shadow-card p-4 sm:p-6"
-    >
+    <Fold id="dev-log-debugger" title="LOGS & DEBUGGER" wanted={selectedService !== 'all'}>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <div className="flex items-center gap-2">
-          <h2 id="dev-logs-heading" className="text-[1.4rem] leading-none">
-            <DotMatrixText text="LOGS & DEBUGGER" size="sm" />
-          </h2>
-          <InfoTip title="Logs & debugger">
-            <p>
-              Click any log row to inspect its exact timestamp, likely cause, and copy a JSON debug snippet or Grafana
-              LogQL / TraceQL query.
-            </p>
-          </InfoTip>
-        </div>
-
         <PillSwitch
           label="Log stream"
           options={LOG_MODES}
           value={mode}
           onChange={(next) => { setMode(next); setExpandedKey(null); }}
         />
+        <InfoTip title="Logs & debugger">
+          <p>
+            Click any log row to inspect its exact timestamp, likely cause, and copy a JSON debug snippet or Grafana
+            LogQL / TraceQL query.
+          </p>
+        </InfoTip>
       </div>
 
       {/* Search + service filter */}
@@ -415,6 +405,6 @@ export function LogStreamPanel({
           })}
         </ul>
       )}
-    </section>
+    </Fold>
   );
 }

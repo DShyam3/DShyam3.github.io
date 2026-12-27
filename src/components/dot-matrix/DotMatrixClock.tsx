@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 
 import './DotMatrixClock.css';
 
+/** The footer says London, so the time is London's wherever the device is. */
+const LONDON = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', timeStyle: 'medium' });
+
 /**
  * One character of the clock, mounted twice: the face you see and the face
  * waiting behind it. Flipping swaps them.
@@ -48,11 +51,7 @@ export const DotMatrixClock = () => {
 
   useEffect(() => {
     const updateTime = () => {
-      const now = new Date();
-      const hours = String(now.getHours()).padStart(2, '0');
-      const minutes = String(now.getMinutes()).padStart(2, '0');
-      const seconds = String(now.getSeconds()).padStart(2, '0');
-      const newTime = `${hours}:${minutes}:${seconds}`;
+      const newTime = LONDON.format(new Date());
       const previousTime = timeRef.current;
 
       if (previousTime !== newTime) {

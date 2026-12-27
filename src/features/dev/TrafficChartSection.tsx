@@ -1,10 +1,10 @@
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { InfoTip } from '@/components/ui/info-tip';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PillSwitch } from '@/components/shared/PillSwitch';
 import type { summarise } from '@/features/dev/api-status';
 import { BucketTooltip } from '@/features/dev/BucketTooltip';
+import { Fold } from '@/features/dev/Fold';
 import { OUTCOME_SERIES, type ChartPoint, type InlineRange } from '@/features/dev/usage-chart';
 
 const INLINE_RANGES = [
@@ -23,28 +23,24 @@ interface TrafficChartSectionProps {
 
 export function TrafficChartSection({ inlineRange, setInlineRange, inlineTrafficQuery, inlineSummary, inlineChartPoints }: TrafficChartSectionProps) {
   return (
-    <section
-      aria-labelledby="dev-traffic-heading"
-      className="min-w-0 space-y-4 rounded-2xl bg-card shadow-card p-4 sm:p-6"
+    <Fold
+      id="dev-traffic"
+      title="TRAFFIC & ERRORS"
+      note={!inlineTrafficQuery.isPending && !inlineTrafficQuery.isError && `${inlineSummary.errors + inlineSummary.rateLimited} errors in ${inlineRange}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <div className="flex items-center gap-2">
-          <h2 id="dev-traffic-heading" className="text-[1.4rem] leading-none">
-            <DotMatrixText text="TRAFFIC & ERRORS" size="sm" />
-          </h2>
-          <InfoTip title="Traffic & errors">
-            <p>
-              Stacked API calls across all services. Edge Functions also export OpenTelemetry traces, logs, and
-              metrics to Grafana Cloud (LGTM) when <code>OTEL_EXPORTER_OTLP_ENDPOINT</code> is configured.
-            </p>
-          </InfoTip>
-        </div>
         <PillSwitch
           label="Traffic range"
           options={INLINE_RANGES}
           value={inlineRange}
           onChange={setInlineRange}
         />
+        <InfoTip title="Traffic & errors">
+          <p>
+            Stacked API calls across all services. Edge Functions also export OpenTelemetry traces, logs, and
+            metrics to Grafana Cloud (LGTM) when <code>OTEL_EXPORTER_OTLP_ENDPOINT</code> is configured.
+          </p>
+        </InfoTip>
       </div>
 
       {inlineTrafficQuery.isPending ? (
@@ -104,6 +100,6 @@ export function TrafficChartSection({ inlineRange, setInlineRange, inlineTraffic
           </ResponsiveContainer>
         </div>
       )}
-    </section>
+    </Fold>
   );
 }

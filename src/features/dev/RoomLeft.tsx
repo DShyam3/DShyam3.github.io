@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { Skeleton } from '@/components/ui/skeleton';
 import { supabase } from '@/integrations/supabase/client';
 import { cn } from '@/lib/utils';
+import { Fold } from './Fold';
 import { FileReview } from './FileReview';
 import { DATABASE_LIMIT_BYTES, FILES_LIMIT_BYTES, formatBytes, summariseStorage } from './storage-usage';
+
+const NEARLY_FULL = 0.8;
 
 function Meter({ label, used, limit }: { label: string; used: number; limit: number }) {
   const share = Math.min(1, used / limit);
@@ -17,7 +19,7 @@ function Meter({ label, used, limit }: { label: string; used: number; limit: num
         </span>
       </p>
       <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)} className="h-2 overflow-hidden rounded-full bg-muted">
-        <div className={cn('h-full rounded-full', share > 0.8 ? 'bg-destructive' : 'bg-positive')} style={{ width: `${share * 100}%` }} />
+        <div className={cn('h-full rounded-full', share > NEARLY_FULL ? 'bg-destructive' : 'bg-positive')} style={{ width: `${share * 100}%` }} />
       </div>
     </div>
   );
@@ -48,11 +50,15 @@ export function RoomLeft() {
     },
   });
 
+  const fullest = usage.data ? Math.max(usage.data.databaseBytes / DATABASE_LIMIT_BYTES, usage.data.fileBytes / FILES_LIMIT_BYTES) : 0;
+
   return (
-    <section aria-labelledby="dev-room-heading" className="min-w-0 space-y-4 rounded-2xl bg-card shadow-card p-4 sm:p-6">
-      <h2 id="dev-room-heading" className="text-[1.4rem] leading-none">
-        <DotMatrixText text="ROOM LEFT" size="sm" />
-      </h2>
+    <Fold
+      id="dev-room"
+      title="ROOM LEFT"
+      alert={fullest > NEARLY_FULL}
+      note={usage.isError ? 'Could not read the sizes' : usage.data && `${Math.round(fullest * 100)}% used`}
+    >
       {usage.isPending ? (
         <Skeleton className="h-24 w-full rounded-xl" />
       ) : usage.isError ? (
@@ -78,6 +84,6 @@ export function RoomLeft() {
         </>
       )}
       <FileReview />
-    </section>
+    </Fold>
   );
 }
