@@ -10,7 +10,7 @@ App folder: `src/features/finance/`. Sums: `src/lib/finance/`.
 
 ## Next, in order
 
-1. **FIN-F3**, date reminders on Today, once the owner says how many days ahead.
+1. **FIN-F3**, date reminders on Today, 7 days ahead. Being built, 2026-12-27.
 2. **FIN-F4 and FIN-F5**, a broker import that knows pence, then the debt what-if.
 3. **FIN-F6**, the rest of the investment prices: Kraken, then EODHD.
 
@@ -23,13 +23,13 @@ Found by reading the code on 2026-12-25 and 26. The fixes are live, and one row 
 
 | ID | Pri | Size | What goes wrong | Where and how |
 |---|---|---|---|---|
-| FIN-B5 | P3 | S | **Check one real Trading 212 export.** The column choice no longer depends on order, but no real file was tried | `src/lib/finance/investment-import.ts:294`. Ticker, symbol and epic are read first, ISIN last |
+| FIN-B5 | P3 | S | **Check one real Trading 212 export.** Pence and other currencies are read since 2026-12-27, tried on an invented file; no real one was tried | `src/lib/finance/investment-import.ts:294`. Ticker, symbol and epic are read first, ISIN last |
 
 ## Features
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
-| FIN-F3 | P1 | S | Date reminders: membership renewals, yearly card fees, fixed and 0% rates ending, card offers ending | owner: days of notice |
+| FIN-F3 | P1 | S | Date reminders: membership renewals, yearly card fees, fixed and 0% rates ending, card offers ending | 7 days ahead, the owner's answer |
 | FIN-F4 | P1 | S | Broker import reads prices in pence and the file's own GBP total, instead of "Cost unknown" | nothing |
 | FIN-F5 | P1 | M | Debt what-if: months and interest saved by an extra £X, highest rate first against smallest first | nothing |
 | FIN-F6 | P1 | L | Investment prices beyond Trading 212, which has its own update: Kraken next, then EODHD for funds held elsewhere. Then a value-over-time chart for each account and for all of them, performance against a benchmark, and allocation | check that EODHD's free key covers UK funds; see *Prices* |

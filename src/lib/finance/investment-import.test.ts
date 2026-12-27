@@ -28,6 +28,22 @@ describe('Trading 212 CSV adapter', () => {
 
     expect(result.holdings[0]).toEqual(expect.objectContaining({ shares: 2, avgPrice: 0, costBasisKnown: false, currentPriceKnown: false }));
   });
+
+  it.each([
+    ['pence', '1000.00,GBX,20.00,GBP', 10],
+    ['pence written GBp', '1000.00,GBp,20.00,GBP', 10],
+    ['dollars, by what it came to in pounds', '12.50,USD,20.30,GBP', 10.15],
+  ])('reads a cost in %s', (_, columns, avgPrice) => {
+    const result = parseInvestmentCsv('trading212', `Action,Time,ISIN,Ticker,Name,No. of shares,Price / share,Currency (Price / share),Total,Currency (Total),ID
+Market buy,2026-01-05 10:01:02.123,XX0000000001,EXMP,"Example Corp, Inc.",2.0000000000,${columns},EX1`);
+    expect(result.holdings).toEqual([expect.objectContaining({ ticker: 'EXMP', name: 'Example Corp, Inc.', shares: 2, avgPrice, costBasisKnown: true })]);
+    expect(result.issues).toEqual([]);
+  });
+
+  it.each(['12.50,USD,25.00,USD', '12.50,USD,25.00,', '12.50,USD,,GBP'])('leaves the cost unknown when no pounds are given: %s', (columns) => {
+    const result = parseInvestmentCsv('trading212', `Action,Ticker,Name,No. of shares,Price / share,Currency (Price / share),Total,Currency (Total)\nMarket buy,EXMP,Example,2,${columns}`);
+    expect(result.holdings[0]).toEqual(expect.objectContaining({ avgPrice: 0, costBasisKnown: false }));
+  });
 });
 
 describe('Kraken CSV adapter', () => {

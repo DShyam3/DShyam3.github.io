@@ -33,7 +33,6 @@ Anything about the whole site, or that two apps share. An idea for one app goes 
 
 | ID | Pri | Size | What | Where |
 |---|---|---|---|---|
-| SIT-B2 | P2 | S | On a phone, a message's round close button covers its first letter, such as the S of "Shopping list copied" | the shared messages in `src/components/ui/` |
 
 ## Features
 

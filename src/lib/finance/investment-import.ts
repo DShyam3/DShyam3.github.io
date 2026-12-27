@@ -109,8 +109,10 @@ const headerCurrency = (header: string) => {
 const isGbpPrice = (headers: string[], currencyIndex: number, priceIndex: number, row: string[]) => {
   // `Currency/Symbol` in a balances export identifies BTC, not the unit of
   // `Price (GBP)`, so an explicit unit in the price header takes precedence.
-  const currency = headerCurrency(headers[priceIndex] ?? '') || cellAt(row, currencyIndex).toUpperCase();
-  return !currency || currency === 'GBP';
+  const written = cellAt(row, currencyIndex);
+  const currency = headerCurrency(headers[priceIndex] ?? '') || written.toUpperCase();
+  // "GBp" is pence, and only its last letter says so.
+  return !currency || (currency === 'GBP' && written !== 'GBp');
 };
 
 const dateSortKey = (value: string, fallback: number) => {
@@ -297,6 +299,10 @@ const parseTrading212Activity = (table: CsvTable, issues: InvestmentImportIssue[
   const sharesIndex = findColumn(table.headers, ['noofshares', 'shares', 'quantity', 'units']);
   const priceIndex = findColumn(table.headers, ['pricepershare', 'priceshare', 'price', 'averageprice', 'averagebuyprice']);
   const priceCurrencyIndex = findColumnContaining(table.headers, header => header.includes('currency') && (header.includes('price') || header.includes('share')));
+  const totalIndex = findColumn(table.headers, ['total', 'totalgbp']);
+  const totalCurrencyIndex = findColumn(table.headers, ['currencytotal']);
+  // Only where the file says pounds: a total with no currency is not taken for one.
+  const totalInPounds = (row: string[]) => (headerCurrency(table.headers[totalIndex] ?? '') ?? cellAt(row, totalCurrencyIndex)) === 'GBP';
   const timeIndex = findColumn(table.headers, ['time', 'date', 'datetime', 'transactiondate']);
   const sourceIdIndex = findColumn(table.headers, ['id', 'transactionid', 'reference', 'referenceid']);
   const activities: ActivityRow[] = [];
@@ -319,7 +325,13 @@ const parseTrading212Activity = (table: CsvTable, issues: InvestmentImportIssue[
       return;
     }
     const rawPrice = parseNonNegative(cellAt(row, priceIndex));
-    const price = rawPrice !== undefined && isGbpPrice(table.headers, priceCurrencyIndex, priceIndex, row) ? rawPrice : undefined;
+    const total = parseNonNegative(cellAt(row, totalIndex));
+    const price = rawPrice !== undefined && isGbpPrice(table.headers, priceCurrencyIndex, priceIndex, row)
+      ? rawPrice
+      : rawPrice !== undefined && ['GBX', 'GBp'].includes(cellAt(row, priceCurrencyIndex))
+        ? rawPrice / 100
+        // A share priced in dollars still says what it came to in pounds, fees included.
+        : total && totalInPounds(row) ? total / shares : undefined;
     const time = cellAt(row, timeIndex);
     activities.push({
       sourceRow,
