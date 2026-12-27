@@ -8,13 +8,12 @@ App folder: `src/features/recipes/`.
 
 ## Next, in order
 
-1. **REC-F3**, the serving scaler.
+1. **REC-F4**, "Made it".
 
 ## Features
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
-| REC-F3 | P2 | M | Serving scaler: half, double, or a number of people. Reads the amount out of each typed line; a line with no number stays as written | a tested reader of amounts; `servings` is kept |
 | REC-F4 | P2 | M | "Made it": date, rating, and a "next time" note | a table, one row per cook |
 | REC-F5 | P2 | S | Copy the shopping list | nothing |
 | REC-F6 | P2 | S | More meals to choose from, plus style, where it is cooked (oven, hob, grill) and tags | a column |

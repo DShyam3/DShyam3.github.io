@@ -7,14 +7,12 @@ App folder: `src/features/books/`.
 
 ## Next, in order
 
-1. **BOO-F3**, a rating and a takeaway.
-2. **BOO-F4**, the year in books. It has dates to read as soon as books are finished in the app.
+1. **BOO-F4**, the year in books. It has dates to read as soon as books are finished in the app.
 
 ## Features
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
-| BOO-F3 | P1 | S | Rating and a three-line takeaway, asked for only once a book is finished | two columns |
 | BOO-F4 | P2 | M | Year in Books: books, pages, subjects, pace | finished dates, which only books finished from now on have |
 | BOO-F14 | P2 | S | **Ask Google Books as well** at night, for what Open Library does not have. 42 books have no cover and most page counts are missing | owner: a free Google Books key, kept on the server |
 | BOO-F5 | P2 | S | Series and number in it, "book 3 of 5" | two columns |

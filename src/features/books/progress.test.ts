@@ -46,6 +46,14 @@ describe('what may be typed', () => {
     expect(wrong({ category: 'future', current_page: 'abc' })).toEqual({ category: 'Page now: Enter a page number' });
     expect(wrong({ category: 'reading', finished_on: '2026-03-11' })).toEqual({ category: 'Finished: That day has not come yet' });
   });
+  it('takes a rating of 1 to 5 and a short takeaway, or neither', () => {
+    expect(wrong({ category: 'completed', rating: 'none', takeaway: '' })).toBeNull();
+    expect(wrong({ category: 'completed', rating: '5', takeaway: 'x'.repeat(500) })).toBeNull();
+    for (const rating of ['0', '6', '4.5']) expect(wrong({ category: 'completed', rating })).toHaveProperty('rating');
+    expect(wrong({ category: 'completed', takeaway: 'x'.repeat(501) })).toHaveProperty('takeaway');
+    expect(wrong({ category: 'reading', rating: '4', takeaway: 'Kept from last time.' })).toBeNull();
+    expect(wrong({ category: 'reading', takeaway: 'x'.repeat(501) })).toHaveProperty('category');
+  });
   it('lets a book finished before be started again', () => {
     expect(wrong({ category: 'reading', started_on: '2026-03-02', finished_on: '2025-01-01' })).toBeNull();
   });

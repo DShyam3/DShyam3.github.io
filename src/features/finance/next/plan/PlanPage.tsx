@@ -10,6 +10,7 @@ import { withMoves } from '@/lib/finance/balance-forecast';
 import { accountWorth } from '@/lib/finance/bank-groups';
 import { addPounds } from '@/lib/finance/budget-plan';
 import { addMonths, getDaysInMonth, toISODate } from '@/lib/finance/dates';
+import { monthlyNeedsCost } from '@/lib/finance/emergency-fund';
 import { isSaving, neededFor, partsTotal, planGoals, plannedMoves, savedParts, shareOut, type PlannedSpend } from '@/lib/finance/goal-plan';
 import { isPensionAccount } from '@/lib/finance/net-worth';
 import { paydaysMet } from '@/lib/finance/pay-received';
@@ -41,6 +42,8 @@ type Card = { kind: 'goal'; id: string | null } | { kind: 'money' | 'payments'; 
 /** The amounts being tried: what single goals were given, then a total shared out in those proportions. */
 interface Trial { parts: Readonly<Record<string, number>>; total: number | null }
 const NOTHING: Trial = { parts: {}, total: null };
+/** Without any one of these, a month's needs spend would be wrong. */
+const NEEDS_LISTS = ['bank_accounts', 'budget_categories', 'transactions', 'transfer_dismissals', 'transfer_links', 'transfer_single_legs', 'transaction_netting', 'transaction_splits'];
 /** The address of each part. `/finance/plan` alone opens the page at its top. */
 const PARTS: Record<string, string> = { goals: 'plan-goals', forecast: 'plan-forecast', scenarios: 'plan-scenarios', retirement: 'plan-retirement' };
 
@@ -52,7 +55,7 @@ const monthOf = (today: string, ahead: number) => {
 /** Plan: one amount put away each month, and what it does to the next 60 days, every goal and later life. */
 export default function PlanPage() {
   const {
-    bankAccounts, bankHolidaysList, currentLoadGenerations, goals, investmentHoldings, mockTransactions, payslips, profileId, profiles, received,
+    bankAccounts, bankHolidaysList, budgetCategories, budgets, currentLoadGenerations, goals, hasLoaded, investmentHoldings, mockTransactions, payslips, profileId, profiles, received,
     saveDataToSupabase, setBankAccounts, setGoals, settings, unloaded, updateProfile,
   } = useFinanceData();
   const { goalsBudget, monthlyIncome, spendingBudget, totalBudget } = useFinanceTotals();
@@ -71,6 +74,10 @@ export default function PlanPage() {
   const [asked, setAsked] = useState<Asked>({ text: '', month: 0, on: false });
   const [niTyped, setNiTyped] = useState<number | null>(null);
   const today = toISODate(new Date());
+  const needs = useMemo(
+    () => (!hasLoaded || NEEDS_LISTS.some(list => unloaded.includes(list)) ? null : monthlyNeedsCost(budgetCategories, budgets.spent, mockTransactions, today)),
+    [hasLoaded, unloaded, budgetCategories, budgets, mockTransactions, today],
+  );
 
   const show = (next: Card) => { setCard(next); setCardOpen(true); };
   useAskedToAdd(() => show({ kind: 'goal', id: null }));
@@ -267,7 +274,7 @@ export default function PlanPage() {
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 lg:gap-6">
           {noGoals ? <p id="plan-goals" className={cn(CARD, 'p-4 sm:p-6 text-sm text-muted-foreground')}>Your goals did not load.</p> : (
             <Goals
-              goals={goals} accounts={bankAccounts} today={today} plan={plan} saved={savedPlan} before={before} parts={parts} trying={changed || spend !== null} spend={spend}
+              goals={goals} accounts={bankAccounts} today={today} needs={needs} plan={plan} saved={savedPlan} before={before} parts={parts} trying={changed || spend !== null} spend={spend}
               needed={(goal, by) => neededFor(goal.id, goals, parts, by, spend)}
               open={open}
               onToggle={id => setOpen(current => { const next = new Set(current); if (!next.delete(id)) next.add(id); return next; })}
@@ -293,7 +300,7 @@ export default function PlanPage() {
       <Sheet open={cardOpen} onOpenChange={setCardOpen}>
         <PillCardContent aria-describedby={undefined} className="sm:max-w-sm">
           {card.kind === 'settings' && <PlanSettings now={now} later={later} pot={pot} yearly={yearly} payEach={forecast.available === true ? forecast.payPerPayday : 0} onSave={saveSettings} />}
-          {card.kind === 'goal' && (subject || card.id === null) && <GoalForm key={card.id ?? 'new'} goal={subject} fund={goals.find(goal => goal.isEmergencyFund && goal.id !== card.id)?.name} onSave={edit => saveGoal(card.id, edit)} onDelete={() => { if (subject) removeGoal(subject); }} onPayments={() => { if (subject) setCard({ kind: 'payments', id: subject.id }); }} />}
+          {card.kind === 'goal' && (subject || card.id === null) && <GoalForm key={card.id ?? 'new'} goal={subject} fund={goals.find(goal => goal.isEmergencyFund && goal.id !== card.id)?.name} cost={needs?.amount ?? null} onSave={edit => saveGoal(card.id, edit)} onDelete={() => { if (subject) removeGoal(subject); }} onPayments={() => { if (subject) setCard({ kind: 'payments', id: subject.id }); }} />}
           {card.kind === 'money' && subject && <MoneyForm key={subject.id} goal={subject} accounts={bankAccounts} followed={followed} onSave={money => void addMoney(subject, money)} />}
           {card.kind === 'payments' && subject && <GoalPayments goal={subject} accounts={bankAccounts} onDelete={id => removePayment(subject, id)} />}
         </PillCardContent>

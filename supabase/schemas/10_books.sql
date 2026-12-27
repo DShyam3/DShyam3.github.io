@@ -16,10 +16,14 @@ CREATE TABLE IF NOT EXISTS "public"."books" (
     "started_on" "date",
     "finished_on" "date",
     "cover_path" "text",
+    "rating" smallint,
+    "takeaway" "text",
     CONSTRAINT "books_cover_path_check" CHECK ("cover_path" ~ '^[0-9a-f-]{36}\.(jpg|png|webp)$'),
     CONSTRAINT "books_isbn_check" CHECK ("isbn" ~ '^97[89][0-9]{10}$'),
     CONSTRAINT "books_page_count_check" CHECK ("page_count" BETWEEN 1 AND 30000),
-    CONSTRAINT "books_current_page_check" CHECK ("current_page" BETWEEN 0 AND 30000 AND "current_page" <= "page_count")
+    CONSTRAINT "books_current_page_check" CHECK ("current_page" BETWEEN 0 AND 30000 AND "current_page" <= "page_count"),
+    CONSTRAINT "books_rating_check" CHECK ("rating" BETWEEN 1 AND 5),
+    CONSTRAINT "books_takeaway_check" CHECK (char_length("takeaway") BETWEEN 1 AND 500)
 );
 
 ALTER TABLE "public"."books" OWNER TO "postgres";

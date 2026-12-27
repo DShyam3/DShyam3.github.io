@@ -128,12 +128,20 @@ function CollectionPageView<T extends CollectionRow>({
   const showSortToggle =
     sortOptions.length > 1 && !activeSort?.hiddenWhen?.(filters);
 
+  const searching = Boolean(search.trim());
+  const cardConfig = useMemo(
+    () => (searching && config.card.searchSubtitle
+      ? { ...config, card: { ...config.card, subtitle: config.card.searchSubtitle } }
+      : config),
+    [config, searching],
+  );
+
   const cardsFor = (list: typeof items, offset = 0) =>
     list.map((item, index) => (
       <EntityCard
         key={item.id}
         item={item}
-        config={config}
+        config={cardConfig}
         index={offset + index}
         onUpdate={canEdit ? updateItem : undefined}
         onRemove={isAdmin ? removeItem : undefined}

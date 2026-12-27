@@ -1,10 +1,9 @@
 import { ChefHat } from 'lucide-react';
-import { DetailSection } from '@/components/cards/CardDetailDialog';
 import { uploadPhoto } from '@/lib/storage';
 import { parseLinkUrl } from '@/collections/link-icons';
 import { fetchRecipe } from './recipe-import';
-import { CookMode } from './CookMode';
-import { recipeFacts, recipeFormErrors } from './recipe-facts';
+import { ScaledRecipe } from './ScaledRecipe';
+import { recipeFormErrors } from './recipe-facts';
 import type { CollectionConfig, CollectionRow } from '@/collections/types';
 
 export interface RecipeRow extends CollectionRow {
@@ -118,25 +117,5 @@ export const recipesCollection: CollectionConfig<RecipeRow> = {
     failed: "Couldn't read that page. Fill in the recipe yourself.",
   },
 
-  renderDetail: (recipe) => (
-    <>
-      {recipeFacts(recipe) && <p className="text-sm text-muted-foreground">{recipeFacts(recipe)}</p>}
-      <CookMode key={recipe.id} recipe={recipe} />
-      {recipe.description && (
-        <DetailSection label="Description">
-          <p className="whitespace-pre-wrap">{recipe.description}</p>
-        </DetailSection>
-      )}
-      {recipe.ingredients && (
-        <DetailSection label="Ingredients">
-          <p className="whitespace-pre-wrap">{recipe.ingredients}</p>
-        </DetailSection>
-      )}
-      {recipe.instructions && (
-        <DetailSection label="Instructions">
-          <p className="whitespace-pre-wrap">{recipe.instructions}</p>
-        </DetailSection>
-      )}
-    </>
-  ),
+  renderDetail: (recipe) => <ScaledRecipe key={`${recipe.id}:${recipe.servings}`} recipe={recipe} />,
 };

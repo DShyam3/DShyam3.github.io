@@ -24,7 +24,6 @@ None is open.
 | INV-F5 | P2 | S | Wishlist rank and "waiting for" | nothing |
 | INV-F6 | P2 | M | Named kits (work bag, desk, weekend flight, gym) | two tables |
 | INV-F7 | P2 | S | Weight per item and per kit | a `weight_g` column |
-| INV-F8 | P2 | S | Search across all categories; today only the one open | nothing |
 | INV-F9 | P2 | M | A private receipt photo | a private storage folder |
 | INV-F10 | P3 | M | Specs as fields per category, not one text box | owner: which |
 | INV-F11 | P3 | M | Link to the bank payment that bought it | FIN-F18 |

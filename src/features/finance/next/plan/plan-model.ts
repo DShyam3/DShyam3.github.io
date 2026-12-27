@@ -22,6 +22,12 @@ export type Tone = 'good' | 'warn' | 'bad';
 /** Aug 2028, for a number of months from today. */
 export const monthAt = (today: string, ahead: number): string => formatMonthYear(`${addMonths(today.slice(0, 7), ahead)}-01`);
 
+/** The months a figure was taken from, oldest first: Sept to Nov, Oct and Nov, or Nov only. */
+export function monthsNamed(months: readonly string[]): string {
+  const names = months.map(month => formatMonthYear(`${month}-01`).split(' ')[0]!);
+  return names.length > 2 ? `${names[0]} to ${names[names.length - 1]}` : names.length === 2 ? names.join(' and ') : `${names[0] ?? ''} only`;
+}
+
 /** 11 months, then years: 2 years, or over 2 years. */
 export const span = (months: number): string =>
   months < 24 ? `${months} ${months === 1 ? 'month' : 'months'}` : `${months % 12 === 0 ? '' : 'over '}${Math.floor(months / 12)} years`;

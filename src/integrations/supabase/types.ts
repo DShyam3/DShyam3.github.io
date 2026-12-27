@@ -394,8 +394,10 @@ export type Database = {
           link: string | null
           page_count: number | null
           price: number | null
+          rating: number | null
           started_on: string | null
           tags: string[] | null
+          takeaway: string | null
           title: string
         }
         ComputedFields: never
@@ -414,8 +416,10 @@ export type Database = {
           link?: string | null
           page_count?: number | null
           price?: number | null
+          rating?: number | null
           started_on?: string | null
           tags?: string[] | null
+          takeaway?: string | null
           title: string
         }
         Update: {
@@ -433,8 +437,10 @@ export type Database = {
           link?: string | null
           page_count?: number | null
           price?: number | null
+          rating?: number | null
           started_on?: string | null
           tags?: string[] | null
+          takeaway?: string | null
           title?: string
         }
         Relationships: []

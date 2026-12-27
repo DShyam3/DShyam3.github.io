@@ -3,7 +3,7 @@ Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md).
 
 ## Now
 - TRA-F1 ("Did this happen?") is live since 2026-12-27, `main` at `1cee1dc6`. No database change. Tried in Chromium at iPhone size on invented trips: Yes pressed twice saves once, Undo, Later. Saying Yes to a flight adds it to Wrapped, which counts the countries it touched, layovers too, as before.
-- TRA-B1 to TRA-B10 are fixed, on `main` and live since 2026-12-26. TRA-B11 is fixed on the branch, not live: codes alone no longer make a CSV row a flight.
+- TRA-B1 to TRA-B10 are fixed, on `main` and live since 2026-12-26. TRA-B11 is live since 2026-12-27, `main` at `04c2c1ae`: codes alone no longer make a CSV row a flight.
 - Tried in the real app on a phone-size screen, with invented trips and a stand-in database: publish, undo, unpublish, a failed publish, clearing a track, the import match, removing a country and a failed removal.
 - The reviewer (Opus) found six points on 2026-12-26. All are fixed, the sixth as TRA-B11. The fixes were not reviewed again.
 

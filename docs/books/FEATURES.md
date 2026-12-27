@@ -22,7 +22,8 @@ An opened book that is being read shows its page and the day it was started. An
 admin types the page there, or presses Finished today, which files it under
 Completed with that day's date. A book not started has a Start today button, or
 Carry on reading when it was started before, which keeps that day. A finished book shows
-the dates it has, and nothing when it has none. The page is asked for only while a book is being read, and a finish date only once it is
+the dates it has, and nothing when it has none. Only then can the admin give it one to five stars, where pressing the same star
+again takes them away, and a takeaway of up to 500 characters. Both are optional, and visitors can see them. The page is asked for only while a book is being read, and a finish date only once it is
 completed; all of them can be corrected in the editor, which refuses a page past
 the end, a finish before the start, or a day still to come. Page numbers and
 reading dates can be seen by visitors, like the rest of a book.

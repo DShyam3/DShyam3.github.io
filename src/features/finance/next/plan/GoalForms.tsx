@@ -7,15 +7,18 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { SheetTitle } from '@/components/ui/sheet';
 import { isoOfEpochDay, toISODate } from '@/lib/finance/dates';
+import { targetFor } from '@/lib/finance/emergency-fund';
 import { formatDayMonth, formatMonthYear } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 import type { BankAccount, Goal } from '../../finance-types';
 import { axisMoney } from '../income/overview-model';
 import { amountIn, asTyped, glance, pounds } from '../spending/budgets-model';
-import { TEXT_LINK } from './bits';
+import { PILL, TEXT_LINK } from './bits';
 import { savedOverTime } from './plan-model';
 
 const FIELD = 'min-h-11 text-foreground';
+/** The lengths an emergency fund is usually given. */
+const MONTHS = [3, 6, 9, 12];
 const AMOUNT = '\\s*£?\\s*(\\d[\\d,]*(\\.\\d{0,2})?|\\.\\d{1,2})?\\s*';
 export const Field = ({ label, children }: { label: string; children: ReactNode }) => <label className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground">{label}{children}</label>;
 const Money = ({ label, value, onChange, required }: { label: string; value: string; onChange: (text: string) => void; required?: boolean }) => (
@@ -28,10 +31,12 @@ const Day = ({ label, value, onChange, max }: { label: string; value: string; on
 export type GoalEdit = Omit<Goal, 'id' | 'contributions' | 'status'>;
 
 /** A new goal, or one there is. */
-export function GoalForm({ goal, fund, onSave, onDelete, onPayments }: {
+export function GoalForm({ goal, fund, cost, onSave, onDelete, onPayments }: {
   goal: Goal | null;
   /** Another goal that is the emergency fund now. */
   fund: string | undefined;
+  /** A month of needs, in pounds. Null when it is not known. */
+  cost: number | null;
   onSave: (edit: GoalEdit) => void; onDelete: () => void; onPayments: () => void;
 }) {
   const [emoji, setEmoji] = useState(goal?.emoji ?? '');
@@ -43,6 +48,10 @@ export function GoalForm({ goal, fund, onSave, onDelete, onPayments }: {
   const [part, setPart] = useState(goal ? asTyped(goal.monthlyContribution ?? 0) : '');
   const [emergency, setEmergency] = useState(goal?.isEmergencyFund ?? false);
   const [refused, setRefused] = useState(false);
+  /** A number of months other than the usual ones, as typed. */
+  const [other, setOther] = useState('');
+  /** The target as it was before other months were typed, for when they are rubbed out. */
+  const [was, setWas] = useState('');
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const [targetAmount, currentAmount, monthlyContribution] = [target, current, part].map(amountIn);
@@ -58,8 +67,35 @@ export function GoalForm({ goal, fund, onSave, onDelete, onPayments }: {
           <Field label="Emoji"><Input value={emoji} maxLength={8} placeholder="🎯" onChange={e => setEmoji(e.target.value)} className={cn(FIELD, 'px-1 text-center')} /></Field>
         </div>
         <div className="grid grid-cols-2 gap-4">
-          <Money label="Target (£)" value={target} onChange={setTarget} required />
+          <Money label="Target (£)" value={target} onChange={text => { setTarget(text); setOther(''); }} required />
           <Money label="Saved so far (£)" value={current} onChange={setCurrent} />
+          {emergency && cost !== null && (
+            <div role="group" aria-label="Target in months of needs" className="col-span-2 flex flex-wrap items-center gap-2">
+              <span className="w-full text-xs text-muted-foreground">Months of needs</span>
+              {MONTHS.map(months => {
+                const on = amountIn(target) === targetFor(months, cost);
+                return <button key={months} type="button" aria-pressed={on} aria-label={`${months} months`} onClick={() => { setTarget(asTyped(targetFor(months, cost))); setOther(''); }} className={cn(PILL, 'min-w-11', on ? 'bg-primary text-primary-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-primary' : 'bg-muted')}>{months}</button>;
+              })}
+              <Input
+                inputMode="numeric"
+                autoComplete="off"
+                aria-label="Other number of months"
+                placeholder="Other"
+                maxLength={2}
+                value={other}
+                onChange={e => {
+                  const text = e.target.value.replace(/\D/g, '');
+                  if (!other) setWas(target);
+                  setOther(text);
+                  if (Number(text) > 0) setTarget(asTyped(targetFor(Number(text), cost)));
+                  else if (other) setTarget(was);
+                }}
+                // Enter here would save the goal before the target is looked at.
+                onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); }}
+                className={cn(FIELD, 'w-20 tabular-nums')}
+              />
+            </div>
+          )}
           <Money label="Put away a month (£)" value={part} onChange={setPart} />
           <Day label="Wanted by" value={by} onChange={setBy} />
           <Day label="Started" value={from} onChange={setFrom} />

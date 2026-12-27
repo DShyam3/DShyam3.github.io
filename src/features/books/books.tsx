@@ -5,6 +5,7 @@ import { BookSearchDialog } from './BookSearchDialog';
 import { BookMetadataLookup } from './BookMetadataLookup';
 import { bookshopLinks } from './book-metadata';
 import { BookProgress } from './BookProgress';
+import { BookVerdict } from './BookVerdict';
 import { bookFormErrors, READING_FIELDS } from './book-form';
 import { toIsbn13 } from './isbn';
 import { OpenedBook } from './OpenedBook';
@@ -26,6 +27,8 @@ export interface BookRow extends CollectionRow {
   current_page: number | null;
   started_on: string | null;
   finished_on: string | null;
+  rating: number | null;
+  takeaway: string | null;
   created_at: string;
 }
 
@@ -39,7 +42,7 @@ const CATEGORIES = [
 
 export const booksCollection: CollectionConfig<BookRow> = {
   table: 'books',
-  columns: 'id, title, author, cover_url, cover_path, description, link, category, genre, isbn, page_count, current_page, started_on, finished_on, created_at',
+  columns: 'id, title, author, cover_url, cover_path, description, link, category, genre, isbn, page_count, current_page, started_on, finished_on, rating, takeaway, created_at',
   path: '/books',
   title: 'Books',
   subtitle: 'Reading list',
@@ -116,6 +119,16 @@ export const booksCollection: CollectionConfig<BookRow> = {
     { name: 'current_page', label: 'Page now', type: 'number', shownWhen: ({ category }) => READING_FIELDS.current_page.on.includes(category) },
     { name: 'started_on', label: 'Started', type: 'date', shownWhen: ({ category }) => READING_FIELDS.started_on.on.includes(category) },
     { name: 'finished_on', label: 'Finished', type: 'date', shownWhen: ({ category }) => READING_FIELDS.finished_on.on.includes(category) },
+    {
+      name: 'rating',
+      label: 'Rating',
+      type: 'select',
+      options: [{ key: 'none', label: 'Not rated' }, ...[1, 2, 3, 4, 5].map((stars) => ({ key: String(stars), label: `${stars} of 5` }))],
+      emptyOption: 'none',
+      placeholder: 'Not rated',
+      shownWhen: ({ category }) => READING_FIELDS.rating.on.includes(category),
+    },
+    { name: 'takeaway', label: 'Takeaway', type: 'textarea', shownWhen: ({ category }) => READING_FIELDS.takeaway.on.includes(category) },
     { name: 'description', label: 'Description', type: 'textarea', advanced: true },
     { name: 'cover_url', label: 'Cover Image URL', type: 'image', advanced: true },
     { name: 'link', label: 'Purchase/Info Link', type: 'url', advanced: true },
@@ -130,6 +143,7 @@ export const booksCollection: CollectionConfig<BookRow> = {
   renderDetail: (book, onUpdate) => (
     <>
       <BookProgress book={book} onUpdate={onUpdate} />
+      <BookVerdict book={book} onUpdate={onUpdate} />
       {book.cover_url?.startsWith('https://covers.openlibrary.org/') && <p className="text-xs text-muted-foreground">Cover from <a href="https://openlibrary.org" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">Open Library</a></p>}
       <p className="text-sm text-muted-foreground empty:hidden">{[book.genre, book.page_count && book.category !== 'reading' && `${book.page_count} pages`].filter(Boolean).join(' · ')}</p>
       {book.description && <p className="whitespace-pre-wrap text-sm">{book.description}</p>}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL, countFilters, defaultFor, filtersIn, filtersOut, nextFilters } from './facets';
+import { ALL, countFilters, defaultFor, filtersIn, filtersOut, nextFilters, searchFilters } from './facets';
 import type { CollectionRow, FacetDef } from './types';
 
 interface Item extends CollectionRow {
@@ -82,5 +82,19 @@ describe('filters in the address', () => {
     expect(filtersOut([category, owned], { category: 'edc', owned: ALL })).toEqual({ category: null, owned: null });
     expect(filtersOut([category, owned], { category: ALL, owned: 'true' })).toEqual({ category: ALL, owned: 'true' });
     expect(read('?category=all')).toEqual({ category: ALL, owned: ALL });
+  });
+});
+
+describe('searchFilters', () => {
+  const facets = [{ ...category, ignoredWhileSearching: true }, owned];
+  const open = { category: 'tech', owned: 'true' };
+
+  it('puts only the ignored facets on All while there are search words', () => {
+    expect(searchFilters(facets, open, 'lamp')).toEqual({ category: ALL, owned: 'true' });
+  });
+
+  it('leaves the filters alone for a blank box, so clearing it goes back', () => {
+    expect(searchFilters(facets, open, '  ')).toBe(open);
+    expect(open).toEqual({ category: 'tech', owned: 'true' });
   });
 });

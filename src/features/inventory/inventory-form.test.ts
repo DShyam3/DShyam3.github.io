@@ -46,3 +46,10 @@ it('adds up everything owned, and nothing on the wishlist', () => {
   ] as InventoryRow[];
   expect(ownedValue(rows)).toBe(15.5);
 });
+
+it('searches every category by name and brand, never by private details', () => {
+  expect(inventoryCollection.searchFields).toEqual(['name', 'brand']);
+  expect(inventoryCollection.facets.every((facet) => facet.ignoredWhileSearching)).toBe(true);
+  const item = { brand: 'Acme', category: 'home-decor' } as InventoryRow;
+  expect(inventoryCollection.card.searchSubtitle!(item)).toBe('Acme · Home Decor');
+});

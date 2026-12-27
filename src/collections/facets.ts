@@ -28,6 +28,20 @@ export function filtersOut<T extends CollectionRow>(facets: FacetDef<T>[], filte
   );
 }
 
+/** The filters the list is under: a search puts each ignoredWhileSearching facet on All. */
+export function searchFilters<T extends CollectionRow>(
+  facets: FacetDef<T>[],
+  current: Record<string, string>,
+  search: string,
+): Record<string, string> {
+  if (!search.trim()) return current;
+  const next = { ...current };
+  for (const facet of facets) {
+    if (facet.ignoredWhileSearching) next[facet.key] = ALL;
+  }
+  return next;
+}
+
 /**
  * The filters after picking `value` on facet `key`. A resetsOthers facet puts
  * every other facet back on its default.

@@ -28,7 +28,11 @@ export function FilterBar<T extends CollectionRow>({
   sortControl,
 }: FilterBarProps<T>) {
   const showSearch = Boolean(config.searchFields?.length);
-  const [primaryFacet, ...extraFacets] = config.facets.filter((facet) => !facet.hiddenWhen?.(filters));
+  const ignored = (facet: FacetDef<T>) => Boolean(search.trim()) && facet.ignoredWhileSearching;
+  // The first control stays, as the way back to one option; the rest have nothing to say during a search.
+  const [primaryFacet, ...extraFacets] = config.facets.filter(
+    (facet, index) => !facet.hiddenWhen?.(filters) && (index === 0 || !ignored(facet)),
+  );
   const activeFilterCount = extraFacets.filter(
     (facet) => (filters[facet.key] ?? ALL) !== (facet.defaultValue ?? ALL),
   ).length;
@@ -39,7 +43,9 @@ export function FilterBar<T extends CollectionRow>({
     const all = { key: ALL, label: 'All' };
     // A facet without All still lists it while an address asks for it, or the
     // trigger would show a blank value.
-    const options = facet.includeAll === false
+    const options = ignored(facet)
+      ? facet.options
+      : facet.includeAll === false
       ? filters[facet.key] === ALL ? [...facet.options, all] : facet.options
       : facet.allLast ? [...facet.options, all] : [all, ...facet.options];
     const label = facet.label ?? facet.key.replace(/[_-]/g, ' ').replace(/^./, (letter) => letter.toUpperCase());
@@ -47,9 +53,9 @@ export function FilterBar<T extends CollectionRow>({
     return (
       <div key={facet.key} className={primary ? 'w-[210px] max-w-full shrink-0' : 'space-y-2'}>
         {!primary && <p className="text-sm font-medium">{label}</p>}
-        <Select value={filters[facet.key] ?? ALL} onValueChange={(value) => setFilter(facet.key, value)}>
+        <Select value={ignored(facet) ? '' : filters[facet.key] ?? ALL} onValueChange={(value) => setFilter(facet.key, value)}>
           <SelectTrigger aria-label={`${label} filter`} className="h-11 w-full text-sm">
-            <SelectValue />
+            <SelectValue placeholder="All" />
           </SelectTrigger>
           <SelectContent>
             {options.map((option) => (

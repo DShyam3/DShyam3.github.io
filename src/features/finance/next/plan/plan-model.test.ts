@@ -3,7 +3,7 @@ import type { PlannedEvent, PlannedForecast } from '@/lib/finance/balance-foreca
 import { planGoals, savedParts } from '@/lib/finance/goal-plan';
 import type { ScenarioState } from '@/lib/finance/scenario';
 import type { Goal } from '../../finance-types';
-import { goalStatus, inOrder, keyRows, laterLife, longestWait, monthAt, near, savedOverTime, span, spendAnswer } from './plan-model';
+import { goalStatus, inOrder, keyRows, laterLife, longestWait, monthAt, monthsNamed, near, savedOverTime, span, spendAnswer } from './plan-model';
 
 const TODAY = '2026-12-23';
 const goal = (over: Partial<Goal> = {}): Goal => ({ id: 'g', name: 'Goal', targetAmount: 1000, currentAmount: 200, targetDate: '2027-06-30', contributions: [], ...over });
@@ -17,6 +17,14 @@ describe('words', () => {
   });
   it('rounds an estimate to what it can bear', () => {
     expect([0, 47, 1449, 12_600, 436_499].map(near)).toEqual([0, 50, 1400, 13_000, 436_000]);
+  });
+});
+
+describe('monthsNamed', () => {
+  it('names a run, a pair or one month', () => {
+    expect(monthsNamed(['2026-11', '2026-12', '2027-01'])).toBe('Nov to Jan');
+    expect(monthsNamed(['2026-09', '2026-11'])).toBe('Sept and Nov');
+    expect(monthsNamed(['2026-11'])).toBe('Nov only');
   });
 });
 

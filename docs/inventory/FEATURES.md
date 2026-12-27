@@ -2,7 +2,7 @@
 
 Inventory looks like a product catalogue: each thing stands alone on plain
 ground, its name under a thin rule, with its brand and, for the owner, its price.
-Cards do not say the category. Every item opens to show its picture, its name
+Cards do not say the category, except in a search. Every item opens to show its picture, its name
 (linking to the shop where there is a link), its brand, where it is filed, such
 as "Wardrobe · Shoes", its specs, its notes and, for the owner, its private
 details, price included. On a phone, Edit and Delete for the owner are in the
@@ -14,6 +14,8 @@ card as every other category. The showcase is read-only and shows all selected
 items without an Owned, Wishlist or All filter.
 Wishlist items never appear in the EDC view or its category filter, even when
 flagged for EDC. Other inventory categories retain their ownership filters.
+Searching looks through every category at once, owned and wishlist, by name or brand,
+and each card then names its category. Clearing the box, or picking a category, goes back to one.
 Every card is the same height, with a square picture frame and room for a two-line name.
 
 Admins use Edit EDC to search owned inventory items and filter by category,

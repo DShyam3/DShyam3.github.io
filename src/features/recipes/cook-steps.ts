@@ -54,12 +54,12 @@ const DURATION = new RegExp(
   String.raw`(?<![\w./,])(${NUMBER})(?:\s{0,3}(?:-|–|—|\/|to|or)\s{0,3}${NUMBER})?[\s-]{0,3}(hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?)\b`,
   'gi',
 );
-const PARTS: Record<string, number> = { '½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3 };
+const PARTS: Record<string, number> = { '½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3, '⅛': 0.125, '⅜': 0.375, '⅝': 0.625, '⅞': 0.875 };
 
 /** "1½", "1 1/2", "1/2" and "1.5" as a number. */
-function amount(written: string): number {
+export function amount(written: string): number {
   let total = 0;
-  for (const part of written.match(/\d+\/\d+|\d+(?:\.\d+)?|[½¼¾⅓⅔]/g) ?? []) {
+  for (const part of written.match(/\d+\/\d+|\d+(?:\.\d+)?|[½¼¾⅓⅔⅛⅜⅝⅞]/g) ?? []) {
     const [top, bottom] = part.split('/');
     total += PARTS[part] ?? (bottom ? Number(top) / Number(bottom) : Number(part));
   }

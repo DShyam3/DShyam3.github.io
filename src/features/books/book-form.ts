@@ -4,12 +4,16 @@ import { isPageCount } from './book-metadata';
 import { toIsbn13 } from './isbn';
 import { pageError } from './progress';
 
-/** What is asked for only at some statuses: a page while reading, a finish once it is finished. */
+/** What is asked for only at some statuses: a page while reading, a finish and a verdict once it is finished. */
 export const READING_FIELDS = {
   current_page: { label: 'Page now', on: ['reading'] },
   started_on: { label: 'Started', on: ['reading', 'completed'] },
   finished_on: { label: 'Finished', on: ['completed'] },
+  rating: { label: 'Rating', on: ['completed'] },
+  takeaway: { label: 'Takeaway', on: ['completed'] },
 };
+
+export const TAKEAWAY_MAX = 500;
 
 /** What is wrong with a book's facts as typed, by field, or null. */
 export function bookFormErrors(values: FormValues, today = toISODate(new Date())): Record<string, string> | null {
@@ -20,6 +24,10 @@ export function bookFormErrors(values: FormValues, today = toISODate(new Date())
 
   const pages = typed('page_count');
   if (pages && !(/^\d+$/.test(pages) && isPageCount(Number(pages)))) errors.page_count = 'Enter a whole number of pages';
+  const rating = typed('rating');
+  if (rating && !/^([1-5]|none)$/.test(rating)) errors.rating = 'Choose 1 to 5';
+  // Counted as the database counts: by character, not by UTF-16 unit.
+  if ([...typed('takeaway')].length > TAKEAWAY_MAX) errors.takeaway = `Keep it to ${TAKEAWAY_MAX} characters`;
   const page = typed('current_page');
   const wrongPage = page && !errors.page_count && pageError(page, Number(pages) || null);
   // The page is asked for only while reading. Hidden, it still has to fit.

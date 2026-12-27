@@ -16,8 +16,8 @@ import { WarrantyStatus } from './WarrantyStatus';
 import type { CollectionConfig } from '@/collections/types';
 
 /**
- * Inventory always shows exactly one category -- there is no "everything"
- * view -- so the facet opts out of the All option and starts on EDC.
+ * Inventory shows one category at a time -- only a search covers them all --
+ * so the facet opts out of the All option and starts on EDC.
  */
 const CATEGORIES = [
   { key: 'edc', label: 'EDC' },
@@ -276,6 +276,7 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
   subtitle: 'Things I own',
   noun: { singular: 'Item', plural: 'Items' },
 
+  // Nothing private belongs here.
   searchFields: ['name', 'brand'],
 
   // Every item, not the filtered ones. Warranty dates are on the rows for the owner only.
@@ -291,6 +292,7 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
       // Each category is its own set of things, so picking one starts from
       // Owned rather than inheriting whatever the last category was showing.
       resetsOthers: true,
+      ignoredWhileSearching: true,
       match: (item, value) => {
         if (value === 'edc') return isInEdc(item);
         return item.category === value;
@@ -303,6 +305,7 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
       key: 'owned',
       label: 'Ownership',
       field: 'is_wishlist',
+      ignoredWhileSearching: true,
       hiddenWhen: (filters) => filters.category === 'edc',
       options: [
         { key: 'false', label: 'Owned' },
@@ -360,6 +363,8 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
     fallbackIcon: Package,
     title: (item) => item.name,
     subtitle: (item) => item.brand ?? undefined,
+    searchSubtitle: (item) =>
+      [item.brand, CATEGORIES.find((category) => category.key === item.category)?.label].filter(Boolean).join(' · '),
     image: (item) => item.image ?? undefined,
     // Product shots come on white: the copy shown is cut out to sit on the
     // theme, and a shot the shop has taken down is replaced from the item's

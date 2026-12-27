@@ -19,9 +19,14 @@ An opened recipe starts with how many it serves and how long it takes, such as
 page that gives only a total time fills in neither, and a yield that is not people, such as
 "1 loaf", leaves Serves empty.
 
+Above the ingredients, minus and plus change how many it serves, and the amounts follow: "200 g lentils" for 4 is
+"400 g lentils" for 8. A recipe that does not say how many it serves has ½×, 1× and 2× instead. A line with no amount
+stays as written, and so do sizes and temperatures. An amount it cannot change, such as "one onion", says so, and
+so does the method, whose amounts stay the recipe's own. Nothing is saved.
+
 "Cook", on an opened recipe with a method, fills the screen with one step at a time in
 large type and asks the phone to stay awake. Back and Next move through the steps, and
-Ingredients shows the list to tick off. A time named in a step, such as "simmer for 15
+Ingredients shows the list, in the amounts chosen, to tick off. A time named in a step, such as "simmer for 15
 minutes", becomes a button that starts a timer; several run at once and show on every step,
 and each beeps and says so when it is up, as long as the phone is on and not set to silent. A time given as a range starts the shorter one.
 Closing asks first while a timer runs; leaving with the phone's Back does not, and opening

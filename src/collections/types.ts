@@ -58,6 +58,8 @@ export interface FacetDef<T> {
   resetsOthers?: boolean;
   /** Hide this facet and ignore its value while these filters are active. */
   hiddenWhen?: (filters: Record<string, string>) => boolean;
+  /** A search covers every option of this facet. Picking one then opens it and clears the search. */
+  ignoredWhileSearching?: boolean;
   /** Custom matcher for option values that don't directly match the field value */
   match?: (item: T, optionKey: string) => boolean;
 }
@@ -187,6 +189,8 @@ export interface CollectionConfig<T extends CollectionRow> {
     title: (item: T) => string;
     /** Small line under the title: a category label, or "by <author>". */
     subtitle?: (item: T) => string | undefined;
+    /** Replaces `subtitle` while searching, to say where a result from any filter lives. */
+    searchSubtitle?: (item: T) => string | undefined;
     /** Thumbnail, icon or cover. */
     image?: (item: T) => string | undefined;
     /**

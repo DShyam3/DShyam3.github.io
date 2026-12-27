@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { stepBudget } from '@/lib/finance/budget-plan';
+import { monthsCovered, targetMonths, type NeedsCost } from '@/lib/finance/emergency-fund';
 import { isSaving, monthsUntil, type GoalPlan } from '@/lib/finance/goal-plan';
 import { formatDayMonth, formatMonthYear } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
@@ -10,7 +11,7 @@ import { keyOf } from '../links/things';
 import { glance, pounds } from '../spending/budgets-model';
 import { CARD, OpenRow } from '../ui';
 import { focusOn, GoRow, goTo, Line, Mark, PILL, Stepper, TEXT_LINK, TONE, When } from './bits';
-import { goalStatus, inOrder, monthAt, span } from './plan-model';
+import { goalStatus, inOrder, monthAt, monthsNamed, span } from './plan-model';
 
 export const rowId = (goalId: string) => `goal-${goalId}`;
 
@@ -28,10 +29,12 @@ const newest = (goal: Goal) => goal.contributions.reduce<Goal['contributions'][n
 const amounts = (goal: Goal) => `${glance(goal.currentAmount)} of ${glance(goal.targetAmount)}`;
 
 /** Every goal by the month it is reached. A row opens to change what it gets a month, and for what can be done with it. */
-export function Goals({ goals, accounts, today, plan, saved, before, parts, trying, spend, needed, open, onToggle, onPart, acts }: {
+export function Goals({ goals, accounts, today, needs, plan, saved, before, parts, trying, spend, needed, open, onToggle, onPart, acts }: {
   goals: readonly Goal[];
   accounts: readonly BankAccount[];
   today: string;
+  /** What a month of needs has cost. Null when it is not known. */
+  needs: NeedsCost | null;
   /** With what is being tried, as saved, and as tried but with no spend. */
   plan: GoalPlan;
   saved: GoalPlan;
@@ -87,6 +90,9 @@ export function Goals({ goals, accounts, today, plan, saved, before, parts, tryi
     const wanted = by === null ? '' : formatMonthYear(goal.targetDate);
     const last = newest(goal);
     const account = accounts.find(a => a.id === last?.bankAccountId);
+    const fund = goal.isEmergencyFund ? needs : null;
+    const covers = fund ? monthsCovered(goal.currentAmount, fund.amount) : 0;
+    const aim = fund && !full ? targetMonths(goal.targetAmount, fund.amount) : null;
     return (
       <div className="flex min-w-0 flex-col gap-1">
         {!full && <div className="flex flex-wrap items-center justify-between gap-x-3 text-sm"><label htmlFor={`${rowId(goal.id)}-part`}>Put away a month</label><Stepper id={`${rowId(goal.id)}-part`} label={`Put away a month for ${goal.name}`} amount={part} step={way => stepBudget(part, way)} onSet={amount => onPart(goal.id, amount)} /></div>}
@@ -102,6 +108,12 @@ export function Goals({ goals, accounts, today, plan, saved, before, parts, tryi
         )}
         <dl>
           {!full && <Line label="Still to save" className="font-bold">{pounds(goal.targetAmount - goal.currentAmount)}</Line>}
+          {fund && (
+            <>
+              <Line label="Covers">{covers}{aim !== null && ` of ${aim}`} {(aim ?? covers) === 1 ? 'month' : 'months'}</Line>
+              <Line label="Needs cost">{glance(fund.amount)} a month<span className="block text-xs text-muted-foreground">{monthsNamed(fund.months)}</span></Line>
+            </>
+          )}
           {goal.startDate && <Line label="Started">{formatMonthYear(goal.startDate)}</Line>}
           {wanted && <Line label="Wanted by">{wanted}</Line>}
           {goal.isEmergencyFund && <Line label="Kept for">Emergencies</Line>}

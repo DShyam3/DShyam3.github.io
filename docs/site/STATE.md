@@ -22,8 +22,14 @@ Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md); the index of every ap
 - Two reviews (Opus), all findings fixed; the last fixes not reviewed again. Left on purpose: a shared link fills the form without a press, and never saves by itself.
 - Checks: lint 0/0, typecheck, 5,109 tests, build, Impeccable 0 issues (3 advisories), CI, `check:layout` on News, Articles and Recipes, 0 faults. Pressed in Chromium at iPhone size on invented rows. Not tried on a real iPhone: the shortcut, the timer's sound (iOS may mute it on silent), the screen staying awake.
 
+## Live since 2026-12-27, `main` at `04c2c1ae`
+- News refreshes every hour: `20261227210000_news_sync_hourly` is on hosted, run with `execute_sql` and recorded at its own version; `cron.job` shows `15 * * * *`. NEW-B9 and TRA-B11 are fixed. `news-sync` differs from the deployed one by a comment only. Review (Opus): 5 findings, all fixed, not reviewed again.
+
 ## Built, not live: on the branch only
-- News refreshes every hour (`20261227210000_news_sync_hourly.sql`, not on hosted). NEW-B9: a model over 150B that does not say how it is built shows no speed. TRA-B11: a CSV of three-letter codes with no Type asks what it is. To publish: the migration, then `main`. `news-sync` differs by a comment only.
+- Recipes: change the servings (REC-F3). Books: stars and a takeaway (BOO-F3). Inventory: search every category (INV-F8). Finance: the emergency fund in months (FIN-F26).
+- To publish: `20261227220000_books_rating.sql` on hosted first, or Books cannot load; then `main`. No function changes.
+- Checks: lint 0/0, typecheck, 5,212 tests, build, Impeccable 0 issues (3 advisories), `check:layout` on the four pages, 0 faults; the migration run on a throwaway Postgres 16. Pressed in Chromium at iPhone size on invented rows. Review (Opus): 12 findings, all fixed, not reviewed again. Not on a real iPhone or signed in.
+- Known: words are not made plural ("2 cup"), and an unusual ingredient line can still scale wrongly.
 
 ## Still open, same as what closed
 - Live since 2026-12-27: the phone menu fits the screen without scrolling, and its list no longer slides over its frame. Tried in Chromium at nine phone sizes, not on a real iPhone. It still scrolls on a small or sideways phone and at the larger size. Reviewed (Opus): 4 findings on this and the pictures, all fixed, the fixes not reviewed again.
@@ -46,10 +52,8 @@ Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md); the index of every ap
 - Service worker on iOS Safari and replaying offline edits: untested.
 
 ## Still open, carried forward
-- At 1440px the page's side gutter measures about 20px because it scales with the window. On Home at 1440x1000 the fact cards need a small scroll. Both left alone.
 - `ship-check` 93 of 100 on 2026-12-25, no blockers: files over 300 lines, console lines in two sync functions. `npm audit`: 4 moderate, one build-time cause in Tailwind 3.4, no fix published.
 - Review points left alone: hover looks stay after a tap, arrow keys do nothing in the choice pills, the highlight's spring is slower than 300ms (the owner's preset).
-- Older worktrees still say `major_version = 15` for the local database.
 - A 3 s wait can still be hit on two loads within 20 s. The 2026-12-17 News table write is unexplained.
 - Service worker fails to register in in-app browsers. The second try for a failed page file is tested, not seen live.
 - Over 1,000 lines on purpose: `FinanceDataContext.tsx`, `DotMatrixGlobe.tsx` (one drawing routine), `holiday-planner.ts` (one search).
@@ -59,5 +63,3 @@ Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md); the index of every ap
 |---|---|---|
 | Articles, recipes, cost a month, `4580e69` | 2026-12-27 | Lint 0/0, typecheck, 5,078 tests, build, Impeccable 0 issues (3 advisories), CI; `check:layout` on Articles, Recipes, Inventory, Travel, Links and Watchlist, standard size, 0 faults. Review (Opus): 4 findings, 3 fixed and not reviewed again; left: an old tab's "Finished today" can replace a day set elsewhere |
 | Seven small changes, `1cee1dc6` | 2026-12-27 | Lint 0/0, typecheck, 5,067 tests, build, Impeccable 0 issues (3 advisories), CI; `check:layout` on Dev, Links, Books, Inventory, Articles and Travel, standard size, 0 faults; each pressed in Chromium at iPhone size on invented rows. Two reviews (Opus): 9 findings, all fixed, not reviewed again |
-| All thirteen apps joined, `e3ef08a` | 2026-12-26 | Lint 0 errors, 0 warnings; typecheck; 4,967 tests; build; Impeccable 0 issues (3 advisories); `check:layout` on 235 page views at each display size, 0 faults, run before one last small fix to deleting stored files; `typecheck:functions` in CI, green; reviewer (Opus) on the whole join, no blocker, that last fix not reviewed again |
-| This publish, joined, `3aa3442` | 2026-12-26 | Lint 0/0, typecheck, 5,008 tests, build, Impeccable 0 issues (3 advisories); `check:layout` on 235 page views, 0 faults, and at the larger size, 0 faults, both before the last small fixes; ship-check 93, 0 blockers; `typecheck:functions` in CI. All six migrations run in the order above on a throwaway Postgres 16 with the live site's schema files, then the SQL tests for Dev, Beliefs, Inventory and Watchlist, passed. Two reviews (Opus) of the whole join: no blocker, 9 findings, 8 fixed, 1 comment-level point left; the fixes were not reviewed again. Not run: graphify, floorplan |
