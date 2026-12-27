@@ -29,8 +29,8 @@ Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md); the index of every ap
 - Checks: lint 0/0, typecheck, 5,212 tests, build, Impeccable 0 issues (3 advisories), CI, `check:layout` on the four pages, 0 faults. Pressed in Chromium at iPhone size on invented rows. Review (Opus): 12 findings, all fixed, not reviewed again. Not on a real iPhone or signed in.
 - Known: words are not made plural ("2 cup"), and an unusual ingredient line can still scale wrongly.
 
-## Built, not live: on the branch only
-- Recipes: "Compare measures", cups, ml and grams side by side. No database change. Cup weights are the middle of published charts, read through search because the charts' sites are blocked here.
+## Live since 2026-12-27, `main` at `9c93507a`
+- Recipes: "Compare measures", cups, ml and grams side by side. No database change. 5,227 tests, build, CI, `check:layout` on Recipes, 0 faults; pressed in Chromium at iPhone size on an invented recipe. Not reviewed separately, not on a real iPhone. Cup weights are the middle of published charts, read through search because the charts' sites are blocked here.
 
 ## Still open, same as what closed
 - Live since 2026-12-27: the phone menu fits the screen without scrolling, and its list no longer slides over its frame. Tried in Chromium at nine phone sizes, not on a real iPhone. It still scrolls on a small or sideways phone and at the larger size. Reviewed (Opus): 4 findings on this and the pictures, all fixed, the fixes not reviewed again.
