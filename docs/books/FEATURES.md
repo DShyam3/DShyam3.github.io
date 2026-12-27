@@ -27,6 +27,15 @@ completed; all of them can be corrected in the editor, which refuses a page past
 the end, a finish before the start, or a day still to come. Page numbers and
 reading dates can be seen by visitors, like the rest of a book.
 
+Every night a few books are looked up on Open Library, and what they are missing
+is filled in: a cover, the number of pages, the ISBN and the blurb. Only a book
+whose title and author match is used, and nothing already there is changed. A
+book that is not found is asked for again after a month, or as soon as its title
+or author is corrected. The same job keeps a copy of each cover in the site's own
+storage. The shelf shows that copy, and the cover's old address when the copy
+will not load. Changing or removing a cover lets go of its copy. Dev lists the
+job with how many books it filled in, and an admin can run it from there.
+
 Books have separate subject and reading-status filters. Reading status offers
 Completed, Currently Reading, To Read and Wishlist; admins can set it when
 adding a book or change it in the editor.

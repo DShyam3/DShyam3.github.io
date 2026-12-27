@@ -27,3 +27,15 @@ Closed decisions and why. Append only.
 - **The table does not refuse a finish before a start.** A book read once can be started again while it still holds its
   old finish date, until reading again has a place of its own (BOO-F7). The form refuses it for a finished book.
   Finishing it again puts the new day in place of the old one.
+
+## 2026-12-27: covers and details overnight
+
+- **The database decides what is empty, at the moment of writing.** The job sends what it found and `fill_book` locks the
+  row and fills only what is still blank, so nothing typed while a book was being looked up can be written over.
+- **Every fact comes from one edition**, the one whose cover the book already shows where there is one. A page count from
+  one printing beside the ISBN of another would be wrong in a way nobody sees.
+- **Open Library alone.** Google Books refuses callers without a key, and a key is one more secret for a second opinion.
+- **A cover's copy belongs to one address.** A trigger drops the copy when the address changes, so the page never has to
+  compare the two. The files themselves are cleared a day later, by the job.
+- **A run is written down when it starts and when it ends**, in `job_runs`. One that stopped half way shows as failed.
+  The table is for any job, so the live view (DEV-F8) can use it; the older jobs were left as they are.

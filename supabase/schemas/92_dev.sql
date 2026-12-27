@@ -19,6 +19,30 @@ ALTER TABLE "public"."dev_job_presses" ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE "public"."dev_job_presses" FROM "anon", "authenticated";
 GRANT ALL ON TABLE "public"."dev_job_presses" TO "service_role";
 
+-- What a job did, one row a run: written when it starts, with how much there is
+-- to do, and again when it ends. A row that never got its end did not finish.
+-- Only books-nightly-fill writes here so far; the older jobs have records of
+-- their own.
+CREATE TABLE IF NOT EXISTS "public"."job_runs" (
+    "id" bigint GENERATED ALWAYS AS IDENTITY,
+    "job" "text" NOT NULL,
+    "started_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "finished_at" timestamp with time zone,
+    "total" integer DEFAULT 0 NOT NULL,
+    "done" integer DEFAULT 0 NOT NULL,
+    "filled" integer DEFAULT 0 NOT NULL,
+    "failed" integer DEFAULT 0 NOT NULL,
+    CONSTRAINT "job_runs_pkey" PRIMARY KEY ("id")
+);
+
+ALTER TABLE "public"."job_runs" OWNER TO "postgres";
+CREATE INDEX IF NOT EXISTS "job_runs_job_started_at_idx" ON "public"."job_runs" ("job", "started_at" DESC);
+ALTER TABLE "public"."job_runs" ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Admin read" ON "public"."job_runs" FOR SELECT TO "authenticated" USING ((SELECT "public"."is_admin"()));
+REVOKE ALL ON TABLE "public"."job_runs" FROM "anon", "authenticated";
+GRANT SELECT ON TABLE "public"."job_runs" TO "authenticated";
+GRANT ALL ON TABLE "public"."job_runs" TO "service_role";
+
 -- Every scheduled job and how its latest run went. pg_cron only knows that an
 -- HTTP job's request was sent, so "worked" needs something the function
 -- recorded. An answer's status code (kept six hours) can prove a failure, never
@@ -139,6 +163,14 @@ BEGIN
             IF items > 0 THEN
                 outcome := 'worked';
             END IF;
+        ELSIF v_job.jobname = 'books-nightly-fill' THEN
+            SELECT CASE WHEN r.failed = 0 THEN 'worked' WHEN r.done > r.failed THEN 'partly' ELSE 'failed' END,
+                   round(extract(epoch FROM r.finished_at - r.started_at) * 1000), r.filled
+            INTO outcome, duration_ms, items
+            FROM public.job_runs r
+            WHERE r.job = v_job.jobname AND r.finished_at IS NOT NULL
+              AND r.started_at >= get_scheduled_jobs.started_at AND r.started_at < v_until
+            ORDER BY r.started_at LIMIT 1;
         ELSE
             v_records := false;
         END IF;
@@ -210,6 +242,7 @@ BEGIN
 
     v_cooldown := CASE p_job
         WHEN 'api-usage-rollup' THEN 60
+        WHEN 'books-nightly-fill' THEN 300
         WHEN 'finance-daily-snapshot' THEN 60
         WHEN 'links-daily-check' THEN 600
         WHEN 'merchant-logo-nightly' THEN 300

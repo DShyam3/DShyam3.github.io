@@ -15,6 +15,8 @@ export interface BookRow extends CollectionRow {
   title: string;
   author: string;
   cover_url: string | null;
+  /** The copy of cover_url in our own storage, once the nightly job has made one. */
+  cover_path: string | null;
   description: string | null;
   link: string | null;
   category: string;
@@ -37,7 +39,7 @@ const CATEGORIES = [
 
 export const booksCollection: CollectionConfig<BookRow> = {
   table: 'books',
-  columns: 'id, title, author, cover_url, description, link, category, genre, isbn, page_count, current_page, started_on, finished_on, created_at',
+  columns: 'id, title, author, cover_url, cover_path, description, link, category, genre, isbn, page_count, current_page, started_on, finished_on, created_at',
   path: '/books',
   title: 'Books',
   subtitle: 'Reading list',
