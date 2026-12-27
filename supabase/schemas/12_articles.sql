@@ -6,7 +6,11 @@ CREATE TABLE IF NOT EXISTS "public"."articles" (
     "image_url" "text",
     "notes" "text",
     "category" "text" DEFAULT 'articles'::"text" NOT NULL,
-    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "status" "text" DEFAULT 'unread'::"text" NOT NULL,
+    "finished_on" "date",
+    "starred" boolean DEFAULT false NOT NULL,
+    CONSTRAINT "articles_status_check" CHECK ("status" = ANY (ARRAY['unread'::"text", 'reading'::"text", 'finished'::"text"]))
 );
 
 ALTER TABLE "public"."articles" OWNER TO "postgres";

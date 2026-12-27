@@ -8,7 +8,13 @@ CREATE TABLE IF NOT EXISTS "public"."recipes" (
     "ingredients" "text",
     "instructions" "text",
     "category" "text" DEFAULT 'main'::"text" NOT NULL,
-    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "servings" smallint,
+    "prep_minutes" integer,
+    "cook_minutes" integer,
+    CONSTRAINT "recipes_servings_check" CHECK ("servings" BETWEEN 1 AND 100),
+    CONSTRAINT "recipes_prep_minutes_check" CHECK ("prep_minutes" BETWEEN 1 AND 10080),
+    CONSTRAINT "recipes_cook_minutes_check" CHECK ("cook_minutes" BETWEEN 1 AND 10080)
 );
 
 ALTER TABLE "public"."recipes" OWNER TO "postgres";

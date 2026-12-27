@@ -249,10 +249,13 @@ export type Database = {
           author: string | null
           category: string
           created_at: string
+          finished_on: string | null
           id: string
           image_url: string | null
           link: string | null
           notes: string | null
+          starred: boolean
+          status: string
           title: string
         }
         ComputedFields: never
@@ -260,20 +263,26 @@ export type Database = {
           author?: string | null
           category?: string
           created_at?: string
+          finished_on?: string | null
           id?: string
           image_url?: string | null
           link?: string | null
           notes?: string | null
+          starred?: boolean
+          status?: string
           title: string
         }
         Update: {
           author?: string | null
           category?: string
           created_at?: string
+          finished_on?: string | null
           id?: string
           image_url?: string | null
           link?: string | null
           notes?: string | null
+          starred?: boolean
+          status?: string
           title?: string
         }
         Relationships: []
@@ -3215,6 +3224,7 @@ export type Database = {
       recipes: {
         Row: {
           category: string
+          cook_minutes: number | null
           created_at: string
           description: string | null
           id: string
@@ -3223,11 +3233,14 @@ export type Database = {
           instructions: string | null
           is_personal: boolean
           link: string | null
+          prep_minutes: number | null
+          servings: number | null
           title: string
         }
         ComputedFields: never
         Insert: {
           category?: string
+          cook_minutes?: number | null
           created_at?: string
           description?: string | null
           id?: string
@@ -3236,10 +3249,13 @@ export type Database = {
           instructions?: string | null
           is_personal?: boolean
           link?: string | null
+          prep_minutes?: number | null
+          servings?: number | null
           title: string
         }
         Update: {
           category?: string
+          cook_minutes?: number | null
           created_at?: string
           description?: string | null
           id?: string
@@ -3248,6 +3264,8 @@ export type Database = {
           instructions?: string | null
           is_personal?: boolean
           link?: string | null
+          prep_minutes?: number | null
+          servings?: number | null
           title?: string
         }
         Relationships: []
