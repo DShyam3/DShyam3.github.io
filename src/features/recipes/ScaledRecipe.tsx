@@ -1,12 +1,13 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { Minus, Plus } from 'lucide-react';
+import { ClipboardList, Minus, Plus } from 'lucide-react';
 import { DetailSection } from '@/components/cards/CardDetailDialog';
 import { PillSwitch } from '@/components/shared/PillSwitch';
 import { Button } from '@/components/ui/button';
+import { toast } from '@/hooks/use-toast';
 import { Aside, CookMode } from './CookMode';
 import { otherMeasures } from './compare-measures';
 import { RECIPE_NUMBERS, recipeFacts } from './recipe-facts';
-import { canScale, scaleLine, staysAsWritten } from './scale-ingredients';
+import { canScale, scaleLine, shoppingList, staysAsWritten } from './scale-ingredients';
 import type { RecipeRow } from './recipes';
 
 const MULTIPLES = [{ key: '0.5', label: '½×' }, { key: '1', label: '1×' }, { key: '2', label: '2×' }] as const;
@@ -38,6 +39,15 @@ export function ScaledRecipe({ recipe }: { recipe: RecipeRow }) {
       return { text, aside: [factor !== 1 && staysAsWritten(line) && 'as written', other && `about ${other}`].filter(Boolean).join(', ') };
     });
   const comparable = (recipe.ingredients ?? '').split('\n').some(otherMeasures);
+  const list = shoppingList(ingredients.map(({ text }) => text));
+  const copyList = async () => {
+    try {
+      await navigator.clipboard.writeText(list);
+      toast({ title: 'Shopping list copied' });
+    } catch {
+      toast({ title: "Couldn't copy the list", variant: 'destructive' });
+    }
+  };
   const methodNote = factor !== 1 && /\d/.test(recipe.instructions ?? '')
     ? `Amounts in the method are ${servings ? `for ${servings}` : 'as written'}.`
     : null;
@@ -108,6 +118,12 @@ export function ScaledRecipe({ recipe }: { recipe: RecipeRow }) {
               <Fragment key={index}>{index > 0 && '\n'}{text}<Aside>{aside}</Aside></Fragment>
             ))}
           </p>
+          {list && (
+            <Button variant="outline" className="mt-4" onClick={() => void copyList()}>
+              <ClipboardList />
+              Copy shopping list
+            </Button>
+          )}
         </DetailSection>
       )}
       {recipe.instructions && (

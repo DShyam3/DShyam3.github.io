@@ -122,3 +122,9 @@ export const canScale = (lines: string | null) => (lines ?? '').split('\n').some
 /** Names an amount, but not one that scales, so the reader has to be told it did not change. */
 export const staysAsWritten = (line: string) =>
   /[\d½¼¾⅓⅔⅛⅜⅝⅞]|(?:^|[^\p{L}])(?:one|two|three|four|five|six|eight|ten|dozen|half)(?!\p{L})/iu.test(line) && scaleLine(line, 2) === line;
+
+/** Ingredient lines as a list to shop from: one to a line, without bullets, gaps or headings such as "For the sauce:". */
+export const shoppingList = (lines: string[]) => lines
+  .map((line) => line.replace(/^[^\p{L}\d½¼¾⅓⅔⅛⅜⅝⅞.~(]+/u, '').trim())
+  .filter((line) => line && !line.endsWith(':'))
+  .join('\n');

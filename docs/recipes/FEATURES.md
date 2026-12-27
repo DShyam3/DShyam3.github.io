@@ -29,6 +29,9 @@ so does the method, whose amounts stay the recipe's own. Nothing is saved.
 ingredients such as flour, sugar, butter, oil, rice and oats; others get no weight. A cup is 240 ml and a pint is
 British. Cook mode shows the same.
 
+"Copy shopping list" copies the ingredients in the amounts chosen, one to a line, ready to paste into Notes or Reminders.
+Headings such as "For the sauce:" are left out.
+
 "Cook", on an opened recipe with a method, fills the screen with one step at a time in
 large type and asks the phone to stay awake. Back and Next move through the steps, and
 Ingredients shows the list, in the amounts chosen, to tick off. A time named in a step, such as "simmer for 15

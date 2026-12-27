@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canScale, scaleLine, staysAsWritten } from './scale-ingredients';
+import { canScale, scaleLine, shoppingList, staysAsWritten } from './scale-ingredients';
 
 describe('scaleLine', () => {
   it.each([
@@ -125,6 +125,11 @@ describe('what the page is told', () => {
     expect(canScale(null)).toBe(false);
     expect(['one onion', 'Two 400g tins', '1,5 kg potatoes'].every(staysAsWritten)).toBe(true);
     expect(['2 eggs', 'Salt to taste'].some(staysAsWritten)).toBe(false);
+  });
+
+  it('makes a list to shop from', () => {
+    expect(shoppingList(['For the sauce:', '• 2 onions', '', '- ½ tsp salt\r', '~200 g flour', '.5 tsp yeast'])).toBe('2 onions\n½ tsp salt\n~200 g flour\n.5 tsp yeast');
+    expect(shoppingList(['For the sauce:', ' '])).toBe('');
   });
 
   it('is quick on a long line', () => {
