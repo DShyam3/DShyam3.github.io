@@ -13,6 +13,7 @@ Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md); the index of every ap
 
 ## Built on `claude/elegant-mccarthy-x2jil7`, not live
 - Articles: unread, reading, finished, starred (ART-F2). Recipes: servings and times (REC-F1). Inventory: the cost a month. Pressed in Chromium at iPhone size on invented rows.
+- Drawers no longer pin the page on an iPhone (`noBodyStyles`): a drawer closed by a link inside it left the pin on. It had no visible effect. Swiped in Chromium as an iPhone: the page behind keeps still and keeps its place. Not felt on a real one.
 - **In this order:** run `20261227200000_articles_reading_recipe_times.sql` on hosted (tried only on a throwaway Postgres 16), then deploy `links-metadata`, then publish the site. Both pages read the new columns and fail without them. It marks every article saved until now as finished, with no day.
 
 ## Still open, same as what closed

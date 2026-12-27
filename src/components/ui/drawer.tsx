@@ -10,6 +10,8 @@ const Drawer = ({
   <DrawerPrimitive.Root
     shouldScaleBackground={shouldScaleBackground}
     autoFocus={autoFocus}
+    // On an iPhone it would pin <body>, and leave it pinned when a link inside unmounts it. Pages scroll in <main>, and the overlay stops that.
+    noBodyStyles
     {...props}
   />
 );
