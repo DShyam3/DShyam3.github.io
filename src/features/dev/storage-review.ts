@@ -25,7 +25,7 @@ export function compareFiles(files: StoredFile[], references: (string | null)[],
   };
 }
 
-async function listFiles(bucket: string, signal: AbortSignal) {
+export async function listFiles(bucket: string, signal: AbortSignal) {
   const files: StoredFile[] = [];
   const folders = [''];
   for (const folder of folders) {

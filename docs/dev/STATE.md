@@ -1,23 +1,29 @@
 # Dev state
+Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md).
 
-DEV-F1 to F4 are on `main` and live since 2026-12-26, and `20261227100000_dev_jobs_and_storage` is on hosted.
-
-## Checks (2026-12-26, reported by the building session)
-
-- `lint`, `typecheck`, `build`, `impeccable detect src/`: green; 4994 tests passing
-- `check:layout -- /dev`: green, phone and laptop
-- `supabase/sql-tests/dev_jobs.sql`: passed on a throwaway database, with stand-ins for the scheduler's tables
+## Last closed: one-button backup (SIT-F1)
+On `claude/elegant-mccarthy-x2jil7`. **Not live.** It needs no database change and no function, only the site published.
+DEV-F1 to F4 have been live since 2026-12-26.
 
 ## Next
-
-1. On the live `/dev` page: jobs list, a Run press and its cooldown, Room left.
+1. After publishing, the owner presses it once on the phone and opens the zip from Files.
+2. DEV-F6 with DEV-F8.
+3. On the live `/dev` page: jobs list, a Run press and its cooldown, Room left.
 
 ## Not checked
-
-- The functions have not run on the live database, and nothing was checked signed in. The live
-  database does let their owner read cron, net, storage and vault.
+- **The backup has not run against the real rows or on a real iPhone.** It was tried in Chromium at iPhone size on invented rows
+  and files. Whether Safari, or the site added to the Home Screen, keeps a file saved this long after the tap needs one try;
+  "Save the file again" is there for it. Putting a copy back has not been tried.
+- Nothing on Dev was checked signed in on the live site.
 - Watchlist Sync can start a full sync during a part run from Dev (known limit).
 
-## Suggestions awaiting the owner
+## Checks, 2026-12-27
+| What | Result |
+|---|---|
+| Lint, typecheck, build, Impeccable, tests | CHECKS |
+| `check:layout -- /dev` | LAYOUT |
+| The zip | Opened by Python and by `unzip`, no fault |
+| Review (Opus) | 6 findings, all fixed, not reviewed again |
 
-- A departure-board look, with DEV-F6 (show less at once). The small tidy-ups are done.
+## Suggestions awaiting the owner
+- A departure-board look, with DEV-F6.

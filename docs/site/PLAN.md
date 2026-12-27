@@ -21,14 +21,13 @@ Anything about the whole site, or that two apps share. An idea for one app goes 
 | Sign-in, privacy, safety | `SECURITY.md`, `security/` | SIT-F11, SIT-C6 |
 | Tests and checks | *Checks before shipping* in `AGENTS.md`, `.github/workflows/`, `scripts/layout-check.mjs` | SIT-F15, SIT-F23, SIT-C5, and *Not checked* below |
 | Housekeeping: scripts, README | `scripts/`, `README.md` | SIT-C3, SIT-C4, SIT-C8 |
-| Speed, offline, backups, hosting | `performance/`, `src/lib/service-worker.ts`, *Hosting portability* below | SIT-F1, SIT-F10, SIT-F16, SIT-F17, SIT-F24 |
+| Speed, offline, backups, hosting | `performance/`, `src/lib/service-worker.ts`, *Hosting portability* below | SIT-F10, SIT-F16, SIT-F17, SIT-F24 |
 
 ## Next, in order
 
-1. **SIT-F1**, a copy of everything the owner can keep.
-2. **SIT-F27**, show less at once, and *How things join up*, app by app.
-3. **SIT-F15**, stage 1, the iPhone checks. They find the next bugs.
-4. **SIT-F2**, search that covers every app.
+1. **SIT-F27**, show less at once, and *How things join up*, app by app.
+2. **SIT-F15**, stage 1, the iPhone checks. They find the next bugs.
+3. **SIT-F2**, search that covers every app.
 
 ## Bugs
 
@@ -40,7 +39,7 @@ Anything about the whole site, or that two apps share. An idea for one app goes 
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
-| SIT-F1 | P1 | M | **One button that saves a copy of everything**, as files. Finance and Travel have their own today | owner only |
+| SIT-F30 | P3 | M | **Put a backup back** from its file: choose the app, see what would change, then confirm. Until then it is done by hand | the backup on Dev, which is built; owner: whether it is wanted |
 | SIT-F2 | P1 | M | Search in ⌘K across Watchlist, Travel, Finance (owner only) and Photos, and over notes, not only titles | more sources in `src/collections/record-search.ts` |
 | SIT-F3 | P2 | S | After signing in, go to the page that was asked for | nothing |
 | SIT-F4 | P2 | M | An address for each record, to share or come back to | nothing |
@@ -240,7 +239,7 @@ the owner's own device.
 ### Not built on purpose (8.J)
 
 Friends, public lists, comments, follows and leaderboards: this site has one user. Two-way sync with SQLite:
-SIT-F1 gives the copy without the conflicts. Google or Apple sign-in: it makes that account the key to Finance.
+The backup on Dev gives the copy without the conflicts. Google or Apple sign-in: it makes that account the key to Finance.
 The owner raised both again on 2026-12-26. SIT-F16 answers the first and SIT-F11 the second.
 
 ### An app on the phone

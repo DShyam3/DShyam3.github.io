@@ -8,9 +8,9 @@ export function saveFile(blob: Blob, filename: string): void {
   anchor.click();
   anchor.remove();
 
-  // Safari reads the blob after the click returns, so hold the URL a moment
+  // Safari reads the blob after the click returns, and on a phone only once its question is answered, so hold the URL
   // rather than revoking it immediately.
-  setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 5 * 60_000);
 }
 
 /**

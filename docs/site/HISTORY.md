@@ -1096,3 +1096,9 @@ Reason: unsent marks are the owner's work that has not reached the database, so 
 Decision: `?open=<id>` names the open record in every public list app, and the page opens it once, whatever its cards show.
 
 Reason: links between apps need somewhere to land. A card that opened itself could only do so when it was on the wall, so a link to a filtered or later record needed a search for its title first. An id is used, never a title, because an address stays in the browser's history.
+
+### One backup for the whole site, saved on the device — 2026-12-27
+
+Decision: one button on Dev copies every table and stored file into a zip on the device. It asks the database what exists and checks each part against that count. What is left out is a named list with its reason.
+
+Reason: the owner wanted one button, not one for each app. A list of what to copy would miss the next app; a list of what to leave out copies it unasked. That is the opposite of the rule for what reaches a model, because here the danger is a gap, and the file goes only to the owner. Bank keys stay out, as a file on a phone is no place for them. The zip is written here, in about 60 lines, rather than with a new package.

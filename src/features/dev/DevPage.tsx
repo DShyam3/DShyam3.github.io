@@ -3,6 +3,7 @@ import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, History, RefreshCw } from 'lucide-react';
 import { LoadingPanel } from './LoadingPanel';
 import { ScheduledJobs } from './ScheduledJobs';
+import { Backup } from './Backup';
 import { RoomLeft } from './RoomLeft';
 import { BuildInfo } from './BuildInfo';
 import { AppShell } from '@/components/layout/AppShell';
@@ -450,6 +451,8 @@ export default function Dev() {
             </ul>
           </section>
         )}
+
+        <Backup />
 
         <ScheduledJobs nowMs={nowMs} />
 

@@ -20,7 +20,7 @@ Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md); the index of every ap
 
 ## Next
 1. Suggested to the owner first: stage 1 of SIT-F15, one whole task in each app on every iPhone size. Then Recipes and Photos. Each with its look (SIT-F26) and shown less at once (SIT-F27).
-2. SIT-F1.
+2. The one-button backup is built, not live: see [Dev](../dev/STATE.md).
 
 ## Not checked (carried forward)
 - Real devices: iPhone Safari's toolbar and keyboard, iPad split view, the larger size, 200% zoom. `check:layout` does not see clipped words or one figure printed over another.

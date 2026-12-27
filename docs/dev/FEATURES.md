@@ -68,4 +68,6 @@ API's newest 50.
 
 The line at the foot of the page gives the version the site is running: the commit it was built from (or "local" when there is none), the build time, and a link to the GitHub Actions run.
 
+**Backup** saves a copy of the whole site as one zip on the device: a file of rows for each table, and every stored photo, cover and document. The button counts up as it copies. What could not be copied, or not all of it, is named on the page and in the zip's README, and the date of the last complete copy made on this device is shown. The zip is not locked. Bank connection keys, the calendar behind its secret address, and a few logs and counters are left out. The page has no button to put a copy back.
+
 **Room left** shows the database size against the free plan's 500 MB, and file storage against its 1 GB. Below that, rows and size for each app, and files and size for each storage bucket.
