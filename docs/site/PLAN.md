@@ -32,7 +32,9 @@ Anything about the whole site, or that two apps share. An idea for one app goes 
 
 ## Bugs
 
-None is open.
+| ID | Pri | Size | What | Where |
+|---|---|---|---|---|
+| SIT-B1 | P3 | S | The footer's clock says London and shows the device's own time, so it is wrong abroad | `src/components/dot-matrix/DotMatrixClock.tsx` reads `getHours()`; ask for the time in `Europe/London` |
 
 ## Features
 
