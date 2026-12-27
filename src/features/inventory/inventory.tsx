@@ -8,6 +8,7 @@ import { isInEdc } from '@/features/inventory/edc/categories';
 import { priceOf } from '@/lib/price';
 import { safeHref } from '@/lib/safe-url';
 import { formatDate } from '@/lib/format-date';
+import { costPerMonth } from './cost-per-month';
 import { priceLeftIn, TRAILING_PRICE, withoutPrices } from './private-details';
 import type { InventoryRow } from './types';
 import { daysLeft, daysUntil, isEnding } from './warranty';
@@ -245,11 +246,17 @@ const warrantyLine = (day: string | null | undefined): [string, string] => {
   return ['Warranty ends', [formatDate(day), isEnding(days) && daysLeft(days)].filter(Boolean).join(' · ')];
 };
 
+const costLine = (item: InventoryRow): [string, string] => {
+  const owned = costPerMonth(item, new Date());
+  return ['Cost so far', owned && owned.months > 1 ? `${formatPrice(owned.cost)} a month · ${owned.months} months` : ''];
+};
+
 /** What the owner noted about an item, for its details. */
 const privateLines = (item: InventoryRow): [string, string][] =>
   ([
     ['Price', item.price != null ? formatPrice(Number(item.price)) : ''],
     ['Bought', [item.purchased_on && formatDate(item.purchased_on), item.bought_from].filter(Boolean).join(' · ')],
+    costLine(item),
     warrantyLine(item.warranty_ends_on),
     ['Notes', item.notes ?? ''],
   ] as [string, string][]).filter(([, value]) => value);
