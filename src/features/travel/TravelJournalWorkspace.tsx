@@ -60,7 +60,7 @@ export function TravelJournalWorkspace({ journal, isAdmin, cities = [], onSelect
   const hasEntries = trips.length > 0 || itinerary.some(item => !item.trip_id);
   const hasResults = filtered.length > 0 || unassigned.length > 0;
 
-  return <section className="min-w-0 space-y-4 [overflow-wrap:anywhere]" aria-label="Travel trips and itineraries">
+  return <section tabIndex={-1} className="min-w-0 space-y-4 outline-none [overflow-wrap:anywhere]" aria-label="Travel trips and itineraries">
     {isAdmin && !journal.error && <TravelDidItHappen journal={journal} />}
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       {trip && <Button size="sm" variant="ghost" onClick={() => {

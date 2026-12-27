@@ -20,6 +20,8 @@ describe('questionsToAsk', () => {
       trip('off', { status: 'cancelled' }),
     ])).toEqual(['yesterday', 'no-end']);
     expect(ids([], [item('landed'), item('overnight', { end_date: TODAY }), item('undated', { start_date: null })])).toEqual(['landed']);
+    // Over the date line a flight can land the day before it leaves.
+    expect(ids([], [item('leaves-today', { start_date: TODAY, end_date: '2031-03-09' })])).toEqual([]);
   });
 
   it('puts the most recent first, and a trip before its own flights', () => {
