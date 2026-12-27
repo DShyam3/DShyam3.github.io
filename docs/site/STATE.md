@@ -16,11 +16,11 @@ Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md); the index of every ap
 - Drawers no longer pin the page on an iPhone (`noBodyStyles`): a drawer closed by a link inside it left the pin on. It had no visible effect. Swiped in Chromium as an iPhone: the page behind keeps still and keeps its place. Not felt on a real one.
 - `20261227200000_articles_reading_recipe_times.sql` is on hosted, run with `execute_sql` and recorded at its own version; the 5 articles saved until then are finished, with no day. `links-metadata` is deployed from that commit. Not tried on a real recipe page.
 
-## Built, not live: on the branch only
+## Live since 2026-12-27, `main` at `af67920c`
 - News: save a headline to Articles (NEW-F1), follow a site by its RSS feed. Articles: save from any tab or app through `/articles?save=` (ART-F5). Recipes: cook mode (REC-F2). No database change.
-- To publish, in this order: deploy `news-sync` and `links-metadata` from the commit, then push `main`. Until `links-metadata` is deployed, "Follow a site" says it cannot read the site.
-- Two reviews (Opus): 23 findings, all fixed but one left on purpose: a shared link fills the form without a press, and never saves by itself. The last fixes were not reviewed again.
-- Pressed in Chromium at iPhone size on invented rows. Not tried: the iPhone shortcut, a real feed through the server, the timer's sound and the screen staying awake on a real iPhone. iOS may mute the timer when set to silent.
+- `links-metadata` (version 10) and `news-sync` (version 12) are deployed from that commit; both start and refuse a caller with no sign-in. The 10:15 refresh ran on the new code and all 14 sources succeeded. No site has been followed on the live page yet.
+- Two reviews (Opus), all findings fixed; the last fixes not reviewed again. Left on purpose: a shared link fills the form without a press, and never saves by itself.
+- Checks: lint 0/0, typecheck, 5,109 tests, build, Impeccable 0 issues (3 advisories), CI, `check:layout` on News, Articles and Recipes, 0 faults. Pressed in Chromium at iPhone size on invented rows. Not tried on a real iPhone: the shortcut, the timer's sound (iOS may mute it on silent), the screen staying awake.
 
 ## Still open, same as what closed
 - Live since 2026-12-27: the phone menu fits the screen without scrolling, and its list no longer slides over its frame. Tried in Chromium at nine phone sizes, not on a real iPhone. It still scrolls on a small or sideways phone and at the larger size. Reviewed (Opus): 4 findings on this and the pictures, all fixed, the fixes not reviewed again.
@@ -28,7 +28,6 @@ Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md); the index of every ap
 - The first nightly runs on the new code, 2026-12-27: bank, Watchlist, Links, News and logos all finished without an error.
 - **The live pages were not opened from here** (the address is blocked in the container), and nothing was tried signed in.
 - A bug left on a list: FIN-B5, NEW-B9, TRA-B11. None loses data.
-
 - Live since 2026-12-27: the first pictures of every collection load in the background for the owner (`src/hooks/warm-pictures.ts`). On a real build, opened on Thoughts with 60 invented books, all covers were in within about 10 s and Books opened with every cover drawn. Not included: Watchlist posters, Travel photos. Covers load from our own copies as BOO-F13 makes them.
 
 ## Next
