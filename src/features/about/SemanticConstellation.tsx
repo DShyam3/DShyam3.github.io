@@ -479,13 +479,15 @@ export function SemanticConstellation({
     refreshThemeVars();
     let rafId = 0;
     let lastTime = -1;
-    // Scrolled out of view or tab hidden, the orbit stops: nobody can see it turn.
+    // Scrolled out of view, tab hidden or the menu open over it, the orbit stops: nobody can see it turn, and under the
+    // menu its drawing made the menu stutter on a phone.
     let onScreen = true;
+    const covered = () => document.hidden || document.documentElement.hasAttribute('data-menu-open');
     const shouldAnimate = !reducedMotion && !isPaused;
 
     const tick = (time: number) => {
       rafId = 0;
-      if (document.hidden) return;
+      if (covered()) return;
       // Starting or resuming, the gap is not a step; a stall is capped so the
       // orbit cannot lurch.
       const dt = lastTime < 0 ? FRAME_MS : Math.min(Math.max(0, time - lastTime), 100);
@@ -494,17 +496,17 @@ export function SemanticConstellation({
         rotationRef.current.yaw += ORBIT_PER_MS * dt;
       }
       renderFrame();
-      if (shouldAnimate && onScreen && !document.hidden) rafId = window.requestAnimationFrame(tick);
+      if (shouldAnimate && onScreen && !covered()) rafId = window.requestAnimationFrame(tick);
     };
 
     const start = () => {
-      if (!shouldAnimate || !onScreen || document.hidden || rafId) return;
+      if (!shouldAnimate || !onScreen || covered() || rafId) return;
       lastTime = -1;
       rafId = window.requestAnimationFrame(tick);
     };
 
     const handleVisibility = () => {
-      if (document.hidden) {
+      if (covered()) {
         if (rafId) {
           window.cancelAnimationFrame(rafId);
           rafId = 0;
@@ -529,6 +531,8 @@ export function SemanticConstellation({
     const handleResize = () => renderFrame();
     window.addEventListener('resize', handleResize);
     document.addEventListener('visibilitychange', handleVisibility);
+    const menuObserver = new MutationObserver(handleVisibility);
+    menuObserver.observe(document.documentElement, { attributeFilter: ['data-menu-open'] });
     const canvas = canvasRef.current;
     const observer =
       typeof ResizeObserver !== 'undefined' && canvas
@@ -553,6 +557,7 @@ export function SemanticConstellation({
       if (rafId) window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', handleResize);
       document.removeEventListener('visibilitychange', handleVisibility);
+      menuObserver.disconnect();
       themeObserver?.disconnect();
       observer?.disconnect();
       visibility?.disconnect();

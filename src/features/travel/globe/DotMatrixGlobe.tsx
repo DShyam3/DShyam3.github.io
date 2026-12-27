@@ -811,13 +811,14 @@ export function DotMatrixGlobe({
         const gl = glRef.current;
         // A place or route named above the globe, or open beside it, is being read: turning would take it away.
         const reading = hoveredCountryRef.current || hoveredRouteRef.current || selectedStopKeyRef.current || selectedRouteKeyRef.current;
-        const held = !!(reading || onPickPoint || drag.targetZoom > 1.05 || drag.isDragging || drag.holding || routeReplayRef.current);
+        const held = !!(reading || onPickPoint || drag.targetZoom > 1.05 || drag.isDragging || drag.holding || routeReplayRef.current
+            || document.documentElement.hasAttribute('data-menu-open'));
         // The idle wait runs from when the last of these lets go.
         if (drag.wasHeld && !held) drag.lastInteractionTime = time;
         drag.wasHeld = held;
         // WebGL only: on the canvas 2D path every frame of a spin that never ends
         // is the 40ms path rebuild, for ever.
-        const maySpin = gl && progress > 0 && !reduced && !held && !document.documentElement.hasAttribute('data-menu-open');
+        const maySpin = gl && progress > 0 && !reduced && !held;
         let spinning = false;
 
         // Apply momentum / velocity if not dragging
@@ -1501,7 +1502,7 @@ export function DotMatrixGlobe({
         return () => query?.removeEventListener('change', onChange);
     }, [requestDraw]);
 
-    // The idle spin stops under the open menu, where its drawing made the menu stutter on a phone; this starts it again.
+    // The idle spin stops under the open menu, where its drawing made the menu stutter on a phone; this starts its wait again.
     useEffect(() => {
         const observer = new MutationObserver(() => requestDraw());
         observer.observe(document.documentElement, { attributeFilter: ['data-menu-open'] });

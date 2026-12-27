@@ -10,6 +10,7 @@
 [data-section='travel'],
 [data-section='links'],
 [data-section='inventory'],
+[data-section='dev'],
 [data-palette='sky'] {
   --section-colour: var(--sky);
 }

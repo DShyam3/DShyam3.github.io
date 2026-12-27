@@ -52,7 +52,7 @@ export function NavMenu({ className }: { className?: string }) {
     setOpen(false);
   }, [location.pathname]);
 
-  // Whatever draws itself without end, such as Travel's globe, rests while the menu lies over it.
+  // Travel's globe and Home's constellation draw without end, and rest while the menu lies over them.
   useEffect(() => {
     document.documentElement.toggleAttribute('data-menu-open', open);
     return () => document.documentElement.removeAttribute('data-menu-open');
@@ -187,7 +187,7 @@ export function NavMenu({ className }: { className?: string }) {
                 style={accentStyle}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'nav-link dynamic-menu-item min-w-0 overflow-hidden rounded-lg transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:bg-secondary/60',
+                  'nav-link dynamic-menu-item min-w-0 overflow-hidden rounded-lg transition-colors',
                   active && 'nav-link-active bg-secondary/60',
                 )}
               >
@@ -234,7 +234,7 @@ export function NavMenu({ className }: { className?: string }) {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={label}
-                className="flex min-h-11 min-w-11 items-center justify-center rounded text-foreground transition-colors hover:bg-secondary/50"
+                className="flex min-h-11 min-w-11 items-center justify-center rounded text-foreground transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:bg-secondary/50"
               >
                 <Icon className="h-5 w-5" />
               </a>
