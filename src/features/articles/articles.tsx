@@ -4,6 +4,8 @@ import { AlreadySaved } from '@/collections/components/AlreadySaved';
 import { parseLinkUrl } from '@/collections/link-icons';
 import { uploadPhoto } from '@/lib/storage';
 import { fetchArticle } from './article-metadata';
+import { ArticleReading } from './ArticleReading';
+import { articleSubtitle, readingFormErrors, STATUSES } from './reading';
 import type { CollectionConfig, CollectionRow } from '@/collections/types';
 
 export interface ArticleRow extends CollectionRow {
@@ -13,6 +15,10 @@ export interface ArticleRow extends CollectionRow {
   image_url: string | null;
   notes: string | null;
   category: string;
+  status: 'unread' | 'reading' | 'finished';
+  /** Null for one finished before days were kept. Means nothing unless finished. */
+  finished_on: string | null;
+  starred: boolean;
   created_at: string;
 }
 
@@ -25,7 +31,7 @@ const labelFor = (key: string) => CATEGORIES.find((c) => c.key === key)?.label ?
 
 export const articlesCollection: CollectionConfig<ArticleRow> = {
   table: 'articles',
-  columns: 'id, title, author, category, link, image_url, notes, created_at',
+  columns: 'id, title, author, category, link, image_url, notes, status, finished_on, starred, created_at',
   path: '/articles',
   title: 'Articles',
   subtitle: 'My reads',
@@ -33,7 +39,11 @@ export const articlesCollection: CollectionConfig<ArticleRow> = {
 
   searchFields: ['title', 'author'],
 
-  facets: [{ key: 'category', field: 'category', options: CATEGORIES }],
+  facets: [
+    { key: 'category', field: 'category', options: CATEGORIES },
+    { key: 'status', field: 'status', label: 'Reading', options: STATUSES },
+    { key: 'starred', field: 'starred', options: [{ key: 'true', label: 'Starred' }] },
+  ],
 
   card: {
     variant: 'media',
@@ -41,7 +51,7 @@ export const articlesCollection: CollectionConfig<ArticleRow> = {
     aspect: '16 / 9',
     fallbackIcon: FileText,
     title: (article) => article.title,
-    subtitle: (article) => (article.author ? `by ${article.author}` : undefined),
+    subtitle: articleSubtitle,
     image: (article) => article.image_url ?? undefined,
     href: (article) => article.link ?? undefined,
     excerpt: (article) => article.notes ?? undefined,
@@ -51,6 +61,9 @@ export const articlesCollection: CollectionConfig<ArticleRow> = {
   // Image fields take a pasted URL or an upload; uploads go to the photos
   // bucket, which avoids depending on a third-party URL staying alive.
   uploadFile: uploadPhoto,
+
+  // The status moves from the opened article, so an old tab must not put an earlier one back.
+  savesChangesOnly: true,
 
   // The link comes first: pasting it fills in the fields below.
   fields: [
@@ -66,6 +79,8 @@ export const articlesCollection: CollectionConfig<ArticleRow> = {
     { name: 'title', label: 'Title', type: 'text', required: true },
     { name: 'author', label: 'Author', type: 'text' },
     { name: 'category', label: 'Type', type: 'select', defaultValue: 'articles' },
+    { name: 'status', label: 'Reading', type: 'select', defaultValue: 'unread' },
+    { name: 'finished_on', label: 'Finished', type: 'date', shownWhen: ({ status }) => status === 'finished' },
     { name: 'image_url', label: 'Image URL', type: 'image' },
     { name: 'notes', label: 'What I liked about it', type: 'textarea' },
   ],
@@ -84,10 +99,16 @@ export const articlesCollection: CollectionConfig<ArticleRow> = {
     failed: "Couldn't read that page. Fill it in yourself.",
   },
 
-  renderDetail: (article) =>
-    article.notes ? (
-      <DetailSection label="Notes">
-        <p className="whitespace-pre-wrap">{article.notes}</p>
-      </DetailSection>
-    ) : null,
+  validate: (values) => readingFormErrors(values),
+
+  renderDetail: (article, onUpdate) => (
+    <>
+      <ArticleReading article={article} onUpdate={onUpdate} />
+      {article.notes && (
+        <DetailSection label="Notes">
+          <p className="whitespace-pre-wrap">{article.notes}</p>
+        </DetailSection>
+      )}
+    </>
+  ),
 };

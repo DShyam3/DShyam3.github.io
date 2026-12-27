@@ -5,23 +5,15 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { formatDayMonth } from '@/lib/format-date';
 import { epochDayToIso, todayEpochDay } from '@/lib/motion/date-range-math';
+import { pressedTooSoon } from '@/lib/pressed-too-soon';
 import { questionsToAsk, type Question } from './did-it-happen';
 import type { TravelItinerary, TravelTrip } from './journal-types';
 import { travelJournalQuery, type JournalController } from './useTravelJournal';
 
-/** The next question takes an answered one's place at once, so a double press must not answer both. */
-let lastPress = -Infinity;
-const AGAIN_AFTER_MS = 700;
 /** Put off until the page is reloaded. */
 const later = new Set<string>();
 const FAILED = 'Could not save this record. Please try again.';
 const BUTTON = 'aria-disabled:opacity-50 [@media(pointer:coarse)]:min-h-11';
-
-function pressedTooSoon() {
-  if (performance.now() - lastPress < AGAIN_AFTER_MS) return true;
-  lastPress = performance.now();
-  return false;
-}
 
 /** Asks the owner, one at a time, whether a planned trip or journey whose date has passed took place. */
 export function TravelDidItHappen({ journal }: { journal: JournalController }) {

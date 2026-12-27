@@ -1,5 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
 import type { FormValues } from '@/collections/types';
+import { isRecipeNumber } from './recipe-facts';
 
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 const lines = (value: unknown) =>
@@ -16,7 +17,8 @@ export function recipeValues(data: unknown): Partial<FormValues> | null {
   if (!data || typeof data !== 'object' || (data as { ok?: unknown }).ok !== true) return null;
   const recipe = (data as { recipe?: unknown }).recipe;
   if (!recipe || typeof recipe !== 'object') return {};
-  const { title, description, image, ingredients, instructions } = recipe as Record<string, unknown>;
+  const { title, description, image, ingredients, instructions, servings, prepMinutes, cookMinutes } =
+    recipe as Record<string, unknown>;
 
   const values: Partial<FormValues> = {};
   if (text(title)) values.title = text(title);
@@ -25,6 +27,11 @@ export function recipeValues(data: unknown): Partial<FormValues> | null {
   if (/^https:\/\//i.test(text(image))) values.image_url = text(image);
   if (lines(ingredients).length) values.ingredients = lines(ingredients).join('\n');
   if (lines(instructions).length) values.instructions = lines(instructions).join('\n');
+  const numbers = { servings, prep_minutes: prepMinutes, cook_minutes: cookMinutes };
+  for (const name of ['servings', 'prep_minutes', 'cook_minutes'] as const) {
+    const value = numbers[name];
+    if (typeof value === 'number' && isRecipeNumber(name, value)) values[name] = String(value);
+  }
   if (Object.keys(values).length) values.is_personal = 'false';
   return values;
 }

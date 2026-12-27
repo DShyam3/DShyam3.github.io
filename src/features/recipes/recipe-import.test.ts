@@ -29,6 +29,13 @@ describe('recipeValues', () => {
     expect(recipeValues({ ok: true, recipe: { title: null, description: null, image: null, ingredients: [], instructions: [] } })).toEqual({});
   });
 
+  it('fills the numbers as strings, leaving out any that are not whole or in range', () => {
+    expect(recipeValues({ ok: true, recipe: { servings: 4, prepMinutes: 15, cookMinutes: 90 } }))
+      .toEqual({ servings: '4', prep_minutes: '15', cook_minutes: '90', is_personal: 'false' });
+    expect(recipeValues({ ok: true, recipe: { servings: 101, prepMinutes: 1.5, cookMinutes: '20' } })).toEqual({});
+    expect(recipeValues({ ok: true, recipe: { servings: null, prepMinutes: 0, cookMinutes: 10_081 } })).toEqual({});
+  });
+
   it('keeps only an https image', () => {
     expect(recipeValues({ ok: true, recipe: { title: 'X', image: 'http://cook.example/x.jpg' } })).toEqual({ title: 'X', is_personal: 'false' });
     expect(recipeValues({ ok: true, recipe: { title: 'X', image: 'javascript:alert(1)' } })).toEqual({ title: 'X', is_personal: 'false' });

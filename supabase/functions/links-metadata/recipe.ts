@@ -18,6 +18,11 @@ const MAX_INGREDIENT = 300
 const MAX_STEP = 2_000
 /** Most ingredients or steps read; a real recipe has far fewer. */
 export const MAX_LINES = 100
+/** A yield or duration longer than this is not one, and is not searched. */
+const MAX_FACT = 100
+const MAX_SERVINGS = 100
+/** A week. */
+const MAX_MINUTES = 10_080
 
 export interface ImportedRecipe {
   title: string | null
@@ -25,6 +30,9 @@ export interface ImportedRecipe {
   image: string | null
   ingredients: string[]
   instructions: string[]
+  servings: number | null
+  prepMinutes: number | null
+  cookMinutes: number | null
 }
 
 export type RecipeRead = { ok: true; recipe: ImportedRecipe } | { ok: false; reason: MetadataError }
@@ -43,7 +51,7 @@ export async function readRecipe(url: string, deps: PublicFetchDeps): Promise<Re
 export function parseRecipe(html: string, pasted: URL, final: URL = pasted): ImportedRecipe {
   const recipe = findRecipe(jsonLdDocuments(html))
   const page = parseMetadata(html, pasted, final)
-  if (!recipe) return { title: page.name, description: page.description, image: null, ingredients: [], instructions: [] }
+  if (!recipe) return { title: page.name, description: page.description, image: null, ingredients: [], instructions: [], servings: null, prepMinutes: null, cookMinutes: null }
 
   const title = oneLine(recipe.name)
   const description = oneLine(recipe.description)
@@ -66,7 +74,53 @@ export function parseRecipe(html: string, pasted: URL, final: URL = pasted): Imp
     image: ldImages(recipe.image).map((value) => httpsUrl(value, final)).find(Boolean) ?? null,
     ingredients,
     instructions,
+    servings: servings(recipe.recipeYield),
+    // totalTime is not read: a total is neither of these.
+    prepMinutes: minutes(recipe.prepTime),
+    cookMinutes: minutes(recipe.cookTime),
   }
+}
+
+const inRange = (value: number, max: number) => (Number.isInteger(value) && value >= 1 && value <= max ? value : null)
+
+/** A value or a list of them, long strings dropped before anything searches them. */
+function facts(value: unknown): unknown[] {
+  return (Array.isArray(value) ? value.slice(0, MAX_LINES) : [value])
+    .filter((item) => typeof item !== 'string' || item.length <= MAX_FACT)
+}
+
+/** The first number as written, with any decimal or fraction marks, so "1.5" is never read as 1 or 5. */
+const AMOUNT = /[.,]?\d[\d.,/⁄]*/
+/** What makes the number before it only part of an amount: "1 1/2", "1½", "1 and ½". */
+const REST_OF_FRACTION = /^\s*(?:(?:and|&)\s*)?(?:[¼-¾⅐-⅞]|\d+\s*[/⁄])/
+
+/** How many a recipeYield says it serves: the first whole number of the first entry that has one. */
+function servings(value: unknown): number | null {
+  for (const item of facts(value)) {
+    if (typeof item === 'number') return inRange(item, MAX_SERVINGS)
+    const text = oneLine(item)
+    const found = text ? AMOUNT.exec(text) : null
+    if (!text || !found) continue
+    // A full stop or comma after the number ends a sentence or clause.
+    if (!/^\d+[.,]?$/.test(found[0]) || REST_OF_FRACTION.test(text.slice(found.index + found[0].length))) continue
+    return inRange(parseInt(found[0], 10), MAX_SERVINGS)
+  }
+  return null
+}
+
+/** An ISO 8601 duration of days, hours, minutes and seconds; some sites write "P0Y0M0DT0H35M0.000S". */
+const DURATION = /^P(?:0+Y)?(?:0+M)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/i
+
+/** A prepTime or cookTime in whole minutes, seconds rounded up. */
+function minutes(value: unknown): number | null {
+  for (const item of facts(value)) {
+    const found = typeof item === 'string' ? DURATION.exec(item.trim()) : null
+    if (!found) continue
+    const [days, hours, mins, seconds] = found.slice(1).map((part) => Number(part ?? 0))
+    const total = inRange(days * 1_440 + hours * 60 + mins + Math.ceil(seconds / 60), MAX_MINUTES)
+    if (total) return total
+  }
+  return null
 }
 
 /** The first Recipe node, however deeply @graph, mainEntity or a list nests it. */

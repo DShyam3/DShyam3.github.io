@@ -3,6 +3,7 @@ import { DetailSection } from '@/components/cards/CardDetailDialog';
 import { uploadPhoto } from '@/lib/storage';
 import { parseLinkUrl } from '@/collections/link-icons';
 import { fetchRecipe } from './recipe-import';
+import { recipeFacts, recipeFormErrors } from './recipe-facts';
 import type { CollectionConfig, CollectionRow } from '@/collections/types';
 
 export interface RecipeRow extends CollectionRow {
@@ -14,6 +15,9 @@ export interface RecipeRow extends CollectionRow {
   ingredients: string | null;
   instructions: string | null;
   category: string;
+  servings: number | null;
+  prep_minutes: number | null;
+  cook_minutes: number | null;
   created_at: string;
 }
 
@@ -35,7 +39,7 @@ const CATEGORIES = [
 
 export const recipesCollection: CollectionConfig<RecipeRow> = {
   table: 'recipes',
-  columns: 'id, title, category, description, image_url, link, is_personal, ingredients, instructions, created_at',
+  columns: 'id, title, category, description, image_url, link, is_personal, ingredients, instructions, servings, prep_minutes, cook_minutes, created_at',
   path: '/recipes',
   title: 'Recipes',
   subtitle: 'My dishes',
@@ -68,6 +72,9 @@ export const recipesCollection: CollectionConfig<RecipeRow> = {
     { name: 'link', label: 'Source Link', type: 'url', placeholder: 'https://' },
     { name: 'title', label: 'Title', type: 'text', required: true },
     { name: 'category', label: 'Category', type: 'select', defaultValue: 'main' },
+    { name: 'servings', label: 'Serves', type: 'number' },
+    { name: 'prep_minutes', label: 'Preparation, minutes', type: 'number' },
+    { name: 'cook_minutes', label: 'Cooking, minutes', type: 'number' },
     {
       name: 'is_personal',
       label: 'Whose recipe',
@@ -91,6 +98,8 @@ export const recipesCollection: CollectionConfig<RecipeRow> = {
     { name: 'instructions', label: 'Instructions', type: 'textarea', rows: 4 },
   ],
 
+  validate: recipeFormErrors,
+
   // A recipe page's own recipe (its schema.org JSON-LD) fills whichever fields
   // are still empty. Read by the links-metadata function, since a browser
   // cannot read another site's page.
@@ -110,6 +119,7 @@ export const recipesCollection: CollectionConfig<RecipeRow> = {
 
   renderDetail: (recipe) => (
     <>
+      {recipeFacts(recipe) && <p className="text-sm text-muted-foreground">{recipeFacts(recipe)}</p>}
       {recipe.description && (
         <DetailSection label="Description">
           <p className="whitespace-pre-wrap">{recipe.description}</p>

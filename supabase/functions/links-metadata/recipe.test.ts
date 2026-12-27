@@ -34,6 +34,9 @@ Deno.test('a WordPress @graph recipe fills every field, steps numbered', () => {
     image: 'https://cook.example/soup-1x1.jpg',
     ingredients: ['2 tbsp olive oil', '1 onion, chopped', '½ tsp salt'],
     instructions: ['1. Soften the onion in the oil.', '2. Add the tomatoes & simmer for 20 minutes.'],
+    servings: null,
+    prepMinutes: null,
+    cookMinutes: null,
   })
 })
 
@@ -80,7 +83,7 @@ Deno.test('with no Recipe, the page title and description fill in and the lists 
   const recipe = parse(
     '<title>Granola - Cook Example</title><meta name="description" content="Crunchy.">' + ld({ '@type': 'Article', name: 'Not a recipe' }),
   )
-  assertJsonEquals(recipe, { title: 'Granola', description: 'Crunchy.', image: null, ingredients: [], instructions: [] })
+  assertJsonEquals(recipe, { title: 'Granola', description: 'Crunchy.', image: null, ingredients: [], instructions: [], servings: null, prepMinutes: null, cookMinutes: null })
 })
 
 Deno.test('a malformed JSON-LD block is skipped, not fatal', () => {
@@ -203,4 +206,64 @@ Deno.test('no step is lost to an odd wrapper or a step that has both text and pa
     ],
   }))
   assertJsonEquals(recipe.instructions, ['1. Whisk.', '2. Make the dough. Mix the flour.', '3. Rest.', 'To finish', '4. Bake.'])
+})
+
+Deno.test('servings are the first whole number of the yield, never part of a fraction or decimal', () => {
+  const read = (recipeYield: unknown) => parse(ld({ '@type': 'Recipe', name: 'X', recipeYield })).servings
+  const cases: [unknown, number | null][] = [
+    [4, 4],
+    ['4', 4],
+    ['Serves 4.', 4],
+    ['4 servings', 4],
+    ['4-6 servings', 4],
+    ['Makes 12 cookies', 12],
+    [['4', '4 servings'], 4],
+    [['A crowd', 'Serves 8'], 8],
+    ['1/2 cup', null],
+    ['1.5 litres', null],
+    ['1,5 litres', null],
+    ['.5 litre', null],
+    ['1 1/2 cups', null],
+    ['1&frac12; litres', null],
+    ['2 and ½ pints', null],
+    [0, null],
+    [4.5, null],
+    ['101 biscuits', null],
+    ['a few', null],
+    [`${' '.repeat(200)}4`, null],
+    [undefined, null],
+  ]
+  for (const [given, expected] of cases) assertEquals(read(given), expected)
+})
+
+Deno.test('preparation and cooking durations become whole minutes, and a total becomes neither', () => {
+  const read = (prepTime: unknown) => parse(ld({ '@type': 'Recipe', name: 'X', prepTime })).prepMinutes
+  const cases: [unknown, number | null][] = [
+    ['PT15M', 15],
+    ['PT1H30M', 90],
+    ['P0DT0H20M', 20],
+    ['P0Y0M0DT0H35M0.000S', 35],
+    ['P1Y', null],
+    ['P2M', null],
+    ['PT90M', 90],
+    ['P1DT2H', 1_560],
+    ['pt5m30s', 6],
+    [['', 'PT10M'], 10],
+    ['P7D', 10_080],
+    ['P7DT1M', null],
+    ['PT0M', null],
+    ['PT', null],
+    ['P', null],
+    ['PT1.5H', null],
+    ['15M', null],
+    ['15 minutes', null],
+    [15, null],
+    [`PT${'1'.repeat(200)}M`, null],
+  ]
+  for (const [given, expected] of cases) assertEquals(read(given), expected)
+
+  const both = parse(ld({ '@type': 'Recipe', name: 'X', prepTime: 'PT10M', cookTime: 'PT1H', totalTime: 'PT1H10M' }))
+  assertJsonEquals([both.prepMinutes, both.cookMinutes], [10, 60])
+  const total = parse(ld({ '@type': 'Recipe', name: 'X', totalTime: 'PT45M' }))
+  assertJsonEquals([total.prepMinutes, total.cookMinutes], [null, null])
 })
