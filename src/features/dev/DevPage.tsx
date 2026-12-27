@@ -392,13 +392,13 @@ export default function Dev() {
                 <div>
                   <dt className="text-xs text-muted-foreground">{inlineRange} calls</dt>
                   <dd className="mt-1 text-base font-semibold tabular-nums text-foreground">
-                    {inlineTrafficQuery.isPending ? '…' : `${inlineSummary.calls.toLocaleString()}${inlineCapped ? '+' : ''}`}
+                    {inlineTrafficQuery.isPending ? '…' : inlineTrafficQuery.isError ? '—' : `${inlineSummary.calls.toLocaleString()}${inlineCapped ? '+' : ''}`}
                   </dd>
                 </div>
                 <div>
                   <dt className="text-xs text-muted-foreground">Error rate</dt>
-                  <dd className={cn('mt-1 text-base font-semibold tabular-nums', errorRatePct > 0 ? 'text-destructive' : 'text-positive')}>
-                    {inlineTrafficQuery.isPending ? '…' : `${errorRatePct.toFixed(errorRatePct > 0 && errorRatePct < 1 ? 1 : 0)}%`}
+                  <dd className={cn('mt-1 text-base font-semibold tabular-nums', inlineTrafficQuery.isError ? 'text-foreground' : errorRatePct > 0 ? 'text-destructive' : 'text-positive')}>
+                    {inlineTrafficQuery.isPending ? '…' : inlineTrafficQuery.isError ? '—' : `${errorRatePct.toFixed(errorRatePct > 0 && errorRatePct < 1 ? 1 : 0)}%`}
                   </dd>
                 </div>
                 <div>
@@ -512,7 +512,7 @@ export default function Dev() {
           </div>
 
           {visibleCards.length === 0 ? (
-            <p className="rounded-2xl bg-card shadow-card p-4 sm:p-6 text-center text-sm text-muted-foreground">
+            <p className="rounded-xl bg-well p-4 sm:p-6 text-center text-sm text-muted-foreground">
               No APIs match this filter.
             </p>
           ) : (

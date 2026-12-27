@@ -22,7 +22,7 @@ Known limit, not yet a row: the Watchlist Sync button can start a full sync whil
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
-| DEV-F6 | P1 | M | **Show less at once.** On a phone the page is one endless scroll. First: what is wrong, or one line saying all is well. A healthy service or job is folded into that line. Today each failing service is listed twice, and the logs, traffic and storage are always open | agreed by the owner, 2026-12-27; built with this app's look. The rule is *Show what is needed now* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction) |
+| DEV-F6 | P1 | M | **Show less at once.** On a phone the page is one endless scroll. First: what is wrong, or one line saying all is well. The long sections are folded to one line each since 2026-12-27. Left: the headline speaks for the services only, so a failing job, a nearly full store and an old backup should count in it too | agreed by the owner, 2026-12-27; built with this app's look. The rule is *Show what is needed now* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction) |
 | DEV-F8 | P2 | M | **Watch the background work as it happens.** What is running now and how far it has got ("Covers, 12 of 45"), then what it did, each line opening the app it belongs to. Asked for by the owner, 2026-12-27 | each job writes its progress to one shared table as it goes; the page listens only while it is open. Built with DEV-F6: one line when nothing runs |
 | DEV-F7 | P3 | S | A service's name in a job or a call opens that service, and the bank sync row opens Finance | the rule *What stands for something opens it* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction); `?service=` exists |
 

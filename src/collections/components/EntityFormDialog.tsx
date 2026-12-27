@@ -575,7 +575,8 @@ export function EntityFormDialog<T extends CollectionRow>({
             </span>
           </p>
         )}
-        {field.below?.(values, item ?? undefined)}
+        {/* Not while saving: the row being saved would be judged against itself. */}
+        {!saving && field.below?.(values, item ?? undefined)}
         {field.type === 'image' && imageFailed[field.name] && (
           <p className="text-xs text-destructive">
             Couldn't load an image from that URL

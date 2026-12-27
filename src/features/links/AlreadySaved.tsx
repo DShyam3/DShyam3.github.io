@@ -15,7 +15,7 @@ export function AlreadySaved({ config, address, editing, labelFor }: {
   const { data } = useQuery(collectionQuery(config));
   const saved = savedAs(address, data ?? [], editing);
   return (
-    <p role="status" className="flex items-start gap-2 text-sm empty:hidden">
+    <p role="status" className="flex items-start gap-2 text-sm empty:sr-only">
       {saved && (
         <>
           <TriangleAlert aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />

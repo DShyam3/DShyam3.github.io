@@ -26,7 +26,9 @@ export function TrafficChartSection({ inlineRange, setInlineRange, inlineTraffic
     <Fold
       id="dev-traffic"
       title="TRAFFIC & ERRORS"
-      note={!inlineTrafficQuery.isPending && !inlineTrafficQuery.isError && `${inlineSummary.errors + inlineSummary.rateLimited} errors in ${inlineRange}`}
+      alert={inlineTrafficQuery.isError}
+      wanted={inlineRange !== '24h'}
+      note={inlineTrafficQuery.isError ? 'Could not load it' : !inlineTrafficQuery.isPending && `${inlineSummary.errors + inlineSummary.rateLimited} errors in ${inlineRange}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <PillSwitch

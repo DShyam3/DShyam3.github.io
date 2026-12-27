@@ -63,7 +63,7 @@ export function ServiceCard({ svc, rows, live, state, status, nowMs, onHistory, 
     <article
       aria-labelledby={`api-${svc.id}`}
       className={cn(
-        'flex flex-col justify-between gap-4 rounded-2xl border bg-card p-4 shadow-card',
+        'flex flex-col justify-between gap-4 rounded-xl border bg-well p-4',
         tone === 'problem'
           ? 'border-destructive/50'
           : tone === 'warning'

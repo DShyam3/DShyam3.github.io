@@ -8,13 +8,15 @@ Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md); the index of every ap
 - Asked signed out on the live database: a belief's date, earlier versions, Inventory's private details and the owner's functions are refused.
 - The five functions deployed on 2026-12-26 are each one line importing the function from this repository at a fixed commit, so the dashboard shows only that line. `supabase functions deploy <name>` puts the full files back; do it at the next change.
 
+## Built on `claude/elegant-mccarthy-x2jil7`, not live
+- The footer clock shows London's time anywhere (SIT-B1), Links says when an address is already saved (LIN-F1), and Dev's long sections are folded. Tried in Chromium at iPhone size, set to New York, on invented rows. Not on a real iPhone or signed in.
+
 ## Still open, same as what closed
 - Live since 2026-12-27: the phone menu fits the screen without scrolling, and its list no longer slides over its frame. Tried in Chromium at nine phone sizes, not on a real iPhone. It still scrolls on a small or sideways phone and at the larger size. Reviewed (Opus): 4 findings on this and the pictures, all fixed, the fixes not reviewed again.
-- The footer's clock is labelled London and shows the device's own time, so it is wrong abroad (SIT-B1).
 - The menu fix (smooth scrolling on a phone, Dev listed for the owner) is not felt on a real iPhone yet. With the menu open on Travel, Chromium's main thread went from 101% busy to about 10%.
 - The first nightly runs on the new code, 2026-12-27: bank, Watchlist, Links, News and logos all finished without an error.
 - **The live pages were not opened from here** (the address is blocked in the container), and nothing was tried signed in.
-- A bug left on a list: FIN-B5, NEW-B9, TRA-B11, SIT-B1. None loses data.
+- A bug left on a list: FIN-B5, NEW-B9, TRA-B11. None loses data.
 
 - Live since 2026-12-27: the first pictures of every collection load in the background for the owner (`src/hooks/warm-pictures.ts`). On a real build, opened on Thoughts with 60 invented books, all covers were in within about 10 s and Books opened with every cover drawn. Not included: Watchlist posters, Travel photos. Covers load from our own copies as BOO-F13 makes them.
 

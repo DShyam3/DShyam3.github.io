@@ -2,8 +2,8 @@
 Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md).
 
 ## Now
-- WAT-F1 (tick the next episode on Today and in Your Week, with Undo) and WAT-F14 (season averages) are built on
-  `claude/elegant-mccarthy-x2jil7`, **not live**. No database change. Tried in Chromium at iPhone size on invented rows: a
+- WAT-F1 (tick the next episode on Today and in Your Week, with Undo) and WAT-F14 (season averages) are live since
+  2026-12-27, `main` at `33f99e5a`. No database change. Tried in Chromium at iPhone size on invented rows: a
   double press marks one episode, Undo takes it back. Not tried offline, signed in, or on a real iPhone. Checks: Finance's STATE.
 - WAT-F20 and WAT-F22 are on `main` and live since 2026-12-26, with `20261227170000_watchlist_joined_shows` on hosted
   and `watchlist-cron-sync` deployed again. Jury Duty is the first real join: 2 seasons, 8 episodes each.

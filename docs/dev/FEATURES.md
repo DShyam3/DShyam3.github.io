@@ -18,6 +18,9 @@ and credit reports, photos with Travel memories, and uploaded pictures with the 
 and unmatched files at least seven days old. It counts newer or undated files
 separately. The review never deletes anything.
 
+Below Backup, each long section is folded to its name and one line, such as how many jobs there are or how full the storage is. A section opens by itself when something in it needs attention: a job that failed, storage more than 80% full, a save that failed, or figures that could not be read.
+Debug on a failing service opens the logs for it.
+
 The top of the private `/dev` page gives the overall health in words, History and
 Refresh, and the calls, error rate and average speed for the chart's range.
 

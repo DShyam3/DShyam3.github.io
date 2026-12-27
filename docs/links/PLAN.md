@@ -8,14 +8,12 @@ App folder: `src/features/links/`.
 
 ## Next, in order
 
-1. **LIN-F1**, warn about an address already saved.
-2. **LIN-F2**, a line on why it is worth using.
+1. **LIN-F2**, a line on why it is worth using.
 
 ## Features
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
-| LIN-F1 | P1 | S | Say so when an address is already saved | nothing |
 | LIN-F2 | P2 | S | "Why I use it", one line on the card | a column |
 | LIN-F3 | P2 | S | Recently added; links grouped by site | nothing |
 | LIN-F4 | P2 | M | Stacks, such as "New Mac" | two tables |
@@ -23,7 +21,7 @@ App folder: `src/features/links/`.
 | LIN-F6 | P3 | S | The page's preview picture | a column, and a place on the card |
 | LIN-F7 | P3 | L | Keep the page's text, so it outlives the page. Private | storage; shared with ART-F6 |
 | LIN-F9 | P3 | S | Subcategories with one more level under them | owner: an example that needs it |
-| LIN-F8 | P3 | M | Import browser bookmarks | LIN-F1 |
+| LIN-F8 | P3 | M | Import browser bookmarks | nothing: `savedAs` in `same-address.ts` finds the ones already saved |
 | LIN-F10 | P3 | S | **Show less at once.** First: the links used most or added last. The link check shows only when links are failing, with the count, not when all is well | the owner agrees; built with this app's look. The rule is *Show what is needed now* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction) |
 
 ## Cleanups

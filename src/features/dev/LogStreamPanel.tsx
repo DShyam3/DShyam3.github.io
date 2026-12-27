@@ -131,6 +131,7 @@ export function LogStreamPanel({
   }, [mode, errorRows, recentRows, sessionSamples]);
 
   // "This tab" is held in memory, so it has nothing to wait for.
+  const unread = errorsQuery.isError || recentQuery.isError;
   const modeQuery = mode === 'errors' ? errorsQuery : mode === 'all' ? recentQuery : null;
 
   const filtered = useMemo(() => {
@@ -161,7 +162,13 @@ export function LogStreamPanel({
   };
 
   return (
-    <Fold id="dev-log-debugger" title="LOGS & DEBUGGER" wanted={selectedService !== 'all'}>
+    <Fold
+      id="dev-log-debugger"
+      title="LOGS & DEBUGGER"
+      alert={unread}
+      wanted={selectedService !== 'all' || mode !== 'errors'}
+      note={unread && 'Could not read them'}
+    >
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <PillSwitch
           label="Log stream"
