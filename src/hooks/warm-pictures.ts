@@ -33,11 +33,22 @@ export function firstPictures<T extends CollectionRow>(config: CollectionConfig<
   return [...found];
 }
 
-/** Fetches one picture into the browser's cache. One that hangs gives up its place in the queue. */
-export const picture = (src: string): Task => () => new Promise<void>((done) => {
-  const image = new Image();
-  const timer = setTimeout(done, 10_000);
-  image.onload = image.onerror = () => { clearTimeout(timer); done(); };
-  image.fetchPriority = 'low';
-  image.src = src;
-});
+const asked = new Set<string>();
+
+/**
+ * Puts pictures in the browser's cache, six to a task, each once in this tab. The queue waits for a whole task, so a
+ * site that does not answer is given up on after four seconds; its pictures load as usual when the page opens.
+ */
+export function pictureTasks(addresses: string[]): Task[] {
+  const fresh = addresses.filter((src) => !asked.has(src));
+  fresh.forEach((src) => asked.add(src));
+  return Array.from({ length: Math.ceil(fresh.length / 6) }, (_, n): Task => () => new Promise<void>((done) => {
+    const timer = setTimeout(done, 4_000);
+    void Promise.all(fresh.slice(n * 6, n * 6 + 6).map((src) => new Promise<unknown>((settled) => {
+      const image = new Image();
+      image.onload = image.onerror = settled;
+      image.fetchPriority = 'low';
+      image.src = src;
+    }))).then(() => { clearTimeout(timer); done(); });
+  }));
+}

@@ -4,7 +4,7 @@ import { beliefsCollection } from '@/features/beliefs/beliefs';
 import { inventoryCollection } from '@/features/inventory/inventory';
 import type { InventoryRow } from '@/features/inventory/types';
 import { storedImageUrl, type ImageCacheRow } from '@/lib/images/image-cache';
-import { firstPictures } from './warm-pictures';
+import { firstPictures, pictureTasks } from './warm-pictures';
 
 vi.mock('@/integrations/supabase/client', () => ({
   supabase: { storage: { from: () => ({ getPublicUrl: (path: string) => ({ data: { publicUrl: `https://backend.example/${path}` } }) }) } },
@@ -30,6 +30,22 @@ describe('firstPictures', () => {
     const rows = [1, 2, 3].map((n) => ({ id: `${n}`, name: `${n}`, category: 'tech', is_wishlist: false, is_edc: n > 1, image: `https://shop.example/${n}.jpg` }) as unknown as InventoryRow);
     const copies = [copy('https://shop.example/1.jpg', 'v5/1.webp'), copy('https://shop.example/2.jpg', null), copy('https://shop.example/3.jpg', 'v5/3.webp')];
     expect(firstPictures(inventoryCollection, rows, copies)).toEqual([storedImageUrl('v5/3.webp')]);
+  });
+
+  it('fetches six at a time, each picture once, and gives up on a site that does not answer', async () => {
+    vi.useFakeTimers();
+    const started: string[] = [];
+    vi.stubGlobal('Image', class { set src(address: string) { started.push(address); } });
+    const addresses = Array.from({ length: 8 }, (_, n) => `https://slow.example/${n}.jpg`);
+    const tasks = pictureTasks(addresses);
+    expect(tasks).toHaveLength(2);
+    expect(pictureTasks(addresses)).toEqual([]);
+    const first = tasks[0]();
+    expect(started).toHaveLength(6);
+    await vi.advanceTimersByTimeAsync(4_000);
+    await expect(first).resolves.toBeUndefined();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
   it('asks for nothing where a page has no pictures', () => {

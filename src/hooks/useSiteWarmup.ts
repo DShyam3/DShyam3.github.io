@@ -43,7 +43,7 @@ import { useActiveApp } from '@/apps/useActiveApp';
 import { linkChecksQuery } from '@/features/links/LinkCheckStatus';
 import { newsQueries } from '@/features/news/useNewsData';
 import { siteQueue, type Task } from './site-queue';
-import { firstPictures, picture } from './warm-pictures';
+import { firstPictures, pictureTasks } from './warm-pictures';
 import { frequentPages, recordVisit } from './warm-visits';
 
 const optionalPages = [
@@ -128,16 +128,7 @@ export function useSiteWarmup(requestFinance: (requested: boolean) => void) {
       '/news': [() => import('@/features/news/NewsPage'), ...newsQueries.map(read)],
     };
     for (const config of collections) {
-      if (!owner && config.adminOnly) continue;
-      const list = read(collectionQuery(config));
-      tasks[config.path] = [list];
-      // The pictures the page opens on follow its list. In the queue each gives way to the page being read.
-      if (owner && config.card.image) tasks[config.path].push(async () => {
-        await Promise.all([list(), config.card.cleanImage && images()]);
-        const rows = client.getQueryData<CollectionRow[]>(collectionQuery(config).queryKey) ?? [];
-        const copies = client.getQueryData<ImageCacheRow[]>(imageCacheQuery.queryKey) ?? [];
-        if (!stopped) queue.add(firstPictures(config, rows, copies).map(picture));
-      });
+      if (owner || !config.adminOnly) tasks[config.path] = [read(collectionQuery(config))];
     }
     tasks['/inventory'].push(images);
     tasks['/links'].push(images);
@@ -189,10 +180,14 @@ export function useSiteWarmup(requestFinance: (requested: boolean) => void) {
           ...(current.startsWith('/watchlist') ? destination('/watchlist/discover') : []),
           ...frequentPages(userId, optionalPages).flatMap(destination),
         ]);
-        queue.add([
-          ...optionalPages.flatMap(destination), ...Object.values(sectionChunks),
-          () => import('@/features/dev/DevPage'),
-        ], 'idle');
+        // Every collection's list, then the pictures their pages open on, then the rest. In this order a slow
+        // picture holds up no list.
+        queue.add([...collections.flatMap(config => tasks[config.path]), async () => {
+          const copies = client.getQueryData<ImageCacheRow[]>(imageCacheQuery.queryKey) ?? [];
+          queue.add(pictureTasks(collections.flatMap(config =>
+            firstPictures(config, client.getQueryData<CollectionRow[]>(collectionQuery(config).queryKey) ?? [], copies))), 'idle');
+          queue.add([...optionalPages.flatMap(destination), ...Object.values(sectionChunks), () => import('@/features/dev/DevPage')], 'idle');
+        }], 'idle');
       }, 180);
     }
     return () => {

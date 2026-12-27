@@ -168,7 +168,7 @@ export function NavMenu({ className }: { className?: string }) {
           <nav
             aria-label="App switcher"
             // Two across where the longest name, Inspiration, fits; one across on the narrowest phones and in the larger size.
-            className="grid grid-cols-[repeat(auto-fit,minmax(9.25rem,1fr))] sm:grid-cols-3 lg:grid-cols-4"
+            className="grid grid-cols-[repeat(auto-fit,minmax(8.875rem,1fr))]"
           >
             {links.map((link, idx) => {
               const active = location.pathname === link.to || (link.to !== '/' && location.pathname.startsWith(`${link.to}/`));
