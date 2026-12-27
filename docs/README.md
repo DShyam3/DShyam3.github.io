@@ -11,7 +11,7 @@ different apps can be worked on at the same time.
 | # | Do | Why first |
 |---|---|---|
 | 1 | **DEV-F6** with **DEV-F8** in [Dev](dev/PLAN.md), a short page on a phone that shows background work as it happens | The owner asked for it |
-| 2 | **REC-F2** cook mode, the map and the cookbook wall in [Recipes](recipes/PLAN.md) | The owner's picks; the cookbook wall uses the same shelf |
+| 2 | The map and the cookbook wall in [Recipes](recipes/PLAN.md) | The owner's picks; the cookbook wall uses the same shelf |
 | 3 | A review of what exists: what to change, merge or remove, and what each app should look like (**SIT-F26**), and showing less at once (**SIT-F27**) | The owner asked for it before more is built, 2026-12-26 |
 
 The bugs found on 2026-12-25 are fixed and live. A small one left in an app is a B row in its plan.

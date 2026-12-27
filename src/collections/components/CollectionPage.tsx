@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { CardGrid } from '@/components/shared/CardGrid';
 import { CountLabel } from '@/components/shared/CountLabel';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useQueryClient } from '@tanstack/react-query';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -15,6 +16,7 @@ import { supabase } from '@/integrations/supabase/client';
 import type { ImageJob } from '@/lib/images/image-cache';
 import { ImageCacheStatus } from './ImageCacheStatus';
 import { ALL } from '../facets';
+import { sharedAddress } from '../shared-address';
 import { Button } from '@/components/ui/button';
 import { patchCollection } from '@/hooks/useSupabaseTable';
 import { collectionQuery, useCollection } from '../useCollection';
@@ -55,7 +57,10 @@ function CollectionPageView<T extends CollectionRow>({
   config,
   details,
 }: CollectionPageProps<T>) {
-  const { isAdmin } = useAuth();
+  const { isAdmin, isAuthLoading } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const shared = config.fillFrom ? sharedAddress(location.search + location.hash) : null;
   const canEdit = isAdmin && (details?.ready ?? true);
   const {
     items,
@@ -205,6 +210,8 @@ function CollectionPageView<T extends CollectionRow>({
                     mode="add"
                     config={config}
                     onSubmit={(values) => addItem(values)}
+                    shared={shared}
+                    onShared={() => navigate({ search: '' }, { replace: true })}
                     trigger={<ActionButton icon={Plus} label="Add" aria-label={`Add ${config.noun.singular}`} />}
                   />
                 )
@@ -239,6 +246,12 @@ function CollectionPageView<T extends CollectionRow>({
         </div>
       }
     >
+      {shared && !isAdmin && !isAuthLoading && (
+        <div role="status" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 py-4">
+          Sign in to save this page.
+          <Button variant="outline" onClick={() => navigate('/auth', { state: { from: `${location.pathname}${location.search}${location.hash}` } })}>Sign in</Button>
+        </div>
+      )}
       {error && (
         <div role="alert" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 py-4">
           Could not load {config.noun.plural.toLowerCase()}.

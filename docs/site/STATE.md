@@ -16,6 +16,12 @@ Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md); the index of every ap
 - Drawers no longer pin the page on an iPhone (`noBodyStyles`): a drawer closed by a link inside it left the pin on. It had no visible effect. Swiped in Chromium as an iPhone: the page behind keeps still and keeps its place. Not felt on a real one.
 - `20261227200000_articles_reading_recipe_times.sql` is on hosted, run with `execute_sql` and recorded at its own version; the 5 articles saved until then are finished, with no day. `links-metadata` is deployed from that commit. Not tried on a real recipe page.
 
+## Built, not live: on the branch only
+- News: save a headline to Articles (NEW-F1), follow a site by its RSS feed. Articles: save from any tab or app through `/articles?save=` (ART-F5). Recipes: cook mode (REC-F2). No database change.
+- To publish, in this order: deploy `news-sync` and `links-metadata` from the commit, then push `main`. Until `links-metadata` is deployed, "Follow a site" says it cannot read the site.
+- Two reviews (Opus): 23 findings, all fixed but one left on purpose: a shared link fills the form without a press, and never saves by itself. The last fixes were not reviewed again.
+- Pressed in Chromium at iPhone size on invented rows. Not tried: the iPhone shortcut, a real feed through the server, the timer's sound and the screen staying awake on a real iPhone. iOS may mute the timer when set to silent.
+
 ## Still open, same as what closed
 - Live since 2026-12-27: the phone menu fits the screen without scrolling, and its list no longer slides over its frame. Tried in Chromium at nine phone sizes, not on a real iPhone. It still scrolls on a small or sideways phone and at the larger size. Reviewed (Opus): 4 findings on this and the pictures, all fixed, the fixes not reviewed again.
 - The menu fix (smooth scrolling on a phone, Dev listed for the owner) is not felt on a real iPhone yet. With the menu open on Travel, Chromium's main thread went from 101% busy to about 10%.

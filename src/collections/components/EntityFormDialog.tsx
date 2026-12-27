@@ -151,6 +151,9 @@ interface EntityFormDialogProps<T extends CollectionRow> {
    * nothing there is hovering over an image.
    */
   trigger?: ReactNode;
+  /** An address shared from another tab or app: the form opens itself, filled in from it. */
+  shared?: string | null;
+  onShared?: () => void;
 }
 
 function initialValues<T extends CollectionRow>(
@@ -178,6 +181,8 @@ export function EntityFormDialog<T extends CollectionRow>({
   item,
   onSubmit,
   trigger,
+  shared,
+  onShared,
 }: EntityFormDialogProps<T>) {
   const [open, setOpen] = useState(false);
   const [values, setValues] = useState<FormValues>(() =>
@@ -212,9 +217,25 @@ export function EntityFormDialog<T extends CollectionRow>({
   const blurred = useRef<FormValues>({});
 
   const wasOpen = useRef(false);
+  /** The shared address waiting for the form to open, and the last one taken from the page's address. */
+  const sharedIn = useRef<string | null>(null);
+  const takenIn = useRef<string | null | undefined>(null);
+  const latestFill = useRef<(raw: string) => void>(() => {});
   // What the form opened with, to tell whether closing it would lose anything.
   const opened = useRef(values);
   const { askDelete, deleteDialog } = useDeleteConfirm();
+  useEffect(() => {
+    if (shared === takenIn.current) return;
+    takenIn.current = shared;
+    if (!shared) return;
+    onShared?.();
+    if (open) {
+      toast.error('Finish or close this form, then share that page again.');
+      return;
+    }
+    sharedIn.current = shared;
+    setOpen(true);
+  }, [shared, onShared, open]);
   // Re-seed on open so an edit dialog never shows a stale row, and an add
   // dialog starts clean after a previous submit.
   useEffect(() => {
@@ -223,11 +244,12 @@ export function EntityFormDialog<T extends CollectionRow>({
     wasOpen.current = open;
     if (opening) {
       const initial = initialValues(config.fields, item);
+      if (config.fillFrom && sharedIn.current) initial[config.fillFrom.field] = sharedIn.current;
       setValues(initial);
       opened.current = initial;
       blurred.current = { ...initial };
       // An edit dialog has its row's value already; only a new one is read.
-      fillSource.current = config.fillFrom ? initial[config.fillFrom.field]?.trim() || null : null;
+      fillSource.current = config.fillFrom && !sharedIn.current ? initial[config.fillFrom.field]?.trim() || null : null;
       fillRun.current += 1;
       filledEarlier.current = {};
       setFillStatus('idle');
@@ -236,6 +258,8 @@ export function EntityFormDialog<T extends CollectionRow>({
       setImageFailed({});
       setFiles({});
       setPreviews({});
+      if (sharedIn.current) latestFill.current(sharedIn.current);
+      sharedIn.current = null;
     }
   }, [open, item, config.fields, config.fillFrom]);
 
@@ -283,6 +307,10 @@ export function EntityFormDialog<T extends CollectionRow>({
       () => settle(null, true),
     );
   };
+
+  useLayoutEffect(() => {
+    latestFill.current = runFill;
+  });
 
   const handleBlur = (field: FieldDef<T>) => {
     const merged = config.onFieldBlur?.(field.name, values, blurred.current[field.name] ?? '', item);

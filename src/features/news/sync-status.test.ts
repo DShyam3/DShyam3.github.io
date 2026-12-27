@@ -22,6 +22,8 @@ describe('oldestSync', () => {
 
   it('names a source that has never refreshed', () => {
     expect(oldestSync(all(), [...FEEDS, { id: 'new', name: 'New Blog' }], NOW)).toEqual({ staleLabel: 'New Blog', syncedAt: null });
+    const added = (created_at: string) => oldestSync(all(), [...FEEDS, { id: 'new', name: 'New Blog', created_at }], NOW)?.staleLabel;
+    expect([added('2026-12-10T11:30:00Z'), added('2026-12-09T11:30:00Z')]).toEqual([null, 'New Blog']);
   });
 
   it('ignores a feed that was turned off, and says nothing with no rows', () => {

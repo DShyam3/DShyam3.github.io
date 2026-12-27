@@ -24,13 +24,14 @@ const STALE_AFTER_MS = 6 * 3_600_000;
  */
 export function oldestSync(
   rows: readonly SyncStatusRow[],
-  feeds: readonly { id: string; name: string }[],
+  feeds: readonly { id: string; name: string; created_at?: string }[],
   now: number = Date.now(),
 ): OldestSync | null {
   const labels = new Map<string, string>([
     ['models', 'Models and prices'],
     ...BENCHMARK_IDS.map((id) => [`arena:${id}`, `${BENCHMARK_META[id].label} scores`] as const),
-    ...feeds.map((feed) => [`feed:${feed.id}`, feed.name] as const),
+    // One followed just now is waiting for its first run, not failing.
+    ...feeds.filter((feed) => !(now - Date.parse(feed.created_at ?? '') < STALE_AFTER_MS)).map((feed) => [`feed:${feed.id}`, feed.name] as const),
   ]);
   if (rows.length === 0) return null;
   const seen = new Set(rows.map((row) => row.source));

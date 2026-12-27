@@ -20,12 +20,18 @@ Choosing a benchmark sorts by it. A price is always the model's own listing: a "
 another size, is a separate model. All, Open and Closed filter the list, and 15
 table rows show at a time.
 
-**Headlines** shows the newest AI headlines from nine feeds: OpenAI, Google AI,
+**Headlines** shows the newest headlines from nine AI feeds: OpenAI, Google AI,
 Google DeepMind, Hugging Face, Mistral AI, Simon Willison's blog, The Verge (AI),
-Ars Technica (AI) and MIT Technology Review (AI). The newest leads with its
+Ars Technica (AI) and MIT Technology Review (AI), and from any site the owner follows. The newest leads with its
 summary. Each opens the article in a new tab. Buttons filter by the five sources
 with the most headlines. Seven show at first, up to 60 with "Show more
 headlines". The info button lists the sources.
+
+For the owner, a bookmark on each headline saves it to Articles as unread, with the
+page's author and picture where it gives them. Once saved, the bookmark is filled in and
+opens it there. "Follow a site" takes a site's address, finds its RSS feed and adds it;
+its headlines arrive at the next refresh, within two hours. The same place stops following
+one, which takes its headlines away. Visitors see the headlines, not these controls.
 
 **New releases** lists models added to OpenRouter in the last 30 days. Each row
 shows the name, author, when it was listed, a licence chip (Closed, or Open

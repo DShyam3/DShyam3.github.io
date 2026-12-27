@@ -19,9 +19,7 @@ None of its own found on 2026-12-25. The shared form's bugs are in the [site pla
 |---|---|---|---|---|
 | ART-F3 | P2 | S | Reading time from the page's word count | `links-metadata`, which reads only the head of an article today |
 | ART-F4 | P2 | M | Up to three highlights and a one-line takeaway | two columns |
-| ART-F5 | P2 | M | Save in one tap from the phone or browser, through `/articles?url=` | nothing: a pasted link already fills the form |
 | ART-F6 | P2 | L | Keep the text, private, so it outlives the page | shared with LIN-F7 |
-| ART-F7 | P3 | S | Save from News | NEW-F1 |
 | ART-F8 | P3 | S | **Show less at once.** First: what is unread. Finished ones wait behind the filter, and notes open with the article | the owner agrees; built with this app's look. The rule is *Show what is needed now* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction) |
 
 ## Decisions that bind

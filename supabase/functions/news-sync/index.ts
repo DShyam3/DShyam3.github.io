@@ -84,7 +84,7 @@ async function inBatches<T>(items: readonly T[], width: number, task: (item: T) 
 }
 
 async function syncHeadlines(db: SupabaseClient, usage: Usage, synced: string[]) {
-  const { data: all, error } = await db.from('news_sources').select('id, feed_url, enabled')
+  const { data: all, error } = await db.from('news_sources').select('id, topic, feed_url, enabled')
   if (error) throw error
   const sources = (all ?? []).filter((source) => source.enabled)
   // Turning a source off takes its headlines with it.
@@ -95,7 +95,7 @@ async function syncHeadlines(db: SupabaseClient, usage: Usage, synced: string[])
   }
   let inserted = 0
   const failed: string[] = []
-  await inBatches(sources, 4, async (source: { id: string; feed_url: string }) => {
+  const read = async (source: { id: string; feed_url: string }) => {
     try {
       // Feed addresses are data the admin can edit, so every hop passes the address rules.
       const signal = AbortSignal.timeout(15_000)
@@ -133,7 +133,10 @@ async function syncHeadlines(db: SupabaseClient, usage: Usage, synced: string[])
       console.error(`news-sync: feed ${source.id} failed:`, err)
       failed.push(source.id)
     }
-  })
+  }
+  // A headline belongs to the first feed that brings it. Sites the owner follows go last, so to stop following one takes only its own.
+  await inBatches(sources.filter((source) => source.topic !== 'followed'), 4, read)
+  await inBatches(sources.filter((source) => source.topic === 'followed'), 4, read)
   const cutoff = new Date(Date.now() - KEEP_ITEMS_DAYS * 86_400_000).toISOString()
   const { error: pruneError } = await db.from('news_items').delete().lt('first_seen_at', cutoff)
   if (pruneError) console.error('news-sync: prune failed:', pruneError)

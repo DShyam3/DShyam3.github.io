@@ -5,6 +5,7 @@ import { parseLinkUrl } from '@/collections/link-icons';
 import { uploadPhoto } from '@/lib/storage';
 import { fetchArticle } from './article-metadata';
 import { ArticleReading } from './ArticleReading';
+import { SaveFromAnywhere } from './SaveFromAnywhere';
 import { articleSubtitle, readingFormErrors, STATUSES } from './reading';
 import type { CollectionConfig, CollectionRow } from '@/collections/types';
 
@@ -72,8 +73,11 @@ export const articlesCollection: CollectionConfig<ArticleRow> = {
       label: 'Link',
       type: 'url',
       below: (values, item) => (
-        <AlreadySaved config={articlesCollection} address={values.link ?? ''} editing={item?.id}
-          describe={(article) => ({ url: article.link, name: article.title })} />
+        <>
+          <AlreadySaved config={articlesCollection} address={values.link ?? ''} editing={item?.id}
+            describe={(article) => ({ url: article.link, name: article.title })} />
+          {!item && !values.link && <SaveFromAnywhere />}
+        </>
       ),
     },
     { name: 'title', label: 'Title', type: 'text', required: true },

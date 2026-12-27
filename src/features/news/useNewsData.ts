@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { queryOptions, useQueries, useQuery } from '@tanstack/react-query';
+import { supabase } from '@/integrations/supabase/client';
 import { supabaseTableQuery } from '@/hooks/useSupabaseTable';
 import { collectionQuery } from '@/collections/useCollection';
 import { inventoryCollection } from '@/features/inventory/inventory';
 import { BENCHMARK_IDS, BENCHMARK_META, type AiModelRow, type ArenaScoreRow, type BenchmarkId } from './ai-catalogue';
+import { FOLLOWED, withFollowed } from './follow';
 import type { SyncStatusRow } from './sync-status';
 
 export interface HeadlineRow {
@@ -20,9 +22,12 @@ export interface NewsSourceRow {
   name: string;
   topic: string;
   site_url: string | null;
+  feed_url: string;
+  created_at: string;
 }
 
 const HEADLINES = 60;
+const PER_FOLLOWED_SITE = 5;
 
 const headlinesQuery = supabaseTableQuery<HeadlineRow>('news_items', {
   // The inner join drops a disabled source's items before the limit, not after it.
@@ -31,8 +36,23 @@ const headlinesQuery = supabaseTableQuery<HeadlineRow>('news_items', {
   orderBy: { column: 'published_at' },
   limit: HEADLINES,
 });
+/** The latest of each followed site, which may be older than every headline above. */
+const followedQuery = queryOptions({
+  queryKey: ['news_items', FOLLOWED],
+  queryFn: async () => {
+    const { data, error } = await supabase
+      .from('news_sources')
+      .select('news_items(id, source_id, title, url, summary, published_at)')
+      .eq('topic', FOLLOWED)
+      .eq('enabled', true)
+      .order('published_at', { referencedTable: 'news_items', ascending: false })
+      .limit(PER_FOLLOWED_SITE, { referencedTable: 'news_items' });
+    if (error) throw error;
+    return data.flatMap((source): HeadlineRow[] => source.news_items);
+  },
+});
 const sourcesQuery = supabaseTableQuery<NewsSourceRow>('news_sources', {
-  columns: 'id, name, topic, site_url',
+  columns: 'id, name, topic, site_url, feed_url, created_at',
   filter: { column: 'enabled', value: true },
   orderBy: { column: 'name', ascending: true },
 });
@@ -52,11 +72,13 @@ const syncStatusQuery = supabaseTableQuery<SyncStatusRow>('news_sync_status', {
   columns: 'source, synced_at',
   orderBy: { column: 'synced_at', ascending: true },
 });
-export const newsQueries = [headlinesQuery, sourcesQuery, modelsQuery, syncStatusQuery, ...boards];
+export const newsQueries = [headlinesQuery, followedQuery, sourcesQuery, modelsQuery, syncStatusQuery, ...boards];
 
 /** Everything the News page reads: the synced tables, and the inventory for "run it yourself". */
 export function useNewsData() {
-  const headlines = useQuery(headlinesQuery);
+  const newest = useQuery(headlinesQuery);
+  const followed = useQuery(followedQuery);
+  const headlines = useMemo(() => withFollowed(newest.data ?? [], followed.data ?? []), [newest.data, followed.data]);
   const sources = useQuery(sourcesQuery);
   const models = useQuery(modelsQuery);
   const syncStatus = useQuery(syncStatusQuery);
@@ -80,7 +102,8 @@ export function useNewsData() {
   const inventory = useQuery(collectionQuery(inventoryCollection));
 
   const parts = [
-    { label: 'headlines', query: headlines },
+    { label: 'headlines', query: newest },
+    { label: 'sites you follow', query: followed },
     { label: 'news sources', query: sources },
     { label: 'models and prices', query: models },
     { label: 'refresh times', query: syncStatus },
@@ -96,7 +119,7 @@ export function useNewsData() {
   };
 
   return {
-    headlines, sources, models, syncStatus, benchmarks, benchmarksPending, benchmarksFailed, inventory,
+    headlines, headlinesPending: newest.isPending, headlinesFailed: newest.isError, sources, models, syncStatus, benchmarks, benchmarksPending, benchmarksFailed, inventory,
     failed: retried.length ? retried : failed.map(({ label }) => label),
     retrying: retried.length > 0,
     retry,

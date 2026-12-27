@@ -1,6 +1,10 @@
 /**
  * RSS 2.0 and Atom, read with patterns rather than an XML parser: the edge
  * runtime has no XML DOMParser, and a headline needs only four fields.
+ *
+ * A feed is another site's text, and a pattern cannot be interrupted once it
+ * runs, so each one here takes time in step with the length: a tag stops at the
+ * next `<`, and one that never closes runs to the end once.
  */
 
 export interface FeedItem {
@@ -13,6 +17,11 @@ export interface FeedItem {
 
 const TITLE_MAX = 300
 const SUMMARY_MAX = 280
+const NAME_MAX = 80
+/** Markup of a title that is read; far past TITLE_MAX. */
+const TITLE_RAW_MAX = 5_000
+/** Formatting this deep in a title is not formatting. */
+const TITLE_NESTING = 10
 
 const NAMED_ENTITIES: Record<string, string> = {
   amp: '&',
@@ -40,12 +49,16 @@ export function decodeEntities(text: string): string {
   })
 }
 
-const unwrapCdata = (text: string) => text.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+const unwrapCdata = (text: string) => text.replace(/<!\[CDATA\[([\s\S]*?)(?:\]\]>|$)/g, '$1')
 
 /** Markup to plain text. Decoded twice because some feeds escape their HTML. */
 export function plainText(raw: string): string {
   const once = decodeEntities(unwrapCdata(raw))
-  const stripped = once.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]*>/g, ' ')
+  const stripped = once
+    .replace(/<!--[\s\S]*?(?:-->|$)/g, ' ')
+    // One that never closes is a word in the text, and keeps what follows it.
+    .replace(/<(script|style)\b[\s\S]*?(<\/\1>|$)/gi, (block, _tag, end: string) => (end ? ' ' : block))
+    .replace(/<[^<>]*>/g, ' ')
   return decodeEntities(stripped).replace(/\s+/g, ' ').trim()
 }
 
@@ -54,8 +67,8 @@ export function plainText(raw: string): string {
  * around something, so a headline about `<template>` keeps the word.
  */
 export function titleText(raw: string): string {
-  let text = decodeEntities(unwrapCdata(raw)).replace(/<br\s*\/?>|<img\s[^<>]*>/gi, ' ')
-  for (let before = ''; before !== text;) {
+  let text = decodeEntities(unwrapCdata(raw.slice(0, TITLE_RAW_MAX))).replace(/<br\s*\/?>|<img\s[^<>]*>/gi, ' ')
+  for (let before = '', pass = 0; before !== text && pass < TITLE_NESTING; pass++) {
     before = text
     text = text.replace(/<(a|abbr|b|cite|code|del|div|em|font|h[1-6]|i|ins|kbd|mark|p|q|s|small|span|strong|sub|sup|u|var)(?:\s[^<>]*)?>([^<]*(?:<(?!\/?\1\b)[^<]*)*)<\/\1>/gi, '$2')
   }
@@ -71,15 +84,27 @@ function clip(text: string, max: number): string {
 
 const escapeTag = (tag: string) => tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-/** Inner markup of the first `<tag>…</tag>` in `block`, or null. */
-function element(block: string, tag: string): string | null {
-  const match = block.match(new RegExp(`<${escapeTag(tag)}(?:\\s[^>]*)?>([\\s\\S]*?)</${escapeTag(tag)}>`, 'i'))
-  return match ? match[1] : null
+/** Inner markup of each `<tag>…</tag>` in `block`, in order, up to `max`. */
+function elements(block: string, tag: string, max = Infinity): string[] {
+  const opener = new RegExp(`<${escapeTag(tag)}(?:\\s[^<>]*)?>`, 'gi')
+  const closer = new RegExp(`</${escapeTag(tag)}>`, 'gi')
+  const found: string[] = []
+  while (found.length < max && opener.exec(block)) {
+    closer.lastIndex = opener.lastIndex
+    const close = closer.exec(block)
+    // With no closing tag left, no later opening one has its own either.
+    if (!close) break
+    found.push(block.slice(opener.lastIndex, close.index))
+    opener.lastIndex = closer.lastIndex
+  }
+  return found
 }
 
+const element = (block: string, tag: string): string | null => elements(block, tag, 1)[0] ?? null
+
 function attribute(tag: string, name: string): string | null {
-  const match = tag.match(new RegExp(`\\s${name}\\s*=\\s*("([^"]*)"|'([^']*)')`, 'i'))
-  return match ? decodeEntities(match[2] ?? match[3] ?? '') : null
+  const match = tag.match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'<>]+))`, 'i'))
+  return match ? decodeEntities(match[1] ?? match[2] ?? match[3] ?? '') : null
 }
 
 /**
@@ -104,12 +129,30 @@ function isoDate(raw: string | null): string | null {
 
 /** Atom: the `alternate` link (a link without `rel` is one). */
 function atomLink(entry: string): string | null {
-  const tags = entry.match(/<link\b[^>]*>/gi) ?? []
+  const tags = entry.match(/<link\b[^<>]*>/gi) ?? []
   for (const tag of tags) {
     const rel = attribute(tag, 'rel')
     if (!rel || rel === 'alternate') return attribute(tag, 'href')
   }
   return null
+}
+
+/** What a feed calls itself, and the site it belongs to. */
+export function feedAbout(xml: string, feedUrl: string): { name: string | null; site: string | null } {
+  const first = xml.search(/<(?:item|entry)[\s>]/i)
+  const head = xml.slice(0, first === -1 ? 0 : first)
+  const name = clip(titleText(element(head, 'title') ?? ''), NAME_MAX)
+  return { name: name || null, site: safeUrl(element(head, 'link') ?? atomLink(head), feedUrl) }
+}
+
+/** The feeds a page names in its head, comments left out. */
+export function feedLinks(html: string, pageUrl: string): string[] {
+  return (html.match(/<link\s[^<>]*>/gi) ?? []).flatMap((tag) => {
+    const type = attribute(tag, 'type')?.toLowerCase()
+    if (attribute(tag, 'rel')?.toLowerCase() !== 'alternate' || (type !== 'application/rss+xml' && type !== 'application/atom+xml')) return []
+    const url = safeUrl(attribute(tag, 'href'), pageUrl)
+    return url && !/comments/i.test(`${url} ${attribute(tag, 'title') ?? ''}`) ? [url] : []
+  })
 }
 
 function readItem(block: string, atom: boolean, base: string): FeedItem | null {
@@ -139,10 +182,8 @@ function readItem(block: string, atom: boolean, base: string): FeedItem | null {
  * keeps its first appearance.
  */
 export function parseFeed(xml: string, feedUrl: string, limit = 20): FeedItem[] {
-  const rss = [...xml.matchAll(/<item(?:\s[^>]*)?>([\s\S]*?)<\/item>/gi)].map((m) => m[1])
-  const atom = rss.length === 0
-    ? [...xml.matchAll(/<entry(?:\s[^>]*)?>([\s\S]*?)<\/entry>/gi)].map((m) => m[1])
-    : []
+  const rss = elements(xml, 'item')
+  const atom = rss.length === 0 ? elements(xml, 'entry') : []
 
   const seen = new Set<string>()
   const items: FeedItem[] = []

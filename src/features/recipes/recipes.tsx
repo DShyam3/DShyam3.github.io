@@ -3,6 +3,7 @@ import { DetailSection } from '@/components/cards/CardDetailDialog';
 import { uploadPhoto } from '@/lib/storage';
 import { parseLinkUrl } from '@/collections/link-icons';
 import { fetchRecipe } from './recipe-import';
+import { CookMode } from './CookMode';
 import { recipeFacts, recipeFormErrors } from './recipe-facts';
 import type { CollectionConfig, CollectionRow } from '@/collections/types';
 
@@ -120,6 +121,7 @@ export const recipesCollection: CollectionConfig<RecipeRow> = {
   renderDetail: (recipe) => (
     <>
       {recipeFacts(recipe) && <p className="text-sm text-muted-foreground">{recipeFacts(recipe)}</p>}
+      <CookMode key={recipe.id} recipe={recipe} />
       {recipe.description && (
         <DetailSection label="Description">
           <p className="whitespace-pre-wrap">{recipe.description}</p>

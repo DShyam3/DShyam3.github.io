@@ -6,6 +6,7 @@ import { CategoryBar } from '@/components/ui/bar-list';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PillSwitch } from '@/components/shared/PillSwitch';
+import { useAuth } from '@/contexts/AuthContext';
 import { useChoice, useShown } from '@/hooks/useChoice';
 import { formatRelativeTime } from '@/lib/format-date';
 import { safeHref } from '@/lib/safe-url';
@@ -31,7 +32,10 @@ import {
 import { ScoreVsPriceChart, TopModelsChart } from './BenchmarkVisuals';
 import { fitModel, parseMachine, type InventoryDevice, type Verdict } from './local-fit';
 import { Empty, LicenceChip, LoadFailed, LoadingRows, NewsSection, ShowMore } from './NewsParts';
+import { FOLLOWED } from './follow';
+import { FollowSite } from './FollowSite';
 import { RunItYourself } from './RunItYourself';
+import { SaveHeadline } from './SaveHeadline';
 import { oldestSync, type OldestSync } from './sync-status';
 import { useNewsData, type HeadlineRow, type NewsSourceRow } from './useNewsData';
 
@@ -348,6 +352,7 @@ function Headlines({ items, sources, loading, failed }: {
   loading: boolean;
   failed: boolean;
 }) {
+  const { isAdmin } = useAuth();
   const [shown, setShown] = useShown('headlines', PAGE.headlines);
   const sourceName = useMemo(() => new Map(sources.map((s) => [s.id, s.name])), [sources]);
 
@@ -356,11 +361,13 @@ function Headlines({ items, sources, loading, failed }: {
     for (const item of items) {
       counts.set(item.source_id, (counts.get(item.source_id) ?? 0) + 1);
     }
+    const followed = new Set(sources.filter((source) => source.topic === FOLLOWED).map((source) => source.id));
     return Array.from(counts.entries())
       .sort((a, b) => b[1] - a[1])
-      .slice(0, 5)
+      // A followed site keeps its button however little it posts.
+      .filter(([id], place) => place < 5 || followed.has(id))
       .map(([id, count]) => ({ id, name: sourceName.get(id) ?? id, count }));
-  }, [items, sourceName]);
+  }, [items, sources, sourceName]);
   const [sourceFilter, setSourceFilter] = useChoice<string>('source', topSources.map((source) => source.id), 'all');
 
   const filtered = useMemo(
@@ -376,6 +383,7 @@ function Headlines({ items, sources, loading, failed }: {
       id="news-headlines"
       title="HEADLINES"
       info={sources.length ? <p>Checked every two hours across {sources.map((s) => s.name).join(', ')}.</p> : undefined}
+      actions={isAdmin && <FollowSite sources={sources} />}
     >
       {loading ? <LoadingRows rows={5} /> : items.length === 0 ? (failed ? <LoadFailed what="the headlines" /> : <Empty>No headlines yet.</Empty>) : (
         <div className="space-y-4">
@@ -436,17 +444,20 @@ function Headlines({ items, sources, loading, failed }: {
               </div>
             );
             return href ? (
-              <a
-                href={href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={cn(
-                  'block rounded-xl bg-well p-4 transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                  HOVER_CARD,
-                )}
-              >
-                {leadBody}
-              </a>
+              <div className="flex items-start rounded-xl bg-well">
+                <a
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={cn(
+                    'block min-w-0 flex-1 rounded-xl p-4 transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    HOVER_CARD,
+                  )}
+                >
+                  {leadBody}
+                </a>
+                {isAdmin && <SaveHeadline headline={lead} source={sourceName.get(lead.source_id) ?? lead.source_id} />}
+              </div>
             ) : (
               <div className="rounded-xl bg-well p-4">{leadBody}</div>
             );
@@ -471,22 +482,23 @@ function Headlines({ items, sources, loading, failed }: {
                   </div>
                 );
                 return (
-                  <li key={item.id} className="min-w-0">
+                  <li key={item.id} className="flex min-w-0 items-start rounded-xl bg-well">
                     {href ? (
                       <a
                         href={href}
                         target="_blank"
                         rel="noopener noreferrer"
                         className={cn(
-                          'block h-full rounded-xl bg-well p-3 transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                          'block h-full min-w-0 flex-1 rounded-xl p-3 transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                           HOVER_CARD,
                         )}
                       >
                         {cardBody}
                       </a>
                     ) : (
-                      <div className="h-full rounded-xl bg-well p-3">{cardBody}</div>
+                      <div className="h-full min-w-0 flex-1 p-3">{cardBody}</div>
                     )}
+                    {isAdmin && href && <SaveHeadline headline={item} source={sourceName.get(item.source_id) ?? item.source_id} />}
                   </li>
                 );
               })}
@@ -569,7 +581,7 @@ function NewModels({ recent, arenaByKey, loading, failed }: {
 
 export default function NewsPage() {
   const {
-    headlines, sources, models, syncStatus, benchmarks, benchmarksPending, benchmarksFailed, inventory, failed, retrying, retry,
+    headlines, headlinesPending, headlinesFailed, sources, models, syncStatus, benchmarks, benchmarksPending, benchmarksFailed, inventory, failed, retrying, retry,
   } = useNewsData();
   const modelRows = useMemo(() => models.data ?? [], [models.data]);
   const arenaByKey = useMemo(() => bestArenaByKey(benchmarks.text), [benchmarks.text]);
@@ -614,7 +626,7 @@ export default function NewsPage() {
 
         <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12">
           <div className="min-w-0 lg:col-span-7">
-            <Headlines items={headlines.data ?? []} sources={sources.data ?? []} loading={headlines.isPending} failed={headlines.isError} />
+            <Headlines items={headlines} sources={sources.data ?? []} loading={headlinesPending} failed={headlinesFailed} />
           </div>
           <div className="min-w-0 lg:col-span-5">
             <NewModels recent={recentModels} arenaByKey={arenaByKey} loading={models.isPending} failed={models.isError} />

@@ -8,8 +8,7 @@ App folder: `src/features/news/`.
 
 ## Next, in order
 
-1. **NEW-F1**, save a headline to Articles.
-2. **NEW-F2**, now that *Run it yourself* is right.
+1. **NEW-F2**, now that *Run it yourself* is right.
 
 ## Bugs
 
@@ -21,7 +20,6 @@ App folder: `src/features/news/`.
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
-| NEW-F1 | P1 | S | Save a headline to Articles | nothing: a saved article starts as unread |
 | NEW-F2 | P2 | S | Choose 4-bit, 8-bit or full precision, and the context length | nothing |
 | NEW-F3 | P2 | M | Compare two or three models side by side | nothing |
 | NEW-F4 | P2 | S | Show a score's interval and vote count again; both are stored | nothing |
@@ -29,7 +27,7 @@ App folder: `src/features/news/`.
 | NEW-F6 | P2 | M | A badge when a model takes first place, or best open model | keep yesterday's rank |
 | NEW-F7 | P2 | S | Search | nothing |
 | NEW-F8 | P3 | M | Rank and price over time. Scores and prices are written over at each sync, so the history starts on the day the table is added | a history table |
-| NEW-F9 | P3 | S | Choose the feeds; links to OpenRouter and Hugging Face; save a tool to Links | nothing |
+| NEW-F9 | P3 | S | Switch the feeds News came with on and off; links to OpenRouter and Hugging Face; save a tool to Links | nothing |
 | NEW-F10 | P2 | M | **Show less at once.** First: the headlines and one leading model. The leaderboard, new releases and "Run it yourself" each open from one line. The three rows of leaderboard choices become one, with the rest under Filters. An empty board is left out | the owner agrees; built with this app's look. The rule is *Show what is needed now* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction) |
 | NEW-F11 | P3 | S | **Everything named opens.** A source's name filters to it; a model's name shows it wherever it appears (leaderboard, new models, Run it yourself); its maker lists their models | the rule *What stands for something opens it* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction). A model needs an address |
 

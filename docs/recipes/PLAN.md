@@ -8,14 +8,12 @@ App folder: `src/features/recipes/`.
 
 ## Next, in order
 
-1. **REC-F2**, cook mode. It needs no database change.
-2. **REC-F3**, the serving scaler.
+1. **REC-F3**, the serving scaler.
 
 ## Features
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
-| REC-F2 | P1 | M | **Cook mode.** One large step at a time, screen kept on (Wake Lock), ingredients crossed off, timers read from the step ("simmer 15 minutes") | nothing |
 | REC-F3 | P2 | M | Serving scaler: half, double, or a number of people. Reads the amount out of each typed line; a line with no number stays as written | a tested reader of amounts; `servings` is kept |
 | REC-F4 | P2 | M | "Made it": date, rating, and a "next time" note | a table, one row per cook |
 | REC-F5 | P2 | S | Copy the shopping list | nothing |
@@ -24,7 +22,7 @@ App folder: `src/features/recipes/`.
 | REC-F8 | P2 | S | **Where a dish is from**: a country, and a region or city when known. Typed or picked by hand, never guessed from the name | columns for the country, the region and the pin's place |
 | REC-F9 | P2 | L | **The recipe map**: a pin for each recipe where it is from; pressing one opens the recipe. The owner's idea for this app's look, 2026-12-26; see *How the map looks* | REC-F8; a map shared with Travel |
 | REC-F10 | P2 | L | **The cookbook wall**: recipes sorted into books, stood on a shelf by their spines. Opening one shows its recipes as pages. The owner's idea, 2026-12-26; see *How the cookbook wall looks* | BOO-F10, whose shelf it shares; SIT-F9 for a real book's link |
-| REC-F11 | P2 | S | **Show less at once.** First: the picture, the name and how long it takes. Ingredients, then method, open with the recipe; cook mode shows one step at a time (REC-F2). A recipe with no place or book is not asked for one every time | the owner agrees; built with this app's look. The rule is *Show what is needed now* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction) |
+| REC-F11 | P2 | S | **Show less at once.** First: the picture, the name and how long it takes. Ingredients, then method, open with the recipe; cook mode already shows one step at a time. A recipe with no place or book is not asked for one every time | the owner agrees; built with this app's look. The rule is *Show what is needed now* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction) |
 
 ## How the map looks
 
