@@ -1,35 +1,49 @@
 # Books state
 Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md).
 
-## Last closed: ISBN, progress and the shelf (BOO-F1, F2, F10, F12)
-On `main` at `56d0c86` and live since 2026-12-27. `20261227180000_books_isbn` and `20261227181000_books_progress` are on
-hosted; every book kept what it had, and the new columns are empty.
+## Last closed: covers and details overnight (BOO-F13)
+On `claude/build-books`, pushed. **Not merged, not live: no migration applied, no function deployed.** The shelf, ISBN and
+progress (BOO-F1, F2, F10, F12) have been live since 2026-12-27, `main` at `56d0c86`.
 
-## Shared files changed, all small
-- `src/collections/types.ts`: a form field's `shownWhen`, `detailPicture`, and `renderDetail` is also given the way to save.
-- `src/collections/components/EntityFormDialog.tsx`, `OpenRecord.tsx` and `src/components/cards/CardDetailDialog.tsx`: use them.
-- `src/integrations/supabase/types.ts`: five columns, by hand. `scripts/layout-check-rows.mjs`: page counts.
-- `docs/README.md`: the Books rows.
+## Publish in this order
+1. `20261227190000_books_nightly_fill.sql`: a column, two tables, two functions, a bucket and the job at 01:35 UTC. The
+   site that is live now keeps working.
+2. The function `books-nightly-fill`. If 01:35 passes between 1 and 2, that run is refused and Dev says it failed.
+3. The site. **It needs 1 first:** without `cover_path` neither Books nor Home's Lately row can read a book.
+4. Press Run beside "Book covers and details" in Dev, look at a few of the books it filled, and only then leave it to
+   the nights.
+
+## What to expect
+At most 15 books looked up and 30 covers copied a night. Of 233 books that is about 16 nights for the details and about a
+week for the covers; Run can be pressed again after five minutes. Books by "Various", and covers kept on hosts other
+than Open Library and Google Books, are left as they are.
+
+## Shared files changed
+- `src/features/dev/`: the job's name, which app its tables belong to, and when the catalogue is asked.
+- `src/integrations/supabase/types.ts`: one column, by hand. The two new tables are not in it: the site reads neither.
+- `package.json`: the function's tests in `test:functions`.
+- The matching rule and the ISBN reader moved to `supabase/functions/_shared/`. The rule is stricter: volumes, two
+  different subtitles and initials now have to agree. `scripts/backfill-books.mjs` uses it as well.
 
 ## Known limits
+- A cover removed on purpose is looked for again after a month.
 - A tab left open since before a change elsewhere can still write its own: Start today on a book started on another
   device sets today's date.
 
 ## Not checked
-- **A real phone or tablet.** Chromium only: Safari may draw the turned book differently. Scrolling 200 books on a CPU
-  slowed four times took about 35ms a frame with no graphics chip; a real one is not measured.
-- **The live catalogues.** Open Library and both cover hosts are blocked in the container, so an ISBN was looked up
-  against invented answers only, and only drawn covers stood on the shelf. Try one ISBN after publishing.
-- Signed in on the live site. Adding by ISBN, moving the page and finishing were pressed against a stand-in backend.
+- **Open Library itself.** It is blocked in the container, so its answers were written from how it is known to answer.
+  The names of its fields, and the Internet Archive hosts its covers come from (`*.us.archive.org`, `*.ca.archive.org`),
+  need the first run: a cover led anywhere else is logged as "led off the list of hosts" and tried again in three days.
+- The function has not run as a whole. Its parts have, under test, with a stand-in catalogue and store.
+- A real phone or tablet, and Safari. A live ISBN lookup from the site.
 - graphify, floorplan and the Supabase command line are not installed here, so neither graph was refreshed.
 
 ## Checks
 | What | Result, 2026-12-27 |
 |---|---|
-| Lint, typecheck, build, Impeccable | 0 errors and 0 warnings; pass; pass; 0 issues, 3 older advisories |
-| Tests | 5,044 pass, on the joined branch |
-| `check:layout -- /books` | 5 widths at each display size, 0 faults. It runs with reduced motion, so the turning shelf was checked by hand instead |
-| The shelf in Chromium | 402, 820 and 1512px, light and dark; no cover, a dead cover, very long titles, one book, none, two hundred; touch, mouse, keys, Back, a linked address |
-| Both migrations | On a throwaway Postgres 16: same table as the schema file, visitors read and cannot write, bad values refused |
-| Review (Opus), twice | First 10 findings: 9 fixed, 1 kept on purpose (thin spines, in HISTORY). Then 6 more: all fixed, not reviewed a third time |
-| Every page in `check:layout`, `ship-check` | 0 faults at both sizes, one Finance page after a second try; 93 of 100, 0 critical |
+| Lint, typecheck, build, Impeccable | 0 errors and 0 warnings; pass; pass; 0 issues. 5,044 site tests pass |
+| Function | 27 tests pass; its type check, entry file included, passes in CI at `c677ab1` |
+| Database | On a throwaway Postgres 16 with stand-ins for cron, net and storage: the migration gives the same tables, rules and grants as the schema files; the SQL test passes |
+| `check:layout -- /books` and `-- /dev` | 0 faults; Books at both display sizes, Dev at the standard one |
+| Our copy, a dead copy, both dead | In Chromium: the copy, the old address, cloth |
+| Review (Opus) | 9 findings, all fixed, not reviewed again |

@@ -7,15 +7,13 @@ App folder: `src/features/books/`.
 
 ## Next, in order
 
-1. **BOO-F13**, covers and page counts filled in overnight.
-2. **BOO-F3**, a rating and a takeaway.
-3. **BOO-F4**, the year in books. It has dates to read as soon as books are finished in the app.
+1. **BOO-F3**, a rating and a takeaway.
+2. **BOO-F4**, the year in books. It has dates to read as soon as books are finished in the app.
 
 ## Features
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
-| BOO-F13 | P1 | M | **Covers fill in by themselves.** A nightly job, a few books at a time as Finance's logos do: finds a missing cover, page count, ISBN and blurb, and keeps a small copy of every cover in the site's own storage so the shelf draws at once. Asked for by the owner, 2026-12-27 | a server function, a bucket and a job; fills only what is empty, and only from a sure match of title and author. A book looked up and not found waits a month before it is asked again. Its run is recorded, so Dev can show it |
 | BOO-F3 | P1 | S | Rating and a three-line takeaway, asked for only once a book is finished | two columns |
 | BOO-F4 | P2 | M | Year in Books: books, pages, subjects, pace | finished dates, which only books finished from now on have |
 | BOO-F5 | P2 | S | Series and number in it, "book 3 of 5" | two columns |
@@ -38,13 +36,14 @@ chosen one, and a painted scene behind the book being read.
 | ID | Size | What |
 |---|---|---|
 | BOO-C1 | S | Columns nothing uses: `price`, `tags` |
+| BOO-C4 | S | The list still loads covers from their old address; only the shelf uses our own copies |
 | BOO-C3 | S | Home names the book added last, the Books page the one started last. With two being read they can differ |
 | BOO-C2 | S | `bookKey` and `normalized` do nearly the same thing; the default category is not one of the choices |
 
 ## Decisions that bind
 
 - Old books keep empty dates. Never fill a finish date with the day it was added.
-- Find details fills only what is empty.
+- Find details fills only what is empty, and so does the nightly job.
 - Plain CSS for the shelf, no 3D library. The reasoning is in [HISTORY.md](HISTORY.md).
 
 ## Where it is going
