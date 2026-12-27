@@ -20,8 +20,8 @@ DEV-F1 to F4 have been live since 2026-12-26.
 ## Checks, 2026-12-27
 | What | Result |
 |---|---|
-| Lint, typecheck, build, Impeccable, tests | CHECKS |
-| `check:layout -- /dev` | LAYOUT |
+| Lint, typecheck, build, Impeccable, tests | 0 errors, 0 warnings; pass; pass; 0 issues (3 advisories); 5,056 pass |
+| `check:layout -- /dev` | 0 faults, standard size |
 | The zip | Opened by Python and by `unzip`, no fault |
 | Review (Opus) | 6 findings, all fixed, not reviewed again |
 
