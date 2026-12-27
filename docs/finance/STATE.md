@@ -1,13 +1,13 @@
 # Finance state
-Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md).
+Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md).
 
-On `main` and live since 2026-12-26, with its migrations on hosted and `truelayer-sync` deployed. **No bank sync has run on the new code yet:** the first is the daily one at 05:00 UTC on 2026-12-27.
+On `main` and live since 2026-12-26, with its migrations on hosted and `truelayer-sync` deployed. The first bank sync on the new code, 05:00 UTC on 2026-12-27, succeeded and found no new payments, so filing a new payment is still unseen.
 
 FIN-F53, and the ISA figure by hand (FIN-B9, with `20261227173000_finance_isa_paid_in` on hosted), are on `main` and live since the same day.
 
 ## Now
 - FIN-B1 to FIN-B24 are fixed, except what PLAN keeps: FIN-B5 (one real Trading 212 export not tried).
-- Next: read that first sync's result, then FIN-F1, FIN-F2 and FIN-F3. FIN-F52 waits for the owner to agree it.
+- Next: FIN-F1, FIN-F2 and FIN-F3. FIN-F52 waits for the owner to agree it.
 
 ## Known limits
 - Payments deleted or misdated before this change can come back, or stay misdated.

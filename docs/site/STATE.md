@@ -9,15 +9,13 @@ Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md); the index of every ap
 - The five functions deployed on 2026-12-26 are each one line importing the function from this repository at a fixed commit, so the dashboard shows only that line. `supabase functions deploy <name>` puts the full files back; do it at the next change.
 
 ## Still open, same as what closed
-- **Not seen running yet:** the bank sync, the Watchlist sync and `links-check` on the new code. First runs: 04:40 to 06:20 UTC on 2026-12-27.
+- The first nightly runs on the new code, 2026-12-27: bank, Watchlist, Links, News and logos all finished without an error.
 - **The live pages were not opened from here** (the address is blocked in the container), and nothing was tried signed in.
-- The owner joins Jury Duty: open it, "+ Season", "Jury Duty Presents: Company Retreat" (TMDB 312697).
 - A bug left on a list: FIN-B5, NEW-B9, TRA-B11. None loses data.
 
 ## Next
-1. Read the results of the first nightly runs.
-2. Books, when the owner says so, then Recipes and Photos. Each with its look (SIT-F26) and shown less at once (SIT-F27).
-3. SIT-F1.
+1. Books, being built on `claude/build-books`, then Recipes and Photos. Each with its look (SIT-F26) and shown less at once (SIT-F27).
+2. SIT-F1.
 
 ## Not checked (carried forward)
 - Real devices: iPhone Safari's toolbar and keyboard, iPad split view, the larger size, 200% zoom. `check:layout` does not see clipped words or one figure printed over another.
@@ -25,7 +23,6 @@ Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md); the index of every ap
 - `truelayer-sync` and `watchlist-cron-sync` run by a signed-in owner since the October probes.
 - Rebuilding an empty database from `supabase/schemas/`.
 - "What if I spend" pressed live; Income filing on real payments.
-- The nightly logo job (05:20 UTC) had not been seen to run on 2026-12-25.
 - Service worker on iOS Safari and replaying offline edits: untested.
 
 ## Still open, carried forward

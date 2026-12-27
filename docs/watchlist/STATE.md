@@ -1,12 +1,13 @@
 # Watchlist state
-Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md).
+Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md).
 
 ## Now
 - WAT-F20 and WAT-F22 are on `main` and live since 2026-12-26, with `20261227170000_watchlist_joined_shows` on hosted
-  and `watchlist-cron-sync` deployed again. Nothing is joined yet.
+  and `watchlist-cron-sync` deployed again. Jury Duty is the first real join: 2 seasons, 8 episodes each.
 - WAT-B1 to WAT-B11 are fixed, on `main` and live since 2026-12-26, with `watchlist-cron-sync` deployed.
-  **Its first nightly run on the new code is 06:00 to 06:20 UTC on 2026-12-27.**
-- The owner joins Jury Duty: open it, press "+ Season", pick "Jury Duty Presents: Company Retreat" (TMDB 312697).
+  Its first nightly run on the new code, 06:00 to 06:20 UTC on 2026-12-27, finished without an error in all three parts.
+- Jury Duty reads "Ended" because TMDB says so of its newest part, though a third season was announced in May 2026.
+  The status can be set by hand and is kept until TMDB's changes. If TMDB lists season 3 as a show of its own, join it too.
 - Next: WAT-F1 with WAT-F2 (mark the next episode from Today; undo for "Season complete"), then WAT-F3.
 
 ## Not checked
@@ -18,8 +19,7 @@ Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md).
 - A keyboard on a phone-width window; a live sync; adding a title signed in.
 - The add dialog's status live; Discover's Revert, batch skip and a second device; which streaming service leads
   on a phone.
-- Joining and parting a real show, signed in. Nothing is joined yet.
-- The sync against real TMDB with a joined show. The seven sync cases ran against an invented TMDB and database.
+- Parting a real joined show, signed in, and joining one that already has its own entry.
 - The platform switches on a real phone.
 - The longer list is in `PLAN.md`, *Not checked*.
 
