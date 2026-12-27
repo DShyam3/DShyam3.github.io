@@ -115,12 +115,14 @@
   }
 }
 
+/* `backwards`, not `both`: held at its end, each of the menu's buttons stays a layer of its own on an iPhone, and the
+   list stutters under a finger. */
 .dynamic-menu-panel[data-open='true'] {
-  animation: dynamic-menu-in 240ms var(--ease-out-expo) both;
+  animation: dynamic-menu-in 240ms var(--ease-out-expo) backwards;
 }
 
 .dynamic-menu-panel[data-open='true'] .dynamic-menu-item {
-  animation: dynamic-link-in 220ms var(--ease-out-strong) both;
+  animation: dynamic-link-in 220ms var(--ease-out-strong) backwards;
   animation-delay: calc(var(--item-idx, 0) * 30ms);
 }
 

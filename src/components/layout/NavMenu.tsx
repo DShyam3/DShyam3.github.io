@@ -3,14 +3,17 @@ import { Link, useLocation } from 'react-router-dom';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { AppIcon, getSectionIcon } from '@/components/ui/icon';
 import { SFTextformatSize } from '@/components/ui/sf-symbols';
+import { useAuth } from '@/contexts/AuthContext';
 import { useDisplayMode } from '@/contexts/DisplayModeContext';
 import { Button } from '@/components/ui/button';
-import { useSiteNavLinks } from './navLinks';
+import { useSiteNavLinks, type SiteNavLink } from './navLinks';
 import { startAfresh } from '@/hooks/useScrollPlace';
 import { appAddress } from '@/lib/last-address';
 import { cn } from '@/lib/utils';
 import { socialIcons } from '@/components/icons/SocialIcons';
 import { SITE } from '@/config/site';
+
+const DEV_LINK: Pick<SiteNavLink, 'id' | 'to' | 'label' | 'accentHsl'> = { id: 'dev', to: '/dev', label: 'Dev' };
 
 /**
  * The site nav, at every width.
@@ -35,7 +38,10 @@ export function NavMenu({ className }: { className?: string }) {
   const { largerDisplay, toggleDisplaySize } = useDisplayMode();
   const [open, setOpen] = useState(false);
   const location = useLocation();
-  const links = useSiteNavLinks();
+  const { isAdmin } = useAuth();
+  const siteLinks = useSiteNavLinks();
+  // The side rail has Dev for the owner; a phone has no rail.
+  const links = isAdmin ? [...siteLinks, DEV_LINK] : siteLinks;
   const panelId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -45,6 +51,12 @@ export function NavMenu({ className }: { className?: string }) {
   useEffect(() => {
     setOpen(false);
   }, [location.pathname]);
+
+  // Whatever draws itself without end, such as Travel's globe, rests while the menu lies over it.
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-menu-open', open);
+    return () => document.documentElement.removeAttribute('data-menu-open');
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -175,7 +187,7 @@ export function NavMenu({ className }: { className?: string }) {
                 style={accentStyle}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'nav-link dynamic-menu-item min-w-0 overflow-hidden rounded-lg transition-colors hover:bg-secondary/60',
+                  'nav-link dynamic-menu-item min-w-0 overflow-hidden rounded-lg transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:bg-secondary/60',
                   active && 'nav-link-active bg-secondary/60',
                 )}
               >

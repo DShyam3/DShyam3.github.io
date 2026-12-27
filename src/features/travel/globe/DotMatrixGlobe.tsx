@@ -817,7 +817,7 @@ export function DotMatrixGlobe({
         drag.wasHeld = held;
         // WebGL only: on the canvas 2D path every frame of a spin that never ends
         // is the 40ms path rebuild, for ever.
-        const maySpin = gl && progress > 0 && !reduced && !held;
+        const maySpin = gl && progress > 0 && !reduced && !held && !document.documentElement.hasAttribute('data-menu-open');
         let spinning = false;
 
         // Apply momentum / velocity if not dragging
@@ -1499,6 +1499,13 @@ export function DotMatrixGlobe({
         }
         watch();
         return () => query?.removeEventListener('change', onChange);
+    }, [requestDraw]);
+
+    // The idle spin stops under the open menu, where its drawing made the menu stutter on a phone; this starts it again.
+    useEffect(() => {
+        const observer = new MutationObserver(() => requestDraw());
+        observer.observe(document.documentElement, { attributeFilter: ['data-menu-open'] });
+        return () => observer.disconnect();
     }, [requestDraw]);
 
     // Sleep while scrolled out of view; wake on the way back in.
