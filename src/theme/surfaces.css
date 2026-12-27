@@ -92,6 +92,12 @@
   background: hsl(var(--section-colour));
 }
 
+/* Room for the longest name on a phone. The icon has the colour too. */
+@media (max-width: 639px) {
+  .navigation-panel .nav-link { padding-inline: 0.5rem; }
+  .navigation-panel .nav-link::before { display: none; }
+}
+
 .navigation-panel .nav-link[aria-current='page'] {
   background: hsl(var(--ribbon));
   color: hsl(var(--ribbon-foreground));

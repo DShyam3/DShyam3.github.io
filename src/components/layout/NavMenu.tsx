@@ -160,86 +160,89 @@ export function NavMenu({ className }: { className?: string }) {
         ref={panelRef}
         hidden={!open}
         data-open={open ? 'true' : 'false'}
-        className="navigation-panel dynamic-menu-panel app-scroll absolute left-2 right-2 top-full z-40 mt-2 max-h-[65dvh] overflow-y-auto rounded-lg border border-border bg-background p-2 shadow-[0_2px_4px_-2px_hsl(30_10%_15%/0.12),0_18px_40px_-12px_hsl(30_10%_15%/0.28)] sm:p-3 md:left-0 md:right-0 dark:shadow-[0_2px_4px_-2px_hsl(0_0%_0%/0.5),0_18px_40px_-12px_hsl(0_0%_0%/0.7)]"
+        className="navigation-panel dynamic-menu-panel absolute left-2 right-2 top-full z-40 mt-2 overflow-hidden rounded-lg border border-border bg-background p-1 shadow-[0_2px_4px_-2px_hsl(30_10%_15%/0.12),0_18px_40px_-12px_hsl(30_10%_15%/0.28)] md:left-0 md:right-0 dark:shadow-[0_2px_4px_-2px_hsl(0_0%_0%/0.5),0_18px_40px_-12px_hsl(0_0%_0%/0.7)]"
       >
-        <nav
-          aria-label="App switcher"
-          className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4"
-        >
-          {links.map((link, idx) => {
-            const active = location.pathname === link.to || (link.to !== '/' && location.pathname.startsWith(`${link.to}/`));
-            const SectionIcon = getSectionIcon(link.to);
-            const accentStyle = {
-              ...(link.accentHsl ? { '--section-colour': link.accentHsl } : {}),
-              '--item-idx': Math.min(idx, 10),
-            } as CSSProperties;
-            return (
-              <Link
-                key={link.to}
-                to={appAddress(link.to, location.pathname)}
-                // The address may stay the same, and then nothing else would close the panel.
-                onClick={active ? press => {
-                  startAfresh(link.to, location.pathname, press);
-                  setOpen(false);
-                  buttonRef.current?.focus();
-                } : undefined}
-                data-section={link.id}
-                style={accentStyle}
-                aria-current={active ? 'page' : undefined}
-                className={cn(
-                  'nav-link dynamic-menu-item min-w-0 overflow-hidden rounded-lg transition-colors',
-                  active && 'nav-link-active bg-secondary/60',
-                )}
-              >
-                <AppIcon
-                  icon={SectionIcon}
-                  active={active}
+        {/* The frame stands still and only this moves, so nothing slides over the frame's edge. As tall as the screen
+            has room for under the header: on most phones that is all of it, and nothing scrolls. */}
+        <div className="app-scroll max-h-[calc(100dvh-6rem)] overflow-y-auto landscape:max-h-[calc(100dvh-9.5rem)] rounded-md p-1 sm:p-2">
+          <nav
+            aria-label="App switcher"
+            // Two across where the longest name, Inspiration, fits; one across on the narrowest phones and in the larger size.
+            className="grid grid-cols-[repeat(auto-fit,minmax(9.25rem,1fr))] sm:grid-cols-3 lg:grid-cols-4"
+          >
+            {links.map((link, idx) => {
+              const active = location.pathname === link.to || (link.to !== '/' && location.pathname.startsWith(`${link.to}/`));
+              const SectionIcon = getSectionIcon(link.to);
+              const accentStyle = {
+                ...(link.accentHsl ? { '--section-colour': link.accentHsl } : {}),
+                '--item-idx': Math.min(idx, 10),
+              } as CSSProperties;
+              return (
+                <Link
+                  key={link.to}
+                  to={appAddress(link.to, location.pathname)}
+                  // The address may stay the same, and then nothing else would close the panel.
+                  onClick={active ? press => {
+                    startAfresh(link.to, location.pathname, press);
+                    setOpen(false);
+                    buttonRef.current?.focus();
+                  } : undefined}
+                  data-section={link.id}
+                  style={accentStyle}
+                  aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'h-3.5 w-3.5 shrink-0',
-                    active ? 'text-[hsl(var(--ribbon-foreground))]' : 'text-[hsl(var(--section-colour))]',
+                    'nav-link dynamic-menu-item min-w-0 overflow-hidden rounded-lg transition-colors',
+                    active && 'nav-link-active bg-secondary/60',
                   )}
-                />
-                <span className="min-w-0 truncate">
-                  <DotMatrixText
-                    text={link.label}
-                    size="ui"
-                    wrap={false}
-                    className="nav-label"
+                >
+                  <AppIcon
+                    icon={SectionIcon}
+                    active={active}
+                    className={cn(
+                      'h-3.5 w-3.5 shrink-0',
+                      active ? 'text-[hsl(var(--ribbon-foreground))]' : 'text-[hsl(var(--section-colour))]',
+                    )}
                   />
-                </span>
-              </Link>
-            );
-          })}
-        </nav>
-        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t pt-4">
-          <Button variant={largerDisplay ? 'secondary' : 'outline'} onClick={toggleDisplaySize} aria-pressed={largerDisplay}>
-            <AppIcon icon={SFTextformatSize} className="h-4 w-4" />
-            <DotMatrixText
-              text={`Display size: ${largerDisplay ? 'Larger' : 'Standard'}`}
-              size="ui"
-              wrap={false}
-            />
-          </Button>
-          <p className="text-sm text-muted-foreground">Adjust text, cards and controls for comfortable viewing.</p>
-        </div>
-        {/* The header's social button is hidden below 700px, so the links
-            live here on a phone. */}
-        <div className="mt-4 flex items-center gap-1 border-t pt-4 min-[700px]:hidden">
-          {SITE.socials.map(({ label, href, icon }) => {
-            const Icon = socialIcons[icon];
-            return (
-              <a
-                key={label}
-                href={href}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={label}
-                className="flex min-h-11 min-w-11 items-center justify-center rounded text-foreground transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:bg-secondary/50"
-              >
-                <Icon className="h-5 w-5" />
-              </a>
-            );
-          })}
+                  <span className="min-w-0 truncate">
+                    <DotMatrixText
+                      text={link.label}
+                      size="ui"
+                      wrap={false}
+                      className="nav-label"
+                    />
+                  </span>
+                </Link>
+              );
+            })}
+          </nav>
+          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t pt-4">
+            <Button variant={largerDisplay ? 'secondary' : 'outline'} onClick={toggleDisplaySize} aria-pressed={largerDisplay} aria-label={`Display size: ${largerDisplay ? 'Larger' : 'Standard'}`}>
+              <AppIcon icon={SFTextformatSize} className="h-4 w-4" />
+              <DotMatrixText
+                text={`Size: ${largerDisplay ? 'Larger' : 'Standard'}`}
+                size="ui"
+                wrap={false}
+              />
+            </Button>
+            {/* The header's social button is hidden below 700px, so the links live here on a phone. */}
+            <div className="ml-auto flex items-center min-[700px]:hidden">
+              {SITE.socials.map(({ label, href, icon }) => {
+                const Icon = socialIcons[icon];
+                return (
+                  <a
+                    key={label}
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={label}
+                    className="flex min-h-11 min-w-11 items-center justify-center rounded text-foreground transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:bg-secondary/50"
+                  >
+                    <Icon className="h-5 w-5" />
+                  </a>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </div>
     </>

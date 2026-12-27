@@ -2,20 +2,22 @@
 Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md); the index of every app is [docs/README.md](../README.md).
 
 ## Last closed: Dev, Beliefs, About, Inventory, Watchlist, Finance and record links, published 2026-12-26
-- `main` at `56d0c86` is live on GitHub Pages: prices private, a public switch on each belief, joined seasons, several platforms, the printed CV, Dev's jobs and storage, everything named in Finance opens, the ISA figure by hand, Books' shelf, and an address for every record.
+- `main` at `b3e7d1b` is live on GitHub Pages: prices private, a public switch on each belief, joined seasons, several platforms, the printed CV, Dev's jobs and storage, everything named in Finance opens, the ISA figure by hand, Books' shelf, and an address for every record.
 - Hosted has the nine migrations `20261227100000` to `20261227181000`, each run with `execute_sql` and recorded at its file's version. Both advisors show only notices of the kinds already accepted.
 - `watchlist-cron-sync` (version 62) is deployed from that commit. It starts, and refuses a caller with no sign-in.
 - Asked signed out on the live database: a belief's date, earlier versions, Inventory's private details and the owner's functions are refused.
 - The five functions deployed on 2026-12-26 are each one line importing the function from this repository at a fixed commit, so the dashboard shows only that line. `supabase functions deploy <name>` puts the full files back; do it at the next change.
 
 ## Still open, same as what closed
-- **Built, not live, on `claude/elegant-mccarthy-x2jil7`:** the menu scrolls smoothly on a phone and lists Dev for the owner. With the menu open on Travel the main thread went from 101% busy to 12% in Chromium; not felt on a real iPhone.
+- **Built, not live, on `claude/elegant-mccarthy-x2jil7`:** the phone menu fits the screen without scrolling, and its list no longer slides over its frame. Tried in Chromium at six phone sizes, not on a real iPhone.
+- The footer's clock is labelled London and shows the device's own time, so it is wrong abroad (SIT-B row in the plan).
+- The menu fix (smooth scrolling on a phone, Dev listed for the owner) is not felt on a real iPhone yet. With the menu open on Travel, Chromium's main thread went from 101% busy to about 10%.
 - The first nightly runs on the new code, 2026-12-27: bank, Watchlist, Links, News and logos all finished without an error.
 - **The live pages were not opened from here** (the address is blocked in the container), and nothing was tried signed in.
 - A bug left on a list: FIN-B5, NEW-B9, TRA-B11. None loses data.
 
 ## Next
-1. Recipes and Photos. Each with its look (SIT-F26) and shown less at once (SIT-F27).
+1. Suggested to the owner first: stage 1 of SIT-F15, one whole task in each app on every iPhone size. Then Recipes and Photos. Each with its look (SIT-F26) and shown less at once (SIT-F27).
 2. SIT-F1.
 
 ## Not checked (carried forward)
