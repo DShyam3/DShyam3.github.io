@@ -181,8 +181,10 @@ pages wider than the screen. It is not Safari, presses through no whole task, an
    branch.
 2. **Apple's own simulator**, with real Safari: its toolbar, the keyboard over a form, the notch. It needs a Mac;
    GitHub lends one free to public repositories. Not proved: that Safari can be driven there. Try one page first.
-3. **Speed.** Load time and slow presses against a limit for each page. A simulator runs at the Mac's speed, so a real
-   iPhone has the last word.
+3. **Speed.** Load time, slow presses and jerky scrolling against a limit for each page. Counted by the run: animations
+   that never end, and drawing that goes on under an open menu or sheet. Both made the menu stutter over Travel on
+   the owner's iPhone, 2026-12-27. A simulator runs at the Mac's speed, so a real iPhone has the last word: a short list to
+   try by hand, app by app.
 
 Invented rows only, because the repository's runs and their pictures are public. A run leaves pictures and a list. A
 fault becomes a row in that app's plan, with an ID, only after someone has looked at it; the plans are the tickets.

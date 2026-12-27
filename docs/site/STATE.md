@@ -1,20 +1,21 @@
 # Site state
-Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md); the index of every app is [docs/README.md](../README.md).
+Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md); the index of every app is [docs/README.md](../README.md).
 
 ## Last closed: Dev, Beliefs, About, Inventory, Watchlist, Finance and record links, published 2026-12-26
-- `main` at `8ea8cd1` is live on GitHub Pages: prices private, a public switch on each belief, joined seasons, several platforms, the printed CV, Dev's jobs and storage, everything named in Finance opens, the ISA figure by hand, and an address for every record.
-- Hosted has the seven migrations `20261227100000` to `20261227173000`, each run with `execute_sql` and recorded at its file's version. Both advisors show only notices of the kinds already accepted.
+- `main` at `56d0c86` is live on GitHub Pages: prices private, a public switch on each belief, joined seasons, several platforms, the printed CV, Dev's jobs and storage, everything named in Finance opens, the ISA figure by hand, Books' shelf, and an address for every record.
+- Hosted has the nine migrations `20261227100000` to `20261227181000`, each run with `execute_sql` and recorded at its file's version. Both advisors show only notices of the kinds already accepted.
 - `watchlist-cron-sync` (version 62) is deployed from that commit. It starts, and refuses a caller with no sign-in.
 - Asked signed out on the live database: a belief's date, earlier versions, Inventory's private details and the owner's functions are refused.
 - The five functions deployed on 2026-12-26 are each one line importing the function from this repository at a fixed commit, so the dashboard shows only that line. `supabase functions deploy <name>` puts the full files back; do it at the next change.
 
 ## Still open, same as what closed
+- **Built, not live, on `claude/elegant-mccarthy-x2jil7`:** the menu scrolls smoothly on a phone and lists Dev for the owner. With the menu open on Travel the main thread went from 101% busy to 12% in Chromium; not felt on a real iPhone.
 - The first nightly runs on the new code, 2026-12-27: bank, Watchlist, Links, News and logos all finished without an error.
 - **The live pages were not opened from here** (the address is blocked in the container), and nothing was tried signed in.
 - A bug left on a list: FIN-B5, NEW-B9, TRA-B11. None loses data.
 
 ## Next
-1. Publish Books, built and joined on `claude/elegant-mccarthy-x2jil7` ([state](../books/STATE.md)), then Recipes and Photos. Each with its look (SIT-F26) and shown less at once (SIT-F27).
+1. Recipes and Photos. Each with its look (SIT-F26) and shown less at once (SIT-F27).
 2. SIT-F1.
 
 ## Not checked (carried forward)

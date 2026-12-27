@@ -2,15 +2,8 @@
 Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md).
 
 ## Last closed: ISBN, progress and the shelf (BOO-F1, F2, F10, F12)
-On `claude/elegant-mccarthy-x2jil7`, joined from `claude/build-books`. **Not on `main`, not live, no migration applied.**
-
-## Publish in this order
-1. `20261227180000_books_isbn.sql`, then `20261227181000_books_progress.sql`. They add empty columns only; the site
-   that is live now keeps working.
-2. Then the site. **It needs both first:** Books and Home's Lately row ask for the new columns, and without them
-   neither can read a book.
-
-No function to deploy.
+On `main` at `56d0c86` and live since 2026-12-27. `20261227180000_books_isbn` and `20261227181000_books_progress` are on
+hosted; every book kept what it had, and the new columns are empty.
 
 ## Shared files changed, all small
 - `src/collections/types.ts`: a form field's `shownWhen`, `detailPicture`, and `renderDetail` is also given the way to save.
@@ -39,4 +32,4 @@ No function to deploy.
 | The shelf in Chromium | 402, 820 and 1512px, light and dark; no cover, a dead cover, very long titles, one book, none, two hundred; touch, mouse, keys, Back, a linked address |
 | Both migrations | On a throwaway Postgres 16: same table as the schema file, visitors read and cannot write, bad values refused |
 | Review (Opus), twice | First 10 findings: 9 fixed, 1 kept on purpose (thin spines, in HISTORY). Then 6 more: all fixed, not reviewed a third time |
-| Not run | `ship-check`; other apps' pages in `check:layout`, though the opened-record card they share was changed |
+| Every page in `check:layout`, `ship-check` | 0 faults at both sizes, one Finance page after a second try; 93 of 100, 0 critical |

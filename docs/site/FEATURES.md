@@ -15,7 +15,7 @@ app's coloured icon badge (from 640px wide) alongside the page title and
 subtitle. The page title is a keyboard-reachable button that opens sign-in, or sign-out when signed in. On a phone, below 768px, the header
 and footer are each one row: the header keeps the avatar, the page title, a
 search button, the App Switcher menu, and the theme toggle; social links sit
-inside the menu panel below 700px.
+inside the menu panel below 700px. The menu lists Dev for the owner.
 
 From 768px wide, a collapsible left rail lists all available pages under one
 flat `Apps` list (plus `Dev` for signed-in admins), with Display size (`Standard`
