@@ -44,6 +44,8 @@ export function BookProgress({ book, onUpdate }: {
   };
   const savePage = (event: FormEvent) => {
     event.preventDefault();
+    // Enter in a box nobody changed: this tab may be old, and its page behind the saved one.
+    if (page === saved) return;
     const wrong = pageError(page, book.page_count);
     setError(wrong);
     if (!wrong) void save({ current_page: Number(page) });
@@ -53,7 +55,10 @@ export function BookProgress({ book, onUpdate }: {
   if (!reading) {
     const waiting = book.category === 'future' || book.category === 'wishlist';
     if (onUpdate && waiting) {
-      return <Button type="button" size="sm" disabled={saving} onClick={() => void save({ category: 'reading', started_on: today() })}>Start today</Button>;
+      // Started before and put back: the day it was started stays.
+      return book.started_on
+        ? <Button type="button" size="sm" disabled={saving} onClick={() => void save({ category: 'reading' })}>Carry on reading</Button>
+        : <Button type="button" size="sm" disabled={saving} onClick={() => void save({ category: 'reading', started_on: today() })}>Start today</Button>;
     }
     return dates ? <p className="text-sm text-muted-foreground">{dates}</p> : null;
   }

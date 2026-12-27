@@ -14,7 +14,7 @@ Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md); the index of every ap
 - A bug left on a list: FIN-B5, NEW-B9, TRA-B11. None loses data.
 
 ## Next
-1. Books, being built on `claude/build-books`, then Recipes and Photos. Each with its look (SIT-F26) and shown less at once (SIT-F27).
+1. Publish Books, built and joined on `claude/elegant-mccarthy-x2jil7` ([state](../books/STATE.md)), then Recipes and Photos. Each with its look (SIT-F26) and shown less at once (SIT-F27).
 2. SIT-F1.
 
 ## Not checked (carried forward)

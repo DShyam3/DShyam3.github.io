@@ -25,8 +25,10 @@ export function Shelf({ books, label, startAt, onOpen }: ShelfProps) {
   const [reached, reach] = useState(startAt ?? null);
   const found = books.findIndex((book) => book.id === reached);
   // One book gone, deleted or moved to another shelf, leaves the place to its neighbour. Another shelf starts at its first.
-  const last = useRef({ at: 0, count: 0 });
-  const at = found >= 0 ? found : books.length === last.current.count - 1 ? Math.min(last.current.at, books.length - 1) : 0;
+  const ids = books.map((book) => book.id).join();
+  const last = useRef({ at: 0, ids: '' });
+  const oneGone = () => last.current.ids.split(',').filter((_, index) => index !== last.current.at).join() === ids;
+  const at = found >= 0 ? found : books.length && oneGone() ? Math.min(last.current.at, books.length - 1) : 0;
   const widths = useMemo(() => books.map((book) => shapeOf(book).thick), [books]);
 
   // Which one is in reach is the pointer's to say with a mouse, and the scroll's otherwise.
@@ -43,7 +45,6 @@ export function Shelf({ books, label, startAt, onOpen }: ShelfProps) {
     box.scrollTo({ left: progressOf(index, widths) * (box.scrollWidth - box.clientWidth), behavior });
   }, [widths, hold]);
 
-  const ids = books.map((book) => book.id).join();
   const place = useRef(() => {});
   place.current = () => {
     if (books[at]) reach(books[at].id);
@@ -51,7 +52,7 @@ export function Shelf({ books, label, startAt, onOpen }: ShelfProps) {
   };
   // Other books stand here now: a filter, or the first ones to arrive.
   useLayoutEffect(() => { place.current(); return letGo; }, [ids, letGo]);
-  useLayoutEffect(() => { last.current = { at, count: books.length }; });
+  useLayoutEffect(() => { last.current = { at, ids }; });
 
   // A book more than a screen away is not drawn: two hundred of them made every frame of a scroll slow.
   useEffect(() => {

@@ -13,7 +13,7 @@ describe('when it was read', () => {
   const dates = (category: string, started_on: string | null, finished_on: string | null) => readingDates({ category, started_on, finished_on });
   it('says only what is known', () => {
     expect(dates('completed', null, null)).toBeNull();
-    expect(dates('completed', '2026-03-01', null)).toBeNull();
+    expect(dates('completed', '2026-03-01', null)).toBe('Started 1 Mar 2026');
     expect(dates('completed', null, '2026-03-09')).toBe('Finished 9 Mar 2026');
     expect(dates('completed', '2026-03-01', '2026-03-09')).toBe('1 Mar 2026 to 9 Mar 2026');
     expect(dates('reading', '2026-03-01', '2025-01-01')).toBe('Started 1 Mar 2026');

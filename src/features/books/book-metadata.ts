@@ -120,8 +120,9 @@ async function findByIsbn(isbn: string, signal?: AbortSignal): Promise<BookMetad
   const title = copy?.title || work?.volumeInfo.title;
   let authors = work?.volumeInfo.authors ?? [];
   const authorKey = copy?.authors?.[0]?.key;
+  let authorFailure: unknown;
   if (!authors.length && /^\/authors\/OL\d+A$/.test(authorKey)) {
-    const author = await catalogueJson(`https://openlibrary.org${authorKey}.json`, signal).catch(() => undefined);
+    const author = await catalogueJson(`https://openlibrary.org${authorKey}.json`, signal).catch((error) => { authorFailure = error; });
     signal?.throwIfAborted();
     if (typeof author?.name === 'string') authors = [author.name];
   }
@@ -148,6 +149,8 @@ async function findByIsbn(isbn: string, signal?: AbortSignal): Promise<BookMetad
     failure ??= error;
   }
   if (failure && (!found.length || works.status === 'rejected')) throw failure;
+  // It has an author, who could not be asked for: saved like this it would be by nobody.
+  if (authorFailure) throw authorFailure;
   return found;
 }
 

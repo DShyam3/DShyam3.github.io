@@ -26,3 +26,4 @@ Closed decisions and why. Append only.
   nought when it was tried, and Open Library needs no key.
 - **The table does not refuse a finish before a start.** A book read once can be started again while it still holds its
   old finish date, until reading again has a place of its own (BOO-F7). The form refuses it for a finished book.
+  Finishing it again puts the new day in place of the old one.

@@ -175,6 +175,8 @@ describe('a book by its ISBN', () => {
     expect((await searchBookMetadata(ISBN))[0].volumeInfo.authors).toEqual(['Ann Example']);
     catalogues({ edition });
     await expect(searchBookMetadata(ISBN)).rejects.toThrow('offline');
+    catalogues({ edition, search: () => Response.json({ docs: [] }), google: () => Response.json({ items: [] }) });
+    await expect(searchBookMetadata(ISBN)).rejects.toThrow('offline');
   });
   it('leaves out a page count the catalogue does not know', () => {
     expect(editionFacts({ ...book('A', 'B'), volumeInfo: { title: 'A', pageCount: 0 } })).toEqual({});

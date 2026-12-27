@@ -8,10 +8,9 @@ export const readPercent = ({ current_page: page, page_count: pages }: Pick<Book
 /** When it was read, from the dates there are: an old book has none, and says nothing. */
 export function readingDates({ category, started_on, finished_on }: Pick<BookRow, 'category' | 'started_on' | 'finished_on'>): string | null {
   const day = (date: string) => formatDayMonth(date, { withYear: true });
-  if (category === 'reading') return started_on && `Started ${day(started_on)}`;
-  if (category !== 'completed') return null;
-  if (started_on && finished_on) return `${day(started_on)} to ${day(finished_on)}`;
-  return finished_on && `Finished ${day(finished_on)}`;
+  if (category !== 'reading' && category !== 'completed') return null;
+  if (category === 'reading' || !finished_on) return started_on && `Started ${day(started_on)}`;
+  return started_on ? `${day(started_on)} to ${day(finished_on)}` : `Finished ${day(finished_on)}`;
 }
 
 /** What is wrong with the page typed, or null. */
