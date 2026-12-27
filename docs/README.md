@@ -5,13 +5,13 @@ Every app has one folder here and one folder of code, with the same name. To wor
 
 ## Next across the site
 
-The order to start in, 2026-12-26. Books is being built on its own branch; the rest are not started. The apps do not share files, so rows for
+The order to start in, 2026-12-26. None is started but Books. The apps do not share files, so rows for
 different apps can be worked on at the same time.
 
 | # | Do | Why first |
 |---|---|---|
 | 1 | **SIT-F1** in [Site](site/PLAN.md), one copy of everything | Nothing else protects what has been typed in |
-| 2 | **BOO-F1**, **BOO-F2** and the shelf (**BOO-F10**) in [Books](books/PLAN.md), then **REC-F2** cook mode, the map and the cookbook wall in [Recipes](recipes/PLAN.md) | The owner's picks; the cookbook wall uses the same shelf |
+| 2 | Publish [Books](books/STATE.md), which is built, then **REC-F2** cook mode, the map and the cookbook wall in [Recipes](recipes/PLAN.md) | The owner's picks; the cookbook wall uses the same shelf |
 | 3 | A review of what exists: what to change, merge or remove, and what each app should look like (**SIT-F26**), and showing less at once (**SIT-F27**) | The owner asked for it before more is built, 2026-12-26 |
 
 The bugs found on 2026-12-25 are fixed and live. A small one left in an app is a B row in its plan.
@@ -38,7 +38,7 @@ Then the features, in the order they pay back:
 | News | [features](news/FEATURES.md) | [plan](news/PLAN.md) | [history](news/HISTORY.md) | `src/features/news/` |
 | Inventory | [features](inventory/FEATURES.md) | [plan](inventory/PLAN.md) | [history](inventory/HISTORY.md) | `src/features/inventory/` |
 | Links | [features](links/FEATURES.md) | [plan](links/PLAN.md) | [history](links/HISTORY.md) | `src/features/links/` |
-| Books | [features](books/FEATURES.md) | [plan](books/PLAN.md) | | `src/features/books/` |
+| Books | [features](books/FEATURES.md) | [plan](books/PLAN.md) | [state](books/STATE.md), [history](books/HISTORY.md) | `src/features/books/` |
 | Articles | [features](articles/FEATURES.md) | [plan](articles/PLAN.md) | | `src/features/articles/` |
 | Inspiration | [features](inspiration/FEATURES.md) | [plan](inspiration/PLAN.md) | | `src/features/inspiration/` |
 | Photos | [features](photos/FEATURES.md) | [plan](photos/PLAN.md) | | `src/features/photos/` |

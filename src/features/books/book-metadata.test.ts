@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { bookDescription, bookshopLinks, completeBookMetadata, duplicateBookError, isConfidentBookMatch, searchBookMetadata, type BookMetadataResult } from './book-metadata';
+import { bookDescription, bookshopLinks, completeBookMetadata, duplicateBookError, editionFacts, isConfidentBookMatch, searchBookMetadata, type BookMetadataResult } from './book-metadata';
 
 const book = (title: string, author: string): BookMetadataResult => ({ id: 'example', volumeInfo: { title, authors: [author] } });
 afterEach(() => {
@@ -125,5 +125,63 @@ describe('adding a book twice', () => {
   });
   it('allows the same title by someone else', () => {
     expect(duplicateBookError({ title: 'The Prince', author: 'Someone Else' }, books)).toBeNull();
+  });
+});
+
+describe('a book by its ISBN', () => {
+  const ISBN = '9780306406157';
+  /** Answers each catalogue by host and path; anything not named fails. */
+  const catalogues = (answers: Record<string, () => Response>) => {
+    const fetcher = vi.fn(async (url: string) => {
+      const { hostname, pathname } = new URL(url);
+      const answer = answers[hostname === 'www.googleapis.com' ? 'google' : pathname.startsWith('/isbn/') ? 'edition' : pathname.startsWith('/authors/') ? 'author' : 'search'];
+      if (!answer) throw new TypeError('offline');
+      return answer();
+    });
+    vi.stubGlobal('fetch', fetcher);
+    return fetcher;
+  };
+  const missing = () => new Response('', { status: 404 });
+  const none = () => Response.json({ docs: [] });
+
+  it('joins the edition to its author, and never asks Google', async () => {
+    const fetcher = catalogues({
+      edition: () => Response.json({ title: 'An Invented Book', covers: [55], number_of_pages: 212, works: [{ key: '/works/OL1W' }] }),
+      search: () => Response.json({ docs: [{ key: '/works/OL1W', title: 'Invented', author_name: ['Ann Example'], cover_i: 9, number_of_pages_median: 300 }] }),
+    });
+    const [found, ...rest] = await searchBookMetadata('978-0-306-40615-7');
+    expect(rest).toEqual([]);
+    expect(found).toMatchObject({ isbn: ISBN, workKey: '/works/OL1W', volumeInfo: { title: 'An Invented Book', authors: ['Ann Example'], pageCount: 212 } });
+    expect(found.volumeInfo.imageLinks?.thumbnail).toContain('/55-L.jpg');
+    expect(editionFacts(found)).toEqual({ isbn: ISBN, page_count: '212' });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+  it('asks Google when Open Library has no author, and takes only that very ISBN', async () => {
+    const volume = (identifier: string) => ({ ...book('An Invented Book', 'Ann Example'), volumeInfo: { ...book('An Invented Book', 'Ann Example').volumeInfo, industryIdentifiers: [{ type: 'ISBN_13', identifier }] } });
+    catalogues({ edition: missing, search: none, google: () => Response.json({ items: [volume('9780804429573'), volume(ISBN)] }) });
+    expect((await searchBookMetadata(ISBN)).map((item) => [item.source, item.isbn])).toEqual([['google', ISBN]]);
+  });
+  it('tells "not in any catalogue" from "could not ask"', async () => {
+    catalogues({ edition: missing, search: none, google: () => Response.json({}) });
+    expect(await searchBookMetadata(ISBN)).toEqual([]);
+    for (const answers of [{}, { edition: missing, search: none }, { search: none, google: () => Response.json({}) }]) {
+      catalogues(answers);
+      await expect(searchBookMetadata(ISBN)).rejects.toThrow('offline');
+    }
+  });
+  it('never offers a book without its author because a source was down', async () => {
+    const edition = () => Response.json({ title: 'An Invented Book', authors: [{ key: '/authors/OL2A' }] });
+    catalogues({ edition, author: () => Response.json({ name: 'Ann Example' }) });
+    expect((await searchBookMetadata(ISBN))[0].volumeInfo.authors).toEqual(['Ann Example']);
+    catalogues({ edition });
+    await expect(searchBookMetadata(ISBN)).rejects.toThrow('offline');
+  });
+  it('leaves out a page count the catalogue does not know', () => {
+    expect(editionFacts({ ...book('A', 'B'), volumeInfo: { title: 'A', pageCount: 0 } })).toEqual({});
+  });
+  it('knows an edition already held under another spelling of its title', () => {
+    const held = [{ title: 'Invented', author: 'A. Example', isbn: ISBN }];
+    expect(duplicateBookError({ title: 'An Invented Book', author: 'Ann Example', isbn: '0-306-40615-2' }, held)).toHaveProperty('title');
+    expect(duplicateBookError({ title: 'Another', author: 'Ann Example', isbn: '' }, [{ ...held[0], isbn: null }])).toBeNull();
   });
 });

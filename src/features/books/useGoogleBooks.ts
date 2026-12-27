@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 
+import { looksLikeIsbn, toIsbn13 } from './isbn';
 import { searchBookMetadata, type BookMetadataResult } from './book-metadata';
 
 export type GoogleBookResult = BookMetadataResult;
@@ -19,6 +20,11 @@ export function useGoogleBooks() {
     setResults([]);
     setError(null);
     const trimmed = query.trim();
+    if (looksLikeIsbn(trimmed) && !toIsbn13(trimmed)) {
+      setLoading(false);
+      setError('That ISBN has a wrong digit.');
+      return;
+    }
     setLoading(trimmed.length >= 2);
     if (trimmed.length < 2) return;
 

@@ -4,6 +4,10 @@ import { BOOK_CATEGORY_OPTIONS } from './book-categories';
 import { BookSearchDialog } from './BookSearchDialog';
 import { BookMetadataLookup } from './BookMetadataLookup';
 import { bookshopLinks } from './book-metadata';
+import { BookProgress } from './BookProgress';
+import { bookFormErrors, READING_FIELDS } from './book-form';
+import { toIsbn13 } from './isbn';
+import { OpenedBook } from './OpenedBook';
 import { uploadPhoto } from '@/lib/storage';
 import type { CollectionConfig, CollectionRow } from '@/collections/types';
 
@@ -15,6 +19,11 @@ export interface BookRow extends CollectionRow {
   link: string | null;
   category: string;
   genre: string | null;
+  isbn: string | null;
+  page_count: number | null;
+  current_page: number | null;
+  started_on: string | null;
+  finished_on: string | null;
   created_at: string;
 }
 
@@ -28,7 +37,7 @@ const CATEGORIES = [
 
 export const booksCollection: CollectionConfig<BookRow> = {
   table: 'books',
-  columns: 'id, title, author, cover_url, description, link, category, genre, created_at',
+  columns: 'id, title, author, cover_url, description, link, category, genre, isbn, page_count, current_page, started_on, finished_on, created_at',
   path: '/books',
   title: 'Books',
   subtitle: 'Reading list',
@@ -84,6 +93,8 @@ export const booksCollection: CollectionConfig<BookRow> = {
   uploadFile: uploadPhoto,
 
   formLayout: 'wide',
+  // The page moves often, so an old tab must not put an earlier one back.
+  savesChangesOnly: true,
   formEnhancement: ({ values, onChange, mode }) => mode === 'edit'
     ? <BookMetadataLookup values={values} onChange={onChange} />
     : null,
@@ -100,26 +111,32 @@ export const booksCollection: CollectionConfig<BookRow> = {
       defaultValue: 'Uncategorized',
       emptyOption: 'Uncategorized',
     },
+    { name: 'current_page', label: 'Page now', type: 'number', shownWhen: ({ category }) => READING_FIELDS.current_page.on.includes(category) },
+    { name: 'started_on', label: 'Started', type: 'date', shownWhen: ({ category }) => READING_FIELDS.started_on.on.includes(category) },
+    { name: 'finished_on', label: 'Finished', type: 'date', shownWhen: ({ category }) => READING_FIELDS.finished_on.on.includes(category) },
     { name: 'description', label: 'Description', type: 'textarea', advanced: true },
     { name: 'cover_url', label: 'Cover Image URL', type: 'image', advanced: true },
     { name: 'link', label: 'Purchase/Info Link', type: 'url', advanced: true },
+    { name: 'isbn', label: 'ISBN', type: 'text', advanced: true, clean: (value) => toIsbn13(value) ?? value },
+    { name: 'page_count', label: 'Pages', type: 'number', advanced: true },
   ],
 
-  renderDetail: (book) => (
+  validate: (values) => bookFormErrors(values),
+
+  detailPicture: (book, canEdit) => <OpenedBook book={book} canEdit={canEdit} />,
+
+  renderDetail: (book, onUpdate) => (
     <>
+      <BookProgress book={book} onUpdate={onUpdate} />
+      {book.cover_url?.startsWith('https://covers.openlibrary.org/') && <p className="text-xs text-muted-foreground">Cover from <a href="https://openlibrary.org" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">Open Library</a></p>}
+      <p className="text-sm text-muted-foreground empty:hidden">{[book.genre, book.page_count && book.category !== 'reading' && `${book.page_count} pages`].filter(Boolean).join(' · ')}</p>
+      {book.description && <p className="whitespace-pre-wrap text-sm">{book.description}</p>}
       <DetailSection label="Find a copy">
         <div className="flex flex-wrap gap-4 text-sm">
           <a href={bookshopLinks(book.title, book.author).amazon} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-4 hover:decoration-2">Search Amazon UK</a>
           <a href={bookshopLinks(book.title, book.author).waterstones} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-4 hover:decoration-2">Search Waterstones</a>
         </div>
       </DetailSection>
-      {book.cover_url?.startsWith('https://covers.openlibrary.org/') && <p className="text-xs text-muted-foreground">Cover from <a href="https://openlibrary.org" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">Open Library</a></p>}
-      {book.genre && <DetailSection label="Category">{book.genre}</DetailSection>}
-      {book.description && (
-        <DetailSection label="Blurb">
-          <p className="whitespace-pre-wrap">{book.description}</p>
-        </DetailSection>
-      )}
     </>
   ),
 };

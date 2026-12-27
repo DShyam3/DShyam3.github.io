@@ -1,0 +1,255 @@
+/* A book is a box: the spine faces the reader, the cover runs back from its right edge, the page tops lie over
+   both. Turning it is one rotation round its middle. At rest the box has no transform at all and its cover is
+   hidden, so a shelf of two hundred is flat pictures with one box among them. */
+.book {
+  --cover: calc(var(--book-h) * 0.64);
+  --cloth: #1e4b80;
+  --ink: #f6eedd;
+  position: relative;
+  display: block;
+  width: var(--thick);
+  height: calc(var(--book-h) * var(--tall));
+  color: var(--ink);
+  text-align: left;
+  transform-style: preserve-3d;
+  /* Seen from the height of its top, so the paper shows. */
+  transform-origin: 50% 0 calc(var(--cover) / -2);
+}
+.book[data-turned="true"] {
+  transform: perspective(70rem) translate3d(0, -4%, calc(var(--cover) / 2)) rotateX(-7deg) rotateY(-68deg);
+}
+
+/* Cloth for a book with no cover, and under one still loading. A book looks the same in both themes. */
+.book[data-cloth="1"] { --cloth: #0f5058; }
+.book[data-cloth="2"] { --cloth: #5e276b; }
+.book[data-cloth="3"] { --cloth: #871f30; }
+.book[data-cloth="4"] { --cloth: #6e4512; }
+.book[data-cloth="5"] { --cloth: #2f4a34; }
+
+/* Book lettering, on the books alone. The page keeps the site's own faces. */
+.book { --book-face: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', serif; }
+.book[data-face="1"] { --book-face: Didot, 'Bodoni MT', 'Playfair Display', 'Times New Roman', serif; }
+.book[data-face="2"] { --book-face: Rockwell, 'Rockwell Nova', 'Roboto Slab', Georgia, serif; }
+
+.book-spine,
+.book-cover {
+  position: absolute;
+  top: 0;
+  display: block;
+  height: 100%;
+  overflow: hidden;
+  background: var(--cloth);
+  font-family: var(--book-face);
+}
+.book-spine {
+  left: 0;
+  width: 100%;
+  border-radius: 2px;
+}
+/* The cover's left edge, drawn out sideways until it is bands of its own colours: it runs on from the cover
+   when the book turns, as printed ones do. A little in from the edge, which is often a white line. */
+.book-spine > img {
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 3000%;
+  max-width: none;
+  height: 100%;
+  object-fit: fill;
+}
+/* Rounds the spine. Under the words, so it never lightens what they stand on. */
+.book-spine::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(90deg, rgb(0 0 0 / 0.34), rgb(255 255 255 / 0.14) 14%, transparent 34%, transparent 66%, rgb(0 0 0 / 0.3));
+}
+
+/* The words on a spine. A cover can be any colour, so each label brings its own ground: with it, 5:1 at worst. */
+.book-words {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-block: 0;
+  padding-inline: 0.75rem;
+  writing-mode: vertical-rl;
+  font-size: 0.875rem;
+  line-height: 1.15;
+}
+.book-spine[data-label="0"] .book-words { background: rgb(0 0 0 / 0.64); }
+.book-spine[data-label="1"] .book-words { inset: 0.75rem 0.25rem; background: #f3ead6; }
+.book-spine[data-label="2"] .book-words { inset: 1.25rem 0; background: rgb(24 20 28 / 0.86); border-block: 0; border-inline: 1px solid #c49b50; }
+.book-spine[data-label="3"] .book-words { background: rgb(243 234 214 / 0.82); }
+.book-spine:is([data-label="1"], [data-label="3"]) { --ink: #1f1924; }
+.book-spine .book-words { color: var(--ink); }
+.book-title {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-width: 2.3em;
+  overflow: hidden;
+  font-weight: 600;
+}
+.book-title[data-lines="1"] {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.book-surname {
+  flex: none;
+  max-height: 42%;
+  overflow: hidden;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.book-cover {
+  left: 100%;
+  width: var(--cover);
+  border-radius: 0 3px 3px 0;
+  transform-origin: 0 50%;
+  visibility: hidden;
+}
+/* In place only while the book is turned: standing by for every book on the shelf, each was a layer of its own. */
+.book[data-turned="true"] > :is(.book-cover, .book-tops) { visibility: visible; }
+.book[data-turned="true"] > .book-cover { transform: rotateY(90deg); }
+.book[data-turned="true"] > .book-tops { transform: rotateX(-90deg); }
+.book-cover > img { width: 100%; height: 100%; object-fit: cover; }
+/* The fold beside the spine, and the light across the board. */
+.book-cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgb(0 0 0 / 0.28), rgb(255 255 255 / 0.2) 3%, rgb(0 0 0 / 0.12) 5%, transparent 9%, transparent 70%, rgb(255 255 255 / 0.1));
+}
+.book-printed {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 1rem 0.75rem 1rem 1rem;
+  /* With the book, never under 12px. */
+  font-size: max(0.75rem, calc(var(--cover) * 0.11));
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.book-printed > * { flex: none; }
+.book-printed-author { font-size: 0.75rem; }
+
+/* The paper, seen from a little above. */
+.book-tops {
+  position: absolute;
+  inset: 0 1px auto;
+  height: calc(var(--cover) - 4px);
+  background: repeating-linear-gradient(90deg, #efe6d2 0 2px, #d9cdb4 2px 3px);
+  transform-origin: 50% 0;
+  visibility: hidden;
+}
+
+/* One book standing by itself, turned to the reader. */
+.book-stand {
+  --book-h: 8.5rem;
+  display: flex;
+  width: calc(var(--book-h) * 0.82);
+  justify-content: center;
+  align-items: center;
+}
+.book-stand-open { --book-h: 17rem; width: 100%; padding-block: 1rem; }
+.reading-now {
+  display: grid;
+  width: 100%;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem;
+  border-radius: var(--radius-2xl);
+  background:
+    radial-gradient(80% 120% at 10% 100%, hsl(var(--lavender) / 0.2), transparent 70%),
+    radial-gradient(70% 120% at 95% 0%, hsl(var(--peach) / 0.14), transparent 70%),
+    hsl(var(--card));
+  box-shadow: var(--shadow-card);
+  text-align: left;
+}
+@media (min-width: 640px) {
+  .reading-now { gap: 1.5rem; padding: 1rem 1.5rem; }
+  .reading-now .book-stand { --book-h: 9.5rem; }
+}
+
+/* The shelf */
+.shelf {
+  --book-h: clamp(15rem, min(62vw, 34dvh), 21rem);
+  /* Half of what a turned book takes over its own thickness. The one in reach moves by it, the rest of the
+     shelf after it by twice as much, so going from one book to the next moves those two alone. */
+  --spread: calc(var(--book-h) * 0.32 + 0.25rem);
+}
+.shelf-caption {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.25rem;
+}
+.shelf-title {
+  min-height: 2.4em;
+  align-content: end;
+  overflow-wrap: anywhere;
+  font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+  font-size: clamp(1.5rem, 5vw, 2rem);
+  line-height: 1.2;
+}
+@media (min-width: 640px) {
+  .shelf-title { min-height: 1.2em; }
+}
+.shelf-scroll {
+  margin-inline: -1rem;
+  padding: 1.5rem 1rem 1rem;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+}
+.shelf-row {
+  display: flex;
+  align-items: flex-end;
+  width: max-content;
+  margin-inline: auto;
+  border-bottom: 1px solid hsl(var(--border));
+}
+/* Books stand away from their slots once one is turned, and an empty slot must not take a press meant for one. */
+.shelf-slot { flex: none; pointer-events: none; }
+.shelf-slot[data-far] .book { visibility: hidden; }
+/* Room for the top of a leaning book, so that it rests on the one before it. */
+.shelf-slot[data-leans="true"] { padding-left: calc(var(--book-h) * 0.05); }
+.app-shell .shelf .shelf-book {
+  position: relative;
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  outline: none;
+  pointer-events: auto;
+  transform-origin: 0 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+.shelf-slot[data-leans="true"] > .shelf-book { transform: rotate(-2.8deg); }
+.shelf-book:focus-visible .book-spine,
+.shelf-book:focus-visible .book-cover { outline: 3px solid hsl(var(--ring)); outline-offset: -3px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .book,
+  .app-shell .shelf .shelf-book { transition: transform 280ms var(--ease-out-strong); }
+  /* Both stay as they are until the book has turned back. */
+  .book > :is(.book-cover, .book-tops) { transition: visibility 0s 280ms, transform 0s 280ms; }
+  .book[data-turned="true"] > :is(.book-cover, .book-tops) { transition-delay: 0s; }
+
+  .shelf-row { padding-right: calc(var(--spread) * 2); }
+  .app-shell .shelf .shelf-slot[data-side="here"] > .shelf-book { transform: translateX(var(--spread)); }
+  .app-shell .shelf .shelf-slot[data-side="after"] > .shelf-book { transform: translateX(calc(var(--spread) * 2)); }
+  .app-shell .shelf .shelf-slot[data-side="after"][data-leans="true"] > .shelf-book { transform: translateX(calc(var(--spread) * 2)) rotate(-2.8deg); }
+  /* The whole of its place answers, not the cover's slanted outline alone. */
+  .shelf-slot[data-side="here"] > .shelf-book::before {
+    content: '';
+    position: absolute;
+    inset: 0 calc(var(--spread) * -1);
+  }
+}

@@ -1,5 +1,32 @@
 # What Books does
 
+Books opens as a shelf. The book being read comes first, large and turned to
+the reader, with its page and a bar for how much is read. Of several, the one
+started last is shown, and a button counts the others and leads to them. Below
+it the chosen books stand side by side by their spines. Each spine is made from
+the left edge of its own cover and lettered with the title and the author's
+last name; it is as thick as its page count says, or middling when that is not
+known. A book with no cover, or one that no longer loads, is bound in plain
+cloth with its title printed on it.
+
+The book in reach turns to show its cover, with its title above the shelf: the
+one under the pointer with a mouse, the nearest as the shelf is scrolled or the
+one tapped with a finger, and the next one along with the arrow keys, Home and
+End. Pressing a turned book opens it. With reduced motion nothing turns, and
+pressing a spine opens the book. Searching and filtering leave only the
+matching books standing. One button swaps the shelf for the list of covers, and
+the choice is kept. An opened book shows the book on one side and its details on
+the other, or above them on a phone; it has its own address, and Back closes it.
+
+An opened book that is being read shows its page and the day it was started. An
+admin types the page there, or presses Finished today, which files it under
+Completed with that day's date. A book not started has a Start today button. A
+finished book shows the dates it has, and nothing when it has none. The page is
+asked for only while a book is being read, and a finish date only once it is
+completed; all of them can be corrected in the editor, which refuses a page past
+the end, a finish before the start, or a day still to come. Page numbers and
+reading dates can be seen by visitors, like the rest of a book.
+
 Books have separate subject and reading-status filters. Reading status offers
 Completed, Currently Reading, To Read and Wishlist; admins can set it when
 adding a book or change it in the editor.
@@ -10,13 +37,16 @@ Science & Technology, History & Biography, Fiction, Poetry & Folklore,
 Art & Design, and Food & Cooking. Uncategorized includes books without a
 recognised subject.
 
-Add Books searches Google Books by title or author, with Open Library as a
-fallback when Google returns no results or is unavailable. If Google limits
+Add Books takes a title, an author or an ISBN of 10 or 13 digits, with or
+without dashes. An ISBN finds that one edition, on Open Library first and Google
+Books second, and says when one of its digits is wrong. Words search Google
+Books, with Open Library as a fallback when Google returns no results or is unavailable. If Google limits
 requests, searches in this tab go straight to Open Library for the suggested
 wait or one minute if Google gives no usable wait time. Results show covers,
-authors, publication years and available descriptions. Admins choose a subject and
-reading status, then add a result with its available cover, description and
-Amazon UK search link. Matching title-and-author entries are marked Added, and an
+authors, publication years, page counts and available descriptions. Admins choose a subject and
+reading status, then add a result with its available cover, description, page
+count, ISBN and Amazon UK search link. A matching title and author, or the same
+ISBN, is marked Added, and an
 in-progress save cannot be submitted twice. An Open Library result's
 description is fetched when the book is added; if it cannot be fetched, the
 book is still added without one. Search failures show an error; Manual entry
@@ -25,7 +55,7 @@ library and says so; the match ignores case, accents and punctuation.
 
 The wide book editor groups title, author, reading status and subject together.
 Find details offers catalogue matches with cover previews; choosing a match
-fills only missing artwork, description and purchase link. Existing details,
+fills only missing artwork, description, page count, ISBN and purchase link. Existing details,
 reading status and subject stay as entered. A book with no category opens showing
 Uncategorized, and saving it keeps it uncategorised. Changes remain in the form
 for review until Save Changes. Optional metadata fields remain editable by hand.

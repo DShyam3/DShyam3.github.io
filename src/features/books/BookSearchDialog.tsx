@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useGoogleBooks, type GoogleBookResult } from './useGoogleBooks';
-import { bookDescription, bookKey, bookshopLinks, DUPLICATE_BOOK, duplicateBookError } from './book-metadata';
+import { bookDescription, bookKey, bookshopLinks, DUPLICATE_BOOK, duplicateBookError, editionFacts, isHeld, isPageCount } from './book-metadata';
 import type { BookRow } from './books';
 import { BOOK_CATEGORY_OPTIONS } from './book-categories';
 import type { CollectionConfig, FormValues } from '@/collections/types';
@@ -31,7 +31,6 @@ export function BookSearchDialog({ config, books, onAdd }: BookSearchDialogProps
   const pendingRef = useRef(new Set<string>());
   const addedRef = useRef(new Set<string>());
   const { results, loading, error, search } = useGoogleBooks();
-  const existing = new Set(books.map((book) => bookKey(book.title, book.author)));
 
   const changeQuery = (value: string) => {
     setQuery(value);
@@ -40,7 +39,7 @@ export function BookSearchDialog({ config, books, onAdd }: BookSearchDialogProps
 
   const save = async (values: FormValues, description?: () => Promise<string>) => {
     const key = bookKey(values.title, values.author);
-    if (existing.has(key) || addedRef.current.has(key)) throw new Error(DUPLICATE_BOOK);
+    if (duplicateBookError(values, books) || addedRef.current.has(key)) throw new Error(DUPLICATE_BOOK);
     if (pendingRef.current.has(key)) throw new Error('This book is already being added.');
     pendingRef.current.add(key);
     setPending(new Set(pendingRef.current));
@@ -65,6 +64,7 @@ export function BookSearchDialog({ config, books, onAdd }: BookSearchDialogProps
         link: bookshopLinks(info.title, info.authors?.join(', ') || '').amazon,
         category: status,
         genre,
+        ...editionFacts(result),
       }, () => bookDescription(result));
     } catch {
       toast.error('Could not add this book. It may already be in your library; otherwise try again.');
@@ -101,10 +101,10 @@ export function BookSearchDialog({ config, books, onAdd }: BookSearchDialogProps
           </div>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="book-search">Search by title or author</Label>
+          <Label htmlFor="book-search">Title, author or ISBN</Label>
           <div className="relative">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-            <Input id="book-search" value={query} onChange={(event) => changeQuery(event.target.value)} placeholder="Search by title or author..." autoComplete="off" className="h-14 text-base pl-12 pr-12" />
+            <Input id="book-search" value={query} onChange={(event) => changeQuery(event.target.value)} placeholder="Search or paste an ISBN…" autoComplete="off" className="h-14 text-base pl-12 pr-12" />
             {query && <Button type="button" variant="ghost" size="icon" aria-label="Clear book search" className="absolute right-2 top-1/2 -translate-y-1/2" onClick={() => changeQuery('')}><X className="h-5 w-5" /></Button>}
           </div>
         </div>
@@ -115,7 +115,7 @@ export function BookSearchDialog({ config, books, onAdd }: BookSearchDialogProps
               const info = result.volumeInfo;
               const author = info.authors?.join(', ') || 'Unknown author';
               const key = bookKey(info.title, author);
-              const isAdded = existing.has(key) || added.has(key);
+              const isAdded = isHeld({ title: info.title, author, isbn: result.isbn }, books) || added.has(key);
               const isPending = pending.has(key);
               return (
                 <div key={result.id} className="flex items-start gap-4 py-6">
@@ -124,7 +124,7 @@ export function BookSearchDialog({ config, books, onAdd }: BookSearchDialogProps
                   </div>
                   <div className="min-w-0 flex-1 space-y-2">
                     <p className="text-lg font-semibold leading-tight break-words">{info.title}</p>
-                    <p className="text-sm text-muted-foreground">{author}{info.publishedDate && ` · ${info.publishedDate.slice(0, 4)}`}</p>
+                    <p className="text-sm text-muted-foreground">{author}{info.publishedDate && ` · ${info.publishedDate.slice(0, 4)}`}{isPageCount(info.pageCount) && ` · ${info.pageCount} pages`}</p>
                     {info.description && <p className="text-sm text-muted-foreground line-clamp-3 leading-relaxed">{info.description}</p>}
                     <Button type="button" variant="outline" size="sm" disabled={isAdded || isPending} aria-label={`${isAdded ? 'Added' : isPending ? 'Adding' : 'Add'} ${info.title}`} onClick={() => void quickAdd(result)}>
                       {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : isAdded ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
@@ -135,7 +135,7 @@ export function BookSearchDialog({ config, books, onAdd }: BookSearchDialogProps
               );
             }) : <p className="p-12 text-center text-sm text-muted-foreground">{query.trim().length < 2 ? 'Enter at least two characters to search.' : 'No books found. Try another title or use Manual entry.'}</p>}
         </div>
-        <EntityFormDialog mode="add" config={{ ...config, validate: (values) => duplicateBookError(values, books)
+        <EntityFormDialog mode="add" config={{ ...config, validate: (values) => config.validate?.(values) ?? duplicateBookError(values, books)
           ?? (pendingRef.current.has(bookKey(values.title, values.author)) ? { title: 'This book is already being added.' } : null) }} onSubmit={save} trigger={<Button type="button" variant="outline">Manual entry</Button>} />
       </DialogContent>
     </Dialog>
