@@ -1,18 +1,17 @@
 # Watchlist state
-Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md).
+Updated 2026-12-28. See [PLAN.md](PLAN.md) for open work.
 
 ## Now
-- WAT-F1 (tick the next episode on Today and in Your Week, with Undo) and WAT-F14 (season averages) are live since
-  2026-12-27, `main` at `33f99e5a`. No database change. Tried in Chromium at iPhone size on invented rows: a
-  double press marks one episode, Undo takes it back. Not tried offline, signed in, or on a real iPhone. Checks: Finance's STATE.
-- WAT-F20 and WAT-F22 are on `main` and live since 2026-12-26, with `20261227170000_watchlist_joined_shows` on hosted
-  and `watchlist-cron-sync` deployed again. Jury Duty is the first real join: 2 seasons, 8 episodes each.
-- WAT-B1 to WAT-B11 are fixed, on `main` and live since 2026-12-26, with `watchlist-cron-sync` deployed.
-  Its first nightly run on the new code, 06:00 to 06:20 UTC on 2026-12-27, finished without an error in all three parts.
-- Jury Duty reads "Ended" because TMDB says so of its newest part, though a third season was announced in May 2026.
-  The status can be set by hand and is kept until TMDB's changes. If TMDB lists season 3 as a show of its own, join it too.
-- WAT-F2 (ask before a finished season is marked not watched) is live since 2026-12-27, `main` at `1cee1dc6`. Tried in Chromium at iPhone size.
-- Next: WAT-F3.
+- WAT-B12 and WAT-F23 are checked locally in the release checkout based on upgraded `origin/main`.
+  Deployment and signed-in verification are pending. Check Films after switching from Series, then press
+  Show more twice and verify that existing cards stay in order. No database changes.
+- WAT-F3, the rewatch log, remains next in the plan. Confirm before starting any new work.
+  WAT-F24 and WAT-F25 cover trend ranking and explanations.
+- WAT-F1, WAT-F2 and WAT-F14 are live. Chromium at phone size covered marking the next episode,
+  Undo, duplicate presses and the finished season confirmation. Offline and signed-in checks remain open.
+- WAT-F20 and WAT-F22 are live with hosted migration `20261227170000_watchlist_joined_shows`.
+  TMDB can mark a joined show ended before a new season appears. A manual status lasts until TMDB changes it.
+- WAT-B1 through WAT-B11 are live. All three parts of the first nightly sync passed on 2026-12-27.
 
 ## Not checked
 - The eleven fixes signed in on a phone: an edit made during a library refresh, marking a season still airing
@@ -32,19 +31,15 @@ Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md).
   Favourites takes three lines at 320px, in the larger size, and with two or more languages.
 - Discover's Series can reach twelve before later pages load.
 
-## Checks (2026-12-26)
+## Local checks (2026-12-28)
 | Check | Result |
 |---|---|
-| `npm run lint` | 0 errors, 0 warnings |
-| `npm run typecheck` | pass |
-| tests (vitest) | all pass |
-| `npm run build` | pass |
-| `impeccable detect src/` | 0 anti-patterns |
-| `npm run check:layout` | pass at both sizes |
-| watchlist sql-tests (six) | pass on plain Postgres 16, with stand-ins for Supabase's auth; the schema file and the migration give the same database |
-| `watchlist-cron-sync` | run in seven cases against an invented TMDB and database, all as intended |
-| `npm run typecheck:functions` and function tests | pass in CI; not run here |
+| Lint, app and function typechecks, build | Passed with zero lint warnings |
+| App and function tests | 5,268 and 248 passed. Three unrelated timeouts cleared on rerun |
+| Discover layout | Passed at both display sizes and five widths from 320 to 1,512 px |
+| Impeccable | Zero source findings. Preview flagged the existing blinking cursor, cream background and skip link focus shift |
+| Ship check | 93/100, no blockers. Semgrep skipped |
+| Graphify and Floorplan | Refreshed locally |
 
-Not refreshed here: graphify and floorplan are not installed in this container.
-
-See [docs/site/STATE.md](../site/STATE.md) for the site-wide checks.
+The six SQL checks and seven simulated sync cases last passed on 2026-12-26.
+See [site checks](../site/STATE.md).

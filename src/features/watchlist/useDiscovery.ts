@@ -10,6 +10,7 @@ import {
   discoveryDate,
   discoverySeeds,
   filmGroupsNeeded,
+  forYouTiles,
   previewRecommendations,
   franchiseUpcomingItems,
   interleaveFreshBySeed,
@@ -35,7 +36,7 @@ import {
   type LoggedState,
 } from './discovery';
 import { discoveryKey, type DiscoveryMedia } from './discovery-key';
-import { blendCurrentPicks, currentSources, fillSeries, SERIES_MATCH_BATCHES, seriesMatchSources, shownCurrentFirst } from './current-picks';
+import { blendCurrentPicks, currentSources, fillMatches, MATCH_BATCHES, matchSources, shownCurrentFirst } from './current-picks';
 import { discoverySourceOptions } from './discovery-source-cache';
 import { POSTER_BASE } from './components/franchise/EntryList';
 import { siteQueue } from '@/hooks/site-queue';
@@ -551,7 +552,7 @@ export function useDiscovery(type: LibraryType, visible: {
   const isError = activeQueries.every((q) => q.isError);
   const partlyFailed = !isError && (
     activeQueries.some((q) => q.isError) ||
-    activeQueries.some((q) => q.data?.pages.some((page) => page.failed) ?? false)
+    activeQueries.some((q) => q.data?.pages.at(-1)?.failed)
   );
   const hasMore = activeQueries.some((q) => q.hasNextPage);
   const loadingMore = activeQueries.some((q) => q.isFetchingNextPage);
@@ -621,40 +622,66 @@ export function useDiscovery(type: LibraryType, visible: {
     return shown;
   }, [feedsReady, recommendationsSettled, recommendationItems, justLoggedItems, current, liveTaste, start, watchlist, favourites, hiddenFromSuggestions, alreadyWatchedKeys, type]);
 
-  // Keep the query stable for this visit. New feedback re-ranks only the unshown series.
+  // Freeze source filters at the first page, but score unshown titles with current feedback.
+  const filmTaste = movieRecommendations.data?.pages[0]?.context.taste;
   const seriesTaste = tvRecommendations.data?.pages[0]?.context.taste;
-  const seriesSources = useMemo(() =>
-    type === 'tv' && visible.recommendations && feedsReady && seriesTaste ? seriesMatchSources(seriesTaste, week) : [],
-  [type, visible.recommendations, feedsReady, seriesTaste, week]);
-  // A click on an empty grid is a new request even when the target stays at twelve.
-  const [seriesRequest, setSeriesRequest] = useState({ target: TARGET_RECOMMENDATIONS });
-  const seriesTarget = seriesRequest.target;
-  const seriesEnabled = seriesSources.length > 0 && directMatches.length < seriesTarget;
-  const seriesPool = useDiscoveryPages({
-    queryKey: ['watchlist', 'discovery', 'series-matches', week, isAdmin, seriesSources[0]?.params],
-    enabled: seriesEnabled,
+  const matchFeeds = useMemo(() => {
+    if (!visible.recommendations || !feedsReady || !recommendationsSettled) return [];
+    return (['movie', 'tv'] as const).flatMap(media => {
+      const profile = media === 'movie' ? filmTaste : seriesTaste;
+      if (!profile || (type !== 'all' && media !== type)) return [];
+      const first = matchSources(media, profile, week);
+      return first.length ? [{ media, profile, first }] : [];
+    });
+  }, [type, visible.recommendations, feedsReady, recommendationsSettled, filmTaste, seriesTaste, week]);
+
+  // Expanding one filter must not expand another or spend its refill allowance.
+  type Expansion = { target: number; before?: number; pages: number };
+  const [requests, setRequests] = useState<Partial<Record<LibraryType, Expansion>>>({});
+  const expansion = requests[type];
+  const target = expansion?.target ?? TARGET_RECOMMENDATIONS;
+  const needsMatches = matchFeeds.length > 0 && directMatches.length < target;
+  const pool = useDiscoveryPages({
+    queryKey: ['watchlist', 'discovery', 'genre-matches', week, isAdmin, type, matchFeeds.map(f => f.first[0].params)],
+    enabled: needsMatches,
     staleTime: Infinity,
-    limit: SERIES_MATCH_BATCHES,
-    context: seriesTaste ?? liveTaste.tv,
-    sources: (profile, index) => index === 0 ? seriesSources : seriesMatchSources(profile, week, index),
+    limit: MATCH_BATCHES,
+    context: matchFeeds,
+    sources: (feeds, index) => feeds.flatMap(({ first, profile, media }) =>
+      index === 0 ? first : matchSources(media, profile, week, index)),
     read: request<TMDBSearchResponse>,
   });
-  const { items: recommendations, hasSpare } = useMemo(() => {
-    if (!seriesSources.length || !seriesPool.data) return { items: directMatches, hasSpare: false };
-    return fillSeries(directMatches, seriesPool.data.pages.flatMap(page => page.items), liveTaste.tv,
-      knownKeys, alreadyWatchedKeys, recommendationsOrderByType.current.tv, seriesTarget, start);
-  }, [directMatches, seriesSources, seriesPool.data, liveTaste.tv, knownKeys, alreadyWatchedKeys, seriesTarget, start]);
+  const { items: recommendations, spareCount } = useMemo(() => {
+    if (!matchFeeds.length || !pool.data) return { items: directMatches, spareCount: 0 };
+    return fillMatches(type, directMatches, pool.data.pages.flatMap(page => page.items), liveTaste,
+      knownKeys, alreadyWatchedKeys, recommendationsOrderByType.current[type], target, start);
+  }, [type, directMatches, matchFeeds, pool.data, liveTaste, knownKeys, alreadyWatchedKeys, target, start]);
 
-  // A whole batch may already be skipped. Bound the extra reads even when nothing qualifies.
-  const seriesRounds = useRef(new Set<number>());
-  const seriesBatches = seriesPool.data?.pages.length ?? 0;
-  const { fetchNextPage: nextSeries, hasNextPage: moreSeries, isFetching: readingSeries, isError: seriesFailed } = seriesPool;
+  // A whole batch can be known. Bound the follow-up reads even when nothing qualifies.
+  const rounds = useRef({ movie: new Set<number>(), tv: new Set<number>(), all: new Set<number>() });
+  const batches = pool.data?.pages.length ?? 0;
+  const { fetchNextPage: nextMatches, hasNextPage: moreMatches, isFetching: readingMatches, isError: matchesFailed } = pool;
+  const short = needsMatches && recommendations.length < target;
+  const canAdvance = short && moreMatches && !matchesFailed && rounds.current[type].size < AUTO_PAGE_CAP &&
+    !rounds.current[type].has(batches);
   useEffect(() => {
-    if (!seriesEnabled || recommendations.length >= seriesRequest.target || readingSeries || seriesFailed || !moreSeries) return;
-    if (seriesRounds.current.size >= AUTO_PAGE_CAP || seriesRounds.current.has(seriesBatches)) return;
-    seriesRounds.current.add(seriesBatches);
-    void nextSeries({ cancelRefetch: false });
-  }, [seriesEnabled, recommendations.length, seriesRequest, seriesBatches, readingSeries, seriesFailed, moreSeries, nextSeries]);
+    if (!canAdvance || readingMatches || rounds.current[type].has(batches)) return;
+    rounds.current[type].add(batches);
+    void nextMatches({ cancelRefetch: false });
+  }, [canAdvance, readingMatches, type, batches, nextMatches, expansion]);
+  const findingMatches = short && (pool.isPending || readingMatches || canAdvance);
+  // Track all cards shown in this filter. Dismissing a new card must not restart the last search.
+  const forYouOrder = useRef<Record<LibraryType, Map<string, number>>>({ all: new Map(), movie: new Map(), tv: new Map() });
+  const forYouSettled = feedsReady && recommendationsSettled;
+  const forYou = useMemo(
+    () => forYouTiles(recommendations, forYouSettled ? likelySeen : [], forYouOrder.current[type]),
+    [recommendations, likelySeen, type, forYouSettled],
+  );
+  const noNewMatches = expansion?.before === forYouOrder.current[type].size;
+  const directPages = activeQueries.reduce((sum, query) => sum + (query.data?.pages.length ?? 0), 0);
+  // With no genre pool left, look past an empty direct page on an explicit click.
+  const continueDirect = noNewMatches && (!matchFeeds.length || (!!pool.data && !moreMatches)) &&
+    directPages - expansion.pages < AUTO_EMPTY_ROUNDS * activeQueries.length && hasMore && !isError && !partlyFailed;
   const upcomingCurated = useMemo(() => {
     if (!visible.upcoming || !answersSettled) return [];
     const curated = curateDiscovery(
@@ -753,9 +780,13 @@ export function useDiscovery(type: LibraryType, visible: {
   // With a large library, a whole page of seed recommendations can curate down
   // to only a couple of titles; keep paging until a full grid is ready.
   useEffect(() => {
-    if (!visible.recommendations || recommendations.length >= TARGET_RECOMMENDATIONS) return;
+    if (!visible.recommendations || (!continueDirect && recommendations.length >= TARGET_RECOMMENDATIONS)) return;
     // A preview is not a finished page and must not trigger more requests.
     if (!feedsReady || !recommendationsSettled || loadingMore || isError || !hasMore) return;
+    if (continueDirect) {
+      for (const q of activeQueries) loadNext(q);
+      return;
+    }
     if (!autoRecPagesRef.current.has(batch) && autoRecPagesRef.current.size >= AUTO_PAGE_CAP) return;
     // Counted in titles ever shown, not tiles now on screen: the walk and
     // Likely seen take tiles away without any page having landed.
@@ -766,30 +797,36 @@ export function useDiscovery(type: LibraryType, visible: {
     if (empty.rounds >= AUTO_EMPTY_ROUNDS) return;
     autoRecPagesRef.current.add(batch);
     for (const q of activeQueries) loadNext(q);
-  }, [visible.recommendations, recommendations.length, feedsReady, recommendationsSettled, loadingMore, isError, hasMore, activeQueries, type, batch]);
+  }, [visible.recommendations, recommendations.length, continueDirect, feedsReady, recommendationsSettled, loadingMore, isError, hasMore, activeQueries, type, batch]);
 
   // A full grid can prepare one more batch without displaying it or using
   // extra calls beyond the automatic page budget. Show more joins these reads.
+  const refillIndex = needsMatches && pool.data ? nextDiscoveryPage(pool.data.pageParams, MATCH_BATCHES) : undefined;
+  const warmBatch = refillIndex === undefined ? batch : `genres/${type}/${refillIndex}`;
   const warmNext = !!session && isAdmin && confirmedAdmin && !mfaRequired && visible.recommendations && feedsReady &&
-    recommendationsSettled && !loadingMore && !isError && recommendations.length >= TARGET_RECOMMENDATIONS;
+    recommendationsSettled && !loadingMore && !readingMatches && !isError && !matchesFailed &&
+    recommendations.length >= target && spareCount < TARGET_RECOMMENDATIONS;
   useEffect(() => {
-    if (!warmNext || (!autoRecPagesRef.current.has(batch) && autoRecPagesRef.current.size >= AUTO_PAGE_CAP)) return;
-    const sources = (['movie', 'tv'] as const).map(media => {
-      const data = media === 'movie' ? filmData : showData;
-      const index = media === 'movie' ? filmIndex : showIndex;
-      if (!data || index === undefined) return [];
-      const { seeds, taste } = data.pages[data.pages.length - 1].context;
-      return sourcesForMediaPage(seeds, index, media, taste, week);
-    });
+    if (!warmNext || (!autoRecPagesRef.current.has(warmBatch) && autoRecPagesRef.current.size >= AUTO_PAGE_CAP)) return;
+    // When the grid needed genre matches, prepare the next refill instead of another sparse direct page.
+    const sources = refillIndex !== undefined
+      ? matchFeeds.map(({ media, profile }) => matchSources(media, profile, week, refillIndex))
+      : (['movie', 'tv'] as const).map(media => {
+          const data = media === 'movie' ? filmData : showData;
+          const index = media === 'movie' ? filmIndex : showIndex;
+          if (!data || index === undefined) return [];
+          const { seeds, taste } = data.pages[data.pages.length - 1].context;
+          return sourcesForMediaPage(seeds, index, media, taste, week);
+        });
     const tasks = recommendationTasks(client, takeTurns(sources), true);
     if (!tasks.length) return;
     const queue = siteQueue();
     queue.add(tasks.map(task => () => {
-      autoRecPagesRef.current.add(batch);
+      autoRecPagesRef.current.add(warmBatch);
       return task();
     }));
     return queue.stop;
-  }, [warmNext, filmData, showData, filmIndex, showIndex, batch, client, week]);
+  }, [warmNext, filmData, showData, filmIndex, showIndex, warmBatch, client, week, refillIndex, matchFeeds]);
 
   const franchisesLoading =
     loading ||
@@ -852,7 +889,7 @@ export function useDiscovery(type: LibraryType, visible: {
   };
 
   return {
-    recommendations,
+    forYou,
     likelySeen,
     upcoming: answersSettled ? upcomingCurated : [],
     franchises: answersReady ? shownFranchises : [],
@@ -869,20 +906,22 @@ export function useDiscovery(type: LibraryType, visible: {
     retryFranchises,
     loading: !feedsReady || isPending,
     // Both media have settled. Earlier matches can already be on screen.
-    recommendationsReady: feedsReady && recommendationsSettled,
+    recommendationsReady: forYouSettled,
     upcomingLoading: loading || upcoming.isPending || !answersSettled,
     upcomingLoadingMore: upcoming.isFetchingNextPage,
     failed: isError,
-    partlyFailed,
+    partlyFailed: partlyFailed || (short && (matchesFailed || !!pool.data?.pages.at(-1)?.failed)),
     upcomingFailed: upcoming.isError || Boolean(upcoming.data?.pages.some((page) => page.failed)),
-    hasMore: hasMore || hasSpare || (seriesSources.length > 0 && (!seriesPool.data || moreSeries)),
-    loadingMore: loadingMore || (seriesEnabled && readingSeries && recommendations.length < seriesTarget),
+    hasMore: hasMore || spareCount > 0 || (matchFeeds.length > 0 && (!pool.data || moreMatches)),
+    loadingMore: loadingMore || findingMatches || continueDirect,
+    noNewMatches,
     loadMore: (afterSkip = false) => {
-      if (type === 'tv') {
-        seriesRounds.current.clear();
-        setSeriesRequest({ target: afterSkip ? TARGET_RECOMMENDATIONS : recommendations.length + TARGET_RECOMMENDATIONS });
-        if (seriesFailed) loadNext(seriesPool);
-      }
+      rounds.current[type].clear();
+      const before = afterSkip ? undefined : forYouOrder.current[type].size;
+      const target = (afterSkip ? 0 : recommendations.length) + TARGET_RECOMMENDATIONS;
+      setRequests(previous => ({ ...previous, [type]: { target, before, pages: directPages } }));
+      if (spareCount >= TARGET_RECOMMENDATIONS) return;
+      if (matchesFailed) loadNext(pool);
       for (const q of activeQueries) loadNext(q);
     },
     // Only after a total failure, which is one page: refetching every loaded

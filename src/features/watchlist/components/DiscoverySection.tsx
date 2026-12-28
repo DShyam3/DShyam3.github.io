@@ -7,7 +7,6 @@ import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { useAuth } from '@/contexts/AuthContext';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { useWatchlist } from '../useWatchlist';
-import { forYouTiles } from '../discovery';
 import { SKIP_DAYS } from '../discovery-answers';
 import { useDiscovery } from '../useDiscovery';
 import type { OrderEntryView } from '../franchise';
@@ -79,14 +78,7 @@ export function DiscoverySection({ type, section }: { type: LibraryType; section
     () => [...(franchiseGridRef.current?.children ?? [])] as HTMLElement[],
     { fallback: mightLikeRef },
   );
-  // FOR YOU is one grid: recommendations and Likely seen together (see `forYouTiles`).
-  // A few early matches can appear while the remaining sources load.
-  const forYouOrder = useRef<Record<LibraryType, Map<string, number>>>({ all: new Map(), movie: new Map(), tv: new Map() });
-  const forYouSettled = discovery.recommendationsReady;
-  const forYou = useMemo(
-    () => forYouTiles(discovery.recommendations, forYouSettled ? discovery.likelySeen : [], forYouOrder.current[type]),
-    [discovery.recommendations, discovery.likelySeen, type, forYouSettled],
-  );
+  const { forYou, recommendationsReady: forYouSettled } = discovery;
   const likelySeenKeys = useMemo(() => new Set(discovery.likelySeen.map(tileKey)), [discovery.likelySeen]);
   const forYouLoading = forYou.length === 0 && (!discovery.recommendationsReady || discovery.likelySeenLoading);
   const comingSoon = discovery.upcoming;
@@ -295,10 +287,10 @@ export function DiscoverySection({ type, section }: { type: LibraryType; section
           notSeenOf={(item) => (likelySeenKeys.has(tileKey(item)) ? () => discovery.markNotSeen(item.media, item.id) : undefined)}
           fallbackRef={mightLikeRef}
         />
-        {!forYouLoading && !discovery.loadingMore && forYou.length === 0 && !discovery.failed && (
-          <p className="text-sm text-muted-foreground">
+        {!forYouLoading && !discovery.loadingMore && !discovery.failed && !discovery.partlyFailed && (forYou.length === 0 || discovery.noNewMatches) && (
+          <p role="status" className="text-sm text-muted-foreground">
             {discovery.hasMore
-              ? 'Nothing new so far.'
+              ? 'No new matches in this batch. Try the next one.'
               : 'No more suggestions to show.'}
           </p>
         )}
@@ -320,7 +312,7 @@ export function DiscoverySection({ type, section }: { type: LibraryType; section
               </Button>
             )}
             {forYouSettled && discovery.hasMore && (
-              <Button variant="outline" onClick={() => discovery.loadMore()} disabled={discovery.loadingMore}>
+              <Button variant="outline" onClick={() => discovery.loadMore()} disabled={discovery.loadingMore} aria-live="polite">
                 {discovery.loadingMore ? 'Loading…' : 'Show more suggestions'}
               </Button>
             )}

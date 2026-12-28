@@ -1,9 +1,9 @@
 import { curateDiscovery, discoveryDate, keepFirstSeenOrder, type DiscoveryItem, type DiscoverySource } from './discovery';
-import { discoveryKey } from './discovery-key';
+import { discoveryKey, type DiscoveryMedia } from './discovery-key';
 import { yearOf } from './discovery-answers';
 import type { LibraryType } from './library-state';
 import { avoidedGenres, recommendationFitScore, tasteGenres, type TasteProfile, type TasteProfiles } from './taste-profile';
-import { ALL_SERIES_GENRE_IDS, SERIES_FORMAT_IDS } from './wildcards';
+import { ALL_SERIES_GENRE_IDS, SERIES_FORMAT_IDS, WILDCARD_GENRES } from './wildcards';
 
 const RELEASE_DAYS = 30;
 
@@ -33,14 +33,14 @@ export function currentSources(type: LibraryType, today: string, includeRecent =
   });
 }
 
-export const SERIES_MATCH_BATCHES = 20;
+export const MATCH_BATCHES = 20;
 
-export function seriesMatchSources(profile: TasteProfile, week: number, index = 0): DiscoverySource[] {
-  if (!Number.isInteger(index) || index < 0 || index >= SERIES_MATCH_BATCHES) return [];
+export function matchSources(media: DiscoveryMedia, profile: TasteProfile, week: number, index = 0): DiscoverySource[] {
+  if (!Number.isInteger(index) || index < 0 || index >= MATCH_BATCHES) return [];
   const avoided = new Set(avoidedGenres(profile));
   const excluded: number[] = [];
   const liked: { id: number; weight: number }[] = [];
-  for (const id of ALL_SERIES_GENRE_IDS) {
+  for (const id of media === 'movie' ? WILDCARD_GENRES.movie : ALL_SERIES_GENRE_IDS) {
     const genres = tasteGenres([id]);
     const weight = Math.max(...genres.map(genre => profile.genre.get(genre) ?? 0));
     if (genres.some(genre => avoided.has(genre))) excluded.push(id);
@@ -61,12 +61,13 @@ export function seriesMatchSources(profile: TasteProfile, week: number, index = 
     return page === 1 || page > 20 ? page : 2 + (rotation + page - 2) % 19;
   });
   return pages.map(page => ({
-    endpoint: 'discover/tv', media: 'tv', kind: 'recommendation',
-    seedKey: 'series:popular', shortReason: 'Popular in your genres',
+    endpoint: `discover/${media}`, media, kind: 'recommendation',
+    seedKey: media === 'movie' ? 'movie:popular' : 'series:popular', shortReason: 'Popular in your genres',
     reason: 'Popular on TMDB in genres you like',
     params: {
       sort_by: 'popularity.desc', include_adult: 'false', page: String(page),
-      'first_air_date.lte': cutoff, 'vote_count.gte': '100', with_genres: top.join('|'),
+      [media === 'movie' ? 'primary_release_date.lte' : 'first_air_date.lte']: cutoff,
+      'vote_count.gte': '100', with_genres: top.join('|'),
       ...(excluded.length ? { without_genres: excluded.join(',') } : {}),
       ...(language ? { with_original_language: language } : {}),
     },
@@ -74,8 +75,8 @@ export function seriesMatchSources(profile: TasteProfile, week: number, index = 
 }
 
 // Fill only gaps. A later page can add direct matches without evicting a visible pick.
-export function fillSeries(
-  direct: DiscoveryItem[], pool: DiscoveryItem[], taste: TasteProfile,
+export function fillMatches(
+  type: LibraryType, direct: DiscoveryItem[], pool: DiscoveryItem[], taste: TasteProfiles,
   known: ReadonlySet<string>, excluded: ReadonlySet<string>, seen: Map<string, number>,
   target: number, today: string,
 ) {
@@ -83,24 +84,26 @@ export function fillSeries(
   const blocked = new Set([...excluded, ...direct.map(keyOf)]);
   const held: DiscoveryItem[] = [];
   const ranked: { item: DiscoveryItem; score: number }[] = [];
-  const avoided = new Set(avoidedGenres(taste));
+  const avoided = { movie: new Set(avoidedGenres(taste.movie)), tv: new Set(avoidedGenres(taste.tv)) };
   for (const item of curateDiscovery(pool, [], [], known, blocked)) {
-    const date = item.first_air_date;
-    if (item.media !== 'tv' || !date || date > today || !Number.isFinite(Date.parse(date))) continue;
+    if (type !== 'all' && item.media !== type) continue;
+    const date = item.media === 'movie' ? item.release_date : item.first_air_date;
+    if (!date || date > today || !Number.isFinite(Date.parse(date))) continue;
     if (seen.has(keyOf(item))) {
       held.push(item);
       continue;
     }
     const genres = tasteGenres(item.genre_ids);
-    if (genres.some(id => avoided.has(id)) || !genres.some(id => (taste.genre.get(id) ?? 0) > 0)) continue;
-    const score = recommendationFitScore(taste, { ...item, year: yearOf(date) });
+    const profile = taste[item.media];
+    if (genres.some(id => avoided[item.media].has(id)) || !genres.some(id => (profile.genre.get(id) ?? 0) > 0)) continue;
+    const score = recommendationFitScore(profile, { ...item, year: yearOf(date) });
     if (score > 0) ranked.push({ item, score });
   }
   const room = Math.max(0, target - direct.length - held.length);
   const fresh = ranked.sort((a, b) => b.score - a.score).slice(0, room).map(row => row.item);
   return {
     items: keepFirstSeenOrder([...direct, ...held, ...fresh], keyOf, seen),
-    hasSpare: ranked.length > room,
+    spareCount: Math.max(0, ranked.length - room),
   };
 }
 

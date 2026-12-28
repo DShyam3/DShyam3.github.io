@@ -7,6 +7,7 @@ import type { Task } from '@/hooks/site-queue';
 import { prepareDiscovery, recommendationTasks } from './discovery-warmup';
 import { historyFilmsQuery, personCreditsQuery, upcomingQuery } from './discovery-requests';
 import { buildTasteProfiles } from './taste-profile';
+import { matchSources } from './current-picks';
 import { watchlistLibraryQuery } from './library-query';
 import { watchlistRatingsQuery } from './ratings-query';
 import { titleDetailsQuery } from './title-details-query';
@@ -284,4 +285,20 @@ it('keeps the next batch out of the restored grid until requested, then restores
   await readDiscoverySource(client, discoverySourceOptions(endpoint, params, read));
   expect(read).not.toHaveBeenCalled();
   expect(reload()).toHaveLength(2);
+});
+
+it('serves a prepared film refill on Show more without repeating its requests', async () => {
+  const taste = buildTasteProfiles([{ media: 'movie', genreIds: [35], language: 'en', weight: 3 }]);
+  const sources = matchSources('movie', taste.movie, 19, 1);
+  await Promise.all(recommendationTasks(client, sources, true).map(task => task()));
+  expect(endpoints()).toEqual(['discover/movie', 'discover/movie', 'discover/movie']);
+  const read = vi.fn(async () => ({ results: [] }));
+  for (const { endpoint, params } of sources) {
+    const options = discoverySourceOptions(endpoint, params, read);
+    expect(client.getQueryData(options.queryKey)?.prepared).toBe(true);
+    const page = await readDiscoverySource(client, options);
+    expect(page.results?.[0].id).toBe(80);
+    expect(client.getQueryData(options.queryKey)?.prepared).toBe(false);
+  }
+  expect(read).not.toHaveBeenCalled();
 });

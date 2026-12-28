@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blendCurrentPicks, currentSources, fillSeries, SERIES_MATCH_BATCHES, seriesMatchSources, shownCurrentFirst } from './current-picks';
+import { blendCurrentPicks, currentSources, fillMatches, MATCH_BATCHES, matchSources, shownCurrentFirst } from './current-picks';
 import { LIKELY_SEEN_POOL_PAGES, LIKELY_SEEN_TOP_PAGES, admitWildcards, curateDiscovery, discoverySeeds, filmGroupsNeeded, forYouTiles, previewRecommendations, justLoggedSeeds, loggedStates, SEED_LIMITS, franchiseUpcomingItems, interleaveBySeed, interleaveFreshBySeed, interleaveUpcoming, keepFirstSeenOrder, keepHeldInPlace, LIKELY_SEEN_LANGUAGE_MIN_VOTES, likelySeenConsensus, likelySeenLanguage, likelySeenPoolPageItems, likelySeenPoolSources, likelySeenStillPaging, likelySeenTmdbPage, upcomingGenreParams, upcomingRelevanceScore, type DiscoveryItem } from './discovery';
 import { buildTasteProfiles, tasteTitles } from './taste-profile';
 import { hiddenFromSuggestionKeys, type DismissalAnswer, type DismissalAnswers } from './discovery-answers';
@@ -505,6 +505,15 @@ describe('forYouTiles', () => {
     expect(ids(forYouTiles([], [rec(11), rec(12)], new Map()))).toEqual([11, 12]);
   });
 
+  it('remembers an expansion after its new cards leave the grid', () => {
+    const order = new Map<string, number>();
+    forYouTiles([rec(1)], [], order);
+    const before = order.size;
+    forYouTiles([rec(1), rec(2)], [rec(3)], order);
+    expect(ids(forYouTiles([rec(1)], [], order))).toEqual([1]);
+    expect(order.size).toBe(before + 2);
+  });
+
   it('does not let the fastest source fill the preview', () => {
     const items = [1, 2, 3, 4].map((id) => ({ ...rec(id), seedKey: 'movie:8' }));
     const seen = new Map<string, number>();
@@ -651,12 +660,61 @@ describe('interleaveFreshBySeed with a score', () => {
 });
 
 
-describe('popular series matches', () => {
+describe('popular genre matches', () => {
   const today = '2026-12-17';
-  const taste = buildTasteProfiles([{ media: 'tv', genreIds: [10759], language: 'en', weight: 3 }]).tv;
+  const taste = buildTasteProfiles([
+    { media: 'tv', genreIds: [10759], language: 'en', weight: 3 },
+    { media: 'movie', genreIds: [35], language: 'hi', weight: 3 },
+  ]);
   const series = (id: number, extra: Partial<DiscoveryItem> = {}) => makeDiscoveryItem({
     media: 'tv', kind: 'recommendation', id, name: 'Series', first_air_date: today,
     genre_ids: [10759], original_language: 'en', ...extra,
+  });
+
+  const film = (id: number, extra: Partial<DiscoveryItem> = {}) => makeDiscoveryItem({
+    media: 'movie', kind: 'recommendation', id, release_date: today,
+    genre_ids: [35], original_language: 'hi', ...extra,
+  });
+
+  it('queries films in their own genres, language and release window', () => {
+    const profile = { ...taste.movie, genre: new Map([[28, 0.4], [35, 0.3], [27, -0.2]]) };
+    const sources = matchSources('movie', profile, 19, 1);
+    expect(sources.map(source => source.params.page)).toEqual(['4', '5', '6']);
+    for (const source of sources) {
+      expect(source).toMatchObject({
+        endpoint: 'discover/movie', media: 'movie', seedKey: 'movie:popular',
+        params: {
+          with_genres: '28|35', without_genres: '27', with_original_language: 'hi',
+          'primary_release_date.lte': '1970-05-14', include_adult: 'false', sort_by: 'popularity.desc',
+        },
+      });
+      expect(source.params).not.toHaveProperty('first_air_date.lte');
+    }
+  });
+
+  it('fills three films to twelve after a skipped batch, then appends twelve distinct matches', () => {
+    const seen = new Map<string, number>();
+    const direct = [film(1), film(2), film(3)];
+    const hidden = new Set(['movie:4', 'movie:5', 'movie:6']);
+    const pool = [film(4), film(5), film(6)];
+    const grid = (target: number) =>
+      fillMatches('movie', direct, pool, taste, hidden, new Set(['movie:7']), seen, target, today);
+    expect(grid(12).items).toEqual(direct);
+    pool.push(film(1), film(7), series(8), film(9, { release_date: '2027-01-01' }), film(10, { release_date: '' }),
+      film(11), ...Array.from({ length: 21 }, (_, i) => film(11 + i)));
+    const first = grid(12);
+    expect(first.items.map(item => item.id)).toEqual([1, 2, 3, 11, 12, 13, 14, 15, 16, 17, 18, 19]);
+    expect(first.spareCount).toBe(12);
+    const more = grid(24);
+    expect(more.items.slice(0, 12)).toEqual(first.items);
+    expect(new Set(more.items.map(item => item.id)).size).toBe(24);
+    expect(more.spareCount).toBe(0);
+  });
+
+  it('matches each medium separately in All even when ids coincide', () => {
+    const pool = [film(1), series(1), film(2, { genre_ids: [28] }), series(3, { genre_ids: [35] })];
+    const grid = fillMatches('all', [], pool, taste, new Set(), new Set(), new Map(), 12, today);
+    expect(grid.items.map(item => item.media + ':' + item.id).sort()).toEqual(['movie:1', 'tv:1']);
   });
 
   it('fills a two-card grid to twelve without recycling known, excluded or unrelated titles', () => {
@@ -664,24 +722,24 @@ describe('popular series matches', () => {
     const pool = [series(1), series(3), series(4), series(5), series(6, { first_air_date: '2027-01-01' }),
       series(7, { genre_ids: [35] }), series(8, { first_air_date: '' }), series(11),
       ...Array.from({ length: 20 }, (_, i) => series(11 + i))];
-    const grid = fillSeries([series(1), series(2)], pool, taste, hidden, new Set(['tv:5']), new Map(), 12, today);
+    const grid = fillMatches('tv', [series(1), series(2)], pool, taste, hidden, new Set(['tv:5']), new Map(), 12, today);
     expect(grid.items.map(item => item.id)).toEqual([1, 2, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
-    expect(grid.hasSpare).toBe(true);
+    expect(grid.spareCount).toBe(10);
   });
 
   it('keeps Show more available until eligible matches on the last page are exhausted', () => {
     const seen = new Map<string, number>();
     const pool = [series(1), series(2), series(3)];
-    const grid = (target: number) => fillSeries([], pool, taste, new Set(['tv:3']), new Set(), seen, target, today);
-    expect(grid(1).hasSpare).toBe(true);
-    expect(grid(2)).toMatchObject({ items: [{ id: 1 }, { id: 2 }], hasSpare: false });
+    const grid = (target: number) => fillMatches('tv', [], pool, taste, new Set(['tv:3']), new Set(), seen, target, today);
+    expect(grid(1).spareCount).toBe(1);
+    expect(grid(2)).toMatchObject({ items: [{ id: 1 }, { id: 2 }], spareCount: 0 });
   });
 
   it('ranks unshown series, keeps visible ones when more matches arrive, and refills a gap', () => {
     const seen = new Map<string, number>();
     const pool = [series(2, { original_language: 'fr' }), series(3), series(4)];
     const ids = (direct: DiscoveryItem[], hidden: string[] = []) =>
-      fillSeries(direct, pool, taste, new Set(hidden), new Set(), seen, 2, today).items.map(item => item.id);
+      fillMatches('tv', direct, pool, taste, new Set(hidden), new Set(), seen, 2, today).items.map(item => item.id);
     expect(ids([series(1)])).toEqual([1, 3]);
     expect([...seen.keys()]).toEqual(['tv:1', 'tv:3']);
     expect(ids([series(1), series(5)])).toEqual([1, 3, 5]);
@@ -694,9 +752,9 @@ describe('popular series matches', () => {
       genre: new Map([[28, 0.2], [12, 0.4], [18, 0.3], [10751, 0.2], [878, -0.1], [14, 0.3], [35, 0.08], [80, 0.06]]),
       language: new Map([['xx', 1], ['en', 0.2], ['hi', 0.7]]), decade: new Map<number, number>(),
     };
-    const sources = seriesMatchSources(profile, 18);
+    const sources = matchSources('tv', profile, 18);
     expect(sources.map(s => s.params.page)).toEqual(['1', '20', '2']);
-    expect(seriesMatchSources(profile, 19).map(s => s.params.page)).toEqual(['1', '2', '3']);
+    expect(matchSources('tv', profile, 19).map(s => s.params.page)).toEqual(['1', '2', '3']);
     for (const source of sources) expect(source).toMatchObject({
       endpoint: 'discover/tv', media: 'tv', seedKey: 'series:popular',
       params: {
@@ -707,22 +765,22 @@ describe('popular series matches', () => {
   });
 
   it('continues past the weekly wrap and exhausts all sixty pages without repeats', () => {
-    const batch = (index: number) => seriesMatchSources(taste, 18, index).map(s => Number(s.params.page));
-    const batches = Array.from({ length: SERIES_MATCH_BATCHES }, (_, index) => batch(index));
+    const batch = (index: number) => matchSources('tv', taste.tv, 18, index).map(s => Number(s.params.page));
+    const batches = Array.from({ length: MATCH_BATCHES }, (_, index) => batch(index));
     expect(batches.every(pages => pages.length === 3)).toBe(true);
     expect(batches.flat()).toEqual([1, 20, ...Array.from({ length: 18 }, (_, i) => i + 2),
       ...Array.from({ length: 40 }, (_, i) => i + 21)]);
     expect(batch(-1)).toEqual([]);
-    expect(batch(SERIES_MATCH_BATCHES)).toEqual([]);
+    expect(batch(MATCH_BATCHES)).toEqual([]);
   });
 
   it('keeps skipped batches hidden when Show more advances from zero and then expands the grid', () => {
     const seen = new Map<string, number>();
     const blocked = new Set<string>();
     const pool: DiscoveryItem[] = [];
-    const ids = (target: number) => fillSeries([], pool, taste, blocked, new Set(), seen, target, today).items.map(item => item.id);
+    const ids = (target: number) => fillMatches('tv', [], pool, taste, blocked, new Set(), seen, target, today).items.map(item => item.id);
     for (let batch = 0; batch < 4; batch++) {
-      for (const source of seriesMatchSources(taste, 18, batch)) {
+      for (const source of matchSources('tv', taste.tv, 18, batch)) {
         const id = Number(source.params.page);
         pool.push(series(id));
         if (batch < 3) blocked.add(`tv:${id}`);
@@ -739,12 +797,12 @@ describe('popular series matches', () => {
 
   it('requires a genre above the threshold and leaves an unknown language open', () => {
     const empty = buildTasteProfiles([]).tv;
-    expect(seriesMatchSources(empty, 1)).toEqual([]);
-    expect(seriesMatchSources({ ...empty, genre: new Map([[18, 0.05]]) }, 1)).toEqual([]);
-    const [source] = seriesMatchSources({ ...empty, genre: new Map([[18, 0.2]]) }, 1);
+    expect(matchSources('tv', empty, 1)).toEqual([]);
+    expect(matchSources('tv', { ...empty, genre: new Map([[18, 0.05]]) }, 1)).toEqual([]);
+    const [source] = matchSources('tv', { ...empty, genre: new Map([[18, 0.2]]) }, 1);
     expect(source.params).not.toHaveProperty('with_original_language');
     expect(source.params.without_genres).toBe('10762,10763,10764,10766,10767');
-    const [talk] = seriesMatchSources({ ...empty, genre: new Map([[18, 0.2], [10767, 0.1]]) }, 1);
+    const [talk] = matchSources('tv', { ...empty, genre: new Map([[18, 0.2], [10767, 0.1]]) }, 1);
     expect(talk.params).toMatchObject({ with_genres: '18|10767', without_genres: '10762,10763,10764,10766' });
   });
 });
