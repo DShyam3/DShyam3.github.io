@@ -14,8 +14,9 @@ App folder: `src/features/watchlist/`.
 
 ## Bugs
 
-None is open.
-Discover's scoring was read but not hunted for bugs.
+| ID | Pri | Size | What | Needs |
+|---|---|---|---|---|
+| WAT-B12 | P1 | M | Films can stop at a few suggestions. Show more can leave the grid unchanged when a whole page is already known. | Use the Series refill for Films and All. Keep visible cards in order and respect all exclusions. Test an empty page and repeated clicks. |
 
 ## Features
 
@@ -38,6 +39,9 @@ Discover's scoring was read but not hunted for bugs.
 | WAT-F12 | P3 | M | Compare taste with a friend's exported file | optional |
 | WAT-F19 | P1 | M | **Show less at once.** **Today:** one thing to watch now, then only the sections that have something. Out now, Upcoming, Updates and the calendar each show a heading today when empty. The calendar folds to this week. **Library:** one row for the list and search, with type and sort inside Filters. **Diary:** "Edit date" moves inside the opened entry, and older weeks fold | the owner agrees; built with this app's look. The rule is *Show what is needed now* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction) |
 | WAT-F21 | P2 | M | **Everything named opens.** Genre, status, shelf and service on a title open the Library filtered to them; a title in Stats, Year in review or a person's list opens that title; a series name opens that franchise, not the list of all; a person gets an address, so Back returns to them | the rule *What stands for something opens it* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction). The Library filters and `?title=` exist; a person and a franchise need an address |
+| WAT-F23 | P2 | S | **Faster For you.** Have the next personalised matches ready when the first page runs short or you press Show more. | Build with WAT-B12. Use the existing idle queue and cached pages, check current feedback before showing anything and respect Data Saver. |
+| WAT-F24 | P2 | M | **Personalised trends.** Give timely, well-matched new releases and weekly trends a chance to rank higher. | Reuse the existing weekly and last-30-days feeds and the separate film and series scores. WAT-F6 can add availability where already known. Weekly popularity alone cannot show how fast a title is rising. |
+| WAT-F25 | P2 | S | **Explain a suggestion.** Show the strongest reason in the open title, including a matching favourite, genre or person when supported by the data. | Reuse the existing reason on each card and the scoring evidence from WAT-F24. Pair with WAT-F21 for opening a named title, person or genre and WAT-F19 for keeping detail off the grid. |
 
 ## Cleanups
 
@@ -90,7 +94,7 @@ Simkl's Netflix coverage needs an extension holding a logged-in session. File im
 
 - **Signed in, in a browser.** News and Library: Add, Seen it, the rating picker and prompts, the favourite
   toggle, ratings written and read back. Discover: dismissals on a second device, a skip raised to Not
-  interested, skipped titles back in Likely seen after 24 hours, the taste line from the whole library, the
+  interested, skipped titles eligible again after 90 days, the taste line from the whole library, the
   Rate what you've watched queue. Diary, Franchises, the import review, the Paused label, the Mark as watched
   date menu, and the IMDb, Rotten Tomatoes and Metacritic scores.
 - **A real Trakt export.** The importer was written against the documented shape. `last_watched_at` is the
