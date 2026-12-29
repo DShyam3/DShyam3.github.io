@@ -175,6 +175,26 @@ describe('tab request diagnostics', () => {
     vi.useRealTimers();
   });
 
+  it('gives waiting snapshots the next free slots in order, then resumes other Finance reads', async () => {
+    const { pending, fetchImpl } = controlledFetch();
+    const dispatch = vi.fn(fetchImpl);
+    const tracked = withWriteTracking(dispatch, PROJECT);
+    const settings = PROJECT + '/rest/v1/finance_settings';
+    const snapshot = PROJECT + '/rest/v1/rpc/finance_transaction_snapshot?p_profile_id=';
+    const first = Array.from({ length: 6 }, () => tracked(settings));
+    const queued = [settings, snapshot + 'a', snapshot + 'b'].map(url => tracked(url));
+    expect(pending).toHaveLength(6);
+    for (let i = 0; i < queued.length; i++) {
+      pending[i].resolve();
+      await first[i];
+      expect(pending).toHaveLength(7 + i);
+    }
+    for (const request of pending.slice(3)) request.resolve();
+    await Promise.all([...first, ...queued]);
+    expect(dispatch.mock.calls.slice(6).map(([url]) => url)).toEqual([snapshot + 'a', snapshot + 'b', settings]);
+    expect(loads.reads).toMatchObject({ active: 0, peak: 6 });
+  });
+
   it('times only dispatched reads and separates the queue, headers and body without consuming the response twice', async () => {
     const { pending, fetchImpl } = controlledFetch();
     const limited = withRestTimeout(async (input, init) => {

@@ -39,6 +39,8 @@ const writesTo = (tablePrefix: string): Promise<void>[] =>
 let session = 0;
 const BACKGROUND_LIMIT = 6;
 let activeReads = 0;
+// Start the slow ledger in the next free slot while smaller reads continue.
+const snapshots: Array<() => void> = [];
 const readers: Array<() => void> = [];
 
 export function financeReading() {
@@ -46,6 +48,7 @@ export function financeReading() {
 }
 
 export function promoteFinanceReads() {
+  for (const resume of snapshots.splice(0)) resume();
   for (const resume of readers.splice(0)) resume();
 }
 
@@ -56,10 +59,11 @@ export function endReadSession() {
   promoteFinanceReads();
 }
 
-async function financeRead(fetchPage: () => Promise<Response>) {
+async function financeRead(fetchPage: () => Promise<Response>, snapshot: boolean) {
   const started = session;
   if (!location.pathname.startsWith('/finance') && activeReads >= BACKGROUND_LIMIT) {
-    await new Promise<void>(resolve => readers.push(() => {
+    const queue = snapshot ? snapshots : readers;
+    await new Promise<void>(resolve => queue.push(() => {
       if (session === started) activeReads++;
       resolve();
     }));
@@ -68,7 +72,7 @@ async function financeRead(fetchPage: () => Promise<Response>) {
   try {
     return await fetchPage();
   } finally {
-    if (started === session && --activeReads < BACKGROUND_LIMIT) readers.shift()?.();
+    if (started === session && --activeReads < BACKGROUND_LIMIT) (snapshots.shift() ?? readers.shift())?.();
   }
 }
 
@@ -122,7 +126,8 @@ export const withWriteTracking = (fetchImpl: typeof fetch, supabaseUrl: string):
         : endpoint === 'watchlist_tv_library' ? 'tv' : null;
       const queued = performance.now();
       const dispatch = () => dispatchRead(fetchImpl, input, init, key, queued);
-      return typeof location !== 'undefined' && endpoint.startsWith('finance_') ? financeRead(dispatch) : dispatch();
+      return typeof location !== 'undefined' && endpoint.startsWith('finance_')
+        ? financeRead(dispatch, key === 'finance') : dispatch();
     }
     if (target?.provider !== 'supabase_rest') return fetchImpl(input, init);
     const started = session;

@@ -1,9 +1,9 @@
 # Dev state
 
-Updated 2026-12-29 · `codex/loading-and-feature-audit` · base `0d6c76e1`
+Updated 2026-12-29 · `codex/loading-and-feature-audit` · deployed base `5c15122b`
 [Plan](PLAN.md) · [Site state](../site/STATE.md) · [Local baseline](../../performance/dev-loading-baseline.md)
 
-## Included in this revision
+## Deployed diagnostics
 
 DEV-F9 adds diagnostics to Loading and saves. It shows the latest Finance snapshot and TV library timings,
 concurrent reads and the last table write. API timing starts at dispatch. Scheduling, bank sync,
@@ -16,8 +16,16 @@ A browser-only experiment restored preloading during retry waits. A preload can 
 
 ## Next decision
 
-The owner approved the reviewed push to main, then a read-only check for signed-in calendar retries
-under WAT-F26. Live retries remain unchecked. Confirm before fixes or other work, including SIT-F31.
+The [read-only review](../site/STATE.md#release-and-next-decision) found substantial hosted latency on a likely match for a Finance spike.
+Finance queries wrote temporary data. I/O time and exact SQL and browser phase timings per request remain unknown.
+Older Finance API measurements included queue waits. Traffic bursts alone were inconclusive. WAT-F26 remains unproven.
+The [local Finance comparison](../../performance/finance-snapshot-plans.md) did not explain the live spike.
+Neither the CPU and memory replay nor one signed-in Dev warmup on `5c15122b` reproduced the spike.
+Both reads succeeded. Most of the time passed before headers arrived. The Finance snapshot also waited behind
+smaller reads. No Finance visit or calendar test. The queue change in this revision gives a waiting snapshot
+the next free background Finance slot within the existing limit of six. Foreground promotion, TV and writes are unchanged.
+Repeat the signed-in Dev warmup check after deployment.
+
 DEV-F6 and DEV-F8 still cover the health summary and server job progress. The departure-board
 look remains a suggestion.
 
@@ -35,7 +43,7 @@ look remains a suggestion.
 | Date | Scope | Result |
 |---|---|---|
 | 2026-12-29 | WAT-F26 | 100 local Chrome sessions and 60 separate experimental sessions completed. 27 temporary simulations and 9 mock checks passed. |
-| 2026-12-29 | Repository | Lint 0 errors and 0 warnings, both typechecks, build and 5,271 tests passed. Graphify and Floorplan refreshed. |
+| 2026-12-29 | Snapshot priority | Lint 0 errors and 0 warnings, both typechecks, build and 5,272 tests passed. Graphify and Floorplan refreshed. |
 | 2026-12-28 | DEV-F9 | Lint 0 errors and 0 warnings, both typechecks, build and 5,271 tests passed. Impeccable found 0 source issues and 3 advisories. Both builds had the same 3 rendered Home findings. |
 | 2026-12-28 | Mock data in Chrome | No horizontal overflow in the open panel at 320, 402 or 1280 px. No real phone checks. |
 | 2026-12-28 | Ship-check | 93/100, beta only, 0 blockers. Semgrep skipped. |

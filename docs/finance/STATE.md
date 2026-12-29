@@ -1,5 +1,17 @@
 # Finance state
-Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md).
+
+Updated 2026-12-29 · `codex/loading-and-feature-audit` · deployed base `5c15122b` · [Plan](PLAN.md)
+
+## Local snapshot comparison
+
+The [synthetic comparison](../../performance/finance-snapshot-plans.md) measured 920 plans. Six SQL contracts passed and all 384 HTTP responses including warmups matched byte for byte.
+At 8 MiB, large standard ledgers were faster but the wide 20,000-row case was slower. The hosted spike remains unexplained.
+Both temporary containers were removed. The [local CPU and memory replay](../../performance/finance-constrained-replay.md) compares load order.
+Across 770 measured trials, all 52 median/slowest pairs matched the CSV. All 7,344 responses including warmups matched their references.
+The best load order varied with CPU. No multi-second stall occurred. All three replay containers were removed.
+On `5c15122b`, one signed-in Dev warmup showed the snapshot waiting behind smaller reads. The [queue change](../site/STATE.md#release-and-next-decision) gives it the next free background slot within the limit of six. Verify the warmup after deployment.
+
+## Prior release
 
 On `main` and live since 2026-12-26, with its migrations on hosted and `truelayer-sync` deployed. The first bank sync on the new code, 05:00 UTC on 2026-12-27, succeeded and found no new payments, so filing a new payment is still unseen.
 

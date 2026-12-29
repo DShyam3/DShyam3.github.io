@@ -1,23 +1,25 @@
 # Watchlist state
-Updated 2026-12-29 · `codex/loading-and-feature-audit` · base `0d6c76e1` · [Plan](PLAN.md)
+Updated 2026-12-29 · `codex/loading-and-feature-audit` · deployed base `5c15122b` · [Plan](PLAN.md)
 
 ## Local investigation
 This revision includes the corrected [WAT-F26 benchmark](../../performance/dev-loading-baseline.md#corrected-browser-comparison).
 All 100 sessions fetched TV once, including return visits. With 80 ms added per database GET and six seconds
 in Finance, the median Library switch took 75.5 ms with a successful calendar list and 145 ms with a refusal.
-The retry experiment ran only in Chrome. The app scheduler is unchanged.
+The retry experiment ran only in Chrome. The Finance queue change leaves TV loading unchanged.
 
-The owner approved the reviewed push to main, then a read-only check for signed-in calendar retries
-under WAT-F26. Live retries remain unchecked. Confirm before fixes or other work, including SIT-F31.
+The [read-only review](../site/STATE.md#release-and-next-decision) confirmed TV bypasses the Finance queue. Its worst recorded request predates retained
+gateway data. Live calendar retries remain unproven. WAT-F26 stays open for direct signed-in verification.
+The best load order varied with CPU. One signed-in Dev warmup on `5c15122b` completed both reads without a spike.
+No Finance visit or calendar test. Verify the Dev warmup after deployment.
 
 | Date | Scope | Result |
 |---|---|---|
 | 2026-12-29 | WAT-F26 | 100 local Chrome sessions and 60 separate experimental sessions completed. 27 temporary simulations and 9 mock checks passed. |
-| 2026-12-29 | Repository | Lint 0 errors and 0 warnings, both typechecks, build and 5,271 tests passed. Graphify and Floorplan refreshed. |
+| 2026-12-29 | Snapshot priority | Lint 0 errors and 0 warnings, both typechecks, build and 5,272 tests passed. Graphify and Floorplan refreshed. |
 
 ## Now
 - WAT-B12 and WAT-F23 are checked locally in the release checkout based on upgraded `origin/main`.
-  Base Pages succeeded. Signed-in verification remains pending. Check Films after switching from Series, then press
+  Signed-in verification remains pending. Check Films after switching from Series, then press
   Show more twice and verify that existing cards stay in order. No database changes.
 - WAT-F3, the rewatch log, remains the first feature in the plan.
   WAT-F24 and WAT-F25 cover trend ranking and explanations.
