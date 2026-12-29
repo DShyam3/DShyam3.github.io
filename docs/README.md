@@ -5,27 +5,20 @@ Every app has one folder here and one folder of code, with the same name. To wor
 
 ## Next across the site
 
-The order to start in, 2026-12-27. Books is live; the rest are not started. The apps do not share files, so rows for
-different apps can be worked on at the same time.
+[What exists and where the plans overlap](FEATURE_AUDIT.md) · [Roadmap and page checks](ROADMAP.md)
 
-| # | Do | Why first |
+Proposed order for review, 2026-12-28. Confirm the next batch before implementation.
+
+| Order | Work | What can be shared |
 |---|---|---|
-| 1 | **DEV-F6** with **DEV-F8** in [Dev](dev/PLAN.md), a short page on a phone that shows background work as it happens | The owner asked for it |
-| 2 | The map and the cookbook wall in [Recipes](recipes/PLAN.md) | The owner's picks; the cookbook wall uses the same shelf |
-| 3 | A review of what exists: what to change, merge or remove, and what each app should look like (**SIT-F26**), and showing less at once (**SIT-F27**) | The owner asked for it before more is built, 2026-12-26 |
+| 1 | [Dev](dev/PLAN.md) health and background jobs, DEV-F6 and DEV-F8 | The sections already fold. The [TV investigation](../performance/dev-loading-baseline.md#why-the-tv-read-started-late) found that a refused calendar listing delayed several apps. With a healthy listing, TV, Travel countries and Inventory items loaded before navigation. Check for real retries before changing the queue under SIT-F31. Server job progress has its own data source. |
+| 2 | [Recipes](recipes/PLAN.md) map and cookbook wall | REC-F8 before REC-F9, using Travel's map. REC-F10 can reuse the Books shelf independently. |
+| 3 | [Site](site/PLAN.md) review of what to keep, combine or remove | Pair SIT-F26 and SIT-F27 with the app's own changes and SIT-F15 phone checks. Review shared search and links once. |
 
-The bugs found on 2026-12-25 are fixed and live. A small one left in an app is a B row in its plan.
-
-Then the features, in the order they pay back:
-
-| Size | Do |
-|---|---|
-| Small | **INV-F14** paste a product link |
-| Medium | **FIN-F5** the debt what-if |
-| Large | **WAT-F3** rewatches, **FIN-F6** investment prices, then a new app from [ideas](ideas/PLAN.md) |
-
-**Waiting on the owner:** the questions under *Owner decides* in [Finance](finance/PLAN.md) and
-[Watchlist](watchlist/PLAN.md).
+Other picks by size remain INV-F14 for a product link, FIN-F5 for the debt comparison, then WAT-F3
+for rewatches and FIN-F6 for investment prices. Review [Ideas](ideas/PLAN.md) against existing apps
+before starting another one. [Finance](finance/PLAN.md#owner-decides) and
+[Watchlist](watchlist/PLAN.md#owner-decides) have decisions for the owner.
 
 ## The apps
 

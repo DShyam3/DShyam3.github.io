@@ -25,6 +25,9 @@ export const REST_REQUEST_LIMIT_MS = 25_000;
 // Statuses whose Response must be built with a null body.
 const NULL_BODY_STATUSES = new Set([204, 205, 304]);
 
+// Only the two diagnostic reads register their own init. No URL or second body read.
+export const readPhases = new WeakMap<RequestInit, { headersAt?: number; bodyAt?: number }>();
+
 const TIMEOUT_MESSAGE = 'The database did not answer in time.';
 
 /** True for this limit's abort, raw or as postgrest-js reports it
@@ -62,10 +65,13 @@ export const withRestTimeout = (
     else outer?.addEventListener('abort', forwardAbort, { once: true });
     try {
       const response = await fetchImpl(input, { ...init, signal: controller.signal });
+      const phases = init && readPhases.get(init);
+      if (phases) phases.headersAt = performance.now();
       // Headers are not the end of it: postgrest-js reads the body afterwards,
       // and a link that dies mid-body would hang that read with no limit. Read
       // it here, under the same timer, and hand back a finished response.
       const body = await response.arrayBuffer();
+      if (phases) phases.bodyAt = performance.now();
       return new Response(NULL_BODY_STATUSES.has(response.status) ? null : body, {
         status: response.status,
         statusText: response.statusText,

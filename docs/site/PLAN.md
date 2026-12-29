@@ -21,7 +21,7 @@ Anything about the whole site, or that two apps share. An idea for one app goes 
 | Sign-in, privacy, safety | `SECURITY.md`, `security/` | SIT-F11, SIT-C6 |
 | Tests and checks | *Checks before shipping* in `AGENTS.md`, `.github/workflows/`, `scripts/layout-check.mjs` | SIT-F15, SIT-F23, SIT-C5, and *Not checked* below |
 | Housekeeping: scripts, README | `scripts/`, `README.md` | SIT-C3, SIT-C4, SIT-C8 |
-| Speed, offline, backups, hosting | `performance/`, `src/lib/service-worker.ts`, *Hosting portability* below | SIT-F10, SIT-F16, SIT-F17, SIT-F24 |
+| Speed, offline, backups, hosting | `performance/`, `src/lib/service-worker.ts`, *Hosting portability* below | SIT-F10, SIT-F16, SIT-F17, SIT-F24, SIT-F31 |
 
 ## Next, in order
 
@@ -40,14 +40,15 @@ Anything about the whole site, or that two apps share. An idea for one app goes 
 |---|---|---|---|---|
 | SIT-F30 | P3 | M | **Put a backup back** from its file: choose the app, see what would change, then confirm. Until then it is done by hand | the backup on Dev, which is built; owner: whether it is wanted |
 | SIT-F2 | P1 | M | Search in ⌘K across Watchlist, Travel, Finance (owner only) and Photos, and over notes, not only titles | more sources in `src/collections/record-search.ts` |
-| SIT-F3 | P2 | S | After signing in, go to the page that was asked for | nothing |
-| SIT-F4 | P2 | M | An address for each record, to share or come back to | nothing |
+| SIT-F3 | P2 | S | Verify return to a requested page after sign-in, including direct protected links and the second factor. Fix only gaps. | Header, Command Dock and collection sign-in already pass the path, search and hash to `Auth.tsx`. Keep its local-path check. |
+| SIT-F4 | P2 | M | Check which records still lack a stable address, starting with Beliefs. Add missing destinations when a real link needs them. | Public lists already use `recordAddress`. Check existing app routes before extending them. Honour access at the destination. Pair with SIT-F2 and SIT-F9. |
 | SIT-F5 | P2 | M | Draft or private, per record | an access rule on each table; owner: which lists |
 | SIT-F6 | P2 | S | Choose the order of a list | nothing |
 | SIT-F7 | P2 | M | Copy a pasted picture into the site's own storage in every list, as Inventory and Links do, with the same choice to clear its background. Never for photos or recipes. One list of the records with a missing or dead picture; a dead one is marked on its card today | nothing |
 | SIT-F8 | P2 | M | One countdown and one list of changes, shared | when a second app needs each: TRA-F6 is the first; Inventory's warranties count their own days in `warranty.ts` |
 | SIT-F9 | P2 | L | **Links between records**, confirmed by hand: `entity_links`, taking the stricter privacy of its two sides. The owner wants the site to feel connected, 2026-12-26 | the pairs and their order are in *How things join up* below; the first real pair is a recipe and its cookbook, REC-F10 |
 | SIT-F10 | P3 | S | "Last updated" when shown from the saved copy | nothing |
+| SIT-F31 | P2 | M | **Give the open page first use of database reads.** Reuse queued Finance and library requests on navigation. Bound the requests a preload can start, including follow-up pages. Keep saves independent and cancel queued work at sign-out. | Check WAT-F26 with DEV-F9 first. If calendar failures recur, [test allowing work during retry waits](../../performance/dev-loading-baseline.md#corrected-browser-comparison) while protecting active attempts. Measure FIN-F54 separately. Keep public, offline and Data Saver rules. [Audit](../ROADMAP.md#first-comparison) |
 | SIT-F11 | P2 | M | Sign in with a passkey: Face ID or Touch ID, no password | Supabase has it in beta since May 2026, so its calls may change. Keep the password until it is settled. Check that it counts as the second step (`aal2`); never loosen `is_admin()` for it |
 | SIT-F12 | P3 | S | When a dead picture's page refuses to be read, find another | owner: a search provider and key |
 | SIT-F14 | P2 | M | **Solid colours in place of washes and glass**, so the site looks less machine-made. Plain fills for pages, cards, tiles, navigation and dialogs. Kept: the shade behind words on a picture, and the map looks' colour chips, which show real map colours | change *Glassmorphism*, *Ambient gradients* and *Gradient metric cards* in `DESIGN_SYSTEM.md` first, because they ask for the opposite. Then `ambient-card` and `data-palette` (`src/theme/surfaces.css`), `gradient-metric-tile` (`motion.css:229`) and each `backdrop-blur`. One app first, for the owner to look at |
@@ -126,7 +127,7 @@ long list starts short with "Show all" and the count, and an empty section is le
 
 Reviewed 2026-12-26, because the owner wants the site to feel like one connected thing. Two halves: inside an app,
 what is named opens (each app's *Everything named opens* row); between apps, the pairs below. Home already links to six
-apps, Travel's packing list reads Inventory, and News reads the computers in it. No other app led to another.
+apps, Travel's packing list reads Inventory, and News reads the computers in it. News also saves a headline to Articles. Check existing links before adding a new one.
 
 | Pair | What the owner gets | How it is matched | Row |
 |---|---|---|---|
@@ -134,7 +135,7 @@ apps, Travel's packing list reads Inventory, and News reads the computers in it.
 | Trip and payments | What a trip cost, on the trip | The trip's dates, offered; the owner takes some out | FIN-F18 |
 | Leave and trips | A day off shows the trip it is for, and a trip the leave it uses | Dates | with FIN-F18 |
 | Streaming bill and Watchlist | What each service costs beside what was watched on it this month | Service name, confirmed once | SIT-F9 |
-| Recipe and cookbook | Books opens a cookbook on its recipes; a recipe opens its book | Picked on the recipe | REC-F9, REC-F10 |
+| Recipe and cookbook | Books opens a cookbook on its recipes; a recipe opens its book | Picked on the recipe | SIT-F9, REC-F10 |
 | Photo and place | A city on the map shows its photos; a photo opens its place and trip | Place name and date, confirmed | SIT-F9 |
 | Author and Inspiration | A person's books on their card | Same name | SIT-F9 |
 | Essay, article, book and belief | What a belief or an essay rests on, and what a book led to | Picked | SIT-F9, BEL-F4 |
@@ -148,7 +149,7 @@ apps, Travel's packing list reads Inventory, and News reads the computers in it.
 
 Every record in a public list app has an address already (`recordAddress` in `src/collections/record-address.ts`); one in Beliefs does not yet, as nothing links to it.
 
-Order: each app's *Everything named opens* with its trim, then the pairs from the top.
+Pair each app's *Everything named opens* with its trim. The proposed first link is recipe to cookbook (SIT-F9). Review the rest with the [roadmap](../ROADMAP.md#work-to-combine-after-review).
 
 ## Decisions that bind
 

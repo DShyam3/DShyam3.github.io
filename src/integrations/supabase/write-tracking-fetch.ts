@@ -1,6 +1,6 @@
 import { classifySupabaseRequest } from './api-usage-fetch';
 import { loads } from '@/lib/load-metrics';
-import { hrefOf } from './rest-timeout-fetch';
+import { hrefOf, isRestTimeout, readPhases } from './rest-timeout-fetch';
 
 /**
  * Database writes in flight, so a reader can wait for them to land.
@@ -72,25 +72,72 @@ async function financeRead(fetchPage: () => Promise<Response>) {
   }
 }
 
+function failure(error: unknown) {
+  if (isRestTimeout(error)) return 'Timed out';
+  return error instanceof Error && error.name === 'AbortError' ? 'Cancelled' : 'Network error';
+}
+
+async function dispatchRead(fetchImpl: typeof fetch, input: RequestInfo | URL, init: RequestInit | undefined,
+  key: 'finance' | 'tv' | null, queued: number) {
+  const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
+  signal?.throwIfAborted();
+  const reads = loads.reads;
+  const concurrent = reads.active++;
+  reads.peak = Math.max(reads.peak, reads.active);
+  const start = performance.now();
+  const phases: { headersAt?: number; bodyAt?: number } = {};
+  const options = key ? { ...init } : init;
+  if (key && options) readPhases.set(options, phases);
+  let outcome = '';
+  try {
+    const response = await fetchImpl(input, options);
+    outcome = `HTTP ${response.status}`;
+    return response;
+  } catch (error) {
+    outcome = signal?.aborted ? 'Cancelled' : failure(error);
+    throw error;
+  } finally {
+    reads.active--;
+    if (key) {
+      const { headersAt, bodyAt } = phases;
+      reads[key] = {
+        wait: Math.round(start - queued), concurrent, outcome,
+        duration: Math.round(performance.now() - start),
+        headers: headersAt === undefined ? undefined : Math.round(headersAt - start),
+        body: bodyAt === undefined || headersAt === undefined ? undefined : Math.round(bodyAt - headersAt),
+      };
+    }
+  }
+}
+
 /** `supabaseUrl` is the project URL the client was created with. */
 export const withWriteTracking = (fetchImpl: typeof fetch, supabaseUrl: string): typeof fetch =>
   (input, init) => {
     const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
-    if (method === 'GET' || method === 'HEAD') {
-      if (typeof location !== 'undefined' && /\/rest\/v1\/(?:rpc\/)?finance_/.test(hrefOf(input))) {
-        return financeRead(() => fetchImpl(input, init));
-      }
-      return fetchImpl(input, init);
-    }
     const target = classifySupabaseRequest(hrefOf(input), supabaseUrl);
+    if (method === 'GET' || method === 'HEAD') {
+      if (target?.provider !== 'supabase_rest' && target?.provider !== 'supabase_rpc') return fetchImpl(input, init);
+      const { endpoint } = target;
+      const key = endpoint === 'finance_transaction_snapshot' ? 'finance'
+        : endpoint === 'watchlist_tv_library' ? 'tv' : null;
+      const queued = performance.now();
+      const dispatch = () => dispatchRead(fetchImpl, input, init, key, queued);
+      return typeof location !== 'undefined' && endpoint.startsWith('finance_') ? financeRead(dispatch) : dispatch();
+    }
     if (target?.provider !== 'supabase_rest') return fetchImpl(input, init);
     const started = session;
     const request = fetchImpl(input, init);
-    const settled = request.then(response => {
-      if (session === started) loads[response.ok ? 'writes' : 'writeErrors']++;
-    }, () => {
-      if (session === started) loads.writeErrors++;
-    });
+    const record = (ok: boolean, outcome: string) => {
+      if (session !== started) return;
+      loads[ok ? 'writes' : 'writeErrors']++;
+      const label = /^(POST|PATCH|PUT|DELETE)$/.test(method) && /^[a-z][a-z0-9_]{0,62}$/.test(target.endpoint)
+        ? `${method} ${target.endpoint}` : 'Write';
+      loads.lastWrite = `${label} · ${outcome}`;
+    };
+    const settled = request.then(
+      response => record(response.ok, `HTTP ${response.status}`),
+      error => record(false, failure(error)),
+    );
     inFlight.set(settled, target.endpoint);
     void settled.then(() => inFlight.delete(settled));
     return request;

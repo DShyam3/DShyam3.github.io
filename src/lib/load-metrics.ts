@@ -1,12 +1,22 @@
 import { hashKey, isCancelledError, type QueryClient, type QueryKey } from '@tanstack/react-query';
 
+export interface ReadTiming {
+  wait: number;
+  concurrent: number;
+  duration: number;
+  headers?: number;
+  body?: number;
+  outcome: string;
+}
+
 const saveStats = () => ({ count: 0, totalMs: 0, lastMs: 0 });
 
 // Tab-only counters. Query keys can contain personal data and never leave the cache.
 const initial = () => ({
   foreground: 0, background: 0, invalidated: 0, hits: 0, errors: 0,
   completed: 0, reused: 0, joined: 0,
-  writes: 0, writeErrors: 0,
+  writes: 0, writeErrors: 0, lastWrite: '',
+  reads: { active: 0, peak: 0, finance: null as ReadTiming | null, tv: null as ReadTiming | null },
   saves: { Finance: saveStats(), Travel: saveStats(), Inventory: saveStats(), Watchlist: saveStats() },
   finance: 'Waiting', financeStart: 0, financeEntry: 'Not opened',
 });

@@ -1,32 +1,42 @@
 # Dev state
-Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md).
 
-## Last closed: one-button backup (SIT-F1)
-Live since 2026-12-27, `main` at `ae1ae65`. It needed no database change and no function.
-DEV-F1 to F4 have been live since 2026-12-26.
+Updated 2026-12-29 · `codex/loading-and-feature-audit` · base `0d6c76e1`
+[Plan](PLAN.md) · [Site state](../site/STATE.md) · [Local baseline](../../performance/dev-loading-baseline.md)
 
-## The long sections folded shut (first part of DEV-F6)
-Live since 2026-12-27, `main` at `1cee1dc6`. No database change. Checks are in [the site's state](../site/STATE.md).
+## Included in this revision
 
-## Next
-1. The owner presses it once on the phone and opens the zip from Files.
-2. The rest of DEV-F6 with DEV-F8.
-3. On the live `/dev` page: jobs list, a Run press and its cooldown, Room left.
+DEV-F9 adds diagnostics to Loading and saves. It shows the latest Finance snapshot and TV library timings,
+concurrent reads and the last table write. API timing starts at dispatch. Scheduling, bank sync,
+storage and the database schema are unchanged.
 
-## Not checked
-- **The backup has not run against the real rows or on a real iPhone.** It was tried in Chromium at iPhone size on invented rows
-  and files. Whether Safari, or the site added to the Home Screen, keeps a file saved this long after the tap needs one try;
-  "Save the file again" is there for it. Putting a copy back has not been tried.
-- Nothing on Dev was checked signed in on the live site.
-- Watchlist Sync can start a full sync during a part run from Dev (known limit).
+This revision includes the corrected [WAT-F26 benchmark](../../performance/dev-loading-baseline.md#corrected-browser-comparison).
+After six seconds in Finance, TV, Travel countries and Inventory items reached response headers before
+navigation on all 20 successful calendar listings and none of the 20 refused listings.
+A browser-only experiment restored preloading during retry waits. A preload can still overlap the next retry.
 
-## Checks, 2026-12-27
-| What | Result |
-|---|---|
-| Lint, typecheck, build, Impeccable, tests | 0 errors, 0 warnings; pass; pass; 0 issues (3 advisories); 5,056 pass |
-| `check:layout -- /dev` | 0 faults, standard size |
-| The zip | Opened by Python and by `unzip`, no fault |
-| Review (Opus) | 6 findings, all fixed, not reviewed again |
+## Next decision
 
-## Suggestions awaiting the owner
-- A departure-board look, with DEV-F6.
+The owner approved the reviewed push to main, then a read-only check for signed-in calendar retries
+under WAT-F26. Live retries remain unchecked. Confirm before fixes or other work, including SIT-F31.
+DEV-F6 and DEV-F8 still cover the health summary and server job progress. The departure-board
+look remains a suggestion.
+
+## Prior releases and open checks
+
+- DEV-F1 to F4 were recorded live on 2026-12-26. The one-button backup (SIT-F1) and folded sections
+  (first part of DEV-F6) were recorded live on 2026-12-27.
+- The backup used invented rows and files in Chromium at phone size. Saving the zip in Safari or
+  from the Home Screen, opening it in Files, retrying a save and restoring from it remain unverified.
+- Signed-in live checks are open for the panel, jobs list, Run cooldown and Room left.
+- Watchlist Sync can start a full sync during a partial run from Dev.
+
+## Checks
+
+| Date | Scope | Result |
+|---|---|---|
+| 2026-12-29 | WAT-F26 | 100 local Chrome sessions and 60 separate experimental sessions completed. 27 temporary simulations and 9 mock checks passed. |
+| 2026-12-29 | Repository | Lint 0 errors and 0 warnings, both typechecks, build and 5,271 tests passed. Graphify and Floorplan refreshed. |
+| 2026-12-28 | DEV-F9 | Lint 0 errors and 0 warnings, both typechecks, build and 5,271 tests passed. Impeccable found 0 source issues and 3 advisories. Both builds had the same 3 rendered Home findings. |
+| 2026-12-28 | Mock data in Chrome | No horizontal overflow in the open panel at 320, 402 or 1280 px. No real phone checks. |
+| 2026-12-28 | Ship-check | 93/100, beta only, 0 blockers. Semgrep skipped. |
+| 2026-12-27 | Backup | 5,056 tests passed. Standard Dev layout had 0 faults. Python and unzip opened the zip. Six review findings were fixed without a second review. |

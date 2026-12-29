@@ -1,6 +1,6 @@
 # Performance measurements
 
-Two local runners, plus read-only measurements of the hosted project.
+See the [local browser baseline](dev-loading-baseline.md) for switching between Watchlist and Finance. The [Chrome runner](dev-loading-baseline.md#reproduce-the-corrected-comparison) uses invented data and requires no database. The two database runners and read-only hosted measurements follow.
 
 Run from the repository root with Node 22+, the Supabase CLI and the seeded local
 stack running. Set `BENCHMARK_PASSWORD` to the local test password recorded in

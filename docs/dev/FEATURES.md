@@ -8,6 +8,15 @@ count excludes cancelled reads, including those stopped when you leave a page.
 Finance shows how long the ledger took to load and whether it was ready on
 the first visit.
 
+**Database requests** shows how many reads are running now and the most that
+have run at once in this tab. For the latest Finance snapshot and TV library
+requests, it shows the outcome, time in the app's queue and how many other
+reads were running when the request went out. Time to response headers
+includes the network and server. Download time covers the response body.
+If the request stops early, the panel shows elapsed time since dispatch.
+The last table write shows only the method, table and outcome. Reloading or
+signing out clears these details.
+
 **Confirmed saves** shows the count, latest time and average time from submit
 to confirmation, including uploads and time spent waiting in a queue. It covers
 manual Leave bookings, Finance Setup, Travel journal entries, Inventory forms

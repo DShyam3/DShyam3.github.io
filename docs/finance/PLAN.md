@@ -34,7 +34,7 @@ Found by reading the code on 2026-12-25 and 26. The fixes are live, and one row 
 | FIN-F9 | P2 | S | Edit a payment's date | nothing |
 | FIN-F10 | P2 | S | Undo a deleted payment | Must also delete the payment's row in `finance_deleted_bank_payments`, or the next sync skips it again |
 | FIN-F11 | P2 | S | Totals per tag | nothing |
-| FIN-F12 | P2 | M | Move budget between categories for one month; unspent budget carried forward | owner: does overspend carry, does it reset each tax year |
+| FIN-F12 | P2 | M | Move budget between categories for one month. Test that the total is unchanged and later months follow the existing carry rules. | Surplus and overspend already carry across months and year ends in `src/lib/finance/budget-carry.ts`. A change to reset policy needs a separate owner decision. |
 | FIN-F13 | P2 | M | Savings interest expected this year against the Personal Savings Allowance | owner: which accounts are ISAs |
 | FIN-F14 | P2 | L | Capital gains per tax year | pooling and 30-day rules, complete trades, fees |
 | FIN-F15 | P2 | M | Things owned that are not accounts (property, car, watches, metals): name, value, date valued. Never estimated | a table |
@@ -50,6 +50,7 @@ Found by reading the code on 2026-12-25 and 26. The fixes are live, and one row 
 | FIN-F33 | P2 | S | Cash flow's bars coloured by category, with a short run-down on hover or tap | at most about six colours, the rest as Other |
 | FIN-F34 | P2 | M | **Help to set a budget** from take-home pay: start from what was spent lately or a plain split of needs, wants and savings, then adjust | Rules only, no model |
 | FIN-F35 | P2 | S | Banks refreshed when Finance opens and the last sync is hours old | how often each bank allows it; see *Knowing sooner* |
+| FIN-F54 | P2 | M | **Load four reference lists together** on a cache miss. Recurring templates, credit bureaus, holiday defaults and budget presets can share one read. Preserve the existing cache and independent table errors. | Check admin access, caller permissions, counts, fields and unique IDs. Fall back to complete ordered pages on older databases. Never seed from a failed read. Compare with DEV-F9 and SIT-F31. Separate from bank refresh. [Audit](../ROADMAP.md#first-comparison) |
 | FIN-F36 | P2 | M | **Payslips from any employer**: when a figure is read wrong, point at the right one and it is remembered for that layout | made-up payslips from several payroll systems as tests |
 | FIN-F46 | P2 | S | The date of each account's last payment, and "from a file" told apart from "by hand" | nothing: accounts already say Linked, Not updating, From payments or By hand |
 | FIN-F51 | P3 | S | A savings rate with the day it changed, so older days keep the older rate. Until then, type the balance on the day the rate changes | a table of dated rates |

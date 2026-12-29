@@ -1,11 +1,25 @@
 # Watchlist state
-Updated 2026-12-28. See [PLAN.md](PLAN.md) for open work.
+Updated 2026-12-29 · `codex/loading-and-feature-audit` · base `0d6c76e1` · [Plan](PLAN.md)
+
+## Local investigation
+This revision includes the corrected [WAT-F26 benchmark](../../performance/dev-loading-baseline.md#corrected-browser-comparison).
+All 100 sessions fetched TV once, including return visits. With 80 ms added per database GET and six seconds
+in Finance, the median Library switch took 75.5 ms with a successful calendar list and 145 ms with a refusal.
+The retry experiment ran only in Chrome. The app scheduler is unchanged.
+
+The owner approved the reviewed push to main, then a read-only check for signed-in calendar retries
+under WAT-F26. Live retries remain unchecked. Confirm before fixes or other work, including SIT-F31.
+
+| Date | Scope | Result |
+|---|---|---|
+| 2026-12-29 | WAT-F26 | 100 local Chrome sessions and 60 separate experimental sessions completed. 27 temporary simulations and 9 mock checks passed. |
+| 2026-12-29 | Repository | Lint 0 errors and 0 warnings, both typechecks, build and 5,271 tests passed. Graphify and Floorplan refreshed. |
 
 ## Now
 - WAT-B12 and WAT-F23 are checked locally in the release checkout based on upgraded `origin/main`.
-  Deployment and signed-in verification are pending. Check Films after switching from Series, then press
+  Base Pages succeeded. Signed-in verification remains pending. Check Films after switching from Series, then press
   Show more twice and verify that existing cards stay in order. No database changes.
-- WAT-F3, the rewatch log, remains next in the plan. Confirm before starting any new work.
+- WAT-F3, the rewatch log, remains the first feature in the plan.
   WAT-F24 and WAT-F25 cover trend ranking and explanations.
 - WAT-F1, WAT-F2 and WAT-F14 are live. Chromium at phone size covered marking the next episode,
   Undo, duplicate presses and the finished season confirmation. Offline and signed-in checks remain open.
@@ -41,5 +55,4 @@ Updated 2026-12-28. See [PLAN.md](PLAN.md) for open work.
 | Ship check | 93/100, no blockers. Semgrep skipped |
 | Graphify and Floorplan | Refreshed locally |
 
-The six SQL checks and seven simulated sync cases last passed on 2026-12-26.
-See [site checks](../site/STATE.md).
+The six SQL checks and seven simulated sync cases last passed on 2026-12-26. See [site checks](../site/STATE.md).

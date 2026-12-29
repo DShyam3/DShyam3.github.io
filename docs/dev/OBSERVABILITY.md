@@ -4,6 +4,18 @@
 
 The preload figures count completed query fetches. A view can reuse a fresh result or join a preload already in progress. Each counts at most once. Unused results can include data prepared for offline use, expired data and reads outside the tracked views. The first Finance visit is tracked separately because its ledger lives outside the query cache. Confirmed saves measure submission through acknowledgement, including queue time and uploads, for the actions listed on the panel. Reloading or signing out clears these tab-only measurements. They are never sent to Grafana.
 
+### Reading the database timings
+
+[Local comparison](../../performance/dev-loading-baseline.md) · [Dev features](FEATURES.md)
+
+- Database requests shows the last completed Finance snapshot and packed TV request. A retry or another page replaces the previous sample. The result describes that HTTP request. A fallback can still make a page usable after a failure.
+- Queued time starts when the database wrapper receives the read and ends at dispatch. It excludes waiting for the preload task to start, sign-in and rendering. API duration starts at dispatch. A queued read discarded at logout never reaches API telemetry.
+- Time to headers includes the browser, network and server. Download ends when the existing timeout handler finishes reading the response body. If the response fails partway, the panel shows elapsed time after dispatch and any available header timing.
+- The peak counts overlapping tracked database GET and HEAD requests. The count beside a sample excludes that read itself. The most recent table write shows only method, table and outcome. A timeout leaves server completion uncertain.
+- These extra details stay in this tab and clear at sign-out or reload. They add no network calls. Existing aggregate usage reporting still runs.
+
+### Edge telemetry
+
 Supabase Edge Functions and scheduled jobs using `supabase/functions/_shared/api-usage.ts` can send OpenTelemetry over HTTP to Grafana. Browser calls in `/dev` go directly to Postgres. A browser trace ID alone cannot locate an Edge span.
 
 - **Tempo (`/v1/traces`)** receives one span per reported usage row. In a batch each row groups calls by provider, endpoint, source, outcome and status. Its duration represents the average reported latency and its end time is the export time. Check `api.request_count` when diagnosing a slow job.

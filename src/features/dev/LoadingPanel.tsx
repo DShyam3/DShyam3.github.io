@@ -2,6 +2,8 @@ import { loads } from '@/lib/load-metrics';
 import { Fold } from './Fold';
 
 export function LoadingPanel() {
+  const { reads } = loads;
+  const requests = [['Finance snapshot', reads.finance], ['TV library', reads.tv]] as const;
   const used = loads.reused + loads.joined;
   const metrics = [
     ['Other queries', loads.foreground], ['Preloads', loads.background],
@@ -24,6 +26,33 @@ export function LoadingPanel() {
             <dd className="font-mono text-sm tabular-nums">{value}</dd>
           </div>
         ))}
+      </dl>
+      <h3 className="font-semibold">Database requests</h3>
+      <p className="text-sm text-muted-foreground">
+        Active reads {reads.active} · Peak {reads.peak}.
+        Time to headers includes the network and server. Queue time is separate.
+      </p>
+      <dl className="space-y-2 text-sm tabular-nums">
+        {requests.map(([name, read]) => (
+          <div key={name}>
+            <dt className="flex flex-wrap justify-between gap-x-3">
+              {name}
+              {read && <span className="font-mono">{read.outcome}</span>}
+            </dt>
+            <dd className="text-muted-foreground">
+              {read ? <>
+                {read.wait}&nbsp;ms queued · {read.concurrent} other {read.concurrent === 1 ? 'read' : 'reads'} at start
+                <br />
+                {read.headers !== undefined && <>{read.headers}&nbsp;ms to headers · </>}
+                {read.body !== undefined ? <>{read.body}&nbsp;ms download</> : <>{read.duration}&nbsp;ms after dispatch</>}
+              </> : 'No completed request yet'}
+            </dd>
+          </div>
+        ))}
+        <div>
+          <dt>Last table write</dt>
+          <dd className="font-mono text-muted-foreground [overflow-wrap:anywhere]">{loads.lastWrite || 'No writes yet'}</dd>
+        </div>
       </dl>
       <h3 className="font-semibold">Confirmed saves</h3>
       <p className="my-2 text-sm text-muted-foreground">
