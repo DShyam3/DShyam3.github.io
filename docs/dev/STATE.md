@@ -1,15 +1,22 @@
 # Dev state
 
-Updated 2026-12-29 · `codex/loading-and-feature-audit` · deployed base `5c15122b`
+Updated 2026-12-30 · `codex/loading-and-feature-audit` · API release `26b948fe`
 [Plan](PLAN.md) · [Site state](../site/STATE.md) · [Local baseline](../../performance/dev-loading-baseline.md)
 
-## Deployed diagnostics
+## Hosted API guards
+
+The owner approved the backend release and push to main. Check the Pages run for the release revision.
+Hosted migration `20261229193000` is applied with RLS enabled. `watchlist-cron-sync` v63 and `tmdb-proxy` v36 are active with JWT settings preserved.
+**Keep Streaming paused.** No budget row or claims exist for Streaming. Verify the RapidAPI subscription, billing period and balance before enabling it with owner approval.
+[API budgets](API_BUDGETS.md) allow 900 per billing month for Streaming and 900 per UTC day for OMDb. No manual sync ran. Provider readings, the next scheduled run and phone layout remain unverified.
+
+## Prior release diagnostics
 
 DEV-F9 adds diagnostics to Loading and saves. It shows the latest Finance snapshot and TV library timings,
 concurrent reads and the last table write. API timing starts at dispatch. Scheduling, bank sync,
 storage and the database schema are unchanged.
 
-This revision includes the corrected [WAT-F26 benchmark](../../performance/dev-loading-baseline.md#corrected-browser-comparison).
+The prior Finance release included the corrected [WAT-F26 benchmark](../../performance/dev-loading-baseline.md#corrected-browser-comparison).
 After six seconds in Finance, TV, Travel countries and Inventory items reached response headers before
 navigation on all 20 successful calendar listings and none of the 20 refused listings.
 A browser-only experiment restored preloading during retry waits. A preload can still overlap the next retry.
@@ -22,9 +29,10 @@ Older Finance API measurements included queue waits. Traffic bursts alone were i
 The [local Finance comparison](../../performance/finance-snapshot-plans.md) did not explain the live spike.
 Neither the CPU and memory replay nor one signed-in Dev warmup on `5c15122b` reproduced the spike.
 Both reads succeeded. Most of the time passed before headers arrived. The Finance snapshot also waited behind
-smaller reads. No Finance visit or calendar test. The queue change in this revision gives a waiting snapshot
+smaller reads. No Finance visit or calendar test. The prior Finance queue change gives a waiting snapshot
 the next free background Finance slot within the existing limit of six. Foreground promotion, TV and writes are unchanged.
-Repeat the signed-in Dev warmup check after deployment.
+A signed-in Dev check confirmed the prior Finance release `67575b43`. Both reads returned HTTP 200 and all preloads finished without errors or table writes.
+The queue wait fell, but headers took longer and the ledger finished later. One sample cannot establish a live improvement.
 
 DEV-F6 and DEV-F8 still cover the health summary and server job progress. The departure-board
 look remains a suggestion.
@@ -42,6 +50,8 @@ look remains a suggestion.
 
 | Date | Scope | Result |
 |---|---|---|
+| 2026-12-30 | Local API budgets | Lint 0/0, both typechecks, build, 5,276 app tests, 258 Edge tests, SQL contract and concurrency checks passed. Graphify and Floorplan refreshed. |
+| 2026-12-30 | Local Dev review | Mock Chrome passed five widths at both text sizes. Impeccable source scan found 0 issues and 3 advisories. Rendered Home had 4 findings. Ship-check scored 92/100, beta, 0 blockers. Semgrep skipped. |
 | 2026-12-29 | WAT-F26 | 100 local Chrome sessions and 60 separate experimental sessions completed. 27 temporary simulations and 9 mock checks passed. |
 | 2026-12-29 | Snapshot priority | Lint 0 errors and 0 warnings, both typechecks, build and 5,272 tests passed. Graphify and Floorplan refreshed. |
 | 2026-12-28 | DEV-F9 | Lint 0 errors and 0 warnings, both typechecks, build and 5,271 tests passed. Impeccable found 0 source issues and 3 advisories. Both builds had the same 3 rendered Home findings. |
