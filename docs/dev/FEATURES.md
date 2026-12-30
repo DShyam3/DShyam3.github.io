@@ -38,8 +38,16 @@ its limit, some errors, rate limited, timing out, failing, or no calls yet. Stat
 is judged from each API's latest burst of calls, not from a fixed time window, so
 an API that is called once a week still reads by its last calls. Each API shows its
 last call and its last problem (when, the result and the endpoint), its request
-timeout, and its limit. TMDB's limit shows the calls used this minute and when the
-window resets.
+timeout, and its limit. The Watchlist proxy shows the visitor closest to a limit,
+the type of request and when its window resets. Its history separates local
+refusals and errors from calls to TMDB. TMDB and Wikidata count individual
+requests, including retries.
+
+Streaming Availability and OMDb show how many requests the site reserves,
+how many remain and when the allowance resets in UTC. The cards show logged
+calls separately when the full period fits in the retained history. Streaming
+Availability also shows the latest RapidAPI reading and its time when available.
+See [API budgets](API_BUDGETS.md) for the differences between these figures.
 
 A History button, on the page or on one API, opens calls over the last 1h, 24h, 7d
 or 30d, bucketed into 5 minutes for 1h, hours for 24h and days for 7d and 30d, and
@@ -56,7 +64,7 @@ The main page's 1h and 24h figures and chart read at most the newest 5,000
 records. When there are more, the calls figure shows a "+" and a note says older
 calls are left out.
 
-Every external call the site makes is counted. The page has cards for Book
+The totals cover calls the site records. Browser counts can be incomplete. The page has cards for Book
 Catalogues, Streaming Availability (RapidAPI), News sources (LMArena, OpenRouter,
 Hugging Face, Epoch AI and the RSS feeds), Saved links and images, and Images and
 map tiles. The last card covers what the browser loads from other hosts (posters,

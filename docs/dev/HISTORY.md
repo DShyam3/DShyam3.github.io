@@ -31,3 +31,7 @@ Closure: Shipped 2026-12-06. Migration `20261206190000_api_usage_daily` pushed t
 Why: a status code says the request arrived, not that the work happened; a sync can answer cleanly and save nothing. A press from Dev would also be an unattended bank read, which banks limit.
 
 Decision: a job reads Worked only on a record the job itself wrote; an error answer or no record of a finished run reads Failed, and an answer with no record reads Unknown. The bank sync has no Run button; its line points to Sync in Finance.
+
+### Separate reserved capacity from recorded calls — 2026-12-30
+
+A 999-request ceiling leaves one request for use elsewhere on the subscription or gaps in reporting. The local implementation reserves up to 900 of 1,000 per Streaming Availability billing month and spreads unused capacity across the remaining runs. A timed-out worker may already have sent its requests. Keeping its reservations prevents a second worker spending them again. Dev shows the site's recorded calls and the latest available provider reading separately so discrepancies remain visible.

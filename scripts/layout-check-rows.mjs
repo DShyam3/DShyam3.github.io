@@ -130,7 +130,17 @@ const ROWS = {
 /** Invented answers for the database functions a page needs to draw its rows. */
 const ago = hours => new Date(Date.now() - hours * 3600e3).toISOString();
 const job = (name, schedule, hours, outcome, extra = {}) => ({ job: name, schedule, active: true, started_at: ago(hours), outcome, evidence: 'record', duration_ms: 4200, items: 1234, ...extra });
+const midnight = new Date().toISOString().slice(0, 10) + 'T00:00:00Z';
+const monthStart = midnight.slice(0, 8) + '01T00:00:00Z';
 const RPC = {
+  get_api_status: [],
+  get_active_rate_limits: [
+    { key: 'budget:omdb', window_start: midnight, count: 900 },
+    { key: 'recorded:omdb', window_start: midnight, count: 899 },
+    { key: 'budget:streaming_availability', window_start: monthStart, count: 800 },
+    { key: 'recorded:streaming_availability', window_start: monthStart, count: 791 },
+    { key: 'provider:streaming_availability', window_start: midnight, count: 799 },
+  ],
   get_scheduled_jobs: [
     job('news-sync', '15 * * * *', 1, 'worked'),
     job('truelayer-daily-sync', '0 5 * * *', 3, 'partly'),

@@ -129,7 +129,7 @@ The detail view holds its size while it loads: the synopsis sits in a fixed four
 **Both views:**
 
 - For the signed-in owner, the library loads synopses, credits, trailers, backdrops, episode titles and scores in the background after the first results appear. Data Saver skips this step. The browser keeps them, so most detail views open with no request.
-- Direct provider watch links across all ten tracked UK platforms (`Netflix`, `Prime Video`, `Disney+`, `Apple TV+`, `BBC iPlayer`, `ITVX`, `NOW`, `Paramount+`, `Channel 4`, and `Crunchyroll`): prefers verified per-title deep links stored in `watch_links` (sourced from TMDB `homepage` and Wikidata streaming identifiers in the nightly sync) and falls back to provider search URLs (or service home for Disney+/Channel 4), shown on cards and directly on the clickable platform logo in the title inspector hero
+- Direct provider watch links across all ten tracked UK platforms (`Netflix`, `Prime Video`, `Disney+`, `Apple TV+`, `BBC iPlayer`, `ITVX`, `NOW`, `Paramount+`, `Channel 4`, and `Crunchyroll`): prefers verified per-title deep links stored in `watch_links` (from TMDB, Wikidata and Streaming Availability) and falls back to provider search URLs (or service home for Disney+/Channel 4), shown on cards and directly on the clickable platform logo in the title inspector hero
 - Owner-only streaming subscriptions (`Services` popover in the Library toolbar): toggling your active subscriptions and free UK TV services promotes subscribed platforms on multi-platform titles, and displays titles only on unsubscribed services as `Watch online` paired with a muted provider logo. Signed-out visitors see raw platform badges only
 - Platform filter in Library and Finished, on every shelf: each streaming service with titles on the shelf is a switch, all on at first. `Only` beside a service turns the others off, `My services` sets the switches to the owner's services, and `No service` is a switch for titles on none. The last switch on cannot be turned off. A title shows if any service it is on is still on, so a title on two services stays while one of them is off. The Filters button counts the switches that are off, and Reset appears once something is set. The choice is kept in the address, and links with `?platform=` still open. A `Watch online` link also shows a title that is on one of the owner's services and on another
 - Streaming platform recognition with logos (including `NOW`, `Paramount+`, `Channel 4`, and `Crunchyroll`), storing all matched UK platforms per title on add and nightly sync
@@ -185,6 +185,14 @@ minutes. Sync buttons on the Watchlist,
 Dashboard and Bank Accounts pages (and the Bank Sync Status panel) show a live
 countdown ("Sync in 12m 05s") during the cooldown window and are disabled until
 the next sync is allowed.
+
+Watchlist spreads up to 900 Streaming Availability lookups across each billing
+month to fill missing UK links. Scheduled and single-title checks share the
+allowance. Titles with no previous check come first, newest releases first.
+A completed check waits 30 days before another attempt, even if it finds no link.
+Without a confirmed billing period, these lookups pause. OMDb shares up to
+900 lookups per UTC day across films, series, seasons and episodes. Other sync
+work can continue when either allowance runs out. [Dev shows both allowances](../dev/API_BUDGETS.md).
 
 **Diary and Year in review** (`/watchlist/diary`, public):
 

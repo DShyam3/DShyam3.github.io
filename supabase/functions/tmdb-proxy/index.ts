@@ -2,7 +2,7 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { corsOriginHeader } from '../_shared/site-origins.ts'
 import { addressBlock, clientAddress } from '../_shared/client-address.ts'
 import { createUsageBatcher, recordApiUsage } from '../_shared/api-usage.ts'
-import { fetchFilmUniverses, fetchTvSpinoffs, parseSpinoffSeedIds } from '../_shared/wikidata-lookups.ts'
+import { fetchFilmUniverses, fetchTvSpinoffs, lookupFetch, parseSpinoffSeedIds } from '../_shared/wikidata-lookups.ts'
 
 const TMDB_API_KEY = Deno.env.get('TMDB_API_KEY')
 const TMDB_BASE_URL = 'https://api.themoviedb.org/3'
@@ -128,10 +128,6 @@ const UNIVERSE_WINDOW_SECONDS = 600
 const SPINOFF_LIMIT = 12
 const SPINOFF_WINDOW_SECONDS = 600
 
-/** As /dev lists it: a Wikidata lookup under its own name, as on success. */
-const usageEndpoint = (endpoint: string) =>
-    endpoint.startsWith('wikidata/') ? endpoint.slice('wikidata/'.length) : endpoint
-
 function cacheControlFor(endpoint: string): string {
     if (
         endpoint === 'wikidata/tv-spinoffs' ||
@@ -177,8 +173,8 @@ serve(async (req) => {
 
     if (await isRateLimited(rateLimitKey, rateLimitCap)) {
         runInBackground(recordApiUsage({
-            provider: reqEndpoint.startsWith('wikidata/') ? 'wikidata' : 'tmdb',
-            endpoint: usageEndpoint(reqEndpoint),
+            provider: 'tmdb_proxy',
+            endpoint: isDetailLookup ? 'details' : 'general',
             statusCode: 429,
             outcome: 'rate_limited',
             durationMs: Date.now() - startedAt,
@@ -207,7 +203,7 @@ serve(async (req) => {
         if (endpoint === 'wikidata/tv-spinoffs') {
             if (await isRateLimited(`${callerKey(req)}:tv-spinoffs`, SPINOFF_LIMIT, SPINOFF_WINDOW_SECONDS)) {
                 runInBackground(recordApiUsage({
-                    provider: 'wikidata',
+                    provider: 'tmdb_proxy',
                     endpoint: 'tv-spinoffs',
                     statusCode: 429,
                     outcome: 'rate_limited',
@@ -226,13 +222,6 @@ serve(async (req) => {
             const usage = createUsageBatcher()
             try {
                 const { links: results } = await fetchTvSpinoffs(ids, { tmdbApiKey: TMDB_API_KEY, usage })
-                runInBackground(recordApiUsage({
-                    provider: 'wikidata',
-                    endpoint: 'tv-spinoffs',
-                    statusCode: 200,
-                    outcome: 'ok',
-                    durationMs: Date.now() - startedAt,
-                }))
                 return new Response(JSON.stringify({ results }), {
                     status: 200,
                     headers: {
@@ -249,7 +238,7 @@ serve(async (req) => {
         if (endpoint === 'wikidata/film-universes') {
             if (await isRateLimited(`${callerKey(req)}:film-universes`, UNIVERSE_LIMIT, UNIVERSE_WINDOW_SECONDS)) {
                 runInBackground(recordApiUsage({
-                    provider: 'wikidata',
+                    provider: 'tmdb_proxy',
                     endpoint: 'film-universes',
                     statusCode: 429,
                     outcome: 'rate_limited',
@@ -267,13 +256,6 @@ serve(async (req) => {
             const usage = createUsageBatcher()
             try {
                 const results = await fetchFilmUniverses(usage, { tmdbApiKey: TMDB_API_KEY })
-                runInBackground(recordApiUsage({
-                    provider: 'wikidata',
-                    endpoint: 'film-universes',
-                    statusCode: 200,
-                    outcome: 'ok',
-                    durationMs: Date.now() - startedAt,
-                }))
                 return new Response(JSON.stringify({ results }), {
                     status: 200,
                     headers: {
@@ -303,16 +285,12 @@ serve(async (req) => {
         })
         tmdbParams.append('api_key', TMDB_API_KEY || '')
 
-        const response = await fetch(`${TMDB_BASE_URL}/${endpoint}?${tmdbParams.toString()}`, {
-            signal: AbortSignal.timeout(15_000),
-        })
+        const response = await lookupFetch(
+            { record: event => runInBackground(recordApiUsage(event)) },
+            'tmdb', endpoint, `${TMDB_BASE_URL}/${endpoint}?${tmdbParams.toString()}`,
+            { signal: AbortSignal.timeout(15_000) },
+        )
         const data = await response.json()
-        runInBackground(recordApiUsage({
-            provider: 'tmdb',
-            endpoint,
-            statusCode: response.status,
-            durationMs: Date.now() - startedAt,
-        }))
 
         // TMDB's own status, not a blanket 200. Its 404 and 429 bodies carry
         // no `id`, and a caller told "OK" reads that as "nothing changed"
@@ -325,17 +303,16 @@ serve(async (req) => {
                 ...(response.ok ? { 'Cache-Control': cacheControlFor(endpoint) } : {}),
             },
         })
-    } catch (error) {
+    } catch {
+        // Upstream attempts have their own status. A failed decode is a proxy failure.
         runInBackground(recordApiUsage({
-            provider: reqEndpoint.startsWith('wikidata/') ? 'wikidata' : 'tmdb',
-            endpoint: usageEndpoint(reqEndpoint),
+            provider: 'tmdb_proxy',
+            endpoint: reqEndpoint.startsWith('wikidata/') ? 'wikidata' : 'tmdb',
             statusCode: 502,
             outcome: 'error',
             durationMs: Date.now() - startedAt,
         }))
-        // Detail goes to the function log, not to the caller: `error.message`
-        // here can carry the upstream URL, which has the TMDB key in it.
-        console.error('tmdb-proxy failed:', error)
+        console.error('tmdb-proxy upstream request failed')
         return new Response(JSON.stringify({ error: 'Upstream request failed' }), {
             status: 502,
             headers: { ...corsHeaders, 'Content-Type': 'application/json' },

@@ -1,3 +1,4 @@
+import { omdbAllowance, omdbResponse, streamingBatch, streamingUsage } from './request-budget.ts'
 import { cinemaFacts, inProduction, type CinemaSource, type CinemaFacts } from '../_shared/cinema-facts.ts'
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.8'
@@ -354,7 +355,7 @@ interface SyncItem {
 
 const TMDB_API_KEY = Deno.env.get('TMDB_API_KEY')
 const STREAMING_AVAILABILITY_API_KEY = Deno.env.get('STREAMING_AVAILABILITY_API_KEY')
-const STREAMING_AVAILABILITY_MAX_PER_SHARD = 10
+const STREAMING_AVAILABILITY_MAX_PER_SHARD = 20
 const TMDB_BASE_URL = 'https://api.themoviedb.org/3'
 
 function buildCorsHeaders(req: Request) {
@@ -379,14 +380,7 @@ async function fetchTMDB<T>(
   const query = new URLSearchParams({ ...params, api_key: TMDB_API_KEY || '' })
   const url = `${TMDB_BASE_URL}/${endpoint}?${query.toString()}`
   for (let attempt = 0; ; attempt++) {
-    const t0 = Date.now()
-    const res = await fetch(url, { signal: AbortSignal.timeout(15000) })
-    usage.record({
-      provider: 'tmdb',
-      endpoint,
-      statusCode: res.status,
-      durationMs: Date.now() - t0,
-    })
+    const res = await measuredFetch(fetch, usage, 'tmdb', () => endpoint)(url, { signal: AbortSignal.timeout(15000) })
     if (res.ok) return res.json() as Promise<T>
     await res.body?.cancel()
     if (res.status === 404) {
@@ -1499,6 +1493,9 @@ serve(async (req) => {
                 }
               }
             }
+            // Spend no streaming allowance on a link just supplied by TMDB.
+            item.platform = commonUpdates.platform as string
+            if (homepageLink) item.watch_links = { ...item.watch_links, [homepageLink[0]]: homepageLink[1] }
             itemsSynced++
           } catch (itemError) {
             console.error(`Error syncing item ${item.title}:`, itemError)
@@ -1553,15 +1550,11 @@ serve(async (req) => {
         if (error) console.warn(`[Sync ${runLabel}] Wikidata cache upsert failed for ${row.lookup}:`, error.message)
         return !error
       }
-      const timed = async <T>(endpoint: string, run: () => Promise<T>): Promise<T | null> => {
-        const startedAt = Date.now()
+      const bestEffort = async <T>(endpoint: string, run: () => Promise<T>): Promise<T | null> => {
         try {
-          const answer = await run()
-          usage.record({ provider: 'wikidata', endpoint, statusCode: 200, outcome: 'ok', durationMs: Date.now() - startedAt })
-          return answer
-        } catch (error) {
-          usage.record({ provider: 'wikidata', endpoint, statusCode: null, outcome: 'error', durationMs: Date.now() - startedAt })
-          console.warn(`[Sync ${runLabel}] Wikidata ${endpoint} failed:`, error)
+          return await run()
+        } catch {
+          console.warn(`[Sync ${runLabel}] Wikidata ${endpoint} failed`)
           return null
         }
       }
@@ -1575,16 +1568,16 @@ serve(async (req) => {
       const [spinoffs, universes, critics, watchLinks] = await Promise.all([
         seeds.length === 0 || spinoffsSkipped
           ? Promise.resolve(null)
-          : timed('tv-spinoffs', () => fetchTvSpinoffs(spinoffSeedIds(seeds), {
+          : bestEffort('tv-spinoffs', () => fetchTvSpinoffs(spinoffSeedIds(seeds), {
             tmdbApiKey: TMDB_API_KEY, signal, usage,
             spinoffTimeoutMs: WIKIDATA_SPINOFF_QUERY_TIMEOUT_MS,
             franchiseTimeoutMs: WIKIDATA_SPINOFF_QUERY_TIMEOUT_MS,
           })),
         TMDB_API_KEY
-          ? timed('film-universes', () => fetchFilmUniverses(usage, { tmdbApiKey: TMDB_API_KEY, signal }))
+          ? bestEffort('film-universes', () => fetchFilmUniverses(usage, { tmdbApiKey: TMDB_API_KEY, signal }))
           : Promise.resolve(null),
-        timed('critic-links', () => fetchCriticLinks(criticTitles, signal)),
-        timed('watch-links', () => fetchWatchLinks(criticTitles, signal)),
+        bestEffort('critic-links', () => fetchCriticLinks(criticTitles, signal, usage)),
+        bestEffort('watch-links', () => fetchWatchLinks(criticTitles, signal, usage)),
       ])
       let watchLinkOutcome = 'failed'
       if (watchLinks && watchLinks.rows.length > 0) {
@@ -1631,31 +1624,29 @@ serve(async (req) => {
 
     // Streaming Availability API (Movie of the Night via RapidAPI) fills direct
     // UK deep links for licensed titles that neither Wikidata nor TMDB homepage
-    // carries. Capped at 10 titles per shard (~30/day, safely under the 1,000/mo
-    // free tier) and always runs for a single-title resync when missing a link.
+    // carries. All syncs reserve against the same billing period before fetching.
     const runStreamingAvailabilityPass = async () => {
       if (!STREAMING_AVAILABILITY_API_KEY) return
-      const scope = target
-        ? itemsToSync
-        : shard
-          ? itemsToSync
-          : []
-      const candidates = scope
-        .filter((item) =>
-          item.imdb_id &&
-          item.platform &&
-          item.platform !== 'Online' &&
-          !item.watch_links?.[item.platform],
-        )
-        .slice(0, target ? 1 : STREAMING_AVAILABILITY_MAX_PER_SHARD)
-      if (candidates.length === 0) return
+      const timeLeft = MAX_EXECUTION_TIME_MS - (Date.now() - startTime) - 5000
+      const maximum = Math.min(target ? 1 : STREAMING_AVAILABILITY_MAX_PER_SHARD, Math.floor(timeLeft / 1500))
+      const candidates = await streamingBatch(itemsToSync, maximum, async (ids, max) => {
+        const result = await supabaseAdmin.rpc('claim_streaming_lookups', { p_candidates: ids, p_max: max })
+        if (result.error) throw new Error('Streaming allowance unavailable')
+        return result.data
+      })
+      if (!candidates.length) return
 
+      const checked: string[] = []
       const movieRows: { imdb_id: string; watch_links: Record<string, string> }[] = []
       const showRows: { imdb_id: string; watch_links: Record<string, string> }[] = []
       let fetched = 0
       let stoppedEarly = false
+      let reported: { used: number; at: string } | undefined
 
-      for (const item of candidates) {
+      for (const [index, item] of candidates.entries()) {
+        if (stoppedEarly) break
+        // Pace every attempt, including errors and missing titles.
+        if (index) await new Promise(resolve => setTimeout(resolve, 1100))
         if (Date.now() - startTime >= MAX_EXECUTION_TIME_MS - 5_000) break
         try {
           const res = await measuredFetch(fetch, usage, 'streaming_availability', () => 'shows/:id')(
@@ -1668,13 +1659,20 @@ serve(async (req) => {
               signal: AbortSignal.timeout(8_000),
             },
           )
+          const used = streamingUsage(res.headers)
+          if (used !== null && (!reported || used >= reported.used)) {
+            reported = { used, at: new Date().toISOString() }
+            if (used >= 900) stoppedEarly = true
+          }
           if (res.status === 429 || res.status === 403) {
             stoppedEarly = true
             break
           }
+          if (res.status === 404) checked.push(item.imdb_id!)
           if (!res.ok) continue
-          fetched++
           const links = parseStreamingAvailabilityLinks(await res.json())
+          checked.push(item.imdb_id!)
+          fetched++
           if (Object.keys(links).length > 0) {
             const row = { imdb_id: item.imdb_id!, watch_links: links }
             if (item.category === 'Movies') movieRows.push(row)
@@ -1683,12 +1681,14 @@ serve(async (req) => {
         } catch {
           // Best-effort: skip network/timeout errors without failing the sync.
         }
-        // Respect RapidAPI free-tier 1 req/sec limit on multi-title shard passes.
-        if (candidates.length > 1) {
-          await new Promise((r) => setTimeout(r, 1100))
-        }
       }
 
+      if (reported) {
+        const { error } = await supabaseAdmin.rpc('report_streaming_usage', {
+          p_used: reported.used, p_observed_at: reported.at,
+        })
+        if (error) console.warn('Unable to reconcile streaming usage.')
+      }
       if (movieRows.length > 0 || showRows.length > 0) {
         const { data: updated, error } = await supabaseAdmin.rpc('set_watch_links', {
           p_movies: movieRows,
@@ -1697,10 +1697,17 @@ serve(async (req) => {
         console.log(
           `[Sync ${runLabel}] Streaming Availability: ${fetched}/${candidates.length} fetched, ${movieRows.length + showRows.length} matched, ${updated ?? 0} changed${error ? ` (write error: ${error.message})` : ''}${stoppedEarly ? ' (rate-limited)' : ''}.`,
         )
+        if (error) return
       } else {
         console.log(
           `[Sync ${runLabel}] Streaming Availability: ${fetched}/${candidates.length} fetched, 0 new links${stoppedEarly ? ' (rate-limited)' : ''}.`,
         )
+      }
+      // Reserve a short retry on errors, a month for completed lookups even
+      // when the provider only returned links for other platforms.
+      if (checked.length) {
+        const retry_at = new Date(Date.now() + 30 * 86400_000).toISOString()
+        check(await supabaseAdmin.from('streaming_link_checks').update({ retry_at }).in('imdb_id', checked))
       }
     }
     const streamingAvailabilityPass = (target || shard) && STREAMING_AVAILABILITY_API_KEY
@@ -1755,6 +1762,19 @@ serve(async (req) => {
     } else if (!runOmdb) {
       console.log(`[Sync ${runLabel}] Full manual run; the OMDb score pass runs in the nightly parts.`)
     } else {
+      const takeOmdbSlot = omdbAllowance(async count => {
+        const result = await supabaseAdmin.rpc('reserve_api_requests', { p_provider: 'omdb', p_requested: count })
+        if (result.error) throw new Error('OMDb allowance unavailable')
+        return result.data
+      })
+      let omdbClosed = false
+      const stopForDay = async () => {
+        if (omdbClosed) return
+        omdbClosed = true
+        // Hold the outstanding allowance so later syncs skip this UTC day.
+        const { error } = await supabaseAdmin.rpc('reserve_api_requests', { p_provider: 'omdb', p_requested: 900 })
+        if (error) console.warn('Could not persist the OMDb daily stop.')
+      }
       const omdbRunCap = isWikidataShard ? OMDB_WIKIDATA_SHARD_MAX : OMDB_MAX_PER_RUN
       const staleBefore = Date.now() - OMDB_STALE_AFTER_MS
       const queue = [...movies, ...shows]
@@ -1779,6 +1799,11 @@ serve(async (req) => {
               break
             }
             const item = queue[titleCursor++]
+            if (omdbClosed || !await takeOmdbSlot(queue.length - titleCursor + 1)) {
+              omdbStats.stoppedByLimit = true
+              break
+            }
+            if (omdbStats.stoppedByLimit || Date.now() - startTime >= MAX_EXECUTION_TIME_MS) break
             omdbStats.asked++
             let outcome: OmdbOutcome
             const omdbT0 = Date.now()
@@ -1789,7 +1814,7 @@ serve(async (req) => {
               )
               // OMDb reports a bad key or a spent daily limit as a 401 with a JSON
               // body, so the body is read whatever the status.
-              outcome = parseOmdbResponse(await res.json().catch(() => null))
+              outcome = await omdbResponse(res, parseOmdbResponse, stopForDay)
               usage.record({
                 provider: 'omdb',
                 endpoint: 'title-by-imdb',
@@ -1901,6 +1926,11 @@ serve(async (req) => {
                 break
               }
               const entry = seasonQueue[seasonCursor++]
+              if (omdbClosed || !await takeOmdbSlot(seasonQueue.length - seasonCursor + 1)) {
+                omdbSeasonStats.stoppedByLimit = true
+                break
+              }
+              if (omdbSeasonStats.stoppedByLimit || Date.now() - startTime >= MAX_EXECUTION_TIME_MS) break
               omdbSeasonStats.asked++
               let outcome: OmdbSeasonOutcome
               const omdbT0 = Date.now()
@@ -1913,7 +1943,7 @@ serve(async (req) => {
                   })}`,
                   { signal: AbortSignal.timeout(15000) },
                 )
-                outcome = parseOmdbSeasonResponse(await res.json().catch(() => null))
+                outcome = await omdbResponse(res, parseOmdbSeasonResponse, stopForDay)
                 usage.record({
                   provider: 'omdb',
                   endpoint: 'season-by-imdb',
@@ -2074,6 +2104,11 @@ serve(async (req) => {
                 break
               }
               const gap = gapEpisodes[epCursor++]
+              if (omdbClosed || !await takeOmdbSlot(gapEpisodes.length - epCursor + 1)) {
+                omdbSeasonStats.stoppedByLimit = true
+                break
+              }
+              if (omdbSeasonStats.stoppedByLimit || Date.now() - startTime >= MAX_EXECUTION_TIME_MS) break
               epAsked++
               let outcome: OmdbOutcome
               const omdbT0 = Date.now()
@@ -2085,7 +2120,7 @@ serve(async (req) => {
                   })}`,
                   { signal: AbortSignal.timeout(15000) },
                 )
-                outcome = parseOmdbResponse(await res.json().catch(() => null))
+                outcome = await omdbResponse(res, parseOmdbResponse, stopForDay)
                 usage.record({
                   provider: 'omdb',
                   endpoint: 'episode-by-imdb',
