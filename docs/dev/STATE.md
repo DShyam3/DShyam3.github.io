@@ -1,14 +1,16 @@
 # Dev state
 
-Updated 2026-12-30 · `codex/loading-and-feature-audit` · API release `26b948fe`
+Updated 2026-12-30 · `codex/loading-and-feature-audit` · HEAD `c6eb4bdb`
 [Plan](PLAN.md) · [Site state](../site/STATE.md) · [Local baseline](../../performance/dev-loading-baseline.md)
 
-## Hosted API guards
+## Hosted backfills
 
-The owner approved the backend release and push to main. Check the Pages run for the release revision.
-Hosted migration `20261229193000` is applied with RLS enabled. `watchlist-cron-sync` v63 and `tmdb-proxy` v36 are active with JWT settings preserved.
-**Keep Streaming paused.** No budget row or claims exist for Streaming. Verify the RapidAPI subscription, billing period and balance before enabling it with owner approval.
-[API budgets](API_BUDGETS.md) allow 900 per billing month for Streaming and 900 per UTC day for OMDb. No manual sync ran. Provider readings, the next scheduled run and phone layout remain unverified.
+DEV-F6, DEV-F8 and DEV-F11 use hosted migration `20261230130000`, verified with the daily snapshot enabled at 07:30 UTC.
+`books-nightly-fill` v2, `links-check` v9, `merchant-logo-cache` v33, `news-sync` v13 and `watchlist-cron-sync` v64 are active with JWT verification enabled.
+No manual jobs ran. Verify signed-in [coverage](API_BUDGETS.md), job overlap and the next snapshot. Forecast accuracy needs daily history and observed completions. Phone hardware remains unverified.
+Check Pages for the release push to `main` containing `c6eb4bdb`.
+
+[Hosted release](../site/STATE.md#hosted-api-guards) includes API guards `26b948fe` and migration `20261229193000`. **Keep Streaming paused.** Verify the subscription, billing period and usage before seeking approval to enable it.
 
 ## Prior release diagnostics
 
@@ -34,8 +36,7 @@ the next free background Finance slot within the existing limit of six. Foregrou
 A signed-in Dev check confirmed the prior Finance release `67575b43`. Both reads returned HTTP 200 and all preloads finished without errors or table writes.
 The queue wait fell, but headers took longer and the ledger finished later. One sample cannot establish a live improvement.
 
-DEV-F6 and DEV-F8 still cover the health summary and server job progress. The departure-board
-look remains a suggestion.
+The departure-board look remains a suggestion.
 
 ## Prior releases and open checks
 
@@ -44,17 +45,15 @@ look remains a suggestion.
 - The backup used invented rows and files in Chromium at phone size. Saving the zip in Safari or
   from the Home Screen, opening it in Files, retrying a save and restoring from it remain unverified.
 - Signed-in live checks are open for the panel, jobs list, Run cooldown and Room left.
-- Watchlist Sync can start a full sync during a partial run from Dev.
 
 ## Checks
 
 | Date | Scope | Result |
 |---|---|---|
-| 2026-12-30 | Local API budgets | Lint 0/0, both typechecks, build, 5,276 app tests, 258 Edge tests, SQL contract and concurrency checks passed. Graphify and Floorplan refreshed. |
-| 2026-12-30 | Local Dev review | Mock Chrome passed five widths at both text sizes. Impeccable source scan found 0 issues and 3 advisories. Rendered Home had 4 findings. Ship-check scored 92/100, beta, 0 blockers. Semgrep skipped. |
+| 2026-12-30 | Local backfills | Lint 0/0, both typechecks, build, 5,282 app and 269 Edge tests passed. Isolated SQL contract passed. One of 12 concurrent workers admitted. Test database removed. Graphify and Floorplan refreshed. |
+| 2026-12-30 | Local Dev review | Mock Chrome passed five widths at both text sizes and confirmed two lightweight polls followed by a full recount on completion. Impeccable source scan found 0 issues and 3 advisories. Rendered Home had 4 findings. Ship-check scored 92/100, beta, 0 blockers. Semgrep skipped. |
 | 2026-12-29 | WAT-F26 | 100 local Chrome sessions and 60 separate experimental sessions completed. 27 temporary simulations and 9 mock checks passed. |
 | 2026-12-29 | Snapshot priority | Lint 0 errors and 0 warnings, both typechecks, build and 5,272 tests passed. Graphify and Floorplan refreshed. |
 | 2026-12-28 | DEV-F9 | Lint 0 errors and 0 warnings, both typechecks, build and 5,271 tests passed. Impeccable found 0 source issues and 3 advisories. Both builds had the same 3 rendered Home findings. |
 | 2026-12-28 | Mock data in Chrome | No horizontal overflow in the open panel at 320, 402 or 1280 px. No real phone checks. |
-| 2026-12-28 | Ship-check | 93/100, beta only, 0 blockers. Semgrep skipped. |
 | 2026-12-27 | Backup | 5,056 tests passed. Standard Dev layout had 0 faults. Python and unzip opened the zip. Six review findings were fixed without a second review. |
