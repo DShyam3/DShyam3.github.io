@@ -191,10 +191,10 @@ describe('parseOmdbSeasonResponse', () => {
     }
   });
 
-  it('returns an empty episodes array when Episodes is absent or not an array', () => {
-    expect(parseOmdbSeasonResponse({ Response: 'True' })).toEqual({ kind: 'episodes', episodes: [] });
-    expect(parseOmdbSeasonResponse({ Response: 'True', Episodes: 'N/A' })).toEqual({ kind: 'episodes', episodes: [] });
-    expect(parseOmdbSeasonResponse({ Response: 'True', Episodes: null })).toEqual({ kind: 'episodes', episodes: [] });
+  it('retries a missing or malformed episode list', () => {
+    expect(parseOmdbSeasonResponse({ Response: 'True' })).toEqual({ kind: 'error', message: 'OMDb response had no episode list' });
+    expect(parseOmdbSeasonResponse({ Response: 'True', Episodes: 'N/A' })).toEqual({ kind: 'error', message: 'OMDb response had no episode list' });
+    expect(parseOmdbSeasonResponse({ Response: 'True', Episodes: null })).toEqual({ kind: 'error', message: 'OMDb response had no episode list' });
   });
 
   it('parses valid episodes, rounds/clamps ratings, and turns 0.0 or N/A into null', () => {

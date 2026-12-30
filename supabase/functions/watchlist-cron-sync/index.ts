@@ -1,4 +1,8 @@
-import { omdbAllowance, omdbResponse, streamingBatch, streamingUsage } from './request-budget.ts'
+import { startBackfill, type BackfillRun } from '../_shared/backfill.ts'
+import {
+  episodeRating, omdbAllowance, omdbEpisodePatch, omdbPatch, omdbQueue, omdbResponse,
+  streamingBatch, streamingUsage, titleIdentityPatch,
+} from './request-budget.ts'
 import { cinemaFacts, inProduction, type CinemaSource, type CinemaFacts } from '../_shared/cinema-facts.ts'
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.8'
@@ -226,6 +230,7 @@ interface MovieRow {
   library_state: string | null
   top_cast: string[] | null
   imdb_id: string | null
+  imdb_rating: number | null
   tmdb_rating: number | null
   tmdb_votes: number | null
   scores_checked_at: string | null
@@ -237,6 +242,7 @@ interface EpisodeRow {
   runtime: number | null
   release_date: string | null
   watched: boolean | null
+  imdb_checked_at: string | null
   imdb_id: string | null
   imdb_rating: number | null
   tmdb_rating: number | null
@@ -275,6 +281,7 @@ interface ShowRow {
   library_state: string | null
   top_cast: string[] | null
   imdb_id: string | null
+  imdb_rating: number | null
   tmdb_rating: number | null
   tmdb_votes: number | null
   scores_checked_at: string | null
@@ -304,6 +311,7 @@ interface SyncSeason {
     runtime: number | null
     release_date: string | null
     watched: boolean | null
+    imdb_checked_at?: string | null
     imdb_id: string | null
     imdb_rating: number | null
     tmdb_rating: number | null
@@ -342,6 +350,7 @@ interface SyncItem {
   has_credits: boolean
   /** Stored IMDb id; the OMDb pass only asks for titles that have one. */
   imdb_id?: string
+  imdb_rating?: number | null
   tmdb_rating?: number | null
   tmdb_votes?: number | null
   /** When OMDb was last asked; unset means never. */
@@ -501,8 +510,18 @@ serve(async (req) => {
   const failedShowIds = new Set<string>()
   // What changed, for the Sync button's toast: status moves and new episodes.
   const changes: string[] = []
+  let run: BackfillRun | null = null
+  let incomplete = true
+  const background: Promise<void>[] = []
 
   try {
+    run = await startBackfill(supabaseAdmin, 'watchlist-cron-sync')
+    if (!run) {
+      if (holdsCooldown) await releaseCooldown(supabaseAdmin, FULL_SYNC_COOLDOWN_KEY)
+      return Response.json({ error: 'A Watchlist sync is already running. Try again shortly.', retry_after: 0 },
+        { status: 409, headers: corsHeaders })
+    }
+
     // --- Fetch current state ---
     // Names exactly the columns read below. `overview` stays in the lists,
     // unlike WatchlistContext's fetchData, which drops it to keep the browser
@@ -514,9 +533,9 @@ serve(async (req) => {
     // library would go unsynced under a green log row. Paging is on the
     // top-level rows; episodes stay embedded under seasons. A single-title
     // resync reads only that title's row and skips the other table outright.
-    const MOVIE_COLUMNS = 'id, title, announced, cinema_facts, tmdb_id, poster, backdrop, overview, genre, genre_ids, original_language, origin_country, release_year, release_date, platform, platforms, watch_links, trailer_key, runtime, collection_id, collection_name, library_state, top_cast, imdb_id, tmdb_rating, tmdb_votes, scores_checked_at'
-    const SHOW_FIELDS = 'id, title, announced, cinema_facts, tmdb_id, poster, backdrop, overview, genre, genre_ids, original_language, origin_country, status, tmdb_status, release_date, platform, platforms, watch_links, trailer_key, library_state, top_cast, imdb_id, tmdb_rating, tmdb_votes, scores_checked_at, tmdb_episode_group_id, joined_shows'
-    const SEASON_FIELDS = 'id, season_number, release_date, trailer_key, trailer_checked_at, episodes_checked_at, scores_checked_at, tv_show_episodes (id, episode_number, title, runtime, release_date, watched, imdb_id, imdb_rating, tmdb_rating, tmdb_votes)'
+    const MOVIE_COLUMNS = 'id, title, announced, cinema_facts, tmdb_id, poster, backdrop, overview, genre, genre_ids, original_language, origin_country, release_year, release_date, platform, platforms, watch_links, trailer_key, runtime, collection_id, collection_name, library_state, top_cast, imdb_id, imdb_rating, tmdb_rating, tmdb_votes, scores_checked_at'
+    const SHOW_FIELDS = 'id, title, announced, cinema_facts, tmdb_id, poster, backdrop, overview, genre, genre_ids, original_language, origin_country, status, tmdb_status, release_date, platform, platforms, watch_links, trailer_key, library_state, top_cast, imdb_id, imdb_rating, tmdb_rating, tmdb_votes, scores_checked_at, tmdb_episode_group_id, joined_shows'
+    const SEASON_FIELDS = 'id, season_number, release_date, trailer_key, trailer_checked_at, episodes_checked_at, scores_checked_at, tv_show_episodes (id, episode_number, title, runtime, release_date, watched, imdb_id, imdb_rating, imdb_checked_at, tmdb_rating, tmdb_votes)'
     const SHOW_COLUMNS = `${SHOW_FIELDS}, tv_show_seasons (${SEASON_FIELDS})`
     const none = { data: [], error: null }
     const [moviesResult, showsResult] = await Promise.all([
@@ -589,6 +608,7 @@ serve(async (req) => {
       collection_name: m.collection_name ?? null,
       has_credits: m.top_cast !== null,
       imdb_id: isImdbId(m.imdb_id) ? m.imdb_id : undefined,
+      imdb_rating: m.imdb_rating,
       tmdb_rating: m.tmdb_rating ?? null,
       tmdb_votes: m.tmdb_votes ?? null,
       scores_checked_at: m.scores_checked_at || undefined,
@@ -618,6 +638,7 @@ serve(async (req) => {
       tmdb_status: s.tmdb_status,
       has_credits: s.top_cast !== null,
       imdb_id: isImdbId(s.imdb_id) ? s.imdb_id : undefined,
+      imdb_rating: s.imdb_rating,
       tmdb_rating: s.tmdb_rating ?? null,
       tmdb_votes: s.tmdb_votes ?? null,
       scores_checked_at: s.scores_checked_at || undefined,
@@ -640,6 +661,7 @@ serve(async (req) => {
           watched: ep.watched,
           imdb_id: isImdbId(ep.imdb_id) ? ep.imdb_id : null,
           imdb_rating: ep.imdb_rating ?? null,
+          imdb_checked_at: ep.imdb_checked_at,
           tmdb_rating: ep.tmdb_rating ?? null,
           tmdb_votes: ep.tmdb_votes ?? null,
         })),
@@ -681,6 +703,7 @@ serve(async (req) => {
       ? (isWikidataShard ? MAX_EPISODE_SCORES_BACKFILL_WIKIDATA_SHARD : MAX_EPISODE_SCORES_BACKFILL_PER_RUN)
       : 0
     const trailerBackfill: { seasonId: number; tmdbId: number; seasonNumber: number; title: string }[] = []
+    await run.progress({ total: itemsToSync.length, done: 0 })
     loopStarted = true
 
     for (let i = 0; i < itemsToSync.length; i += chunkSize) {
@@ -788,9 +811,12 @@ serve(async (req) => {
             // never wipes a stored id. Movies carry it on the details, shows
             // under external_ids.
             const imdbId = item.category === 'Movies' ? data.imdb_id : data.external_ids?.imdb_id
-            if (isImdbId(imdbId)) {
-              commonUpdates.imdb_id = imdbId
-              item.imdb_id = imdbId
+            const identity = titleIdentityPatch(item.imdb_id, imdbId)
+            if (identity) {
+              Object.assign(commonUpdates, identity)
+              if (item.imdb_id) item.imdb_rating = null
+              item.imdb_id = identity.imdb_id
+              item.scores_checked_at = undefined
             }
             if (typeof data.vote_average === 'number' && data.vote_average > 0) {
               commonUpdates.tmdb_rating = Math.round(data.vote_average * 10) / 10
@@ -1030,6 +1056,7 @@ serve(async (req) => {
                             watched: atTarget.watched ?? null,
                             imdb_id: atTarget.imdb_id ?? null,
                             imdb_rating: atTarget.imdb_rating ?? null,
+                            imdb_checked_at: atTarget.imdb_checked_at,
                             tmdb_rating,
                             tmdb_votes,
                           })
@@ -1081,6 +1108,7 @@ serve(async (req) => {
                             watched: atSource.ep.watched ?? null,
                             imdb_id: atSource.ep.imdb_id ?? null,
                             imdb_rating: atSource.ep.imdb_rating ?? null,
+                            imdb_checked_at: atSource.ep.imdb_checked_at,
                             tmdb_rating,
                             tmdb_votes,
                           })
@@ -1323,6 +1351,7 @@ serve(async (req) => {
                             watched: existing?.watched ?? null,
                             imdb_id: existing?.imdb_id ?? null,
                             imdb_rating: existing?.imdb_rating ?? null,
+                            imdb_checked_at: existing?.imdb_checked_at,
                             tmdb_rating,
                             tmdb_votes,
                           })
@@ -1504,6 +1533,7 @@ serve(async (req) => {
           }
         }),
       )
+      await run.progress({ total: itemsToSync.length, done: i + chunk.length, failed: failedTitles.length })
     }
 
     // Wikidata pass: the last nightly part answers tmdb-proxy's two Wikidata
@@ -1622,6 +1652,8 @@ serve(async (req) => {
       ? runWikidataPass().catch((error) => console.warn(`[Sync ${runLabel}] Wikidata pass failed:`, error))
       : Promise.resolve()
 
+    background.push(wikidataPass)
+
     // Streaming Availability API (Movie of the Night via RapidAPI) fills direct
     // UK deep links for licensed titles that neither Wikidata nor TMDB homepage
     // carries. All syncs reserve against the same billing period before fetching.
@@ -1670,7 +1702,10 @@ serve(async (req) => {
           }
           if (res.status === 404) checked.push(item.imdb_id!)
           if (!res.ok) continue
-          const links = parseStreamingAvailabilityLinks(await res.json())
+          const payload = await res.json()
+          const options = payload?.streamingOptions ?? payload?.result?.streamingOptions
+          if (!options || typeof options !== 'object' || Array.isArray(options) || ('gb' in options && !Array.isArray(options.gb))) continue
+          const links = parseStreamingAvailabilityLinks(payload)
           checked.push(item.imdb_id!)
           fetched++
           if (Object.keys(links).length > 0) {
@@ -1706,13 +1741,15 @@ serve(async (req) => {
       // Reserve a short retry on errors, a month for completed lookups even
       // when the provider only returned links for other platforms.
       if (checked.length) {
+        const completed_at = new Date().toISOString()
         const retry_at = new Date(Date.now() + 30 * 86400_000).toISOString()
-        check(await supabaseAdmin.from('streaming_link_checks').update({ retry_at }).in('imdb_id', checked))
+        check(await supabaseAdmin.from('streaming_link_checks').update({ completed_at, retry_at }).in('imdb_id', checked))
       }
     }
     const streamingAvailabilityPass = (target || shard) && STREAMING_AVAILABILITY_API_KEY
       ? runStreamingAvailabilityPass().catch((error) => console.warn(`[Sync ${runLabel}] Streaming Availability pass failed:`, error))
       : Promise.resolve()
+    background.push(streamingAvailabilityPass)
 
     // Season trailer backfill, after the sync proper so it can neither fail a
     // title nor spend the time a title needs. Best effort: a season that
@@ -1776,16 +1813,32 @@ serve(async (req) => {
         if (error) console.warn('Could not persist the OMDb daily stop.')
       }
       const omdbRunCap = isWikidataShard ? OMDB_WIKIDATA_SHARD_MAX : OMDB_MAX_PER_RUN
-      const staleBefore = Date.now() - OMDB_STALE_AFTER_MS
-      const queue = [...movies, ...shows]
-        .filter((item) => item.imdb_id && isActiveInNightly(item) && (!shard || Number(item.id) % shard.count === shard.index))
-        .filter((item) => Boolean(target) || !item.scores_checked_at || Date.parse(item.scores_checked_at) < staleBefore)
-        .sort((a, b) => {
-          const aTime = a.scores_checked_at ? Date.parse(a.scores_checked_at) : -Infinity
-          const bTime = b.scores_checked_at ? Date.parse(b.scores_checked_at) : -Infinity
-          return aTime === bTime ? 0 : aTime < bTime ? -1 : 1
+      const fetchScore = async (id: string, endpoint: string): Promise<OmdbOutcome> => {
+        const started = Date.now()
+        let statusCode: number | null = null
+        let outcome: OmdbOutcome
+        try {
+          const res = await fetch(
+            `https://www.omdbapi.com/?${new URLSearchParams({ i: id, apikey: omdbKey })}`,
+            { signal: AbortSignal.timeout(15000) },
+          )
+          statusCode = res.status
+          outcome = await omdbResponse(res, parseOmdbResponse, stopForDay)
+        } catch {
+          outcome = { kind: 'error', message: 'OMDb request failed' }
+        }
+        usage.record({
+          provider: 'omdb', endpoint, statusCode,
+          outcome: outcome.kind === 'limit' ? 'rate_limited' : outcome.kind === 'error' ? 'error' : 'ok',
+          durationMs: Date.now() - started,
+          errorMessage: outcome.kind === 'error' ? outcome.message : null,
         })
-        .slice(0, omdbRunCap)
+        return outcome
+      }
+      const queue = omdbQueue(
+        [...movies, ...shows].filter(isActiveInNightly), Date.now(), Boolean(target), omdbRunCap,
+        item => !shard || Number(item.id) % shard.count === shard.index,
+      )
       let consecutiveErrors = 0
       let titleCursor = 0
       await Promise.all(
@@ -1798,47 +1851,20 @@ serve(async (req) => {
             ) {
               break
             }
-            const item = queue[titleCursor++]
+            const { imdbId, rows } = queue[titleCursor++]
             if (omdbClosed || !await takeOmdbSlot(queue.length - titleCursor + 1)) {
               omdbStats.stoppedByLimit = true
               break
             }
             if (omdbStats.stoppedByLimit || Date.now() - startTime >= MAX_EXECUTION_TIME_MS) break
             omdbStats.asked++
-            let outcome: OmdbOutcome
-            const omdbT0 = Date.now()
-            try {
-              const res = await fetch(
-                `https://www.omdbapi.com/?${new URLSearchParams({ i: item.imdb_id!, apikey: omdbKey })}`,
-                { signal: AbortSignal.timeout(15000) },
-              )
-              // OMDb reports a bad key or a spent daily limit as a 401 with a JSON
-              // body, so the body is read whatever the status.
-              outcome = await omdbResponse(res, parseOmdbResponse, stopForDay)
-              usage.record({
-                provider: 'omdb',
-                endpoint: 'title-by-imdb',
-                statusCode: res.status,
-                outcome: outcome.kind === 'limit' ? 'rate_limited' : outcome.kind === 'error' ? 'error' : 'ok',
-                durationMs: Date.now() - omdbT0,
-                errorMessage: outcome.kind === 'error' ? outcome.message : null,
-              })
-            } catch {
-              usage.record({
-                provider: 'omdb',
-                endpoint: 'title-by-imdb',
-                statusCode: null,
-                outcome: 'error',
-                durationMs: Date.now() - omdbT0,
-              })
-              outcome = { kind: 'error', message: 'OMDb request failed' }
-            }
+            const outcome = await fetchScore(imdbId, 'title-by-imdb')
             if (outcome.kind === 'limit') {
               omdbStats.stoppedByLimit = true
               break
             }
             if (outcome.kind === 'error') {
-              console.warn(`[Sync ${runLabel}] OMDb error for "${item.title}": ${outcome.message}`)
+              console.warn(`[Sync ${runLabel}] OMDb error for "${rows[0].title}": ${outcome.message}`)
               if (++consecutiveErrors >= OMDB_MAX_CONSECUTIVE_ERRORS) {
                 console.warn(`[Sync ${runLabel}] ${OMDB_MAX_CONSECUTIVE_ERRORS} OMDb errors in a row; stopping the pass.`)
                 break
@@ -1846,20 +1872,18 @@ serve(async (req) => {
               continue
             }
             consecutiveErrors = 0
-            const checkedAt = new Date().toISOString()
-            // OMDb has mostly stopped sending RT: undefined drops the key, so a
-            // missing one never clears the Tomatometer the Wikidata pass wrote.
-            const patch = outcome.kind === 'scores'
-              ? { ...outcome.scores, rt_score: outcome.scores.rt_score ?? undefined, scores_checked_at: checkedAt }
-              : { scores_checked_at: checkedAt }
-            const { error: omdbWriteError } = await supabaseAdmin
-              .from(item.category === 'Movies' ? 'movies' : 'tv_shows')
-              .update(patch)
-              .eq('id', parseInt(item.id))
-            if (omdbWriteError) {
-              console.warn(`[Sync ${runLabel}] OMDb score write failed for "${item.title}":`, omdbWriteError.message)
-              continue
+            const patch = omdbPatch(outcome.kind === 'scores' ? outcome.scores : null, new Date().toISOString())
+            let saved = false
+            for (const item of rows) {
+              const { error } = await supabaseAdmin
+                .from(item.category === 'Movies' ? 'movies' : 'tv_shows')
+                .update(patch)
+                .eq('id', parseInt(item.id))
+                .eq('imdb_id', imdbId)
+              if (error) console.warn(`[Sync ${runLabel}] OMDb score write failed for "${item.title}":`, error.message)
+              else saved = true
             }
+            if (!saved) continue
             if (outcome.kind === 'scores') omdbStats.updated++
             else omdbStats.notFound++
           }
@@ -1985,7 +2009,8 @@ serve(async (req) => {
                     const idChanged = omdbEp.imdb_id !== null && omdbEp.imdb_id !== (localEp.imdb_id ?? null)
                     if (!ratingChanged && !idChanged) return []
                     const nextImdbId = omdbEp.imdb_id ?? localEp.imdb_id ?? null
-                    const nextImdbRating = omdbEp.imdb_rating ?? localEp.imdb_rating ?? null
+                    const nextImdbRating = episodeRating(localEp, omdbEp)
+                    if (idChanged) localEp.imdb_checked_at = null
                     localEp.imdb_id = nextImdbId
                     localEp.imdb_rating = nextImdbRating
                     return [{
@@ -2065,8 +2090,8 @@ serve(async (req) => {
         Date.now() - startTime < MAX_EXECUTION_TIME_MS
       ) {
         const todayIso = new Date().toISOString().slice(0, 10)
-        const gapEpisodes = shows
-          .filter((show) => show.category === 'TV Shows' && !failedShowIds.has(show.id))
+        const gaps = shows
+          .filter((show) => show.imdb_id && isActiveInNightly(show) && !failedShowIds.has(show.id))
           .flatMap((show) =>
             (show.seasons ?? [])
               .filter((season) => season.season_number > 0)
@@ -2084,11 +2109,13 @@ serve(async (req) => {
                     seasonId: season.id,
                     seasonNumber: season.season_number,
                     episodeNumber: ep.episode_number,
-                    imdbId: ep.imdb_id!,
+                    imdb_id: ep.imdb_id,
+                    release_date: ep.release_date,
+                    imdb_checked_at: ep.imdb_checked_at,
                   })),
               ),
           )
-          .slice(0, omdbEpBudget)
+        const gapEpisodes = omdbQueue(gaps, Date.now(), Boolean(target), omdbEpBudget)
 
         let epCursor = 0
         let epAsked = 0
@@ -2103,42 +2130,14 @@ serve(async (req) => {
               ) {
                 break
               }
-              const gap = gapEpisodes[epCursor++]
+              const { imdbId, rows } = gapEpisodes[epCursor++]
               if (omdbClosed || !await takeOmdbSlot(gapEpisodes.length - epCursor + 1)) {
                 omdbSeasonStats.stoppedByLimit = true
                 break
               }
               if (omdbSeasonStats.stoppedByLimit || Date.now() - startTime >= MAX_EXECUTION_TIME_MS) break
               epAsked++
-              let outcome: OmdbOutcome
-              const omdbT0 = Date.now()
-              try {
-                const res = await fetch(
-                  `https://www.omdbapi.com/?${new URLSearchParams({
-                    i: gap.imdbId,
-                    apikey: omdbKey,
-                  })}`,
-                  { signal: AbortSignal.timeout(15000) },
-                )
-                outcome = await omdbResponse(res, parseOmdbResponse, stopForDay)
-                usage.record({
-                  provider: 'omdb',
-                  endpoint: 'episode-by-imdb',
-                  statusCode: res.status,
-                  outcome: outcome.kind === 'limit' ? 'rate_limited' : outcome.kind === 'error' ? 'error' : 'ok',
-                  durationMs: Date.now() - omdbT0,
-                  errorMessage: outcome.kind === 'error' ? outcome.message : null,
-                })
-              } catch {
-                usage.record({
-                  provider: 'omdb',
-                  endpoint: 'episode-by-imdb',
-                  statusCode: null,
-                  outcome: 'error',
-                  durationMs: Date.now() - omdbT0,
-                })
-                outcome = { kind: 'error', message: 'OMDb request failed' }
-              }
+              const outcome = await fetchScore(imdbId, 'episode-by-imdb')
               if (outcome.kind === 'limit') {
                 omdbSeasonStats.stoppedByLimit = true
                 break
@@ -2148,18 +2147,19 @@ serve(async (req) => {
                 continue
               }
               consecutiveErrors = 0
-              if (outcome.kind === 'scores' && outcome.scores.imdb_rating != null) {
-                const { error: epErr } = await supabaseAdmin
+              const patch = omdbEpisodePatch(outcome, new Date().toISOString())
+              if (!patch) continue
+              for (const gap of rows) {
+                const { error } = await supabaseAdmin
                   .from('tv_show_episodes')
-                  .update({ imdb_rating: outcome.scores.imdb_rating })
+                  .update(patch)
                   .eq('season_id', gap.seasonId)
                   .eq('episode_number', gap.episodeNumber)
-                if (epErr) {
-                  console.warn(
-                    `[Sync ${runLabel}] OMDb episode fallback write failed for "${gap.title}" S${gap.seasonNumber}E${gap.episodeNumber}:`,
-                    epErr.message,
-                  )
-                } else {
+                  .eq('imdb_id', imdbId)
+                  .is('imdb_rating', null)
+                if (error) {
+                  console.warn(`[Sync ${runLabel}] OMDb episode fallback write failed for "${gap.title}" S${gap.seasonNumber}E${gap.episodeNumber}:`, error.message)
+                } else if (patch.imdb_rating !== undefined) {
                   epUpdated++
                 }
               }
@@ -2279,8 +2279,7 @@ serve(async (req) => {
       }
     }
 
-    await wikidataPass
-    await streamingAvailabilityPass
+    await Promise.all(background)
 
     const durationMs = Date.now() - startTime
     const { error: logError } = await supabaseAdmin.from('sync_log').insert({
@@ -2308,6 +2307,7 @@ serve(async (req) => {
 
     console.log(`[Sync ${runLabel}] Completed. ${itemsSynced}/${itemsToSync.length} synced in ${(durationMs / 1000).toFixed(1)}s. ${failedTitles.length} failed.`)
 
+    incomplete = hitCeiling || failedTitles.length > 0
     return new Response(
       JSON.stringify({
         success: true,
@@ -2353,6 +2353,9 @@ serve(async (req) => {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })
   } finally {
+    // Even if another pass threw, hold the claim until its siblings have stopped.
+    if (incomplete) await Promise.allSettled(background)
+    await run?.finish(incomplete)
     await usage.flush()
   }
 })

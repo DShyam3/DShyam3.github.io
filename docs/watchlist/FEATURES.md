@@ -194,6 +194,15 @@ Without a confirmed billing period, these lookups pause. OMDb shares up to
 900 lookups per UTC day across films, series, seasons and episodes. Other sync
 work can continue when either allowance runs out. [Dev shows both allowances](../dev/API_BUDGETS.md).
 
+Automatic and manual Watchlist syncs share one running slot. During a nightly
+run, one IMDb title lookup serves all due active library entries with that ID,
+even across parts of the schedule. A single-title resync stays on that title.
+An aired episode with a missing IMDb rating can get its own check. Unchecked
+items go first. Titles and episodes without a rating wait 30 days if released
+over a year ago, otherwise seven days. Failed requests do not count as answers.
+A missing score leaves the existing one in place for the same IMDb ID.
+[Dev](../dev/FEATURES.md) separates checked titles without scores from pending work.
+
 **Diary and Year in review** (`/watchlist/diary`, public):
 
 - **Diary** opens in a poster-filled **Month Calendar** view (7-column month grid on desktop with mini posters and `+N` overflow per watched day; compact month agenda on mobile) with a **Calendar / List** toggle and a collapsible 12-month year overview heatmap (tap a month or active day to jump there). Selecting a day focuses that day's entries, collapsing a show's episodes watched on one day to a range such as "S2 E1–E4" with runtime totals and admin date editing; a date changed here shows in the Library too. Watches with no date are counted but not listed. Its days have no box round them either: the number sits in the middle at the top, with posters beneath, today is a filled circle and the picked day is outlined.

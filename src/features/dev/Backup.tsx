@@ -5,16 +5,13 @@ import { saveFile } from '@/lib/download';
 import { backUpSite, type Progress, type SiteBackup } from './site-backup';
 import { formatBytes } from './storage-usage';
 
-const LAST = 'site-backup-last';
-const lastSaved = () => { try { return localStorage.getItem(LAST); } catch { return null; } };
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** One button that saves a copy of everything on the site as one file. */
-export function Backup() {
+export function Backup({ last, onComplete }: { last: string | null; onComplete: () => void }) {
   const [progress, setProgress] = useState<Progress>();
   const [made, setMade] = useState<SiteBackup>();
   const [failed, setFailed] = useState(false);
-  const [last, setLast] = useState(lastSaved);
   const running = useRef<AbortController>();
   useEffect(() => () => running.current?.abort(), []);
 
@@ -28,11 +25,7 @@ export function Backup() {
       if (control.signal.aborted) return;
       saveFile(backup.zip, backup.name);
       setMade(backup);
-      if (!backup.missing.length) {
-        const now = new Date().toISOString();
-        try { localStorage.setItem(LAST, now); } catch { /* Only the date shown here is lost. */ }
-        setLast(now);
-      }
+      if (!backup.missing.length) onComplete();
     } catch {
       if (!control.signal.aborted) setFailed(true);
     } finally {

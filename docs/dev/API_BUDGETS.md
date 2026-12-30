@@ -23,6 +23,28 @@ Streaming reads [RapidAPI response headers](https://docs.rapidapi.com/docs/respo
 - **OMDb** shares 900 reservations per UTC day across titles, seasons and episodes. The [free plan](https://www.omdbapi.com/apikey.aspx) lists 1,000 requests per day. UTC is the site's convention. The provider reset time is unverified. The first reservation includes today's recorded server calls. Workers reserve up to 20 at a time. A 429 stops the batch. An explicit daily exhaustion message closes the rest of the day.
 - Both providers reserve under a database lock. Missing permission or a failed reservation skips the affected lookup. Neither grants work in the last two minutes before reset. Other sync work can continue.
 
+## Backfill progress
+
+Open **Dev → Backfills**. The summary gives live counts while a worker is active. Open a row for its recent coverage, the number of checks that found nothing, any known retries and the first-pass estimate.
+
+| Measure | How to read it |
+| --- | --- |
+| Coverage | Records containing the field divided by eligible records. Missing is the difference. A row can contribute to several fields, so do not add the rows together. |
+| Outstanding | Eligible records with neither a value nor a recorded definitive check. Includes retries. This count can differ from the requests needed because one request can supply many fields or episodes. |
+| Checked without a result | The provider was checked but the field is still empty. A later release or catalogue update can change this. A timeout, malformed reply or quota refusal leaves work pending. Earlier history can only be as precise as the original check timestamps. |
+| Due for another check | Previously checked records eligible for a refresh. A completed first pass can still have refresh work. |
+| Unknown history | Dev shows missing values alone where there is no reliable marker for a completed check. |
+
+**Eligibility.** Watchlist excludes stopped and hidden titles. Ratings use titles with the corresponding provider ID. Episode counts cover aired episodes in regular seasons of shows with IMDb IDs. Streaming needs both title IDs and a named primary service. A title with no prior direct check can already have a link from a different source. The episode and streaming markers start with this migration, so a first pass can revisit older gaps. Books count each field independently and a renamed book needs a new check. Links count checks against current non-mail addresses, including broken links. Finance counts indexed merchants and connections with completed history. News is an ongoing refresh and has no completion percentage.
+
+**Avoiding repeats.** Each of five workers claims its job before reading the queue. A second caller receives HTTP 409 while a claim is held. An abandoned claim expires after five minutes. Identical saved URLs and matching catalogue requests share a result within a run. Watchlist shares a title lookup across due rows with the same IMDb ID. Unchecked titles and direct episode gaps precede older checks in their respective queues. A missing IMDb rating waits 30 days for releases over a year old and seven days otherwise. A deliberate single-title refresh can check sooner. An absent field in a later reply preserves an existing rating for the same identity.
+
+**Timing.** Dev reads recent job counters every 30 seconds while open, every five seconds during a run. It recounts coverage on refresh, when a finish is detected or after five minutes. The daily snapshot at 07:30 UTC stores only aggregate counts. Dev reads up to 30 days. Earlier days are never reconstructed from API call totals.
+
+**Estimates.** The first-pass forecast divides the outstanding queue by the net daily reduction over the latest week and the full available period. Adding new titles can slow the rate. A steady estimate needs at least 15 samples with the faster rate at most 25% above the slower one. The range reflects observed pace. It has no statistical confidence level. Gaps, shrinking libraries, fewer than eight consecutive readings, a depleted allowance or an uncertain pace can withhold a date. An unchanged outstanding queue and unchanged eligible total for seven days can trigger a stall warning. A forecast cannot predict when an external catalogue will publish missing data.
+
+**Release order.** Apply the reviewed [progress migration](../../supabase/migrations/20261230130000_backfill.sql) before updating `watchlist-cron-sync`, `books-nightly-fill`, `links-check`, `merchant-logo-cache` and `news-sync`. Publish Dev and verify the first scheduled snapshot and run counts. This migration leaves the Streaming allowance untouched. The [progress SQL tests](../../supabase/sql-tests/backfill.sql) are for a disposable database only.
+
 ## Other services
 
 These controls address different constraints. A cooldown or job size alone cannot guarantee account-wide billing limits.

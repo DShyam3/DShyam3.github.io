@@ -3878,6 +3878,7 @@ export type Database = {
           created_at: string | null
           episode_number: number
           id: number
+          imdb_checked_at: string | null
           imdb_id: string | null
           imdb_rating: number | null
           release_date: string | null
@@ -3896,6 +3897,7 @@ export type Database = {
           created_at?: string | null
           episode_number: number
           id?: number
+          imdb_checked_at?: string | null
           imdb_id?: string | null
           imdb_rating?: number | null
           release_date?: string | null
@@ -3913,6 +3915,7 @@ export type Database = {
           created_at?: string | null
           episode_number?: number
           id?: number
+          imdb_checked_at?: string | null
           imdb_id?: string | null
           imdb_rating?: number | null
           release_date?: string | null
@@ -4627,6 +4630,10 @@ export type Database = {
       get_api_status: {
         Args: { p_groups: Json }
         Returns: Omit<Database["public"]["Tables"]["api_usage_events"]["Row"], "error_message" | "trace_id">[]
+      }
+      get_backfill_progress: {
+        Args: { p_live_only?: boolean }
+        Returns: Json
       }
       get_scheduled_jobs: {
         Args: Record<PropertyKey, never>

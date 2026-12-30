@@ -27,11 +27,35 @@ and credit reports, photos with Travel memories, and uploaded pictures with the 
 and unmatched files at least seven days old. It counts newer or undated files
 separately. The review never deletes anything.
 
-Below Backup, each long section is folded to its name and one line, such as how many jobs there are or how full the storage is. A section opens by itself when something in it needs attention: a job that failed, storage more than 80% full, a save that failed, or figures that could not be read.
+Each long section is folded to its name and one line, such as how many jobs there are or how full the storage is. A section opens by itself when something in it needs attention: a job that failed, storage more than 80% full, a save that failed, or figures that could not be read.
 Debug on a failing service opens the logs for it.
 
 The top of the private `/dev` page gives the overall health in words, History and
 Refresh, and the calls, error rate and average speed for the chart's range.
+
+The headline also flags jobs needing attention, storage over 80%, stalled backfills
+and a complete backup last saved on this device more than 30 days ago.
+
+**Backfills** shows the running job and its count even when folded. Open it for
+Watchlist titles, book tasks, merchant logos, link checks and News source groups.
+Each app name opens the app. The latest run shows completed work, fills and
+failures where recorded. The same job cannot start again until it
+finishes or its five-minute claim expires. Dev checks run counts every five
+seconds during work and every 30 seconds when idle. It recounts coverage on
+completion, on Refresh or after five minutes.
+
+Sixteen measures show the share of eligible records with data. Watchlist covers
+title and aired episode ratings, direct streaming links, trailers, cast and posters.
+Books tracks covers, page counts, ISBNs and descriptions. Finance shows indexed merchant logos and
+completed bank history by connection. Links counts checks for current addresses,
+including broken links. News shows when the job ran and how many groups it processed.
+
+Open a measure for daily history, outstanding checks, retries and refreshes where
+known. A missing field can already have a completed check. Where no check history
+exists, the page says so. After at least eight consecutive daily readings, the
+forecast compares the last week with up to 30 days of net progress. It estimates
+when the first pass will finish. It flags an unchanged queue after a week and
+withholds dates when the pace or [API allowance](API_BUDGETS.md) is uncertain.
 
 The private `/dev` page shows what each external API is doing now: OK, slow, near
 its limit, some errors, rate limited, timing out, failing, or no calls yet. Status
@@ -82,7 +106,7 @@ calendar days, so they can run up to a day past 7 or 30 days. The 1h and 24h
 windows, and Call log, read individual calls, which are kept for 30 days, plus each
 API's newest 50.
 
-**Scheduled jobs** lists every scheduled job with its state: Worked, Partly worked, Failed, Running, Unknown, Missed, Off, or Not run yet. Each job shows its last run, how long it took, the count it recorded where it records one, and its next run. Jobs that need attention are listed first. A job reads Worked only when what it recorded says so. An error answer, or no record of a finished run, reads Failed. A job that answers but keeps no record of its result reads Unknown, unless it errored; merchant logos is one of these. A job whose next run is more than an hour overdue, with nothing started, reads Missed.
+**Scheduled jobs** lists every scheduled job with its state: Worked, Partly worked, Failed, Running, Unknown, Missed, Off, or Not run yet. Each job shows its last run, how long it took, the count it recorded where it records one, and its next run. Jobs that need attention are listed first. A job reads Worked only when what it recorded says so. An error answer, or no record of a finished run, reads Failed. A job that answers but keeps no record of its result reads Unknown, unless it errored. A job whose next run is more than an hour overdue, with nothing started, reads Missed.
 
 **Run now** is a button on each job that can be run from this page. A job can be pressed again only after its cooldown, and the page says how long to wait. Bank sync has no button; its line points to Sync in Finance. A run started from this page is not shown as the job's last run, which stays the schedule's own record.
 

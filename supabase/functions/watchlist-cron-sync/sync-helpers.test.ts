@@ -426,8 +426,8 @@ Deno.test('parseOmdbSeasonResponse classifies errors and parses deduplicated pos
     parseOmdbSeasonResponse({ Response: 'False', Error: 'Invalid API key!' }),
     { kind: 'error', message: 'Invalid API key!' },
   )
-  assertJsonEquals(parseOmdbSeasonResponse({ Response: 'True' }), { kind: 'episodes', episodes: [] })
-  assertJsonEquals(parseOmdbSeasonResponse({ Response: 'True', Episodes: 'N/A' }), { kind: 'episodes', episodes: [] })
+  assertJsonEquals(parseOmdbSeasonResponse({ Response: 'True' }), { kind: 'error', message: 'OMDb response had no episode list' })
+  assertJsonEquals(parseOmdbSeasonResponse({ Response: 'True', Episodes: 'N/A' }), { kind: 'error', message: 'OMDb response had no episode list' })
 
   assertJsonEquals(
     parseOmdbSeasonResponse({

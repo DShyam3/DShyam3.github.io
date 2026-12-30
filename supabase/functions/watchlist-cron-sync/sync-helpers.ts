@@ -376,7 +376,7 @@ export function parseOmdbResponse(json: unknown): OmdbOutcome {
     const message = omdbText(data.Error) || 'OMDb returned an error'
     const lower = message.toLowerCase()
     if (lower.includes('limit')) return { kind: 'limit' }
-    if (lower.includes('not found') || lower.includes('incorrect imdb id') || lower.includes('error getting data')) {
+    if (lower.includes('not found') || lower.includes('incorrect imdb id')) {
       return { kind: 'not-found' }
     }
     return { kind: 'error', message }
@@ -403,13 +403,13 @@ export function parseOmdbSeasonResponse(json: unknown): OmdbSeasonOutcome {
     const message = omdbText(data.Error) || 'OMDb returned an error'
     const lower = message.toLowerCase()
     if (lower.includes('limit')) return { kind: 'limit' }
-    if (lower.includes('not found') || lower.includes('incorrect imdb id') || lower.includes('error getting data')) {
+    if (lower.includes('not found') || lower.includes('incorrect imdb id')) {
       return { kind: 'not-found' }
     }
     return { kind: 'error', message }
   }
   if (data.Response !== 'True') return { kind: 'error', message: 'OMDb response had no Response flag' }
-  if (!Array.isArray(data.Episodes)) return { kind: 'episodes', episodes: [] }
+  if (!Array.isArray(data.Episodes)) return { kind: 'error', message: 'OMDb response had no episode list' }
 
   const episodes: OmdbSeasonEpisodeScore[] = []
   const seen = new Set<number>()
