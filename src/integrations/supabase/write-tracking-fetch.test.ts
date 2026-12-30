@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { loads, resetLoads } from '@/lib/load-metrics';
+import { getSessionUsageSamples, withApiUsageTelemetry } from './api-usage-fetch';
+import { withRestTimeout } from './rest-timeout-fetch';
 import { endReadSession, financeReading, hasWritesInFlight, promoteFinanceReads, WRITE_QUIET_MS, withWriteTracking, writesSettled } from './write-tracking-fetch';
 
 const PROJECT = 'https://x.supabase.co';
@@ -157,4 +160,113 @@ it('promotes an already queued ledger on navigation and restores the background 
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+describe('tab request diagnostics', () => {
+  beforeEach(() => {
+    resetLoads();
+    vi.stubGlobal('location', { pathname: '/watchlist/library' });
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    endReadSession();
+    resetLoads();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('gives waiting snapshots the next free slots in order, then resumes other Finance reads', async () => {
+    const { pending, fetchImpl } = controlledFetch();
+    const dispatch = vi.fn(fetchImpl);
+    const tracked = withWriteTracking(dispatch, PROJECT);
+    const settings = PROJECT + '/rest/v1/finance_settings';
+    const snapshot = PROJECT + '/rest/v1/rpc/finance_transaction_snapshot?p_profile_id=';
+    const first = Array.from({ length: 6 }, () => tracked(settings));
+    const queued = [settings, snapshot + 'a', snapshot + 'b'].map(url => tracked(url));
+    expect(pending).toHaveLength(6);
+    for (let i = 0; i < queued.length; i++) {
+      pending[i].resolve();
+      await first[i];
+      expect(pending).toHaveLength(7 + i);
+    }
+    for (const request of pending.slice(3)) request.resolve();
+    await Promise.all([...first, ...queued]);
+    expect(dispatch.mock.calls.slice(6).map(([url]) => url)).toEqual([snapshot + 'a', snapshot + 'b', settings]);
+    expect(loads.reads).toMatchObject({ active: 0, peak: 6 });
+  });
+
+  it('times only dispatched reads and separates the queue, headers and body without consuming the response twice', async () => {
+    const { pending, fetchImpl } = controlledFetch();
+    const limited = withRestTimeout(async (input, init) => {
+      if (!String(input).includes('/rpc/')) return fetchImpl(input, init);
+      await new Promise(resolve => setTimeout(resolve, 15));
+      return new Response(new ReadableStream({
+        start(controller) {
+          setTimeout(() => {
+            controller.enqueue(new TextEncoder().encode('[]'));
+            controller.close();
+          }, 25);
+        },
+      }));
+    }, PROJECT);
+    const tracked = withWriteTracking(withApiUsageTelemetry(limited, PROJECT, 'test'), PROJECT);
+    const first = Array.from({ length: 6 }, () => tracked(PROJECT + '/rest/v1/finance_settings'));
+    const read = tracked(PROJECT + '/rest/v1/rpc/finance_transaction_snapshot?p_profile_id=private');
+    await vi.advanceTimersByTimeAsync(100);
+    expect(loads.reads.active).toBe(6);
+    pending[0].resolve();
+    await vi.advanceTimersByTimeAsync(40);
+    expect(await (await read).json()).toEqual([]);
+    expect(loads.reads.finance).toEqual({
+      wait: 100, headers: 15, body: 25, duration: 40, concurrent: 5, outcome: 'HTTP 200',
+    });
+    expect(getSessionUsageSamples().at(-1)).toMatchObject({ durationMs: 40, endpoint: 'finance_transaction_snapshot' });
+    for (const request of pending.slice(1)) request.resolve();
+    await Promise.all(first);
+    expect(loads.reads).toMatchObject({ active: 0, peak: 6 });
+  });
+
+  it('ignores unsent reads and keeps late completions out of the next session', async () => {
+    const { pending, fetchImpl } = controlledFetch();
+    const tracked = withWriteTracking(withApiUsageTelemetry(fetchImpl, PROJECT, 'test'), PROJECT);
+    const calls = getSessionUsageSamples().length;
+    const reads = Array.from({ length: 7 }, () => tracked(PROJECT + '/rest/v1/rpc/finance_transaction_snapshot'));
+    const tv = tracked(PROJECT + '/rest/v1/watchlist_tv_library');
+    const write = tracked(PROJECT + '/rest/v1/finance_settings', { method: 'PATCH' });
+    expect(loads.reads.active).toBe(7);
+    endReadSession();
+    resetLoads();
+    for (const request of pending) request.resolve();
+    const results = await Promise.allSettled([...reads, tv, write]);
+    expect(results[6].status).toBe('rejected');
+    expect(getSessionUsageSamples()).toHaveLength(calls + 8);
+    expect(loads.reads).toEqual({ active: 0, peak: 0, finance: null, tv: null });
+    expect(loads.lastWrite).toBe('');
+  });
+
+  it('reports a stalled download, cancellations and HTTP errors without retaining request data', async () => {
+    const limited = withRestTimeout(async (_input, init) => new Response(new ReadableStream({
+      start(controller) {
+        init?.signal?.addEventListener('abort', () => controller.error(init.signal?.reason));
+      },
+    })), PROJECT, 50);
+    const url = PROJECT + '/rest/v1/watchlist_tv_library?title=private';
+    const timed = withWriteTracking(limited, PROJECT)(url);
+    const rejected = expect(timed).rejects.toMatchObject({ name: 'TimeoutError' });
+    await vi.advanceTimersByTimeAsync(50);
+    await rejected;
+    expect(loads.reads.tv).toMatchObject({ outcome: 'Timed out', headers: 0, body: undefined, duration: 50 });
+    const controller = new AbortController();
+    const cancelled = withWriteTracking(limited, PROJECT)(url, { signal: controller.signal });
+    controller.abort();
+    await expect(cancelled).rejects.toMatchObject({ name: 'AbortError' });
+    expect(loads.reads.tv?.outcome).toBe('Cancelled');
+    const tracked = withWriteTracking(async () => new Response('private', { status: 403 }), PROJECT);
+    await tracked(url);
+    await tracked(PROJECT + '/rest/v1/finance_budget_presets?id=private', { method: 'POST', body: 'private' });
+    expect(loads.reads.tv?.outcome).toBe('HTTP 403');
+    expect(loads.lastWrite).toBe('POST finance_budget_presets · HTTP 403');
+    expect(JSON.stringify(loads)).not.toContain('private');
+    expect(loads.writeErrors).toBe(1);
+  });
 });

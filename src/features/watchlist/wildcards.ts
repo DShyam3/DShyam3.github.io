@@ -24,7 +24,7 @@ const USUAL_GENRES = 3;
  * Genres a wildcard can be drawn from, in each media's own TMDB ids. Films
  * leave out TV Movie; series leave out Kids, News, Reality, Soap and Talk.
  */
-const WILDCARD_GENRES: Readonly<Record<DiscoveryMedia, readonly number[]>> = {
+export const WILDCARD_GENRES: Readonly<Record<DiscoveryMedia, readonly number[]>> = {
   movie: [28, 12, 16, 35, 80, 99, 18, 10751, 14, 36, 27, 10402, 9648, 10749, 878, 53, 10752, 37],
   tv: [10759, 16, 35, 80, 99, 18, 10751, 9648, 10765, 10768, 37],
 };

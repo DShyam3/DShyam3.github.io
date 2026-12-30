@@ -16,6 +16,9 @@ import {
 } from '@/features/dev/api-status';
 
 const HEARTBEAT_BARS = 24;
+const budgetReset = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC',
+});
 
 const TONE_STYLES = {
   good: 'bg-positive/10 text-positive',
@@ -74,7 +77,7 @@ export function ServiceCard({ svc, rows, live, state, status, nowMs, onHistory, 
       <div className="space-y-2">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="flex min-w-0 flex-1 basis-48 items-center gap-2">
-            <h3 id={`api-${svc.id}`} className="truncate text-sm font-semibold text-foreground">
+            <h3 id={`api-${svc.id}`} className="break-words text-sm font-semibold text-foreground">
               {svc.name}
             </h3>
             <InfoTip title={svc.name}>
@@ -121,14 +124,14 @@ export function ServiceCard({ svc, rows, live, state, status, nowMs, onHistory, 
           </div>
         </div>
 
-        <p className={cn('truncate font-mono text-xs', tone === 'problem' ? 'text-destructive' : tone === 'warning' ? 'text-chart-4' : 'text-muted-foreground')}>
+        <p className={cn('break-words font-mono text-xs', tone === 'problem' ? 'text-destructive' : tone === 'warning' ? 'text-chart-4' : 'text-muted-foreground')}>
           {state === 'error'
             ? 'Could not read recent calls'
             : state === 'pending'
               ? 'Loading status…'
-              : lastCall
+              : lastCall && lastCall.provider !== 'tmdb_proxy' && !(live?.budgetResetsAt && (status.health === 'near-limit' || live.count >= live.cap))
                 ? `${status.reason} · ${formatRelativeTime(lastCall.occurred_at, nowMs)}`
-                : 'No calls recorded yet'}
+                : status.health === 'idle' ? 'No calls recorded yet' : status.reason}
         </p>
       </div>
 
@@ -178,27 +181,39 @@ export function ServiceCard({ svc, rows, live, state, status, nowMs, onHistory, 
           </div>
         )}
 
+        {svc.budgetPeriod && !live && (
+          <p className="font-mono text-xs text-muted-foreground">Request budget unavailable</p>
+        )}
         {live && (
           <div className="space-y-1">
-            <div className="flex items-center justify-between font-mono text-xs tabular-nums text-muted-foreground">
-              <span>Rate limit</span>
+            <div className="flex flex-wrap items-center justify-between gap-x-2 font-mono text-xs tabular-nums text-muted-foreground">
+              <span>{live.budgetResetsAt ? `${Math.max(0, live.cap - live.count)} remaining` : live.bucket ?? 'Rate limit'}</span>
               <span className="text-foreground">
-                {live.count}/{live.cap}{live.resetsInSec != null ? ` · ${live.resetsInSec}s` : ''}
+                {live.count}/{live.cap}{live.budgetResetsAt ? ' reserved' : live.resetsInSec != null && ` · ${live.resetsInSec}s`}
               </span>
             </div>
             <div
               className="h-2 w-full overflow-hidden rounded-full bg-muted/50"
               role="meter"
-              aria-label={`${svc.name} calls this minute`}
+              aria-label={`${svc.name} ${live.budgetResetsAt ? 'requests reserved' : `calls ${live.bucket ?? 'this minute'}`}`}
               aria-valuemin={0}
               aria-valuemax={live.cap}
-              aria-valuenow={live.count}
+              aria-valuenow={Math.min(live.count, live.cap)}
             >
               <div
                 className={cn('h-full rounded-full transition-[width]', livePct >= 100 ? 'bg-destructive' : livePct >= 75 ? 'bg-chart-4' : 'bg-primary')}
                 style={{ width: `${livePct}%` }}
               />
             </div>
+            {live.budgetResetsAt && (
+              <div className="space-y-1 font-mono text-xs tabular-nums text-muted-foreground">
+                <p>{live.recorded === undefined ? 'Full call count unavailable' : `${live.recorded} calls logged this ${svc.budgetPeriod === 'month' ? 'cycle' : 'UTC day'}`}</p>
+                {svc.id === 'streaming' && <p>{live.reported
+                  ? `RapidAPI reported ${live.reported.used}/1,000 on ${budgetReset.format(live.reported.at)} UTC`
+                  : 'No RapidAPI reading this cycle'}</p>}
+                <p>Resets {budgetReset.format(live.budgetResetsAt)} UTC</p>
+              </div>
+            )}
           </div>
         )}
 

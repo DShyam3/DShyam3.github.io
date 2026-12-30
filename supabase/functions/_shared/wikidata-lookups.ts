@@ -67,12 +67,27 @@ const NOT_A_SERIES = [
 /** TMDB details calls one spin-off lookup makes for posters and dates. */
 const MAX_ENRICHED_TARGETS = 150
 
+// Measure at dispatch: a lookup can make several requests or none. Parse
+// errors after a response must not count as a second trip to the provider.
+export async function lookupFetch(usage: UsageRecorder | undefined, provider: 'wikidata' | 'tmdb', endpoint: string, url: string, init: RequestInit) {
+    init.signal?.throwIfAborted()
+    const startedAt = Date.now()
+    let statusCode: number | null = null
+    try {
+        const response = await fetch(url, init)
+        statusCode = response.status
+        return response
+    } finally {
+        usage?.record({ provider, endpoint, statusCode, durationMs: Date.now() - startedAt })
+    }
+}
+
 /**
  * One SPARQL query, sent as a form POST: Wikidata answers POST as it answers
  * GET, and a body has no length limit a URL of 1,000 ids would meet.
  */
-async function askWikidata<T>(query: string, signal: AbortSignal | undefined): Promise<T[]> {
-    const response = await fetch('https://query.wikidata.org/sparql', {
+async function askWikidata<T>(query: string, signal: AbortSignal | undefined, endpoint: string, usage?: UsageRecorder): Promise<T[]> {
+    const response = await lookupFetch(usage, 'wikidata', endpoint, 'https://query.wikidata.org/sparql', {
         method: 'POST',
         headers: { ...WIKIDATA_HEADERS, 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({ query }).toString(),
@@ -85,7 +100,7 @@ async function askWikidata<T>(query: string, signal: AbortSignal | undefined): P
 
 /** What a lookup needs from its caller. */
 export interface WikidataLookupOptions {
-    /** Where each TMDB details call is reported, for /dev usage. */
+    /** Where each Wikidata and TMDB call is reported, for /dev usage. */
     usage?: UsageRecorder
     /** TMDB key for posters and dates. Without it a spin-off answer is never complete. */
     tmdbApiKey?: string
@@ -205,7 +220,7 @@ interface FranchiseAnchor {
  * answers in. (A franchise a spin-off link already named keeps that link's
  * seed, which does.)
  */
-async function fetchSeedFranchises(seedIds: number[], signal: AbortSignal | undefined, timeoutMs: number): Promise<Map<string, FranchiseAnchor>> {
+async function fetchSeedFranchises(seedIds: number[], signal: AbortSignal | undefined, timeoutMs: number, usage?: UsageRecorder): Promise<Map<string, FranchiseAnchor>> {
     const values = seedIds.map((id) => `"${id}"`).join(' ')
     const rows = await askWikidata<{
         seedShowTmdb?: { value?: string }
@@ -218,7 +233,7 @@ async function fetchSeedFranchises(seedIds: number[], signal: AbortSignal | unde
     wdt:P8345 ?franchise .
   ?seed rdfs:label ?seedLabel . FILTER(LANG(?seedLabel) = "en")
   OPTIONAL { ?franchise rdfs:label ?franchiseLabel . FILTER(LANG(?franchiseLabel) = "en") }
-}`, within(signal, timeoutMs))
+}`, within(signal, timeoutMs), 'seed-franchises', usage)
     const anchors = new Map<string, FranchiseAnchor>()
     for (const row of rows) {
         const franchiseId = row.franchise?.value?.split('/').pop()?.trim() ?? ''
@@ -265,13 +280,15 @@ export async function fetchTvSpinoffs(seedIds: number[], options: WikidataLookup
 }`
     // The seeds' own franchises do not depend on the spin-off links, so both
     // queries go at once. A failed franchise query costs only the siblings.
-    const [rows, seedFranchises] = await Promise.all([
-        askWikidata<WikidataBinding>(sparql, within(signal, spinoffTimeoutMs)),
-        fetchSeedFranchises(seedIds, signal, franchiseTimeoutMs).catch((err: unknown) => {
-            console.warn('Wikidata seed franchise lookup failed (non-fatal):', err)
-            return null
-        }),
+    // Finish both before the caller flushes its batch, even when the first fails.
+    const [primary, franchises] = await Promise.allSettled([
+        askWikidata<WikidataBinding>(sparql, within(signal, spinoffTimeoutMs), 'tv-spinoffs', usage),
+        fetchSeedFranchises(seedIds, signal, franchiseTimeoutMs, usage),
     ])
+    if (primary.status === 'rejected') throw primary.reason
+    const rows = primary.value
+    const seedFranchises = franchises.status === 'fulfilled' ? franchises.value : null
+    if (franchises.status === 'rejected') console.warn('Wikidata seed franchise lookup failed (non-fatal):', franchises.reason)
     const links: TvSpinoffLink[] = []
     const seen = new Set<string>()
     for (const row of rows) {
@@ -359,7 +376,7 @@ export async function fetchTvSpinoffs(seedIds: number[], options: WikidataLookup
             relDate?: { value?: string }
         }
         const answers = await Promise.allSettled((['P8345', 'P179'] as const).map((property) =>
-            askWikidata<SiblingRow>(siblingSparql(property), within(signal, franchiseTimeoutMs))))
+            askWikidata<SiblingRow>(siblingSparql(property), within(signal, franchiseTimeoutMs), 'franchise-siblings', usage)))
         const siblingRows: SiblingRow[] = []
         for (const answer of answers) {
             if (answer.status === 'fulfilled') siblingRows.push(...answer.value)
@@ -423,20 +440,13 @@ export async function fetchTvSpinoffs(seedIds: number[], options: WikidataLookup
         // otherwise leave the answer incomplete and unstored for the night.
         const details = async (media: 'tv' | 'movie', id: number): Promise<Response> => {
             for (let attempt = 0; ; attempt++) {
-                const startedAt = Date.now()
-                try {
-                    const res = await fetch(`${TMDB_BASE_URL}/${media}/${id}?api_key=${tmdbApiKey}&language=en-GB`, {
-                        signal: within(budget, 10000),
-                    })
-                    usage?.record({ provider: 'tmdb', endpoint: `${media}/:id`, statusCode: res.status, durationMs: Date.now() - startedAt })
-                    if (res.status !== 429 || attempt > 0) return res
-                    await res.body?.cancel()
-                    const waitSeconds = Math.min(Math.max(Number(res.headers.get('Retry-After')) || 1, 1), 5)
-                    await new Promise((resolve) => setTimeout(resolve, waitSeconds * 1000))
-                } catch (error) {
-                    usage?.record({ provider: 'tmdb', endpoint: `${media}/:id`, statusCode: null, outcome: 'error', durationMs: Date.now() - startedAt })
-                    throw error
-                }
+                const res = await lookupFetch(usage, 'tmdb', `${media}/:id`, `${TMDB_BASE_URL}/${media}/${id}?api_key=${tmdbApiKey}&language=en-GB`, {
+                    signal: within(budget, 10000),
+                })
+                if (res.status !== 429 || attempt > 0) return res
+                await res.body?.cancel()
+                const waitSeconds = Math.min(Math.max(Number(res.headers.get('Retry-After')) || 1, 1), 5)
+                await new Promise((resolve) => setTimeout(resolve, waitSeconds * 1000))
             }
         }
         const meta = new Map<string, { posterPath: string | null; releaseDate: string | null }>()
@@ -525,7 +535,7 @@ export interface FilmUniverseMember {
 }
 
 /**
- * Where a lookup reports each TMDB call: `createUsageBatcher` in
+ * Where a lookup reports each provider call: `createUsageBatcher` in
  * _shared/api-usage.ts, whose event this is a part of.
  */
 export interface UsageRecorder {
@@ -564,7 +574,7 @@ export async function fetchFilmUniverses(usage: UsageRecorder, options: Wikidata
 }`
     const url = new URL('https://query.wikidata.org/sparql')
     url.searchParams.set('query', sparql)
-    const response = await fetch(url.toString(), {
+    const response = await lookupFetch(usage, 'wikidata', 'film-universes', url.toString(), {
         headers: WIKIDATA_HEADERS,
         signal: within(signal),
     })
@@ -622,12 +632,10 @@ export async function fetchFilmUniverses(usage: UsageRecorder, options: Wikidata
         let failed = 0
         for (let start = 0; start < ids.length; start += UNIVERSE_DETAIL_CONCURRENCY) {
             await Promise.all(ids.slice(start, start + UNIVERSE_DETAIL_CONCURRENCY).map(async (id) => {
-                const startedAt = Date.now()
                 try {
-                    const res = await fetch(`${TMDB_BASE_URL}/movie/${id}?api_key=${tmdbApiKey}&language=en-GB`, {
+                    const res = await lookupFetch(usage, 'tmdb', 'movie/:id', `${TMDB_BASE_URL}/movie/${id}?api_key=${tmdbApiKey}&language=en-GB`, {
                         signal: within(signal),
                     })
-                    usage.record({ provider: 'tmdb', endpoint: 'movie/:id', statusCode: res.status, durationMs: Date.now() - startedAt })
                     // A 404 is TMDB not having the film: left to the Wikidata label.
                     if (res.status === 404) return
                     if (!res.ok) { failed++; return }
@@ -642,7 +650,6 @@ export async function fetchFilmUniverses(usage: UsageRecorder, options: Wikidata
                         releaseDate: isoDay(detail.release_date),
                     })
                 } catch {
-                    usage.record({ provider: 'tmdb', endpoint: 'movie/:id', statusCode: null, outcome: 'error', durationMs: Date.now() - startedAt })
                     failed++
                 }
             }))
@@ -770,6 +777,7 @@ export function criticLinksFromBindings(bindings: CriticBinding[], titles: Criti
 export async function fetchCriticLinks(
     titles: CriticTitle[],
     signal?: AbortSignal,
+    usage?: UsageRecorder,
 ): Promise<{ links: CriticLinks[]; failedBatches: number }> {
     const valid = titles.filter((title) => /^tt[0-9]{7,10}$/.test(title.imdbId))
     const links: CriticLinks[] = []
@@ -793,7 +801,7 @@ export async function fetchCriticLinks(
   }
 }`
         try {
-            links.push(...criticLinksFromBindings(await askWikidata<CriticBinding>(query, signal), batch))
+            links.push(...criticLinksFromBindings(await askWikidata<CriticBinding>(query, signal, 'critic-links', usage), batch))
         } catch {
             failedBatches++
         }
@@ -976,6 +984,7 @@ export function watchLinksFromBindings(
 export async function fetchWatchLinks(
     titles: CriticTitle[],
     signal?: AbortSignal,
+    usage?: UsageRecorder,
 ): Promise<{ rows: WatchLinkRow[]; failedBatches: number }> {
     const valid = titles.filter((title) => /^tt[0-9]{7,10}$/.test(title.imdbId))
     const rows: WatchLinkRow[] = []
@@ -1000,7 +1009,7 @@ export async function fetchWatchLinks(
   OPTIONAL { ?item wdt:P856 ?official }
 }`
         try {
-            rows.push(...watchLinksFromBindings(await askWikidata<WatchLinkBinding>(query, signal), batch))
+            rows.push(...watchLinksFromBindings(await askWikidata<WatchLinkBinding>(query, signal, 'watch-links', usage), batch))
         } catch {
             failedBatches++
         }

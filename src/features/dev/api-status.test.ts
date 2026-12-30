@@ -147,6 +147,56 @@ describe('liveWindow', () => {
     expect(liveWindow(tmdb, limits, NOW)).toEqual({ count: 20, cap: 60, resetsInSec: 10 });
   });
 
+  it('separates proxy refusals and compares the share of each visitor limit', () => {
+    const proxy = SERVICES.find(s => s.id === 'tmdb_proxy')!;
+    const rows = [
+      { key: 'tmdb-proxy:a', window_start: new Date(NOW - 10_000).toISOString(), count: 80 },
+      { key: 'tmdb-proxy:b:details', window_start: new Date(NOW - 10_000).toISOString(), count: 60 },
+      { key: 'tmdb-proxy:a:film-universes', window_start: new Date(NOW - 360_000).toISOString(), count: 6 },
+    ];
+    expect(liveWindow(proxy, rows, NOW)).toMatchObject({ count: 60, cap: 60, resetsInSec: 50 });
+    expect(liveWindow(proxy, rows, NOW + 51_000)).toMatchObject({ count: 6, cap: 6, resetsInSec: 189 });
+    expect(SERVICES.find(s => s.id === 'tmdb')!.providers).not.toContain('tmdb_proxy');
+  });
+
+  it('shows reserved calls even before a usage batch arrives, with the next UTC billing date', () => {
+    const streaming = SERVICES.find(s => s.id === 'streaming')!;
+    const period = { key: 'budget:streaming_availability', window_start: '2028-02-21T17:40:00Z', count: 700 };
+    const now = Date.parse('2028-03-12T00:00:00Z');
+    const end = Date.parse('2028-03-21T17:40:00Z');
+    const live = liveWindow(streaming, [period], now);
+    expect(live).toEqual({ count: 700, cap: 900, resetsInSec: null, budgetResetsAt: end });
+    expect(serviceStatus([], streaming, live)).toMatchObject({ health: 'near-limit', reason: '700 of 900 requests reserved' });
+    expect(serviceStatus([row({})], streaming, live).health).toBe('near-limit');
+    expect(liveWindow(streaming, [period], end)).toBeNull();
+    expect(liveWindow(streaming, [period], Date.parse(period.window_start) - 1)).toBeNull();
+    expect(liveWindow(streaming, [{ ...period, key: period.key + ':other' }], now)).toBeNull();
+  });
+
+  it('keeps reserved, logged and provider counts distinct and drops stale readings', () => {
+    const streaming = SERVICES.find(s => s.id === 'streaming')!;
+    const period = { key: 'budget:streaming_availability', window_start: '2026-11-05T10:00:00Z', count: 721 };
+    const provider = { key: 'provider:streaming_availability', window_start: new Date(NOW).toISOString(), count: 720 };
+    const recorded = { ...period, key: 'recorded:streaming_availability', count: 710 };
+    expect(liveWindow(streaming, [period, provider, recorded], NOW)).toMatchObject({
+      count: 721, recorded: 710, reported: { used: 720, at: NOW },
+    });
+    const next = { ...period, window_start: '2026-12-05T10:00:00Z', count: 0 };
+    const fresh = liveWindow(streaming, [next, provider, recorded], Date.parse(next.window_start));
+    expect(fresh?.recorded).toBeUndefined();
+    expect(fresh?.reported).toBeUndefined();
+  });
+
+  it('distinguishes a missing budget from zero or exhausted OMDb reservations', () => {
+    const omdb = SERVICES.find(s => s.id === 'omdb')!;
+    const period = { key: 'budget:omdb', window_start: '2026-11-20T00:00:00Z', count: 0 };
+    expect(liveWindow(omdb, [], NOW)).toBeNull();
+    expect(liveWindow(omdb, [{ ...period, count: -1 }], NOW)).toBeNull();
+    expect(liveWindow(omdb, [period], NOW)).toMatchObject({ count: 0, budgetResetsAt: Date.parse('2026-11-21T00:00:00Z') });
+    const full = liveWindow(omdb, [{ ...period, count: 900 }], NOW);
+    expect(serviceStatus([], omdb, full)).toMatchObject({ health: 'rate-limited', reason: '900 of 900 requests reserved' });
+  });
+
   it('is null for a service without a per-minute cap', () => {
     expect(liveWindow({ rateLimitPrefix: 'truelayer-sync:' }, [], NOW)).toBeNull();
   });

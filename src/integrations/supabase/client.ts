@@ -10,10 +10,14 @@ const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
 // Consumers import the `supabase` export below via the `@/` alias.
 
-const instrumentedFetch = withApiUsageTelemetry(
-  withWriteTracking(withRestTimeout((input, init) => fetch(input, init), SUPABASE_URL), SUPABASE_URL),
+// Start API timing only when a queued read is dispatched.
+const instrumentedFetch = withWriteTracking(
+  withApiUsageTelemetry(
+    withRestTimeout((input, init) => fetch(input, init), SUPABASE_URL),
+    SUPABASE_URL,
+    SUPABASE_PUBLISHABLE_KEY,
+  ),
   SUPABASE_URL,
-  SUPABASE_PUBLISHABLE_KEY,
 );
 
 if (typeof window !== 'undefined') observeExternalResourceLoads(window.location.origin, SUPABASE_URL);

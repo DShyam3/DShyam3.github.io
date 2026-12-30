@@ -3,7 +3,7 @@
  *
  * The board answers one question per API -- what is it doing right now -- and
  * keeps the counts and charts behind a History button. Everything here is a
- * rule over `api_usage_events` rows, so the status a card shows is
+ * rule over recorded calls and limits, so the status a card shows is
  * reproducible and tested rather than eyeballed.
  *
  * Rows are batched before they are written: the browser flushes every 15s and
@@ -32,6 +32,7 @@ export interface UsageRow {
 
 export type ServiceId =
   | 'tmdb'
+  | 'tmdb_proxy'
   | 'omdb'
   | 'wikidata'
   | 'supabase'
@@ -61,6 +62,7 @@ export interface ServiceDefinition {
   rateLimitPrefix?: string;
   rateLimitCap?: number;
   windowSeconds?: number;
+  budgetPeriod?: 'day' | 'month';
 }
 
 export const SERVICES: ServiceDefinition[] = [
@@ -71,9 +73,21 @@ export const SERVICES: ServiceDefinition[] = [
     howUsed: 'Called through tmdb-proxy while you browse Watchlist, Discover and Franchises, and by watchlist-cron-sync every night.',
     whyUsed: 'Keeps the TMDB key server-side and fills in release dates, episodes, collections and suggestions.',
     providers: ['tmdb'],
-    limitLabel: '120 calls a minute per visitor (proxy)',
+    limitLabel: 'See Watchlist proxy for visitor limits',
     timeoutMs: 15_000,
-    timeoutLabel: '15 s in the nightly sync, none in the proxy',
+    timeoutLabel: '15 s',
+    slowMs: 2_000,
+  },
+  {
+    id: 'tmdb_proxy',
+    name: 'Watchlist proxy',
+    description: 'Local refusals and errors before Watchlist gets an answer.',
+    howUsed: 'The meter shows the visitor closest to a limit. History includes only failures at the proxy.',
+    whyUsed: 'Local limits keep the shared API available without counting refusals as provider calls.',
+    providers: ['tmdb_proxy'],
+    limitLabel: 'Per visitor, 120 general or 60 detail requests per minute, 6 universe or 12 spin-off requests per ten minutes',
+    timeoutMs: null,
+    timeoutLabel: 'Local checks',
     slowMs: 2_000,
     rateLimitPrefix: 'tmdb-proxy:',
     rateLimitCap: 120,
@@ -86,7 +100,10 @@ export const SERVICES: ServiceDefinition[] = [
     howUsed: 'Called by watchlist-cron-sync with each title’s IMDb ID and TV season number to refresh title and episode ratings.',
     whyUsed: 'TMDB has no IMDb or Rotten Tomatoes scores; OMDb supplies them.',
     providers: ['omdb'],
-    limitLabel: '1,000 calls a day (free tier)',
+    limitLabel: '900 reservations per UTC day, including requests that may never be sent',
+    rateLimitPrefix: 'budget:omdb',
+    rateLimitCap: 900,
+    budgetPeriod: 'day',
     timeoutMs: 15_000,
     timeoutLabel: '15 s',
     slowMs: 3_000,
@@ -185,7 +202,10 @@ export const SERVICES: ServiceDefinition[] = [
     howUsed: 'Called by watchlist-cron-sync for direct watch links.',
     whyUsed: 'TMDB lists the services but not the link to the title on each one.',
     providers: ['streaming_availability'],
-    limitLabel: '1 call a second (free tier)',
+    limitLabel: '900 reservations per billing month, including requests that may never be sent',
+    rateLimitPrefix: 'budget:streaming_availability',
+    rateLimitCap: 900,
+    budgetPeriod: 'month',
     timeoutMs: 8_000,
     timeoutLabel: '8 s',
     slowMs: 3_000,
@@ -230,6 +250,7 @@ export const SERVICES: ServiceDefinition[] = [
 
 const PROVIDER_LABELS: Record<string, string> = {
   tmdb: 'TMDB',
+  tmdb_proxy: 'Watchlist proxy',
   omdb: 'OMDb',
   wikidata: 'Wikidata',
   bank_holidays: 'UK Bank Holidays',
@@ -395,6 +416,10 @@ export interface LiveWindow {
   count: number;
   cap: number;
   resetsInSec: number | null;
+  bucket?: string;
+  budgetResetsAt?: number;
+  recorded?: number;
+  reported?: { used: number; at: number };
 }
 
 export interface ServiceStatus {
@@ -427,8 +452,19 @@ export function serviceStatus(
   const lastCall = rowsNewestFirst[0] ?? null;
   const lastProblem = rowsNewestFirst.find(row => outcomeOf(row) !== 'ok') ?? null;
 
-  if (live && live.count >= live.cap) {
-    return { health: 'rate-limited', reason: `${live.count} of ${live.cap} calls used this minute`, lastCall, lastProblem, latestAvgMs: null };
+  const limitReason = live && live.count >= Math.round(live.cap * 0.75)
+    ? live.budgetResetsAt
+      ? `${live.count} of ${live.cap} requests reserved`
+      : `${live.count} of ${live.cap} calls used ${live.bucket ?? 'this minute'}`
+    : null;
+  if (limitReason && live.count >= live.cap) {
+    return { health: 'rate-limited', reason: limitReason, lastCall, lastProblem, latestAvgMs: null };
+  }
+  if (!lastCall && limitReason) {
+    return { health: 'near-limit', reason: limitReason, lastCall, lastProblem, latestAvgMs: null };
+  }
+  if (lastCall?.provider === 'tmdb_proxy' && lastCall.status_code === 429 && live && live.count < live.cap * 0.75) {
+    return { health: 'ok', reason: 'No visitor near a limit', lastCall, lastProblem, latestAvgMs: null };
   }
   if (!lastCall) {
     return { health: 'idle', reason: 'Nothing recorded yet', lastCall, lastProblem, latestAvgMs: null };
@@ -465,7 +501,10 @@ export function serviceStatus(
       && burst.some(r => r.provider === 'open_library' && r.endpoint === 'search.json' && outcomeOf(r) === 'ok')) {
       return result('rate-limited', 'Google Books returned 429. Open Library answered a search.');
     }
-    return result('rate-limited', `${ofLatest(rateLimited)} refused with 429`);
+    const refusal = burst.find(r => outcomeOf(r) === 'rate_limited');
+    return result('rate-limited', refusal?.status_code === 429
+      ? `${ofLatest(rateLimited)} refused with 429`
+      : `${ofLatest(rateLimited)} reached the provider limit`);
   }
   if (failed * 2 >= total) {
     if (burst.every(r => r.provider === 'item_image' && r.status_code === 403)) {
@@ -476,7 +515,7 @@ export function serviceStatus(
       : result('failing', `${ofLatest(failed)} failed`);
   }
   if (failed > 0) return result('some-errors', `${ofLatest(failed)} failed`);
-  if (live && live.count >= Math.round(live.cap * 0.75)) return result('near-limit', `${live.count} of ${live.cap} calls used this minute`);
+  if (limitReason) return result('near-limit', limitReason);
   if (latestAvgMs != null && latestAvgMs >= service.slowMs) {
     return result('slow', `Answering in ${formatDuration(latestAvgMs)}, slow above ${formatDuration(service.slowMs)}`);
   }
@@ -485,25 +524,53 @@ export function serviceStatus(
 
 /**
  * The open rate-limit window for a service, from `get_active_rate_limits`:
- * the busiest key still inside its window right now.
+ * one billing window per provider or the busiest open visitor window.
  */
 export function liveWindow(
-  service: Pick<ServiceDefinition, 'rateLimitPrefix' | 'rateLimitCap' | 'windowSeconds'>,
+  service: Pick<ServiceDefinition, 'rateLimitPrefix' | 'rateLimitCap' | 'windowSeconds' | 'budgetPeriod'>,
   limits: ReadonlyArray<{ key: string; window_start: string; count: number }>,
   nowMs: number,
 ): LiveWindow | null {
-  if (!service.rateLimitPrefix || !service.rateLimitCap || !service.windowSeconds) return null;
-  let count = 0;
-  let resetsInSec: number | null = null;
+  if (!service.rateLimitPrefix || !service.rateLimitCap) return null;
+  if (service.budgetPeriod) {
+    const budget = limits.find(limit => limit.key === service.rateLimitPrefix);
+    if (!budget || !Number.isSafeInteger(budget.count) || budget.count < 0) return null;
+    const start = new Date(budget.window_start);
+    if (!Number.isFinite(start.getTime()) || start.getTime() > nowMs) return null;
+    if (service.budgetPeriod === 'month' && start.getUTCDate() > 28) return null;
+    const startsAt = start.getTime();
+    const budgetResetsAt = service.budgetPeriod === 'month'
+      ? start.setUTCMonth(start.getUTCMonth() + 1)
+      : start.setUTCDate(start.getUTCDate() + 1);
+    // At rollover wait for the new reservation count, even if the card still has last month's row.
+    if (budgetResetsAt <= nowMs) return null;
+    const live: LiveWindow = { count: budget.count, cap: service.rateLimitCap, budgetResetsAt, resetsInSec: null };
+    const provider = budget.key.slice('budget:'.length);
+    for (const row of limits) {
+      if (!Number.isSafeInteger(row.count) || row.count < 0) continue;
+      const at = Date.parse(row.window_start);
+      if (row.key === 'recorded:' + provider && at === startsAt) live.recorded = row.count;
+      if (row.key === 'provider:' + provider && at >= startsAt && at < budgetResetsAt && row.count <= 1000) {
+        live.reported = { used: row.count, at };
+      }
+    }
+    return live;
+  }
+  if (!service.windowSeconds) return null;
+  let live: LiveWindow = { count: 0, cap: service.rateLimitCap, resetsInSec: null };
   for (const limit of limits) {
     if (!limit.key.startsWith(service.rateLimitPrefix)) continue;
-    const endMs = Date.parse(limit.window_start) + service.windowSeconds * 1000;
-    if (endMs > nowMs && limit.count > count) {
-      count = limit.count;
-      resetsInSec = Math.max(1, Math.ceil((endMs - nowMs) / 1000));
+    const special = limit.key.endsWith(':details') ? { cap: 60, seconds: 60, bucket: 'for details per minute' }
+      : limit.key.endsWith(':tv-spinoffs') ? { cap: 12, seconds: 600, bucket: 'for spin-offs per 10 min' }
+      : limit.key.endsWith(':film-universes') ? { cap: 6, seconds: 600, bucket: 'for universes per 10 min' }
+      : null;
+    const cap = special?.cap ?? service.rateLimitCap;
+    const endMs = Date.parse(limit.window_start) + (special?.seconds ?? service.windowSeconds) * 1000;
+    if (endMs > nowMs && limit.count / cap > live.count / live.cap) {
+      live = { count: limit.count, cap, resetsInSec: Math.ceil((endMs - nowMs) / 1000), bucket: special?.bucket };
     }
   }
-  return { count, cap: service.rateLimitCap, resetsInSec };
+  return live;
 }
 
 export type TimeRange = '1h' | '24h' | '7d' | '30d';

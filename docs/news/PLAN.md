@@ -35,7 +35,7 @@ App folder: `src/features/news/`.
 | ID | Size | What |
 |---|---|---|
 | NEW-C3 | S | `RUNNABLE` is written twice; `hasVotes` and some rating columns are unused |
-| NEW-C4 | S | The sync rewrites every row every hour. Write only what changed, as `_shared/changed-rows.ts` does |
+| NEW-C4 | S | Limit the hourly `ai_models` catalogue upsert to changed rows. The arena boards already use `changedRows` and the headlines ignore duplicate URLs. Keep source freshness separate and check that an identical run rewrites no catalogue rows. Coordinate with NEW-F8. |
 
 ## Decisions that bind
 

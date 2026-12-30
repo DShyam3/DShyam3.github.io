@@ -1,7 +1,12 @@
 import {
   criticLinksFromBindings,
+  fetchCriticLinks,
+  fetchFilmUniverses,
   fetchTvSpinoffs,
+  fetchWatchLinks,
+  type UsageRecorder,
   filmUniverseCacheRow,
+  lookupFetch,
   parseSpinoffSeedIds,
   spinoffSeedIds,
   tvSpinoffCacheRow,
@@ -66,18 +71,22 @@ Deno.test('an empty seed list asks nothing and is complete', async () => {
 
 Deno.test('the caller signal ends the lookup', async () => {
   const original = globalThis.fetch
-  globalThis.fetch = (_input, init) => {
-    const signal = (init as { signal?: AbortSignal } | undefined)?.signal
-    return signal?.aborted ? Promise.reject(signal.reason) : Promise.reject(new Error('signal not passed'))
+  let calls = 0
+  let recorded = 0
+  globalThis.fetch = () => {
+    calls++
+    return Promise.reject(new Error('no call expected'))
   }
   try {
     let message = ''
     try {
-      await fetchTvSpinoffs([1], { signal: AbortSignal.abort(new Error('run ceiling')) })
+      await fetchTvSpinoffs([1], { signal: AbortSignal.abort(new Error('run ceiling')), usage: { record: () => { recorded++ } } })
     } catch (error) {
       message = (error as Error).message
     }
     assertEquals(message, 'run ceiling')
+    assertEquals(calls, 0)
+    assertEquals(recorded, 0)
   } finally {
     globalThis.fetch = original
   }
@@ -104,7 +113,10 @@ Deno.test('the franchise queries wait as long as the caller allows', async () =>
   console.warn = () => {}
   try {
     assertEquals((await fetchTvSpinoffs([1], { franchiseTimeoutMs: 10 })).siblings, 'failed')
-    assertEquals((await fetchTvSpinoffs([1], { franchiseTimeoutMs: 1_000 })).siblings, 'answered')
+    const endpoints: string[] = []
+    const usage: UsageRecorder = { record: event => endpoints.push(event.endpoint) }
+    assertEquals((await fetchTvSpinoffs([1], { franchiseTimeoutMs: 1_000, usage })).siblings, 'answered')
+    assertJsonEquals(endpoints.sort(), ['franchise-siblings', 'franchise-siblings', 'seed-franchises', 'tv-spinoffs'])
   } finally {
     globalThis.fetch = original
     console.warn = warn
@@ -134,4 +146,80 @@ Deno.test('folds critic page ids and the latest Tomatometer per title', () => {
     // Asked but unanswered: cleared, not skipped.
     { imdb_id: 'tt23849204', rt_id: null, metacritic_id: null, rt_score: null },
   ])
+})
+
+Deno.test('Wikidata reports only dispatched batches, including transport and HTTP failures', async () => {
+  const original = globalThis.fetch
+  const events: string[] = []
+  const usage: UsageRecorder = { record: event => events.push(`${event.provider} ${event.endpoint} ${event.statusCode}`) }
+  const titles = Array.from({ length: 251 }, (_, i) => ({ imdbId: `tt${1000000 + i}`, media: 'movie' as const }))
+  let calls = 0
+  globalThis.fetch = () => {
+    if (++calls === 1) return Promise.reject(new Error('timeout'))
+    return Promise.resolve(calls === 4 ? new Response(null, { status: 429 }) : Response.json({ results: { bindings: [] } }))
+  }
+  try {
+    assertEquals((await fetchCriticLinks(titles, undefined, usage)).failedBatches, 1)
+    assertEquals((await fetchWatchLinks(titles, undefined, usage)).failedBatches, 1)
+    assertEquals((await fetchWatchLinks(titles, AbortSignal.abort(), usage)).failedBatches, 2)
+    assertEquals(calls, 4)
+    assertJsonEquals(events, [
+      'wikidata critic-links null', 'wikidata critic-links 200',
+      'wikidata watch-links 200', 'wikidata watch-links 429',
+    ])
+  } finally {
+    globalThis.fetch = original
+  }
+})
+
+Deno.test('a malformed TMDB response is one request, even when enrichment fails', async () => {
+  const original = globalThis.fetch
+  const events: string[] = []
+  const usage: UsageRecorder = { record: event => events.push(`${event.provider} ${event.endpoint} ${event.statusCode}`) }
+  globalThis.fetch = input => Promise.resolve(String(input).includes('query.wikidata.org')
+    ? Response.json({ results: { bindings: [{ universe: { value: 'Q642878' }, tmdb: { value: '7' } }] } })
+    : new Response('malformed'))
+  try {
+    const failure = await fetchFilmUniverses(usage, { tmdbApiKey: 'mock' }).catch(error => error.message)
+    assertEquals(failure, 'TMDB details failed for 1 universe films')
+    assertJsonEquals(events, ['wikidata film-universes 200', 'tmdb movie/:id 200'])
+  } finally {
+    globalThis.fetch = original
+  }
+})
+
+Deno.test('cancelled enrichment skips undispatched TMDB requests and their events', async () => {
+  const original = globalThis.fetch
+  const run = new AbortController()
+  const events: string[] = []
+  const usage: UsageRecorder = { record: event => events.push(event.provider) }
+  let calls = 0
+  globalThis.fetch = () => {
+    calls++
+    run.abort()
+    return Promise.resolve(Response.json({ results: { bindings: [{ universe: { value: 'Q642878' }, tmdb: { value: '7' } }] } }))
+  }
+  try {
+    await fetchFilmUniverses(usage, { tmdbApiKey: 'mock', signal: run.signal }).catch(() => {})
+    assertEquals(calls, 1)
+    assertJsonEquals(events, ['wikidata'])
+  } finally {
+    globalThis.fetch = original
+  }
+})
+
+Deno.test('direct TMDB non-JSON errors retain their original HTTP status once', async () => {
+  const original = globalThis.fetch
+  const events: (number | null | undefined)[] = []
+  const usage: UsageRecorder = { record: event => events.push(event.statusCode) }
+  try {
+    for (const status of [429, 503]) {
+      globalThis.fetch = () => Promise.resolve(new Response('not JSON', { status }))
+      const response = await lookupFetch(usage, 'tmdb', 'movie/:id', 'https://example.invalid/movie/7', {})
+      assertEquals(await response.json().catch(() => false), false)
+    }
+    assertJsonEquals(events, [429, 503])
+  } finally {
+    globalThis.fetch = original
+  }
 })

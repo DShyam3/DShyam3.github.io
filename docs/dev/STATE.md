@@ -1,32 +1,60 @@
 # Dev state
-Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md).
 
-## Last closed: one-button backup (SIT-F1)
-Live since 2026-12-27, `main` at `ae1ae65`. It needed no database change and no function.
-DEV-F1 to F4 have been live since 2026-12-26.
+Updated 2026-12-30 · `codex/loading-and-feature-audit` · API release `26b948fe`
+[Plan](PLAN.md) · [Site state](../site/STATE.md) · [Local baseline](../../performance/dev-loading-baseline.md)
 
-## The long sections folded shut (first part of DEV-F6)
-Live since 2026-12-27, `main` at `1cee1dc6`. No database change. Checks are in [the site's state](../site/STATE.md).
+## Hosted API guards
 
-## Next
-1. The owner presses it once on the phone and opens the zip from Files.
-2. The rest of DEV-F6 with DEV-F8.
-3. On the live `/dev` page: jobs list, a Run press and its cooldown, Room left.
+The owner approved the backend release and push to main. Check the Pages run for the release revision.
+Hosted migration `20261229193000` is applied with RLS enabled. `watchlist-cron-sync` v63 and `tmdb-proxy` v36 are active with JWT settings preserved.
+**Keep Streaming paused.** No budget row or claims exist for Streaming. Verify the RapidAPI subscription, billing period and balance before enabling it with owner approval.
+[API budgets](API_BUDGETS.md) allow 900 per billing month for Streaming and 900 per UTC day for OMDb. No manual sync ran. Provider readings, the next scheduled run and phone layout remain unverified.
 
-## Not checked
-- **The backup has not run against the real rows or on a real iPhone.** It was tried in Chromium at iPhone size on invented rows
-  and files. Whether Safari, or the site added to the Home Screen, keeps a file saved this long after the tap needs one try;
-  "Save the file again" is there for it. Putting a copy back has not been tried.
-- Nothing on Dev was checked signed in on the live site.
-- Watchlist Sync can start a full sync during a part run from Dev (known limit).
+## Prior release diagnostics
 
-## Checks, 2026-12-27
-| What | Result |
-|---|---|
-| Lint, typecheck, build, Impeccable, tests | 0 errors, 0 warnings; pass; pass; 0 issues (3 advisories); 5,056 pass |
-| `check:layout -- /dev` | 0 faults, standard size |
-| The zip | Opened by Python and by `unzip`, no fault |
-| Review (Opus) | 6 findings, all fixed, not reviewed again |
+DEV-F9 adds diagnostics to Loading and saves. It shows the latest Finance snapshot and TV library timings,
+concurrent reads and the last table write. API timing starts at dispatch. Scheduling, bank sync,
+storage and the database schema are unchanged.
 
-## Suggestions awaiting the owner
-- A departure-board look, with DEV-F6.
+The prior Finance release included the corrected [WAT-F26 benchmark](../../performance/dev-loading-baseline.md#corrected-browser-comparison).
+After six seconds in Finance, TV, Travel countries and Inventory items reached response headers before
+navigation on all 20 successful calendar listings and none of the 20 refused listings.
+A browser-only experiment restored preloading during retry waits. A preload can still overlap the next retry.
+
+## Next decision
+
+The [read-only review](../site/STATE.md#release-and-next-decision) found substantial hosted latency on a likely match for a Finance spike.
+Finance queries wrote temporary data. I/O time and exact SQL and browser phase timings per request remain unknown.
+Older Finance API measurements included queue waits. Traffic bursts alone were inconclusive. WAT-F26 remains unproven.
+The [local Finance comparison](../../performance/finance-snapshot-plans.md) did not explain the live spike.
+Neither the CPU and memory replay nor one signed-in Dev warmup on `5c15122b` reproduced the spike.
+Both reads succeeded. Most of the time passed before headers arrived. The Finance snapshot also waited behind
+smaller reads. No Finance visit or calendar test. The prior Finance queue change gives a waiting snapshot
+the next free background Finance slot within the existing limit of six. Foreground promotion, TV and writes are unchanged.
+A signed-in Dev check confirmed the prior Finance release `67575b43`. Both reads returned HTTP 200 and all preloads finished without errors or table writes.
+The queue wait fell, but headers took longer and the ledger finished later. One sample cannot establish a live improvement.
+
+DEV-F6 and DEV-F8 still cover the health summary and server job progress. The departure-board
+look remains a suggestion.
+
+## Prior releases and open checks
+
+- DEV-F1 to F4 were recorded live on 2026-12-26. The one-button backup (SIT-F1) and folded sections
+  (first part of DEV-F6) were recorded live on 2026-12-27.
+- The backup used invented rows and files in Chromium at phone size. Saving the zip in Safari or
+  from the Home Screen, opening it in Files, retrying a save and restoring from it remain unverified.
+- Signed-in live checks are open for the panel, jobs list, Run cooldown and Room left.
+- Watchlist Sync can start a full sync during a partial run from Dev.
+
+## Checks
+
+| Date | Scope | Result |
+|---|---|---|
+| 2026-12-30 | Local API budgets | Lint 0/0, both typechecks, build, 5,276 app tests, 258 Edge tests, SQL contract and concurrency checks passed. Graphify and Floorplan refreshed. |
+| 2026-12-30 | Local Dev review | Mock Chrome passed five widths at both text sizes. Impeccable source scan found 0 issues and 3 advisories. Rendered Home had 4 findings. Ship-check scored 92/100, beta, 0 blockers. Semgrep skipped. |
+| 2026-12-29 | WAT-F26 | 100 local Chrome sessions and 60 separate experimental sessions completed. 27 temporary simulations and 9 mock checks passed. |
+| 2026-12-29 | Snapshot priority | Lint 0 errors and 0 warnings, both typechecks, build and 5,272 tests passed. Graphify and Floorplan refreshed. |
+| 2026-12-28 | DEV-F9 | Lint 0 errors and 0 warnings, both typechecks, build and 5,271 tests passed. Impeccable found 0 source issues and 3 advisories. Both builds had the same 3 rendered Home findings. |
+| 2026-12-28 | Mock data in Chrome | No horizontal overflow in the open panel at 320, 402 or 1280 px. No real phone checks. |
+| 2026-12-28 | Ship-check | 93/100, beta only, 0 blockers. Semgrep skipped. |
+| 2026-12-27 | Backup | 5,056 tests passed. Standard Dev layout had 0 faults. Python and unzip opened the zip. Six review findings were fixed without a second review. |

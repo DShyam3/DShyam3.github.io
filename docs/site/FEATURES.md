@@ -227,8 +227,9 @@ On some networks a connection to the site stops working about 20 seconds after i
 The current page and saves take priority over automatic loading. For the
 signed-in owner, the site prepares the selected Finance profile and Today,
 the Watchlist library, Travel and Inventory in the background. It also
-checks bank sync history for connected accounts. Opening
-Finance early joins the load in progress and starts queued Finance reads
+checks bank sync history for connected accounts. If six Finance requests are
+already running in the background, a waiting transaction list loads next.
+Opening Finance early joins the load in progress and starts queued Finance reads
 immediately. Other automatic loads wait while the current Finance or
 Watchlist page fetches its initial data. Private Finance data stays in
 memory and clears on sign-out.

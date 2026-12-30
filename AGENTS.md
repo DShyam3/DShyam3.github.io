@@ -6,6 +6,37 @@ After modifying any code file, run `npm run lint`. The lint step must end with
 0 errors and 0 warnings before the turn ends. Fix the offending code, or adjust
 `eslint.config.js` where the rule itself is wrong.
 
+## Keep work resumable before a limit
+
+Every agent checks available context, time and usage warnings before each
+substantial step. At the first warning, before compaction, or with about 20%
+or less of a visible budget left, save a checkpoint **before doing more**.
+Some tools give no warning. Never guess remaining capacity. For multi-step
+work, checkpoint at the start, after each milestone and before long operations
+or external changes. If another step may exhaust the budget, hand off first.
+
+The lead replaces one short `## In progress` block in the affected app's
+`docs/<app>/STATE.md` (use `docs/site/STATE.md` for shared work). Keep other
+tasks intact. Each delegated agent sends its progress to the lead at the same
+points, including read-only agents. The lead records assignments before
+dispatch and updates the block when reports arrive. Only one writer at a time.
+If unable to write, send the checkpoint in chat.
+
+- Give the task ID, goal, approved scope, remaining approval gates and reason
+  for handing off. Include the UTC time, checkout relative to the workspace,
+  branch and short HEAD.
+- Name the active step, owners, changed files, completed checks, failures,
+  unverified work and any running command or job. Distinguish local edits,
+  commits, pushes and confirmed deployments. Keep secrets, raw logs, personal
+  details and private paths out of this public repo.
+- Give the exact next safe action and how to verify it. On takeover read the
+  block and plan first, check the checkout, `git status`, diff and HEAD, and
+  verify any pending job or remote action before retrying it. Preserve other
+  work and approval limits. A checkpoint grants no new authority.
+
+Remove the block for that task during normal closeout. A checkpoint alone
+never closes a plan item or triggers a commit, push or deployment.
+
 ## Always close out `STATE.md` when work lands
 
 It lives with the app: `docs/<app>/STATE.md`. Finance, Watchlist, Travel and
@@ -144,10 +175,8 @@ Three rules keep it from becoming a second plan:
   lands.
 - **Cap each at ~60 lines.** Over that, a task has finished without being closed:
   move it into `docs/<app>/HISTORY.md` and delete the lines.
-- **Two writers only** -- the end of a session, and the moment a task closes.
-  Both are obligations rather than opportunities; see *Always close out
-  `STATE.md` when work lands*. No decision is recorded here; decisions go to
-  the plan with their reasoning.
+- **Checkpoint during work** as described above. Rewrite state at session end
+  and when a task closes. Decisions and their reasoning go in the plan.
 
 ## Where a finished item goes
 
