@@ -1,20 +1,25 @@
 # Site state
 
-Updated 2026-12-30 · `codex/loading-and-feature-audit` · HEAD `c6eb4bdb`.
+Updated 2026-12-31 · `codex/loading-and-feature-audit` · HEAD `140e38dd`.
 [Site plan](PLAN.md) · [All apps](../README.md) · [Audit](../FEATURE_AUDIT.md) · [Roadmap](../ROADMAP.md)
 
-## Hosted backfills
+## Hosted backfill follow-up
 
+WAT-F27, NEW-F12 and DEV-F12 are committed in `140e38dd`. Hosted migration `20261231090000` is verified. `watchlist-cron-sync` v65 and `news-sync` v14 are active with JWT verification enabled.
+The first overnight snapshot recorded all 16 measures and OMDb reservations matched logged calls before these worker updates. Streaming remains paused with no recorded calls since the pause.
+Verify Pages for the push containing `140e38dd`, then check signed-in Dev and the next scheduled worker runs. No manual sync or historical episode repairs. Forecasts and real phones remain unverified.
+
+## Hosted backfills
 DEV-F6, DEV-F8 and DEV-F11 have a [verified hosted migration and five active functions](../dev/STATE.md#hosted-backfills).
-Keep Streaming paused. No manual jobs ran. The next daily snapshot, forecast accuracy and phone layout remain unverified.
-Check Pages for the release push to `main` containing `c6eb4bdb`.
+All 16 measures matched the signed-in desktop dashboard in the prior release.
+The push to `main` containing `c6eb4bdb` passed [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/52854782557). The public bundle returned HTTP 200 and includes Backfills and polling.
 
 ## Hosted API guards
 
 The prior release at `f1570213` included `26b948fe`. The [Pages build and deployment](https://github.com/DShyam3/DShyam3.github.io/actions/runs/52746632552) passed.
-Hosted migration `20261229193000` is applied with RLS enabled. That release activated `watchlist-cron-sync` v63 (now v64) and `tmdb-proxy` v36 with JWT settings preserved.
+Hosted migration `20261229193000` is applied with RLS enabled. That release activated `watchlist-cron-sync` v63 (now v65) and `tmdb-proxy` v36 with JWT settings preserved.
 **Keep Streaming paused.** A read-only database check confirmed all three Watchlist jobs are active and Streaming has no budget row or claims. Verify the RapidAPI subscription, billing period and balance before enabling it with owner approval.
-[API budgets](../dev/API_BUDGETS.md) allow 900 per billing month for Streaming and 900 per UTC day for OMDb. No manual sync ran. Provider readings, the next scheduled run and phone layout remain unverified.
+[API budgets](../dev/API_BUDGETS.md) allow 900 per billing month for Streaming and 900 per UTC day for OMDb. No manual sync ran. Provider readings and phone layout remain unverified.
 
 ## Release and next decision
 
@@ -33,20 +38,15 @@ The browser-only experiment restored preloading during retry waits. A preload ca
 ## Release context and open checks
 
 - [Watchlist](../watchlist/STATE.md) WAT-B12 and WAT-F23 are in this revision. Signed-in checks remain unconfirmed. WAT-F24 and WAT-F25 cover ranking and reasons.
-- At this revision, Recipes “Made it”, Inventory “Used today” and gone items, Finance week-ahead reminders, debt rate ends, Trading 212 fee handling and the message close fix are in the tree.
-- At the prior Finance release all 190 hosted migration versions matched, including `20261227230000_recipe_cooks` and `20261227231000_inventory_uses_and_gone`.
-- The 2026-12-27 handoff recorded hosted migrations through `20261227220000_books_rating`, hourly News refresh at minute 15, `links-metadata` v10 and `news-sync` v12. Five functions deployed on 2026-12-26 used pinned imports. Check their deployed source before replacing them.
-- The prior release included shopping lists, recipe measures, phone menu changes and collection picture warmup. Watchlist posters and Travel photos were outside that picture test.
 
 ## Checks
 
 | Date | Scope | Result |
 |---|---|---|
-| 2026-12-30 | Local backfills | Lint 0/0, both typechecks, build, 5,282 app and 269 Edge tests passed. Isolated SQL contract passed. One of 12 concurrent workers admitted. Test database removed. Graphify and Floorplan refreshed. |
-| 2026-12-30 | Local Dev review | Mock Chrome passed five widths at both text sizes and confirmed two lightweight polls followed by a full recount on completion. Impeccable source scan found 0 issues and 3 advisories. Rendered Home had 4 findings. Ship-check scored 92/100, beta, 0 blockers. Semgrep skipped. |
+| 2026-12-31 | Local backfills | Lint 0/0, both typechecks, build, 5,285 app tests and 277 Edge tests passed. PostgreSQL 17 migration replay and contract passed in isolation. Graphify and Floorplan refreshed. |
+| 2026-12-31 | Local Dev review | Mock Chrome passed five widths at both text sizes, quota states and two light polls followed by a recount. Impeccable found 0 source issues and 3 advisories. Rendered Home and signed-out Dev had the same four findings each. Ship-check scored 91/100, beta, 0 blockers. Semgrep skipped. |
 | 2026-12-29 | WAT-F26 | 100 local Chrome sessions and 60 separate experimental sessions completed. 27 temporary simulations and 9 mock checks passed. |
 | 2026-12-29 | Snapshot priority | Lint 0 errors and 0 warnings, both typechecks, build and 5,272 tests passed. Graphify and Floorplan refreshed. |
-| 2026-12-28 | Documentation audit | All 256 IDs across 18 plans accounted for exactly once at audit time. Local links, anchors, changed tables and `git diff --check` passed. 118 manifest and Discover tests passed. No full build or live checks. |
 
 ## Still unverified
 

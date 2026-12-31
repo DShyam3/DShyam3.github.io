@@ -1,11 +1,12 @@
 # Watchlist state
-Updated 2026-12-30 · `codex/loading-and-feature-audit` · HEAD `c6eb4bdb` · [Plan](PLAN.md)
+Updated 2026-12-31 · `codex/loading-and-feature-audit` · HEAD `140e38dd` · [Plan](PLAN.md)
+
+WAT-F27 holds ambiguous episode IDs across seasons. No historical ratings corrected. [Pages verification](../site/STATE.md#hosted-backfill-follow-up) is pending for `140e38dd`.
 
 ## Hosted backfills
-
-`watchlist-cron-sync` v64 is active with JWT verification enabled. It groups due IMDb lookups and records direct episode checks. WAT-F15 remains open for unavailable scores.
-See [Dev](../dev/STATE.md#hosted-backfills) for the verified migration and daily snapshot. No manual jobs ran. The next snapshot, forecast accuracy and phone layout remain unverified.
-Check Pages for the release push to `main` containing `c6eb4bdb`.
+`watchlist-cron-sync` v65 is active with JWT verification enabled. It groups due IMDb lookups and records direct episode checks. WAT-F15 remains open for unavailable scores.
+See [Dev](../dev/STATE.md#hosted-backfills) for the verified migration and daily snapshot. No manual jobs ran. The first overnight snapshot recorded all 16 measures and OMDb reservations matched logged calls before the worker update. The next scheduled run, forecasts and phone layout remain unverified.
+The push to `main` containing `c6eb4bdb` passed [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/52854782557). The public bundle returned HTTP 200 and includes Backfills and polling.
 
 [Hosted release](../site/STATE.md#hosted-api-guards) includes API guards `26b948fe` and migration `20261229193000`. **Keep Streaming paused.** Verify the subscription, billing period and usage before seeking approval to enable it.
 
@@ -22,10 +23,9 @@ On prior Finance release `67575b43`, a fresh signed-in Dev warmup completed both
 
 | Date | Scope | Result |
 |---|---|---|
-| 2026-12-30 | Local backfills | Lint 0/0, both typechecks, build, 5,282 app and 269 Edge tests passed. Isolated SQL contract passed. One of 12 concurrent workers admitted. Test database removed. Graphify and Floorplan refreshed. |
-| 2026-12-30 | Local Dev review | Mock Chrome passed five widths at both text sizes and confirmed two lightweight polls followed by a full recount on completion. Impeccable source scan found 0 issues and 3 advisories. Rendered Home had 4 findings. Ship-check scored 92/100, beta, 0 blockers. Semgrep skipped. |
+| 2026-12-31 | Local backfills | Lint 0/0, both typechecks, build, 5,285 app tests and 277 Edge tests passed. PostgreSQL 17 migration replay and contract passed in isolation. Graphify and Floorplan refreshed. |
+| 2026-12-31 | Local Dev review | Mock Chrome passed five widths at both text sizes, quota states and two light polls followed by a recount. Impeccable found 0 source issues and 3 advisories. Rendered Home and signed-out Dev had the same four findings each. Ship-check scored 91/100, beta, 0 blockers. Semgrep skipped. |
 | 2026-12-29 | WAT-F26 | 100 local Chrome sessions and 60 separate experimental sessions completed. 27 temporary simulations and 9 mock checks passed. |
-| 2026-12-29 | Snapshot priority | Lint 0 errors and 0 warnings, both typechecks, build and 5,272 tests passed. Graphify and Floorplan refreshed. |
 
 ## Now
 - WAT-B12 and WAT-F23 are checked locally in the release checkout based on upgraded `origin/main`.

@@ -1,14 +1,18 @@
 # Dev state
 
-Updated 2026-12-30 · `codex/loading-and-feature-audit` · HEAD `c6eb4bdb`
+Updated 2026-12-31 · `codex/loading-and-feature-audit` · HEAD `140e38dd`
 [Plan](PLAN.md) · [Site state](../site/STATE.md) · [Local baseline](../../performance/dev-loading-baseline.md)
 
-## Hosted backfills
+## Hosted follow-up
 
+DEV-F12 adds distinct work, held episodes and quota status. Hosted migration `20261231090000` is verified. [Pages verification](../site/STATE.md#hosted-backfill-follow-up) is pending for `140e38dd`. Verify the new signed-in view after publication.
+
+## Hosted backfills
 DEV-F6, DEV-F8 and DEV-F11 use hosted migration `20261230130000`, verified with the daily snapshot enabled at 07:30 UTC.
-`books-nightly-fill` v2, `links-check` v9, `merchant-logo-cache` v33, `news-sync` v13 and `watchlist-cron-sync` v64 are active with JWT verification enabled.
-No manual jobs ran. Verify signed-in [coverage](API_BUDGETS.md), job overlap and the next snapshot. Forecast accuracy needs daily history and observed completions. Phone hardware remains unverified.
-Check Pages for the release push to `main` containing `c6eb4bdb`.
+`books-nightly-fill` v2, `links-check` v9, `merchant-logo-cache` v33, `news-sync` v14 and `watchlist-cron-sync` v65 are active with JWT verification enabled.
+The prior signed-in desktop dashboard matched all 16 measures. Before the worker updates, the first overnight snapshot covered all 16 and OMDb reservations matched logged calls. No manual jobs ran. Verify new worker runs, overlap, forecast accuracy and real phones.
+The push to `main` containing `c6eb4bdb` passed [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/52854782557). The public bundle returned HTTP 200 and includes Backfills and polling.
+The last read-only audit found no recorded Streaming calls after rollout.
 
 [Hosted release](../site/STATE.md#hosted-api-guards) includes API guards `26b948fe` and migration `20261229193000`. **Keep Streaming paused.** Verify the subscription, billing period and usage before seeking approval to enable it.
 
@@ -44,16 +48,13 @@ The departure-board look remains a suggestion.
   (first part of DEV-F6) were recorded live on 2026-12-27.
 - The backup used invented rows and files in Chromium at phone size. Saving the zip in Safari or
   from the Home Screen, opening it in Files, retrying a save and restoring from it remain unverified.
-- Signed-in live checks are open for the panel, jobs list, Run cooldown and Room left.
+- Signed-in checks remain open for the jobs list, Run cooldown and Room left.
 
 ## Checks
 
 | Date | Scope | Result |
 |---|---|---|
-| 2026-12-30 | Local backfills | Lint 0/0, both typechecks, build, 5,282 app and 269 Edge tests passed. Isolated SQL contract passed. One of 12 concurrent workers admitted. Test database removed. Graphify and Floorplan refreshed. |
-| 2026-12-30 | Local Dev review | Mock Chrome passed five widths at both text sizes and confirmed two lightweight polls followed by a full recount on completion. Impeccable source scan found 0 issues and 3 advisories. Rendered Home had 4 findings. Ship-check scored 92/100, beta, 0 blockers. Semgrep skipped. |
+| 2026-12-31 | Local backfills | Lint 0/0, both typechecks, build, 5,285 app tests and 277 Edge tests passed. PostgreSQL 17 migration replay and contract passed in isolation. Graphify and Floorplan refreshed. |
+| 2026-12-31 | Local Dev review | Mock Chrome passed five widths at both text sizes, quota states and two light polls followed by a recount. Impeccable found 0 source issues and 3 advisories. Rendered Home and signed-out Dev had the same four findings each. Ship-check scored 91/100, beta, 0 blockers. Semgrep skipped. |
 | 2026-12-29 | WAT-F26 | 100 local Chrome sessions and 60 separate experimental sessions completed. 27 temporary simulations and 9 mock checks passed. |
 | 2026-12-29 | Snapshot priority | Lint 0 errors and 0 warnings, both typechecks, build and 5,272 tests passed. Graphify and Floorplan refreshed. |
-| 2026-12-28 | DEV-F9 | Lint 0 errors and 0 warnings, both typechecks, build and 5,271 tests passed. Impeccable found 0 source issues and 3 advisories. Both builds had the same 3 rendered Home findings. |
-| 2026-12-28 | Mock data in Chrome | No horizontal overflow in the open panel at 320, 402 or 1280 px. No real phone checks. |
-| 2026-12-27 | Backup | 5,056 tests passed. Standard Dev layout had 0 faults. Python and unzip opened the zip. Six review findings were fixed without a second review. |
