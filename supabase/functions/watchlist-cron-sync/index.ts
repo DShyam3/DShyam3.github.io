@@ -1695,7 +1695,7 @@ serve(async (req) => {
           const used = streamingUsage(res.headers)
           if (used !== null && (!reported || used >= reported.used)) {
             reported = { used, at: new Date().toISOString() }
-            if (used >= 900) stoppedEarly = true
+            if (used >= 990) stoppedEarly = true
           }
           if (res.status === 429 || res.status === 403) {
             stoppedEarly = true

@@ -39,3 +39,7 @@ A 999-request ceiling leaves one request for use elsewhere on the subscription o
 ### Forecast the first pass separately from data coverage — 2026-12-30
 
 A catalogue can return no match for a valid request. Counting that as unfinished work would repeatedly spend quota on the same records and make completion dates unreliable. Dev tracks the share filled and the number still awaiting a check separately. Daily totals preserve the trend without keeping another copy of each record. A shared claim prevents manual and scheduled workers from spending the same allowance concurrently on one job.
+
+### Raise the Streaming Availability ceiling — 2026-12-31
+
+Raising the monthly cap from 900 to 990 makes 90 more requests available for backfills while leaving ten for reporting gaps or other clients. Other clients can use up that margin. The change leaves the billing confirmation requirement and OMDb’s daily cap in place.

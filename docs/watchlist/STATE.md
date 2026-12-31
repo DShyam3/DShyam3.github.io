@@ -1,11 +1,11 @@
 # Watchlist state
-Updated 2026-12-31 · `codex/loading-and-feature-audit` · HEAD `140e38dd` · [Plan](PLAN.md)
+Updated 2026-12-31 · `codex/loading-and-feature-audit` · HEAD `838edb63` · [Plan](PLAN.md)
 
-WAT-F27 holds ambiguous episode IDs across seasons. No historical ratings corrected. [Pages verification](../site/STATE.md#hosted-backfill-follow-up) is pending for `140e38dd`.
+WAT-F27 holds ambiguous episode IDs across seasons. No historical ratings corrected. The [main release](../site/STATE.md#hosted-backfill-follow-up) including `140e38dd` passed Pages. Signed-in Dev matched the hosted title totals.
 
 ## Hosted backfills
 `watchlist-cron-sync` v65 is active with JWT verification enabled. It groups due IMDb lookups and records direct episode checks. WAT-F15 remains open for unavailable scores.
-See [Dev](../dev/STATE.md#hosted-backfills) for the verified migration and daily snapshot. No manual jobs ran. The first overnight snapshot recorded all 16 measures and OMDb reservations matched logged calls before the worker update. The next scheduled run, forecasts and phone layout remain unverified.
+See [Dev](../dev/STATE.md#hosted-backfills) for the verified migration and daily snapshot. No manual jobs ran. The first overnight snapshot recorded all 16 measures and OMDb reservations matched logged calls before the worker update. The first automatic v65 run, forecasts and phone layout remain unverified. No Streaming calls recorded since the guard.
 The push to `main` containing `c6eb4bdb` passed [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/52854782557). The public bundle returned HTTP 200 and includes Backfills and polling.
 
 [Hosted release](../site/STATE.md#hosted-api-guards) includes API guards `26b948fe` and migration `20261229193000`. **Keep Streaming paused.** Verify the subscription, billing period and usage before seeking approval to enable it.

@@ -68,9 +68,11 @@ GRANT ALL ON SEQUENCE "public"."api_usage_events_id_seq" TO "service_role";
 CREATE TABLE public.api_request_budgets (
     provider text PRIMARY KEY CHECK (provider IN ('omdb', 'streaming_availability')),
     period_start timestamptz NOT NULL CHECK (isfinite(period_start)),
-    reserved integer NOT NULL CHECK (reserved BETWEEN 0 AND 900),
+    reserved integer NOT NULL,
     reported_used integer CHECK (reported_used BETWEEN 0 AND 1000),
     reported_at timestamptz,
+    CONSTRAINT api_request_budgets_reserved_check
+        CHECK (reserved BETWEEN 0 AND CASE WHEN provider = 'streaming_availability' THEN 990 ELSE 900 END),
     CHECK ((reported_used IS NULL) = (reported_at IS NULL)),
     CHECK (reported_at IS NULL OR (provider = 'streaming_availability'
         AND reported_at >= period_start AND isfinite(reported_at))),
@@ -148,7 +150,8 @@ BEGIN
     SELECT * INTO v_budget FROM public.api_budget_windows(v_now) WHERE provider = p_provider;
     -- A batch can take up to 100 seconds. Do not spend it across a reset.
     IF NOT FOUND OR v_budget.resets_at <= v_now + interval '2 minutes' THEN RETURN 0; END IF;
-    v_granted := least(p_requested, 900 - v_budget.reserved);
+    v_granted := least(p_requested,
+        CASE WHEN p_provider = 'streaming_availability' THEN 990 ELSE 900 END - v_budget.reserved);
     IF v_granted > 0 THEN
         UPDATE public.api_request_budgets
         SET period_start = v_budget.window_start, reserved = v_budget.reserved + v_granted,
@@ -181,7 +184,7 @@ BEGIN
     IF NOT FOUND OR p_observed_at < v_budget.window_start OR p_observed_at > v_now THEN RETURN false; END IF;
 
     UPDATE public.api_request_budgets
-    SET period_start = v_budget.window_start, reserved = greatest(v_budget.reserved, least(900, p_used)),
+    SET period_start = v_budget.window_start, reserved = greatest(v_budget.reserved, least(990, p_used)),
         reported_used = p_used, reported_at = p_observed_at
     WHERE provider = 'streaming_availability'
       AND (period_start < v_budget.window_start OR reported_at IS NULL
@@ -213,7 +216,7 @@ BEGIN
     IF NOT FOUND THEN RETURN '{}'; END IF;
     v_now := clock_timestamp();
     SELECT * INTO v_budget FROM public.api_budget_windows(v_now) WHERE provider = 'streaming_availability';
-    IF NOT FOUND OR v_budget.reserved >= 900 THEN RETURN '{}'; END IF;
+    IF NOT FOUND OR v_budget.reserved >= 990 THEN RETURN '{}'; END IF;
 
     -- A worker can dispatch for 100 seconds. Keep manual and scheduled batches apart.
     IF EXISTS (
@@ -226,7 +229,7 @@ BEGIN
     CROSS JOIN (VALUES (interval '6 hours'), (interval '6 hours 10 minutes'), (interval '6 hours 20 minutes')) s(at_time)
     WHERE d.day_start + s.at_time > v_now - interval '10 minutes'
       AND d.day_start + s.at_time < v_budget.resets_at - interval '2 minutes';
-    v_limit := least(p_max, 20, ceil((900 - v_budget.reserved)::numeric / greatest(1, v_slots))::integer);
+    v_limit := least(p_max, 20, ceil((990 - v_budget.reserved)::numeric / greatest(1, v_slots))::integer);
 
     v_ids := ARRAY(
         SELECT c.imdb_id

@@ -1,16 +1,16 @@
 # Dev state
 
-Updated 2026-12-31 · `codex/loading-and-feature-audit` · HEAD `140e38dd`
+Updated 2026-12-31 · `codex/loading-and-feature-audit` · HEAD `838edb63`
 [Plan](PLAN.md) · [Site state](../site/STATE.md) · [Local baseline](../../performance/dev-loading-baseline.md)
 
 ## Hosted follow-up
 
-DEV-F12 adds distinct work, held episodes and quota status. Hosted migration `20261231090000` is verified. [Pages verification](../site/STATE.md#hosted-backfill-follow-up) is pending for `140e38dd`. Verify the new signed-in view after publication.
+DEV-F12 adds distinct work, held episodes and quota status. Hosted migration `20261231090000` is verified. The [main release](../site/STATE.md#hosted-backfill-follow-up) including `140e38dd` passed Pages. Signed-in Dev matched hosted records for distinct work, quota status and title totals.
 
 ## Hosted backfills
 DEV-F6, DEV-F8 and DEV-F11 use hosted migration `20261230130000`, verified with the daily snapshot enabled at 07:30 UTC.
 `books-nightly-fill` v2, `links-check` v9, `merchant-logo-cache` v33, `news-sync` v14 and `watchlist-cron-sync` v65 are active with JWT verification enabled.
-The prior signed-in desktop dashboard matched all 16 measures. Before the worker updates, the first overnight snapshot covered all 16 and OMDb reservations matched logged calls. No manual jobs ran. Verify new worker runs, overlap, forecast accuracy and real phones.
+The prior signed-in desktop dashboard matched all 16 measures. Before the worker updates, the first overnight snapshot covered all 16 and OMDb reservations matched logged calls. No manual jobs ran. Five scheduled News v14 runs included one partial refresh. All sources refreshed on the latest run. Verify the first scheduled Watchlist v65 run, overlap, forecasts and real phones.
 The push to `main` containing `c6eb4bdb` passed [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/52854782557). The public bundle returned HTTP 200 and includes Backfills and polling.
 The last read-only audit found no recorded Streaming calls after rollout.
 

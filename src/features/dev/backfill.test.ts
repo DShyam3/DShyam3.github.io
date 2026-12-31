@@ -9,6 +9,7 @@ const points: Snapshot[] = Array.from({ length: 15 }, (_, i) => ({
   total: 100, filled: 50 + i, checked: 80 - (14 - i) * (i < 7 ? 2 : 1),
 }));
 const budget = { cap: 900, count: 800, resetsInSec: null, budgetResetsAt: now + day * 21 };
+const streamingBudget = { ...budget, cap: 990 };
 const progress = { runs: [], rows: [row], history: points };
 describe('coverage readings', () => {
   it('keeps distinct work across light polls and supports older full responses', () => {
@@ -19,8 +20,8 @@ describe('coverage readings', () => {
     expect(coverageRows(data, now, { omdb: budget }).get('episodes')?.estimate.label).toContain('matches');
     const streaming = { ...row, key: 'streaming' };
     const trend = points.map(p => ({ ...p, key: streaming.key }));
-    expect(forecast(streaming, trend, now, { ...budget, count: 897 }, work).range).toEqual([10, 20]);
-    expect(forecast(streaming, trend, now, { ...budget, count: 898 }, work).range).toBeUndefined();
+    expect(forecast(streaming, trend, now, { ...streamingBudget, count: 987 }, work).range).toEqual([10, 20]);
+    expect(forecast(streaming, trend, now, { ...streamingBudget, count: 988 }, work).range).toBeUndefined();
     for (const patch of [{ books_ready: 9 }, { episode_ids: -1 }, { streaming: null }, { episode_shared: 1.5 }]) {
       expect(() => readProgress({ ...progress, work: { ...work, ...patch } })).toThrow();
     }
@@ -59,9 +60,9 @@ describe('coverage readings', () => {
     expect(forecast(link, trend, now, null).label).toMatch(/Paused/);
     expect(forecast(link, trend, now).label).toMatch(/quota data/);
     expect(forecast(row, points, now, null).range).toBeUndefined();
-    expect(forecast(link, trend, now, { ...budget, count: 900 }).label).toMatch(/reset/);
-    expect(forecast(link, trend, now, { ...budget, count: 895 }).range).toBeUndefined();
-    expect(forecast(link, trend, now, { ...budget, budgetResetsAt: now + day }).range).toBeUndefined();
+    expect(forecast(link, trend, now, { ...streamingBudget, count: 990 }).label).toMatch(/reset/);
+    expect(forecast(link, trend, now, { ...streamingBudget, count: 985 }).range).toBeUndefined();
+    expect(forecast(link, trend, now, { ...streamingBudget, budgetResetsAt: now + day }).range).toBeUndefined();
   });
   it('needs consecutive fresh observations and distinguishes a stall from sparse data', () => {
     expect(forecast(row, points.slice(-7), now, budget).range).toBeUndefined();

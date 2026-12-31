@@ -72,6 +72,9 @@ the type of request and when its window resets. Its history separates local
 refusals and errors from calls to TMDB. TMDB and Wikidata count individual
 requests, including retries.
 
+Dev tracks up to 990 Streaming Availability requests per billing month, leaving
+ten of the plan’s 1,000 requests outside the site’s budget. OMDb has a separate
+limit of 900 requests per UTC day.
 Streaming Availability shows **Paused** when its billing period is unconfirmed.
 Streaming Availability and OMDb show **Quota unknown** when a reading is
 unavailable or expired. The last response appears separately. With a current

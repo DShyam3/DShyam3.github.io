@@ -1,13 +1,12 @@
 # Site state
 
-Updated 2026-12-31 · `codex/loading-and-feature-audit` · HEAD `140e38dd`.
+Updated 2026-12-31 · `codex/loading-and-feature-audit` · HEAD `838edb63`.
 [Site plan](PLAN.md) · [All apps](../README.md) · [Audit](../FEATURE_AUDIT.md) · [Roadmap](../ROADMAP.md)
 
 ## Hosted backfill follow-up
-
 WAT-F27, NEW-F12 and DEV-F12 are committed in `140e38dd`. Hosted migration `20261231090000` is verified. `watchlist-cron-sync` v65 and `news-sync` v14 are active with JWT verification enabled.
 The first overnight snapshot recorded all 16 measures and OMDb reservations matched logged calls before these worker updates. Streaming remains paused with no recorded calls since the pause.
-Verify Pages for the push containing `140e38dd`, then check signed-in Dev and the next scheduled worker runs. No manual sync or historical episode repairs. Forecasts and real phones remain unverified.
+The push to `main` including `140e38dd` passed [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/52935257115). The public bundle returned HTTP 200. Signed-in Dev matched hosted records for distinct work, quota status and title totals. Five scheduled News v14 runs included one partial refresh. The latest refreshed every source. The first scheduled Watchlist v65 run remains pending. No manual sync or historical episode repairs. Forecasts and real phones remain unverified.
 
 ## Hosted backfills
 DEV-F6, DEV-F8 and DEV-F11 have a [verified hosted migration and five active functions](../dev/STATE.md#hosted-backfills).
@@ -19,7 +18,7 @@ The push to `main` containing `c6eb4bdb` passed [Pages](https://github.com/DShya
 The prior release at `f1570213` included `26b948fe`. The [Pages build and deployment](https://github.com/DShyam3/DShyam3.github.io/actions/runs/52746632552) passed.
 Hosted migration `20261229193000` is applied with RLS enabled. That release activated `watchlist-cron-sync` v63 (now v65) and `tmdb-proxy` v36 with JWT settings preserved.
 **Keep Streaming paused.** A read-only database check confirmed all three Watchlist jobs are active and Streaming has no budget row or claims. Verify the RapidAPI subscription, billing period and balance before enabling it with owner approval.
-[API budgets](../dev/API_BUDGETS.md) allow 900 per billing month for Streaming and 900 per UTC day for OMDb. No manual sync ran. Provider readings and phone layout remain unverified.
+The [Streaming cap migration](../../supabase/migrations/20261231140000_streaming_quota.sql) raises the monthly limit to 990. OMDb stays at 900 per UTC day. Confirm deployment and the pause before any [activation](../dev/API_BUDGETS.md#activation-after-approval).
 
 ## Release and next decision
 

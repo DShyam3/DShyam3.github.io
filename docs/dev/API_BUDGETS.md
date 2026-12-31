@@ -18,8 +18,8 @@ Streaming reads [RapidAPI response headers](https://docs.rapidapi.com/docs/respo
 
 ## Watchlist backfills
 
-- **Streaming Availability** reserves up to 900 per subscription month. [BASIC pricing](https://rapidapi.com/movie-of-the-night-movie-of-the-night-default/api/streaming-availability/pricing) lists a [hard limit](https://docs.rapidapi.com/v2/docs/hub-listing-monetize-tab) of 1,000 requests and separate bandwidth billing. The 100 spare requests allow for discrepancies and other clients. A limit of 999 leaves one. Neither setting controls other clients or bandwidth charges.
-- Remaining capacity is divided across the remaining 06:00, 06:10 and 06:20 UTC runs, up to 20 lookups per run. A targeted sync can claim one from the same pool. A shared 110-second lease keeps overlapping workers apart. The first priority is missing links for titles never checked, newest releases first. Older checks then come first. Completed lookups, including missing results and 404s, wait 30 days. Transient failures wait at least 15 minutes. A 403, 429 or usage reading of 900 stops the batch.
+- **Streaming Availability** reserves up to 990 per subscription month. [BASIC pricing](https://rapidapi.com/movie-of-the-night-movie-of-the-night-default/api/streaming-availability/pricing) lists a [hard limit](https://docs.rapidapi.com/v2/docs/hub-listing-monetize-tab) of 1,000 requests and separate bandwidth billing. The ten spare requests leave a small margin for reporting gaps. Other clients can spend that margin. The cap does not control bandwidth charges.
+- Remaining capacity is divided across the remaining 06:00, 06:10 and 06:20 UTC runs, up to 20 lookups per run. A targeted sync can claim one from the same pool. A shared 110-second lease keeps overlapping workers apart. The first priority is missing links for titles never checked, newest releases first. Older checks then come first. Completed lookups, including missing results and 404s, wait 30 days. Transient failures wait at least 15 minutes. A 403, 429 or usage reading of 990 stops the batch.
 - **OMDb** shares 900 reservations per UTC day across titles, seasons and episodes. The [free plan](https://www.omdbapi.com/apikey.aspx) lists 1,000 requests per day. UTC is the site's convention. The provider reset time is unverified. The first reservation includes today's recorded server calls. Workers reserve up to 20 at a time. A 429 stops the batch. An explicit daily exhaustion message closes the rest of the day.
 - Both providers reserve under a database lock. Missing permission or a failed reservation skips the affected lookup. Neither grants work in the last two minutes before reset. Other sync work can continue.
 
@@ -69,19 +69,19 @@ The [merchant logo job](../../supabase/functions/merchant-logo-cache/index.ts) f
 
 ## Activation after approval
 
-1. Review the [migration](../../supabase/migrations/20261229193000_api_budgets.sql) and run `supabase db push --remote=<project-ref> --dry-run`. Check every pending migration before applying the reviewed change. Deploy `watchlist-cron-sync`, `tmdb-proxy` and the site. Let older workers finish. The new sync skips Streaming until a current budget row exists.
-2. Verify the plan, **current period start in UTC**, next reset and total used across all applications in [Subscriptions and Usage](https://rapidapi.com/developer/billing/subscriptions-and-usage). The automatic rollover assumes the same UTC time and day each month, days 1–28. Leave Streaming paused if these assumptions or the current balance cannot be confirmed. Never seed from a warning email or Dev estimate.
+1. Review the [budget migration](../../supabase/migrations/20261229193000_api_budgets.sql) and [Streaming cap migration](../../supabase/migrations/20261231140000_streaming_quota.sql) and run `supabase db push --remote=<project-ref> --dry-run`. Check every pending migration before applying the reviewed change. Deploy `watchlist-cron-sync`, `tmdb-proxy` and the site. Let older workers finish. The new sync skips Streaming until a current budget row exists.
+2. Verify the plan, **current period start in UTC**, next reset and total used across all applications in [Subscriptions and Usage](https://rapidapi.com/developer/billing/subscriptions-and-usage). Check the monthly API Request counter and reset in [Billing](https://docs.rapidapi.com/docs/billing). If the exact start is missing, check the [subscription invoice in Transaction History](https://docs.rapidapi.com/v2/docs/faqs) or ask RapidAPI support for the UTC boundaries. The automatic rollover assumes the same UTC time and day each month, days 1–28. Leave Streaming paused if these assumptions or the current balance cannot be confirmed. Never seed from a warning email or Dev estimate.
 3. For the first activation only, bind the verified values privately as psql variables in a privileged session. Use the dashboard observation time for `observed_at_utc`. Check that one row was inserted. An existing row is deliberately preserved.
 
 ```sql
 INSERT INTO public.api_request_budgets
     (provider, period_start, reserved, reported_used, reported_at)
 VALUES ('streaming_availability', :'period_start_utc'::timestamptz,
-        least(900, :'used'::integer), :'used'::integer,
+        least(990, :'used'::integer), :'used'::integer,
         :'observed_at_utc'::timestamptz)
 ON CONFLICT (provider) DO NOTHING;
 ```
 
-4. Compare Dev with the next ordinary scheduled run. For a later verified reading in the same window, run `SELECT public.report_streaming_usage(:'used'::integer, :'observed_at_utc'::timestamptz);` and check the returned boolean. A false result means the reading was rejected. Verify the next reset and a full cycle before considering a higher ceiling.
+4. Compare Dev with the next ordinary scheduled run. For a later verified reading in the same window, run `SELECT public.report_streaming_usage(:'used'::integer, :'observed_at_utc'::timestamptz);` and check the returned boolean. A false result means the reading was rejected. Verify the first reset and compare a full cycle of provider totals with reservations.
 
 Run the [SQL contract](../../supabase/sql-tests/api_budgets.sql) only in an isolated test database. In local concurrency checks, twelve workers shared the final 25 reservations for each provider exactly. Only one of eight overlapping Streaming workers acquired a batch.

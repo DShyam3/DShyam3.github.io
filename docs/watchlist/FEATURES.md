@@ -186,7 +186,7 @@ Dashboard and Bank Accounts pages (and the Bank Sync Status panel) show a live
 countdown ("Sync in 12m 05s") during the cooldown window and are disabled until
 the next sync is allowed.
 
-Watchlist spreads up to 900 Streaming Availability lookups across each billing
+Watchlist spreads up to 990 Streaming Availability lookups across each billing
 month to fill missing UK links. Scheduled and single-title checks share the
 allowance. Titles with no previous check come first, newest releases first.
 A completed check waits 30 days before another attempt, even if it finds no link.
