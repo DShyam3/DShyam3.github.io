@@ -466,78 +466,81 @@ function combineOmdbMatches(matches: OmdbSeasonEpisodeScore[]): { imdb_id: strin
   return { imdb_id, imdb_rating }
 }
 
-/**
- * Matches OMDb season episodes onto TMDB local episodes without shifting
- * ratings when TMDB bundles a two-parter or groups cours differently from IMDb.
- * Priority: exact normalized title -> bundled Part 1/2 title -> exact air date
- * -> episode_number (only when TMDB and OMDb season counts match).
- */
+type LocalEpisode = { episode_number: number; title?: string | null; release_date?: string | null; imdb_id?: string | null }
+
+// All concurrent season workers for a show share this map. Retain old claims through the run,
+// since a move to another ID can still fail to persist.
+export function episodeIdClaims(seasons: readonly { episodes: readonly LocalEpisode[] }[]) {
+  const owners = new Map<string, LocalEpisode | null>()
+  for (const season of seasons) {
+    for (const ep of season.episodes) {
+      if (ep.imdb_id) owners.set(ep.imdb_id, owners.has(ep.imdb_id) ? null : ep)
+    }
+  }
+  return (ep: LocalEpisode, ids: string[] = []) => {
+    // An answer without an identifier keeps the current ID when written.
+    if (!ids.length && ep.imdb_id) ids = [ep.imdb_id]
+    if (ids.some(id => owners.has(id) && owners.get(id) !== ep)) return false
+    for (const id of ids) owners.set(id, ep)
+    return true
+  }
+}
+
 export function matchOmdbSeasonEpisodes(
-  localEpisodes: ReadonlyArray<{ episode_number: number; title?: string | null; release_date?: string | null }>,
+  localEpisodes: readonly LocalEpisode[],
   omdbEpisodes: readonly OmdbSeasonEpisodeScore[],
+  claim = episodeIdClaims([{ episodes: localEpisodes }]),
 ): Map<number, { imdb_id: string | null; imdb_rating: number | null }> {
   const matched = new Map<number, { imdb_id: string | null; imdb_rating: number | null }>()
   if (localEpisodes.length === 0 || omdbEpisodes.length === 0) return matched
 
-  const byExactTitle = new Map<string, OmdbSeasonEpisodeScore[]>()
-  const byBaseTitle = new Map<string, OmdbSeasonEpisodeScore[]>()
-  const byReleased = new Map<string, OmdbSeasonEpisodeScore[]>()
-  const byNumber = new Map<number, OmdbSeasonEpisodeScore>()
+  const keys = (name = '', date?: string) => {
+    const title = normalizeEpisodeTitle(name)
+    return { title, base: stripEpisodePartSuffix(name), date, datedTitle: title && date ? date + ':' + title : '' }
+  }
+  const local = localEpisodes.map(ep => ({ ...keys(ep.title ?? '', ep.release_date?.slice(0, 10)), ep }))
+  const remote = omdbEpisodes.map(ep => ({ ...keys(ep.title, ep.released), ep }))
+  const localTitles = new Set(local.map(row => row.title))
+  const remoteTitles = new Set(remote.map(row => row.title))
+  // A date fallback must not claim the title of a different episode.
+  const conflicts = (a: string, b: string) => a !== b && ((a && remoteTitles.has(a)) || (b && localTitles.has(b)))
+  const byId = Map.groupBy(remote, r => r.ep.imdb_id)
+  const used = new Set<number>()
+  const assign = (owner: LocalEpisode, candidates: typeof remote) => {
+    if (candidates.some(({ ep }) => used.has(ep.episode_number) || (ep.imdb_id && byId.get(ep.imdb_id)!.length > 1))) return
+    if (!claim(owner, candidates.flatMap(({ ep }) => ep.imdb_id ? [ep.imdb_id] : []))) return
+    for (const { ep } of candidates) used.add(ep.episode_number)
+    matched.set(owner.episode_number, combineOmdbMatches(candidates.map(r => r.ep)))
+  }
 
-  for (const ep of omdbEpisodes) {
-    byNumber.set(ep.episode_number, ep)
-    if (ep.title) {
-      const exact = normalizeEpisodeTitle(ep.title)
-      if (exact) {
-        const list = byExactTitle.get(exact) ?? []
-        list.push(ep)
-        byExactTitle.set(exact, list)
-      }
-      const base = stripEpisodePartSuffix(ep.title)
-      if (base) {
-        const list = byBaseTitle.get(base) ?? []
-        list.push(ep)
-        byBaseTitle.set(base, list)
-      }
-    }
-    if (ep.released) {
-      const list = byReleased.get(ep.released) ?? []
-      list.push(ep)
-      byReleased.set(ep.released, list)
+  // Resolve the strongest evidence for the whole season first, independent of local row order.
+  for (const key of ['datedTitle', 'title', 'base', 'date'] as const) {
+    const source = Map.groupBy(local, l => l[key])
+    const targets = Map.groupBy(remote, r => r[key])
+    for (const [value, rows] of source) {
+      if (!value || rows.length !== 1) continue
+      const row = rows[0]
+      const hits = targets.get(value)
+      if (!hits || matched.has(row.ep.episode_number)) continue
+      if (key === 'base') {
+        // Only explicit, distinct parts airing together can supply a single bundled score.
+        if (row.title !== row.base || !row.date || hits.length < 2 ||
+          hits.some(h => h.title === h.base || h.date !== row.date) ||
+          new Set(hits.map(h => h.title)).size !== hits.length) continue
+      } else if (hits.length !== 1 || (row.date && hits[0].date && row.date !== hits[0].date)) continue
+      if (key === 'date' && conflicts(row.title, hits[0].title)) continue
+      assign(row.ep, hits)
     }
   }
 
-  const sameCount = localEpisodes.length === omdbEpisodes.length
-  for (const local of localEpisodes) {
-    if (local.title) {
-      const exact = normalizeEpisodeTitle(local.title)
-      const exactHits = exact ? byExactTitle.get(exact) : undefined
-      if (exactHits && exactHits.length > 0) {
-        matched.set(local.episode_number, combineOmdbMatches(exactHits))
-        continue
-      }
-      const base = stripEpisodePartSuffix(local.title)
-      const baseHits = base ? byBaseTitle.get(base) : undefined
-      if (baseHits && baseHits.length > 0) {
-        matched.set(local.episode_number, combineOmdbMatches(baseHits))
-        continue
-      }
-    }
-
-    const airDate = local.release_date?.slice(0, 10)
-    if (airDate) {
-      const dateHits = byReleased.get(airDate)
-      if (dateHits && dateHits.length > 0) {
-        matched.set(local.episode_number, combineOmdbMatches(dateHits))
-        continue
-      }
-    }
-
-    if (sameCount) {
-      const numHit = byNumber.get(local.episode_number)
-      if (numHit) {
-        matched.set(local.episode_number, { imdb_id: numHit.imdb_id, imdb_rating: numHit.imdb_rating })
-      }
+  // On a shared premiere day, the number can break a tie only if the season lengths agree.
+  if (local.length === remote.length) {
+    const byNumber = Map.groupBy(remote, r => r.ep.episode_number)
+    for (const row of local) {
+      if (matched.has(row.ep.episode_number)) continue
+      const hits = byNumber.get(row.ep.episode_number)
+      if (hits?.length !== 1 || !row.date || row.date !== hits[0].date || conflicts(row.title, hits[0].title)) continue
+      assign(row.ep, hits)
     }
   }
 

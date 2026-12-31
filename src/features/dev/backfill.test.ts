@@ -11,6 +11,20 @@ const points: Snapshot[] = Array.from({ length: 15 }, (_, i) => ({
 const budget = { cap: 900, count: 800, resetsInSec: null, budgetResetsAt: now + day * 21 };
 const progress = { runs: [], rows: [row], history: points };
 describe('coverage readings', () => {
+  it('keeps distinct work across light polls and supports older full responses', () => {
+    const work = { books: 8, books_ready: 6, title_refresh: 2, streaming: 3, episode_ids: 6, episode_shared: 2, episode_seasons: 1 };
+    const data = readProgress({ ...progress, rows: [{ ...row, key: 'episodes' }], work });
+    expect(readProgress({ runs: [] }, data).work).toEqual(work);
+    expect(readProgress(progress).work).toBeUndefined();
+    expect(coverageRows(data, now, { omdb: budget }).get('episodes')?.estimate.label).toContain('matches');
+    const streaming = { ...row, key: 'streaming' };
+    const trend = points.map(p => ({ ...p, key: streaming.key }));
+    expect(forecast(streaming, trend, now, { ...budget, count: 897 }, work).range).toEqual([10, 20]);
+    expect(forecast(streaming, trend, now, { ...budget, count: 898 }, work).range).toBeUndefined();
+    for (const patch of [{ books_ready: 9 }, { episode_ids: -1 }, { streaming: null }, { episode_shared: 1.5 }]) {
+      expect(() => readProgress({ ...progress, work: { ...work, ...patch } })).toThrow();
+    }
+  });
   it('keeps a recent interrupted worker visible until its lease expires', () => {
     const run = { job: 'news-sync', started_at: new Date(now).toISOString(), finished_at: null, done: 1, total: 3, failed: 0, filled: 0 };
     const live = readProgress({ runs: [run] }, readProgress(progress));

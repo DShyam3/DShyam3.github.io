@@ -185,6 +185,22 @@ Deno.test('needsHuggingFaceLookup asks once, then leaves a checked repo alone un
   )
 })
 
+Deno.test('weekly cooldown applies only to definitive checks of the same repository', () => {
+  const repo = 'org/model'
+  const stamp = '2026-12-01T00:00:00.000Z'
+  const now = Date.parse(stamp)
+  const week = 7 * 86_400_000
+  const prior = { hugging_face_id: repo, hf_checked_at: stamp }
+  assertEquals(needsHuggingFaceLookup(repo, prior, now + week - 1), false)
+  assertEquals(needsHuggingFaceLookup(repo, prior, now + week), true)
+  assertEquals(needsHuggingFaceLookup('org/new', { ...prior, parameters_b: 8, mixture_of_experts: false }, now), true)
+  for (const status of [undefined, 429, 503]) {
+    const checked = carriedHuggingFaceCheck(repo, prior, isHuggingFaceRefusal(status), new Date(now + week).toISOString())
+    assertEquals(checked, stamp)
+    assertEquals(needsHuggingFaceLookup(repo, { ...prior, hf_checked_at: checked }, now + week), true)
+  }
+})
+
 Deno.test('isHuggingFaceRefusal counts gated, private and gone repos, not outages', () => {
   assertJsonEquals([401, 403, 404, 410].map(isHuggingFaceRefusal), [true, true, true, true])
   assertJsonEquals([429, 500, 503].map(isHuggingFaceRefusal), [false, false, false])

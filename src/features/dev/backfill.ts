@@ -9,10 +9,14 @@ export type Run = {
   job: string; started_at: string; finished_at: string | null;
   total: number; done: number; filled: number; failed: number;
 };
-export type Progress = { rows: Coverage[]; history: Snapshot[]; runs: Run[] };
+const workKeys = ['books', 'books_ready', 'title_refresh', 'streaming', 'episode_ids', 'episode_shared', 'episode_seasons'] as const;
+type Work = Record<typeof workKeys[number], number>;
+export type Progress = { rows: Coverage[]; history: Snapshot[]; runs: Run[]; work?: Work };
 
 const count = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0;
 const record = (item: unknown): item is Record<string, unknown> => !!item && typeof item === 'object';
+const validWork = (work: unknown): work is Work => record(work) && workKeys.every(key => count(work[key]))
+  && Number(work.books_ready) <= Number(work.books);
 const valid = (item: unknown) => record(item) && typeof item.key === 'string'
   && count(item.total) && count(item.filled) && item.filled <= item.total
   && (item.checked === null || count(item.checked) && item.checked >= item.filled && item.checked <= item.total);
@@ -29,7 +33,11 @@ export function readProgress(value: unknown, previous?: Progress): Progress {
     || !Array.isArray(value.history) || !value.history.every(p => valid(p) && timestamp(p.day))) {
     throw new Error('Invalid coverage counts');
   }
-  return { rows: value.rows, history: value.history, runs: value.runs };
+  // Older deployments still supply valid coverage without a work breakdown.
+  const work = value.work;
+  if (work === undefined) return { rows: value.rows, history: value.history, runs: value.runs };
+  if (!validWork(work)) throw new Error('Invalid work counts');
+  return { rows: value.rows, history: value.history, runs: value.runs, work };
 }
 
 export function isRunning(run: Run, now: number) {
@@ -44,13 +52,14 @@ const day = 86_400_000;
 type Forecast = { label: string; stalled?: boolean; paused?: boolean; range?: [number, number]; steady?: boolean };
 
 // Estimate when the unattempted queue clears, never when a provider will publish a score.
-export function forecast(row: Coverage, history: Snapshot[], now: number, budget?: LiveWindow | null): Forecast {
+export function forecast(row: Coverage, history: Snapshot[], now: number, budget?: LiveWindow | null, work?: Work): Forecast {
   if (!row.total) return { label: 'No eligible records' };
   if (row.total === row.filled) return { label: 'Complete' };
   if (row.checked === null) return { label: 'Check history unavailable' };
   const left = row.total - row.checked;
   if (!left) return { label: 'First pass complete' };
   if (row.key === 'streaming' && budget === null) return { label: 'Paused until the billing period is confirmed', paused: true };
+  if (row.key === 'episodes' && work?.episode_shared) return { label: 'Waiting for episode matches' };
   if (['streaming', 'imdb', 'rt', 'metascore', 'episodes'].includes(row.key) && !budget) return { label: 'Waiting for quota data' };
   if (budget && budget.count >= budget.cap) return { label: 'Waiting for quota reset' };
   if (row.retry === left) return { label: 'Waiting for retries' };
@@ -72,7 +81,7 @@ export function forecast(row: Coverage, history: Snapshot[], now: number, budget
   }
   const rates = [week, history].map(points => (pending(points[0]) - pending(last)) / (points.length - 1));
   if (Math.min(...rates) <= 0) return { label: 'No steady pace yet' };
-  if (row.key === 'streaming' && budget && left > budget.cap - budget.count) {
+  if (row.key === 'streaming' && budget && (work?.streaming ?? left) > budget.cap - budget.count) {
     return { label: 'More than this period’s remaining allowance' };
   }
   const low = Math.ceil(left / Math.max(...rates));
@@ -97,7 +106,7 @@ export function coverageRows(data: Progress | null | undefined, now: number, bud
     const points = history.get(row.key) ?? [];
     const budget = row.key === 'streaming' ? budgets.streaming
       : ['imdb', 'metascore', 'episodes', 'rt'].includes(row.key) ? budgets.omdb : undefined;
-    const estimate = forecast(row, points, now, budget);
+    const estimate = forecast(row, points, now, budget, data.work);
     return [row.key, { row, points, estimate, budget }];
   }));
 }

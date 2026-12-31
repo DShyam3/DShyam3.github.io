@@ -49,14 +49,16 @@ type Props = {
 };
 
 export function BackfillPanel({ query, metrics, now, stalled }: Props) {
-  const paused = metrics.get('streaming')?.estimate.paused;
+  const work = query.data?.work;
+  const paused = metrics.get('streaming')?.budget === null;
   const running = groups.flatMap(group => {
     const run = query.data?.runs.find(r => r.job === group.job && isRunning(r, now));
     if (!run) return [];
     const name = group.job === 'merchant-logo-nightly' ? 'Logos' : group.title;
     return [name + (run.total ? ' ' + formatCount(run.done) + '/' + formatCount(run.total) : ' running')];
   });
-  const summary = [...running, stalled && stalled + ' stalled', paused && 'Streaming paused'].filter(Boolean).join(' · ');
+  const summary = [...running, stalled && stalled + ' stalled', paused && 'Streaming paused',
+    work?.episode_shared && formatCount(work.episode_shared) + ' episodes held'].filter(Boolean).join(' · ');
   return (
     <Fold id="dev-backfill" title="BACKFILLS" alert={query.isError || stalled > 0}
       note={query.isPending ? 'Checking…' : query.isError ? 'Could not load' : !query.data ? 'Not set up' : summary || 'Coverage and recent runs'}>
@@ -65,7 +67,7 @@ export function BackfillPanel({ query, metrics, now, stalled }: Props) {
       ) : !query.data ? <p>Apply the backfill migration to see progress.</p> : (
         <>
           <p className="text-sm leading-relaxed text-muted-foreground">
-            Coverage counts records with data. Outstanding means a first check or retry is still needed. Open a row for its history and forecast.
+            Coverage shows saved data. Outstanding counts first checks and retries. One lookup can fill several fields.
           </p>
           {groups.map(group => {
             const run = query.data.runs.find(r => r.job === group.job);
@@ -83,6 +85,16 @@ export function BackfillPanel({ query, metrics, now, stalled }: Props) {
                     {run.failed > 0 && ' · ' + formatCount(run.failed) + ' failed'}
                   </span>}
                 </h3>
+                {work && group.job === 'books-nightly-fill' && (
+                  <p className="text-sm tabular-nums text-muted-foreground">
+                    {formatCount(work.books)} distinct books awaiting a first check · {formatCount(work.books_ready)} ready now
+                  </p>
+                )}
+                {work && group.job === 'watchlist-cron-sync' && (
+                  <p className="text-sm tabular-nums text-muted-foreground">
+                    {formatCount(work.title_refresh)} unique titles due for a ratings refresh across IMDb, Rotten Tomatoes and Metacritic
+                  </p>
+                )}
                 {group.job === 'news-sync' && <p className="text-xs text-muted-foreground">Ongoing feed. See Scheduled jobs for the next refresh.</p>}
                 <div className="divide-y divide-border/50">
                   {Object.entries(group.fields).map(([id, name]) => {
@@ -102,12 +114,16 @@ export function BackfillPanel({ query, metrics, now, stalled }: Props) {
                           </span>
                           <span className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-muted-foreground">
                             <span>{total ? formatCount(filled) + ' of ' + formatCount(total) + ' · ' + formatCount(total - filled) + ' missing' : 'No eligible records'}</span>
+                            {checked != null && checked > filled && <span>{formatCount(checked - filled)} checked without a result</span>}
                             {checked != null && total > 0 && <span>{formatCount(total - checked)} outstanding</span>}
                           </span>
                           {total > filled && <span className={estimate.stalled ? 'block text-destructive' : 'block text-muted-foreground'}>{estimate.label}</span>}
+                          {id === 'episodes' && !!work?.episode_shared && <span className="block">Direct checks on hold for {formatCount(work.episode_shared)} episodes sharing an IMDb ID.</span>}
                         </summary>
                         <div className="space-y-2 pb-4 leading-relaxed text-muted-foreground">
-                          {checked != null && total > 0 && <p>{formatCount(checked - filled)} checked without a result · {formatCount(total - checked - (retry ?? 0))} still to check{retry ? ' · ' + formatCount(retry) + ' to retry' : ''}</p>}
+                          {work && id === 'episodes' && <p>First checks · {formatCount(work.episode_ids)} distinct episode IDs · {formatCount(work.episode_seasons)} seasons with missing IDs</p>}
+                          {work && id === 'streaming' && <p>{formatCount(work.streaming)} distinct IMDb IDs awaiting a first check</p>}
+                          {!!retry && <p>{formatCount(retry)} of the outstanding checks are retries and may still be in cooldown.</p>}
                           {!!refresh && <p>{formatCount(refresh)} due for another check</p>}
                           {budget && <p>{formatCount(Math.max(0, budget.cap - budget.count))} of {formatCount(budget.cap)} shared requests left · resets {new Date(budget.budgetResetsAt!).toLocaleString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} UTC</p>}
                           {estimate.range && (

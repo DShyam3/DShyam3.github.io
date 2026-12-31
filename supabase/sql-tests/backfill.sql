@@ -22,8 +22,12 @@ SELECT pg_temp.assert_true(
 CREATE OR REPLACE FUNCTION public.is_admin() RETURNS boolean LANGUAGE sql AS 'SELECT false';
 SET LOCAL ROLE authenticated;
 DO $$ BEGIN
+    PERFORM public.get_backfill_progress();
+    RAISE EXCEPTION 'Non-admin full read allowed';
+EXCEPTION WHEN insufficient_privilege THEN NULL; END $$;
+DO $$ BEGIN
     PERFORM public.get_backfill_progress(true);
-    RAISE EXCEPTION 'Non-admin read allowed';
+    RAISE EXCEPTION 'Non-admin live read allowed';
 EXCEPTION WHEN insufficient_privilege THEN NULL; END $$;
 RESET ROLE;
 
@@ -77,6 +81,18 @@ INSERT INTO public.link_checks (link_id, url, checked_at) SELECT id, 'https://ex
 SELECT pg_temp.assert_true((SELECT total = 2 AND filled = 1
     FROM public.backfill_counts() WHERE key = 'links'), 'mail skipped and current URL required');
 
+-- The same title can qualify twice. The refresh and link queues each need only one ID.
+INSERT INTO public.tv_shows (id, title, tmdb_id, platform, imdb_id, scores_checked_at)
+VALUES (10003, 'Duplicate refresh', 11, 'Online', 'tt1000001', now() - interval '8 days'),
+       (10004, 'Duplicate link', 12, 'Netflix', 'tt1000003', NULL);
+INSERT INTO public.tv_show_seasons (id, tv_show_id, season_number) VALUES (10005, 10001, 2);
+INSERT INTO public.tv_show_episodes (season_id, episode_number, release_date, imdb_id, imdb_rating)
+VALUES (10002, 3, current_date - 1, 'tt1000008', NULL), (10005, 1, current_date - 1, 'tt1000008', 8),
+       (10002, 4, current_date - 1, 'tt1000009', NULL), (10005, 2, current_date + 1, 'tt1000009', NULL),
+       (10002, 5, current_date - 1, NULL, NULL), (10002, 6, current_date - 1, NULL, NULL);
+INSERT INTO public.books (title, author, isbn, page_count, description, cover_url)
+VALUES ('Complete', 'D', '9780000000002', 21, 'Done', 'https://example.org/image');
+
 INSERT INTO public.dev_backfill_daily VALUES (current_date - 35, 'links', 1, 1, 1);
 INSERT INTO public.job_runs (job, started_at) VALUES ('news-sync', now() - interval '36 days'), ('news-sync', now() - interval '37 days');
 SET LOCAL ROLE service_role;
@@ -90,6 +106,8 @@ SET LOCAL ROLE authenticated;
 SELECT pg_temp.assert_true((SELECT jsonb_array_length(x->'runs') = 3 AND x - 'runs' = '{}'::jsonb
     FROM (SELECT public.get_backfill_progress(true) x) p), 'live poll returns only latest runs');
 SELECT pg_temp.assert_true((SELECT jsonb_array_length(x->'rows') = 16 AND jsonb_array_length(x->'history') = 16
+    AND x->'work' = '{"books":2,"books_ready":1,"title_refresh":1,"streaming":1,
+                       "episode_ids":1,"episode_shared":2,"episode_seasons":1}'::jsonb
     AND x::text NOT LIKE '%tt100000%' AND x::text NOT LIKE '%example.org%'
     FROM (SELECT public.get_backfill_progress() x) p), 'admin sees aggregate data only');
 ROLLBACK;

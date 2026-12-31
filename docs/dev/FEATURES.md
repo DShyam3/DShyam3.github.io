@@ -50,6 +50,12 @@ Books tracks covers, page counts, ISBNs and descriptions. Finance shows indexed 
 completed bank history by connection. Links counts checks for current addresses,
 including broken links. News shows when the job ran and how many groups it processed.
 
+Books counts each book awaiting a first check once across all missing fields and
+shows how many are ready now. Watchlist groups title score refreshes by IMDb ID.
+Open the streaming and aired episode rows for distinct IDs awaiting a first check.
+The episode row also counts seasons with missing IDs and episodes on hold because
+they share an ID. The episode forecast waits for those matches to be resolved.
+
 Open a measure for daily history, outstanding checks, retries and refreshes where
 known. A missing field can already have a completed check. Where no check history
 exists, the page says so. After at least eight consecutive daily readings, the
@@ -57,17 +63,19 @@ forecast compares the last week with up to 30 days of net progress. It estimates
 when the first pass will finish. It flags an unchanged queue after a week and
 withholds dates when the pace or [API allowance](API_BUDGETS.md) is uncertain.
 
-The private `/dev` page shows what each external API is doing now: OK, slow, near
-its limit, some errors, rate limited, timing out, failing, or no calls yet. Status
-is judged from each API's latest burst of calls, not from a fixed time window, so
-an API that is called once a week still reads by its last calls. Each API shows its
+The private `/dev` page uses each service's latest burst of calls to show
+response health. News separates unavailable Hugging Face details from outages.
+The original failures still count in the traffic totals. Each API shows its
 last call and its last problem (when, the result and the endpoint), its request
 timeout, and its limit. The Watchlist proxy shows the visitor closest to a limit,
 the type of request and when its window resets. Its history separates local
 refusals and errors from calls to TMDB. TMDB and Wikidata count individual
 requests, including retries.
 
-Streaming Availability and OMDb show how many requests the site reserves,
+Streaming Availability shows **Paused** when its billing period is unconfirmed.
+Streaming Availability and OMDb show **Quota unknown** when a reading is
+unavailable or expired. The last response appears separately. With a current
+allowance, the cards show how many requests the site reserves,
 how many remain and when the allowance resets in UTC. The cards show logged
 calls separately when the full period fits in the retained history. Streaming
 Availability also shows the latest RapidAPI reading and its time when available.

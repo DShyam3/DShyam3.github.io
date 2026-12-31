@@ -191,7 +191,8 @@ async function syncModels(db: SupabaseClient, usage: Usage) {
 
   const updatedAt = new Date().toISOString()
   const full = rows.map((row) => {
-    const prior = known.get(row.id)
+    const previous = known.get(row.id)
+    const prior = row.hugging_face_id === previous?.hugging_face_id ? previous : undefined
     const looked = row.hugging_face_id ? details.get(row.hugging_face_id) : undefined
     return {
       ...row,

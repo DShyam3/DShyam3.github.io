@@ -40,8 +40,7 @@ context window, input and output price per million tokens, and the LMArena score
 the model is on the leaderboard. Six show at first; "Show more models" reveals
 the rest.
 
-Each LMArena board refreshes independently. A timed-out page gets one retry per
-board. If the feed is incomplete or repeats a page, the previous scores stay visible.
+Each LMArena board refreshes independently. After a timeout, each board can retry one page once after a short, staggered delay. If the feed is incomplete or repeats a page, the previous scores stay visible.
 
 **Run it yourself** works out what the owner's own computers can run. Each
 computer in Inventory whose specs list RAM is one machine. For each it shows the
@@ -62,5 +61,8 @@ The figures are estimates, not measurements.
 
 Headlines, models and scores are refreshed on a schedule by a server job, from
 public sources that need no key. A model's size and licence come from its
-Hugging Face model card, and are asked for again daily until the size is known.
+Hugging Face model card. News waits a week after a refusal or incomplete
+answer before checking again for a missing size or model type. Temporary
+failures leave the lookup eligible for the next run. A change of repository
+starts a fresh lookup without carrying details over from the old one.
 Where the card gives no size, the model's repository name is used if it states one.

@@ -69,6 +69,25 @@ describe('describeResult', () => {
 });
 
 describe('serviceStatus', () => {
+  it('separates a confirmed pause from unreadable quotas and old successful calls', () => {
+    const last = row({ provider: 'streaming_availability' });
+    const streaming = SERVICES.find(s => s.id === 'streaming')!;
+    const omdb = SERVICES.find(s => s.id === 'omdb')!;
+    expect(serviceStatus([last], streaming, null)).toMatchObject({ health: 'paused', lastCall: last });
+    expect(serviceStatus([last], streaming, undefined).health).toBe('unconfirmed');
+    expect(serviceStatus([], omdb, null).health).toBe('unconfirmed');
+    expect(serviceStatus([last], streaming, { count: 0, cap: 900, resetsInSec: null }).health).toBe('ok');
+  });
+  it('distinguishes refused model files while preserving failures and raw call totals', () => {
+    const missing = row({ provider: 'huggingface', outcome: 'error', status_code: 401, request_count: 8 });
+    const outage = row({ provider: 'lmarena', outcome: 'error', status_code: 502 });
+    expect(serviceStatus([missing], service).health).toBe('partial');
+    expect(describeResult(missing, null)).toContain('Metadata unavailable');
+    expect(debugHint(missing, null)).toContain('week');
+    expect(serviceStatus([outage, missing], service).health).toBe('failing');
+    expect(serviceStatus([{ ...missing, provider: 'tmdb' }], service).health).toBe('failing');
+    expect(summarise([missing, outage])).toMatchObject({ calls: 9, errors: 9 });
+  });
   it('keeps a Google limit visible and reports a successful Open Library search in the same burst', () => {
     const limited = row({ provider: 'google_books', outcome: 'rate_limited', status_code: 429 });
     const ok = row({ provider: 'open_library', endpoint: 'search.json' });

@@ -142,13 +142,14 @@ const RPC = {
     { key: 'provider:streaming_availability', window_start: midnight, count: 799 },
   ],
   get_backfill_progress: {
+    work: { books: 100, books_ready: 97, title_refresh: 135, streaming: 50, episode_ids: 40, episode_shared: 8, episode_seasons: 4 },
     runs: [
       {job: 'books-nightly-fill', started_at: ago(0.01), finished_at: null, total: 45, done: 12, filled: 9, failed: 1},
       {job: 'watchlist-cron-sync', started_at: ago(2), finished_at: ago(1.95), total: 1234567, done: 1234566, failed: 1, filled: 0},
     ],
     rows: [
       { key: 'imdb', total: 123456, filled: 123000, checked: 123456, refresh: 135, retry: null },
-      { key: 'episodes', total: 423000, filled: 423000, checked: 423000, refresh: 0, retry: null },
+      { key: 'episodes', total: 423000, filled: 422900, checked: 422941, refresh: 0, retry: null },
       { key: 'streaming', total: 1600, filled: 1067, checked: 1550, refresh: 22, retry: 11 },
       { key: 'books_cover', total: 500, filled: 254, checked: 400, refresh: 12, retry: 3 },
       { key: 'books_pages', total: 0, filled: 0, checked: 0, refresh: 0, retry: 0 },

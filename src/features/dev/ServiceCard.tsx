@@ -129,7 +129,7 @@ export function ServiceCard({ svc, rows, live, state, status, nowMs, onHistory, 
             ? 'Could not read recent calls'
             : state === 'pending'
               ? 'Loading status…'
-              : lastCall && lastCall.provider !== 'tmdb_proxy' && !(live?.budgetResetsAt && (status.health === 'near-limit' || live.count >= live.cap))
+              : lastCall && lastCall.provider !== 'tmdb_proxy' && !svc.budgetPeriod
                 ? `${status.reason} · ${formatRelativeTime(lastCall.occurred_at, nowMs)}`
                 : status.health === 'idle' ? 'No calls recorded yet' : status.reason}
         </p>
@@ -181,8 +181,8 @@ export function ServiceCard({ svc, rows, live, state, status, nowMs, onHistory, 
           </div>
         )}
 
-        {svc.budgetPeriod && !live && (
-          <p className="font-mono text-xs text-muted-foreground">Request budget unavailable</p>
+        {svc.budgetPeriod && lastCall && (
+          <p className="font-mono text-xs text-muted-foreground">Last call · {describeResult(lastCall, svc.timeoutMs)} · {formatRelativeTime(lastCall.occurred_at, nowMs)}</p>
         )}
         {live && (
           <div className="space-y-1">

@@ -197,7 +197,10 @@ work can continue when either allowance runs out. [Dev shows both allowances](..
 Automatic and manual Watchlist syncs share one running slot. During a nightly
 run, one IMDb title lookup serves all due active library entries with that ID,
 even across parts of the schedule. A single-title resync stays on that title.
-An aired episode with a missing IMDb rating can get its own check. Unchecked
+An aired episode with a missing IMDb rating can get its own check. Episodes
+sharing an IMDb ID within a series wait for a distinct match, even across seasons.
+Episodes released together keep separate scores. A bundled episode can combine
+the scores of explicitly named parts released together. Unchecked
 items go first. Titles and episodes without a rating wait 30 days if released
 over a year ago, otherwise seven days. Failed requests do not count as answers.
 A missing score leaves the existing one in place for the same IMDb ID.

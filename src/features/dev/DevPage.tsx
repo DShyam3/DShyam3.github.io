@@ -233,7 +233,10 @@ export default function Dev() {
   const cards = SERVICES.map((svc, i) => {
     const query = statusQueries[i];
     const rows = query.data ?? [];
-    const live = rateLimitsQuery.data ? liveWindow(svc, rateLimitsQuery.data, nowMs) : null;
+    const limits = rateLimitsQuery.isSuccess ? rateLimitsQuery.data : undefined;
+    // Only a confirmed absent row means disabled. Stale or unreadable windows are unknown.
+    const live = limits ? liveWindow(svc, limits, nowMs)
+      ?? (svc.budgetPeriod && limits.some(l => l.key === svc.rateLimitPrefix) ? undefined : null) : undefined;
     const state: ServiceCardProps['state'] = query.isError ? 'error' : query.isPending ? 'pending' : 'ok';
     return { svc, rows, live, state, status: serviceStatus(rows, svc, live) };
   });
@@ -350,10 +353,8 @@ export default function Dev() {
 
   const busy = new Set(progress.data?.runs.filter(run => isRunning(run, nowMs)).map(run => run.job));
   const metrics = coverageRows(progress.data, nowMs, {
-    omdb: rateLimitsQuery.isSuccess ? cards.find(c => c.svc.id === 'omdb')?.live : undefined,
-    streaming: !rateLimitsQuery.isSuccess ? undefined
-      : rateLimitsQuery.data.some(limit => limit.key === 'budget:streaming_availability')
-        ? cards.find(c => c.svc.id === 'streaming')?.live ?? undefined : null,
+    omdb: cards.find(c => c.svc.id === 'omdb')?.live,
+    streaming: cards.find(c => c.svc.id === 'streaming')?.live,
   });
   const stalled = [...metrics.values()].filter(m => m.estimate.stalled).length;
   const jobIssues = jobs.data?.filter(j => NEEDS_ATTENTION.includes(jobState(j, nowMs))).length;
@@ -525,7 +526,8 @@ export default function Dev() {
           id="dev-services"
           title="SERVICES"
           wanted={statusFilter !== 'all'}
-          note={!anyPending && `${counts.healthy} healthy · ${counts.idle} idle`}
+          note={!anyPending && [counts.healthy + ' healthy', counts.idle + ' idle',
+            cards.some(c => c.status.health === 'paused') && 'Streaming paused'].filter(Boolean).join(' · ')}
         >
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <PillSwitch

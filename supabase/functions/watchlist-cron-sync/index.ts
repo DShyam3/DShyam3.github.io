@@ -46,6 +46,7 @@ import {
   parseItemTarget,
   parseOmdbResponse,
   matchOmdbSeasonEpisodes,
+  episodeIdClaims,
   parseOmdbSeasonResponse,
   parseShard,
   pickCollection,
@@ -1893,6 +1894,7 @@ serve(async (req) => {
         `[Sync ${runLabel}] OMDb: asked ${omdbStats.asked}, updated ${omdbStats.updated}, not found ${omdbStats.notFound}, stopped by limit ${omdbStats.stoppedByLimit ? 'yes' : 'no'}.`,
       )
 
+      const claims = new Map(shows.map(show => [show, episodeIdClaims(show.seasons ?? [])]))
       if (
         !omdbStats.stoppedByLimit &&
         consecutiveErrors < OMDB_MAX_CONSECUTIVE_ERRORS &&
@@ -1928,7 +1930,7 @@ serve(async (req) => {
               .flatMap((season) => {
                 const joined = !inPart(seriesParts(show.tmdb_id ?? 0, show.joined_shows ?? [])[0], season.season_number)
                 const imdbId = joined ? season.joined?.imdbId : show.imdb_id!
-                return imdbId ? [{ imdbId, title: show.title, season, omdbSeason: season.joined?.seasonNumber ?? season.season_number }] : []
+                return imdbId ? [{ imdbId, title: show.title, season, claim: claims.get(show)!, omdbSeason: season.joined?.seasonNumber ?? season.season_number }] : []
               })
           })
           .sort((a, b) => {
@@ -2001,7 +2003,7 @@ serve(async (req) => {
               const checkedAt = new Date().toISOString()
               const epsToUpdate = outcome.kind === 'episodes'
                 ? (() => {
-                  const matched = matchOmdbSeasonEpisodes(entry.season.episodes, outcome.episodes)
+                  const matched = matchOmdbSeasonEpisodes(entry.season.episodes, outcome.episodes, entry.claim)
                   return entry.season.episodes.flatMap((localEp) => {
                     const omdbEp = matched.get(localEp.episode_number)
                     if (!omdbEp) return []
@@ -2092,15 +2094,17 @@ serve(async (req) => {
         const todayIso = new Date().toISOString().slice(0, 10)
         const gaps = shows
           .filter((show) => show.imdb_id && isActiveInNightly(show) && !failedShowIds.has(show.id))
-          .flatMap((show) =>
-            (show.seasons ?? [])
+          .flatMap((show) => {
+            const seasons = show.seasons ?? []
+            const claim = claims.get(show)!
+            return seasons
               .filter((season) => season.season_number > 0)
               .flatMap((season) =>
                 season.episodes
                   .filter(
                     (ep) =>
                       isImdbId(ep.imdb_id) &&
-                      ep.imdb_rating == null &&
+                      ep.imdb_rating == null && claim(ep) &&
                       typeof ep.release_date === 'string' &&
                       ep.release_date <= todayIso,
                   )
@@ -2113,8 +2117,8 @@ serve(async (req) => {
                     release_date: ep.release_date,
                     imdb_checked_at: ep.imdb_checked_at,
                   })),
-              ),
-          )
+              )
+          })
         const gapEpisodes = omdbQueue(gaps, Date.now(), Boolean(target), omdbEpBudget)
 
         let epCursor = 0
