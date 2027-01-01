@@ -2,6 +2,12 @@
 
 Updated 2027-01-01 · `codex/loading-and-feature-audit` · HEAD `eee354bb` · [Site plan](PLAN.md) · [All apps](../README.md) · [Audit](../FEATURE_AUDIT.md) · [Roadmap](../ROADMAP.md)
 
+## In progress
+WAT-F3 rewatch log, INV-F6 kits, THO-F1 and THO-F2 pages and drafts, PRO-F1 case study. Approved by the owner 2027-01-01 to build; publishing, and the database change before it, each need a new yes. Lead on `claude/elegant-mccarthy-x2jil7`, started 21:15 UTC from `2fcb05e3`.
+Order: 1. `migration` writes three migrations and the types, nothing applied. 2. Three `builder` worktrees: Watchlist; Inventory; Thoughts with Projects, which share one way for a record to have its own page. 3. `reviewer`, checks, docs, the owner's yes, then database, then site.
+Decided: a rewatch is of a film, a series or one of its seasons, kept beside the first date, which stays on the title; read by the owner only. Kits are public like the items in them, with no prices. A thought with no publish date is a draft the database gives to nobody else. An address is made from the title once and never changes.
+Next: see which of these steps has a commit; nothing has been sent to the hosted database.
+
 ## Five features
 Live: `main` at `a12a2d7c`, [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53185702114) passed. The passport (TRA-F26), everything named opens in Watchlist (WAT-F21), the pay graph (FIN-F47), full-screen photos (PHO-F1) and names that filter in the lists (SIT-F29). No database or server change. The reviewer (Opus) found seven points in the first four, then six in the lists and those fixes; all are fixed, the last six not reviewed again. Pressed in Chromium at phone size with invented rows, signed in. Not tried: a real iPhone (sharing a passport page, swiping photos, the edge swipe back), a screen reader.
 
