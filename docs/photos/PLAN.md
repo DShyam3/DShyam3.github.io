@@ -22,7 +22,7 @@ A photo is up to three files, `gallery/`, `previews/` and `display/`; deleting i
 | PHO-F1 | P1 | M | Full screen with arrow keys, Escape and swipe | nothing; the 2048px copy is there to use |
 | PHO-F2 | P2 | S | Camera, lens, aperture, shutter, ISO and date under the photo, read in the browser on upload | nothing; place never shown unless typed. Camera and date are kept privately in `photo_camera_details`; lens, aperture, shutter and ISO are not kept |
 | PHO-F3 | P2 | M | Albums | a table |
-| PHO-F4 | P2 | S | Search, sort by date, several uploads at once | nothing |
+| PHO-F4 | P2 | S | Sort by date, several uploads at once | nothing |
 | PHO-F5 | P3 | S | Group by camera and lens, matched to the camera in Inventory | PHO-F2 |
 | PHO-F6 | P3 | M | Show a photo in its Travel city or trip | the shared links table |
 | PHO-F7 | P3 | S | **Show less at once**, the last part: the card is the picture alone now. The camera and the date taken are saved on upload (`photo_camera_details`) but an opened photo does not show them | the owner agrees what an opened photo shows; built with this app's look |

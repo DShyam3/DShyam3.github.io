@@ -17,7 +17,7 @@ Anything about the whole site, or that two apps share. An idea for one app goes 
 | Layout and navigation: sidebar, header, ⌘K, phone and tablet | `src/components/layout/`, `src/apps/` | SIT-F3, SIT-F4, SIT-F8, SIT-F19 |
 | Movement and touch | `src/theme/motion.css`, `src/lib/motion/` | SIT-F18 |
 | Lists and forms | `src/collections/` | SIT-F5 to SIT-F7, SIT-F12, SIT-F22, SIT-F25 |
-| Search and links between apps | `src/collections/record-search.ts` | SIT-F2, SIT-F9, SIT-F13, SIT-F29 |
+| Search and links between apps | `src/collections/record-search.ts` | SIT-F9, SIT-F13, SIT-F29 |
 | Sign-in, privacy, safety | `SECURITY.md`, `security/` | SIT-F11, SIT-C6 |
 | Tests and checks | *Checks before shipping* in `AGENTS.md`, `.github/workflows/`, `scripts/layout-check.mjs` | SIT-F15, SIT-F23, SIT-C5, and *Not checked* below |
 | Housekeeping: scripts, README | `scripts/`, `README.md` | SIT-C3, SIT-C4, SIT-C8 |
@@ -26,7 +26,6 @@ Anything about the whole site, or that two apps share. An idea for one app goes 
 ## Next, in order
 
 1. **SIT-F15**, stage 1, the iPhone checks. They find the next bugs.
-2. **SIT-F2**, search that covers every app.
 
 ## Bugs
 
@@ -38,9 +37,8 @@ Anything about the whole site, or that two apps share. An idea for one app goes 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
 | SIT-F30 | P3 | M | **Put a backup back** from its file: choose the app, see what would change, then confirm. Until then it is done by hand | the backup on Dev, which is built; owner: whether it is wanted |
-| SIT-F2 | P1 | M | Search in ⌘K across Watchlist, Travel, Finance (owner only) and Photos, and over notes, not only titles | more sources in `src/collections/record-search.ts` |
 | SIT-F3 | P2 | S | Verify return to a requested page after sign-in, including direct protected links and the second factor. Fix only gaps. | Header, Command Dock and collection sign-in already pass the path, search and hash to `Auth.tsx`. Keep its local-path check. |
-| SIT-F4 | P2 | M | Check which records still lack a stable address, starting with Beliefs. Add missing destinations when a real link needs them. | Public lists already use `recordAddress`. Check existing app routes before extending them. Honour access at the destination. Pair with SIT-F2 and SIT-F9. |
+| SIT-F4 | P2 | M | Check which records still lack a stable address, starting with Beliefs. Add missing destinations when a real link needs them. | Public lists already use `recordAddress`. Check existing app routes before extending them. Honour access at the destination. Pair with SIT-F9. |
 | SIT-F5 | P2 | M | Draft or private, per record | an access rule on each table; owner: which lists |
 | SIT-F6 | P2 | S | Choose the order of a list | nothing |
 | SIT-F7 | P2 | M | Copy a pasted picture into the site's own storage in every list, as Inventory and Links do, with the same choice to clear its background. Never for photos or recipes. One list of the records with a missing or dead picture; a dead one is marked on its card today | nothing |

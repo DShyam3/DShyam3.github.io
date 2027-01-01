@@ -63,7 +63,7 @@ export const recipesCollection: CollectionConfig<RecipeRow> = {
   subtitle: 'My dishes',
   noun: { singular: 'Recipe', plural: 'Recipes' },
 
-  searchFields: ['title', 'description', 'style', 'tags', 'place_name'],
+  searchFields: ['title', 'description', 'style', 'tags', 'place_name', 'ingredients'],
 
   facets: [{ key: 'category', field: 'category', options: CATEGORIES }],
 

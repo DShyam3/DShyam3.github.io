@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchesWords, searchRecords, type RecordSearchSource } from './record-search';
+import { collectionEntries, matchesWords, searchEntries, type RecordSearchSource } from './record-search';
 import type { CollectionConfig, CollectionRow } from './types';
 
 function source(
@@ -23,6 +23,9 @@ function source(
   } as unknown as CollectionConfig<CollectionRow>;
   return { config, rows };
 }
+
+const searchRecords = (sources: RecordSearchSource[], query: string, limit?: number) =>
+  searchEntries(sources.flatMap(collectionEntries), query, limit).flatMap((group) => group.hits);
 
 const books = source(
   '/books',
@@ -85,6 +88,28 @@ describe('searchRecords', () => {
 
   it('caps the number of hits', () => {
     expect(searchRecords([books, articles], 'meditations', 2)).toHaveLength(2);
+  });
+});
+
+describe('searchEntries', () => {
+  const note = `${'Earlier words. '.repeat(6)}The saffron goes in last, off the heat. ${'Later words. '.repeat(12)}`;
+  const entry = { key: 'a', title: 'Example stew', subtitle: 'Dinner', app: 'Recipes', to: '/recipes?open=a', texts: ['Example stew', note] };
+
+  it('shows the words around a match found only in a note', () => {
+    const [hit] = searchEntries([entry], 'stew saffron')[0].hits;
+    expect(hit.subtitle).toMatch(/^….*The saffron goes in last.*…$/);
+    expect(hit.subtitle!.length).toBeLessThan(95);
+    expect(searchEntries([entry], 'stew')[0].hits[0].subtitle).toBe('Dinner');
+  });
+
+  it('shares the limit between apps, and counts what it leaves out', () => {
+    const many = (app: string, count: number) => Array.from({ length: count }, (_, index) => ({ ...entry, app, key: `${app}${index}` }));
+    const groups = searchEntries([...many('Recipes', 30), ...many('Books', 3)], 'stew');
+    expect(groups.map(({ app, hits, total }) => [app, hits.length, total])).toEqual([['Recipes', 17, 30], ['Books', 3, 3]]);
+  });
+
+  it('opens a record of a list app at its own address', () => {
+    expect(searchRecords([books], 'letters')[0].to).toBe('/books?open=3');
   });
 });
 

@@ -49,7 +49,7 @@ export const booksCollection: CollectionConfig<BookRow> = {
   subtitle: 'Reading list',
   noun: { singular: 'Book', plural: 'Books' },
 
-  searchFields: ['title', 'author'],
+  searchFields: ['title', 'author', 'genre', 'takeaway'],
 
   facets: [
     {

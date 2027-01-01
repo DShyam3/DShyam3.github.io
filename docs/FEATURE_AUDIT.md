@@ -62,7 +62,7 @@ Each ID appears once in this table. A row shows where to review related work tog
 | Page simplification | SIT-F26 FIN-C4 PHO-F7 | Review the primary action in each app. Pair each change with its phone check. |
 | Device and component checks | SIT-F15 SIT-F19 SIT-F23 SIT-C2 SIT-C9 FIN-F23 | Share invented data and layout checks. A public Finance demo needs its own isolation. |
 | Visual direction | SIT-F18 SIT-F20 ABO-F5 ABO-F7 | Review one sample first. Keep Home's portrait and tiles optional. |
-| Find and open records | SIT-F2 SIT-F3 SIT-F4 SIT-F29 NEW-F7 NEW-F11 PHO-F4 PRO-F4 TRA-F29 WAT-F21 | Reuse addresses and filters. Check private results, Back and direct entry. Multiple uploads remain Photos work. |
+| Find and open records | SIT-F3 SIT-F4 SIT-F29 NEW-F7 NEW-F11 PHO-F4 PRO-F4 TRA-F29 WAT-F21 | Reuse addresses and filters. Check private results, Back and direct entry. Multiple uploads remain Photos work. |
 | Access and publishing | SIT-F5 SIT-F11 BEL-C2 THO-F1 THO-F2 THO-F3 | Test guest, owner and draft visibility. Keep authentication changes separate from editing. |
 | Record links | SIT-F9 REC-F7 BEL-F4 FIN-F18 INV-F11 INS-F4 PHO-F5 PHO-F6 TRA-F14 THO-F6 | Try a cookbook first. Require permission on both ends of every link. |
 | Calendar and dates | SIT-F8 SIT-F22 ABO-F2 TRA-F6 TRA-F11 TRA-F25 WAT-F5 WAT-F10 IDE-1 IDE-7 IDE-4 | Read dates once per app. Preserve local days and private calendars. Decide if Today covers Life Admin. |

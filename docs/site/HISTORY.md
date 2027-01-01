@@ -1110,3 +1110,11 @@ Decision: every app shares one look taken from the Travel atlas: coffee paper an
 Reason: the owner found fonts, labels, charts and icons out of step, and called the glowing colours "just AI slop". Drawing our own dot-matrix icons was the other plan. A maintained pixel set gives the same look without each new icon having to be drawn.
 
 Boundary: the card shape the owner chose in December stands: big corners, soft shadow, no frame. An earlier draft gave cards a double gold frame, and it was dropped for that reason. Maps, book spines and brand logos keep their own colours.
+
+### One search finds everything but Finance and Beliefs — 2027-01-01
+
+Each app turns its own rows into plain entries, and one function matches and groups them. Results sit under their app and share the limit evenly, since a common word filled the whole list from one list.
+
+Finance only takes the words across. The search opens anywhere, often with someone beside you, so no payee or amount shows in it, and Finance's own search already finds shops, bills, accounts and debts. Beliefs stays out, as before, and Inventory keeps to name and brand because an old description may hold a price.
+
+Cast and directors count only when Watchlist has already loaded them: reading every cast list for a few letters typed elsewhere costs more than it gives. Synopses are left out as they match almost anything.

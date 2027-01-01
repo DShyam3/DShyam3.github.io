@@ -1,22 +1,12 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useQueries } from '@tanstack/react-query';
 import { useTheme } from 'next-themes';
 import { useWorkspaceInspector } from '@/contexts/WorkspaceInspectorContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useDisplayMode } from '@/contexts/DisplayModeContext';
 import { AppIcon, getSectionIcon } from '@/components/ui/icon';
 import { ArrowUpRight, Monitor, Moon, User, LayoutGrid, Sun, Activity, X, Search } from '@/components/ui/icons';
-import { recordAddress } from '@/collections/record-address';
-import { collections } from '@/collections/registry';
-import { collectionQuery } from '@/collections/useCollection';
-import {
-  MIN_RECORD_QUERY_LENGTH,
-  searchRecords,
-  type RecordHit,
-} from '@/collections/record-search';
-import type { CollectionRow } from '@/collections/types';
 import {
   Command,
   CommandGroup,
@@ -33,6 +23,13 @@ import { appAddress } from '@/lib/last-address';
 import { cn } from '@/lib/utils';
 import { useSiteNavLinks } from './navLinks';
 import { useReturnFocus } from './useReturnFocus';
+import { useSiteSearch } from './useSiteSearch';
+
+const appPath = (to: string) => `/${to.split(/[/?]/)[1]}`;
+
+/** Finance looks for it itself, so no figure or payee shows here. It stays on the Finance page already open. */
+const financeFind = (query: string, pathname: string) =>
+  `${pathname.startsWith('/finance') ? pathname : '/finance'}?${new URLSearchParams({ find: query.trim() })}`;
 
 /**
  * The bar above the footer and the ⌘K palette it opens: jump to a section,
@@ -77,30 +74,7 @@ export function CommandDock() {
   }, [commandOpen, setCommandOpen]);
 
   const normalizedQuery = query.trim().toLowerCase();
-  const searching = commandOpen && normalizedQuery.length >= MIN_RECORD_QUERY_LENGTH;
-
-  // Never a private collection, not even for its owner. Otherwise
-  // only collections this visitor can open and that have a search box, since
-  // the palette matches the same fields that box does.
-  const searchable = useMemo(
-    () =>
-      collections.filter(
-        (config) =>
-          !config.adminOnly && config.searchFields?.length && links.some((link) => link.to === config.path),
-      ),
-    [links],
-  );
-  const results = useQueries({
-    queries: searchable.map((config) => ({
-      ...collectionQuery<CollectionRow>(config),
-      enabled: searching,
-    })),
-  });
-
-  const sources = searchable.map((config, index) => ({ config, rows: results[index]?.data }));
-  const recordHits = searching ? searchRecords(sources, normalizedQuery) : [];
-  const recordsLoading = searching && results.some((result) => result.isLoading);
-  const recordsFailed = searching && results.some((result) => result.isError);
+  const { searching, groups, loading, failed } = useSiteSearch(query, commandOpen, links);
 
   const filteredLinks = useMemo(() => {
     if (!normalizedQuery) return links;
@@ -182,10 +156,10 @@ export function CommandDock() {
     navigate(appAddress(to, pathname));
   };
 
-  const handleSelectRecord = (hit: RecordHit) => {
+  const handleOpen = (to: string) => {
     returnFocus.forget();
     setCommandOpen(false);
-    navigate(recordAddress(hit.path, hit.id));
+    navigate(to);
   };
 
   const handleSelectAction = (run: () => void) => {
@@ -313,72 +287,49 @@ export function CommandDock() {
                       );
                     })}
                   </CommandGroup>
-                ) : (
-                  <div role="presentation" className="space-y-2">
-                    <p className="readout-label"><DotMatrixText text="Apps (0)" size="ui" /></p>
-                    <p className="text-xs text-muted-foreground px-1">No app matches.</p>
-                  </div>
-                )}
+                ) : null}
 
-                {searching ? (
-                  recordHits.length > 0 ? (
-                    <CommandGroup
-                      heading={
-                        <span className="block space-y-1">
-                          <span className="readout-label block"><DotMatrixText text={`Records (${recordHits.length})`} size="ui" /></span>
-                          {recordsFailed ? (
-                            <span className="block text-xs normal-case tracking-normal text-destructive px-1">
-                              Could not load some records.
-                            </span>
-                          ) : null}
+                {groups.map(({ app, hits, total }) => (
+                  <CommandGroup
+                    key={app}
+                    heading={
+                      <span className="readout-label flex items-center gap-2">
+                        <AppIcon icon={getSectionIcon(appPath(hits[0].to))} className="h-3.5 w-3.5 shrink-0" />
+                        <DotMatrixText text={`${app} (${hits.length < total ? `${hits.length} of ${total}` : total})`} size="ui" />
+                      </span>
+                    }
+                    className="[&:not(:first-child)]:mt-4 [&_[cmdk-group-items]]:grid [&_[cmdk-group-items]]:grid-cols-1 [&_[cmdk-group-items]]:gap-2"
+                  >
+                    {hits.map((hit) => (
+                      <CommandItem key={hit.key} value={`record:${hit.key}`} onSelect={() => handleOpen(hit.to)} className="gap-3">
+                        <span className="min-w-0">
+                          <span className="block truncate text-xs font-medium text-foreground">{hit.title}</span>
+                          {hit.subtitle ? <span className="block truncate text-xs text-muted-foreground">{hit.subtitle}</span> : null}
                         </span>
-                      }
-                      className="[&_[cmdk-group-items]]:grid [&_[cmdk-group-items]]:grid-cols-1 [&_[cmdk-group-items]]:gap-2"
-                    >
-                      {recordHits.map((hit) => {
-                        const itemValue = `record:${hit.key}`;
-                        const isSelected = selectedValue === itemValue;
-                        return (
-                          <CommandItem
-                            key={hit.key}
-                            value={itemValue}
-                            onSelect={() => handleSelectRecord(hit)}
-                            className="gap-3"
-                          >
-                            <span className="min-w-0">
-                              <span className="block truncate text-xs font-medium text-foreground">
-                                {hit.title}
-                              </span>
-                              {hit.subtitle ? (
-                                <span className="block truncate text-xs text-muted-foreground">
-                                  {hit.subtitle}
-                                </span>
-                              ) : null}
-                            </span>
-                            <span className="flex items-center gap-2 shrink-0 text-xs text-muted-foreground">
-                              <span>{hit.collectionTitle}</span>
-                              <AppIcon
-                                icon={ArrowUpRight}
-                                className={cn('h-3.5 w-3.5', isSelected && 'text-primary')}
-                              />
-                            </span>
-                          </CommandItem>
-                        );
-                      })}
-                    </CommandGroup>
-                  ) : (
-                    <div role="presentation" className="space-y-2">
-                      <p className="readout-label"><DotMatrixText text="Records (0)" size="ui" /></p>
-                      {recordsFailed ? (
-                        <p className="text-xs text-destructive px-1">
-                          Could not load some records.
-                        </p>
-                      ) : null}
-                      <p className="text-xs text-muted-foreground px-1">
-                        {recordsLoading ? 'Loading records…' : 'No record matches.'}
-                      </p>
-                    </div>
-                  )
+                        <AppIcon
+                          icon={ArrowUpRight}
+                          className={cn('h-3.5 w-3.5 shrink-0 text-muted-foreground', selectedValue === `record:${hit.key}` && 'text-primary')}
+                        />
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
+                ))}
+                <div role="status" className="px-1 text-xs text-muted-foreground">
+                  {failed ? <p className="text-destructive">Could not load some records.</p> : null}
+                  {loading ? <p>Loading records…</p>
+                    : searching && !groups.length && !filteredLinks.length ? <p>Nothing matches.</p> : null}
+                </div>
+
+                {searching && isAdmin ? (
+                  <CommandGroup className="mt-2">
+                    <CommandItem value="finance:find" onSelect={() => handleOpen(financeFind(query, pathname))} className="gap-3">
+                      <span className="flex min-w-0 items-center gap-2 text-xs">
+                        <AppIcon icon={getSectionIcon('/finance')} className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">Look for “{query.trim()}” in Finance</span>
+                      </span>
+                      <AppIcon icon={ArrowUpRight} className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                    </CommandItem>
+                  </CommandGroup>
                 ) : null}
 
                 {quickActions.length > 0 ? (

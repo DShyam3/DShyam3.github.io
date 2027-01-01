@@ -2,14 +2,12 @@
 
 Updated 2027-01-01 · `codex/loading-and-feature-audit` · HEAD `eee354bb` · [Site plan](PLAN.md) · [All apps](../README.md) · [Audit](../FEATURE_AUDIT.md) · [Roadmap](../ROADMAP.md)
 
+## Search everything
+SIT-F2 is built on `claude/elegant-mccarthy-x2jil7`, not on `main`. No database or server change. It carries a fix for a bug that is live: with a city open in Travel, Back changed the address and the page stayed. Tried in Chromium at iPhone size with invented rows; not signed in, not on a real phone. Next: the owner's yes to publish. Saved planner places are not searched.
+
 ## Episode ratings
 
 WAT-F28 and DEV-F13 are live at `85c513f4` with the two Watchlist bug fixes. What is still to see is in [Watchlist](../watchlist/STATE.md).
-
-## Prior release
-
-The January batch including WAT-F19 reached `main` at `eee354bb`. [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53133255683) passed and hosted Recipes migration `20270101120000` is verified. Signed-in and real-phone checks remain open.
-Most of it was pressed in Chromium at iPhone size with invented rows. Next: the owner looks at the trip picture (SIT-F32).
 
 ## Database housekeeping
 SIT-C10 is done on hosted, 2027-01-01: the 109 indexes in `public` and `supabase_migrations` were rebuilt and the recorded collation version refreshed to 2.40. Supabase's own indexes were checked and were in order. Warnings for this database stopped at 12:08 UTC; `template1` still logs one a minute, belongs to Supabase and is harmless. No separate backup was taken first.
@@ -41,10 +39,6 @@ The `main` push at `9524bcaa` passed [Pages](https://github.com/DShyam3/DShyam3.
 ## Finance queue
 
 The [Pages release](https://github.com/DShyam3/DShyam3.github.io/actions/runs/52597108082) at `67575b43` included the Finance queue change. A signed-in Dev session confirmed it: Finance and TV returned HTTP 200, and all preloads completed with no errors or table writes. In this sample the ledger queued less, waited longer for headers and finished later overall. A live speedup remains unproven, and the earlier Finance spike is unexplained. TV bypasses the queue. WAT-F26 still needs a signed-in calendar test. The ledger gets the next free Finance slot; the six-read limit, foreground promotion, TV and writes are unchanged. The [snapshot comparison](../../performance/finance-snapshot-plans.md) and [replay](../../performance/finance-constrained-replay.md) found CPU-sensitive loading order and no multi-second stall. [Dev](../dev/STATE.md) separates queue time from API time; the [WAT-F26 benchmark](../../performance/dev-loading-baseline.md#corrected-browser-comparison) saw preloads reach headers before navigation on every successful calendar listing. A preload can still overlap the next retry.
-
-## Release context
-
-- [Watchlist](../watchlist/STATE.md) WAT-B12 and WAT-F23 are in this revision; signed-in checks remain unconfirmed. WAT-F24 and WAT-F25 cover ranking and reasons.
 
 ## Checks
 | Date | Scope | Result |

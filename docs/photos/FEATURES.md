@@ -2,7 +2,7 @@
 
 Photos is a public wall of chosen pictures. Each has a caption, a place, a
 photographer (left blank when the owner took it) and a longer description.
-There is no search or filter.
+Search covers all four. There is no filter.
 
 A card shows the picture alone. Opening it shows a
 mid-size copy of the photograph, its longest side 2048px, with its caption, place, photographer and description,
