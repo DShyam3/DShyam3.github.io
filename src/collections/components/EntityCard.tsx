@@ -1,9 +1,10 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { BookOpen, ExternalLink, Image, Quote, Trash2, X, type IconComponent } from '@/components/ui/icons';
-import { useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { openRecord } from '../record-address';
+import { openRecord, pageAddress } from '../record-address';
+import { fromTop } from '@/hooks/useScrollPlace';
 import { useConfirmRemove } from '../useConfirmRemove';
 import { EntityFormDialog } from './EntityFormDialog';
 import { photoPreviewUrl } from '@/lib/storage';
@@ -44,6 +45,8 @@ interface FaceProps {
   meta?: string;
   actions: ReactNode;
   onOpen: () => void;
+  /** The record's own page, for a collection that has them: the face is then a link to it. */
+  href?: string;
   /** True for whoever can fix the record; they are told when its image breaks. */
   canEdit: boolean;
 }
@@ -86,6 +89,21 @@ function openableProps(title: string, onOpen: () => void) {
   };
 }
 
+/** A real link laid over the face, so a new tab, a middle press and the menu all work. */
+function PageLink({ href, title }: { href: string; title: string }) {
+  const { pathname } = useLocation();
+  return (
+    <Link
+      to={href}
+      state={{ fromList: true }}
+      data-face
+      aria-label={title}
+      onClick={(event) => fromTop(href, pathname, event)}
+      className="absolute inset-0 z-10 rounded-[inherit] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+    />
+  );
+}
+
 /**
  * A 3:4 image with a fixed text block beneath it.
  *
@@ -96,7 +114,7 @@ function openableProps(title: string, onOpen: () => void) {
  */
 function MediaFace({
   Fallback, imageFit, aspect, title, subtitle, image: preview, original, imagePending, cutoutClass, plate, excerpt, bare, badge, meta, actions,
-  onOpen, canEdit,
+  onOpen, href, canEdit,
 }: FaceProps) {
   // Stored image URLs go stale -- a cover moves, a shop takes a product photo
   // down -- and a broken <img> renders as alt text on a grey box. Falling back
@@ -116,8 +134,9 @@ function MediaFace({
       className={cn(
         'item-card group relative h-full flex flex-col overflow-hidden cursor-pointer',
       )}
-      {...openableProps(title, onOpen)}
+      {...(href ? {} : openableProps(title, onOpen))}
     >
+      {href && <PageLink href={href} title={title} />}
       <div
         className={cn(
           'relative overflow-hidden shrink-0',
@@ -210,7 +229,7 @@ function MediaFace({
             the badge and the missing-art caption on a narrow card. */}
         {actions && (
           <div
-            className={cn('card-actions mt-auto flex justify-end gap-1', NOT_ON_TOUCH)}
+            className={cn('card-actions relative z-20 mt-auto flex justify-end gap-1', NOT_ON_TOUCH)}
             onClick={(e) => e.stopPropagation()}
           >
             {actions}
@@ -223,14 +242,15 @@ function MediaFace({
 }
 
 /** No image: the text is the content. Beliefs. */
-function TextFace({ title, subtitle, badge, actions, onOpen }: FaceProps) {
+function TextFace({ title, subtitle, badge, actions, onOpen, href }: FaceProps) {
   return (
     <div
       className={cn(
         'item-card p-4 sm:p-6 group relative h-full flex flex-col cursor-pointer',
       )}
-      {...openableProps(title, onOpen)}
+      {...(href ? {} : openableProps(title, onOpen))}
     >
+      {href && <PageLink href={href} title={title} />}
       <Quote className="h-5 w-5 text-primary mb-4 shrink-0" aria-hidden="true" />
       {badge && (
         <span className="absolute top-4 right-4 inline-flex min-h-5 items-center text-xs font-mono px-2 rounded bg-secondary text-muted-foreground">
@@ -240,7 +260,7 @@ function TextFace({ title, subtitle, badge, actions, onOpen }: FaceProps) {
       <p className="text-base font-serif leading-relaxed whitespace-pre-wrap break-words flex-1">"{title}"</p>
       {subtitle && <p className="text-sm text-muted-foreground mt-4">— {subtitle}</p>}
       <div
-        className={cn('flex items-center justify-end gap-1 mt-4', NOT_ON_TOUCH)}
+        className={cn('relative z-20 flex items-center justify-end gap-1 mt-4', NOT_ON_TOUCH)}
         onClick={(e) => e.stopPropagation()}
       >
         {actions}
@@ -342,6 +362,7 @@ export function EntityCard<T extends CollectionRow>({
           actions={onUpdate || onRemove ? actions : null}
           canEdit={Boolean(onUpdate)}
           onOpen={() => openRecord(navigate, item.id)}
+          href={config.page ? pageAddress(config.path, String(item.slug)) : undefined}
         />
       </div>
 

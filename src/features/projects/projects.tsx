@@ -1,9 +1,8 @@
-import { Fragment } from 'react';
 import { FolderGit2 } from '@/components/ui/icons';
-import { DetailSection } from '@/components/cards/CardDetailDialog';
 import { uploadPhoto } from '@/lib/storage';
 import { NameLink } from '@/collections/components/NameLink';
 import type { CollectionConfig, CollectionRow } from '@/collections/types';
+import { ProjectArticle } from './ProjectArticle';
 
 export interface ProjectRow extends CollectionRow {
   title: string;
@@ -13,6 +12,11 @@ export interface ProjectRow extends CollectionRow {
   image: string | null;
   skills: string | null;
   created_at: string;
+  slug: string;
+  problem: string | null;
+  approach: string | null;
+  made_of: string | null;
+  learned: string | null;
 }
 
 /** Single source of truth for the statuses: filter, form select and card badge. */
@@ -40,7 +44,7 @@ const skillList = (skills: string | null): string[] =>
 /** Things built, being built, and planned. */
 export const projectsCollection: CollectionConfig<ProjectRow> = {
   table: 'projects',
-  columns: 'id, title, status, summary, url, image, skills, created_at',
+  columns: 'id, title, status, summary, url, image, skills, created_at, slug, problem, approach, made_of, learned',
   path: '/projects',
   title: 'Projects',
   subtitle: 'Built, building and planned',
@@ -62,7 +66,7 @@ export const projectsCollection: CollectionConfig<ProjectRow> = {
     fallbackIcon: FolderGit2,
     title: (project) => project.title,
     image: (project) => project.image ?? undefined,
-    // The detail dialog's title links out; the card itself opens the detail.
+    // The project's page links out; the card itself opens the page.
     href: (project) => project.url ?? undefined,
     excerpt: (project) => project.summary ?? undefined,
     badge: (project) => labelFor(project.status),
@@ -88,31 +92,22 @@ export const projectsCollection: CollectionConfig<ProjectRow> = {
       placeholder: 'TypeScript, React, Postgres',
     },
     { name: 'image', label: 'Image', type: 'image' },
+    { name: 'problem', label: 'Problem', type: 'textarea', rows: 4 },
+    { name: 'approach', label: 'Approach', type: 'textarea', rows: 4 },
+    { name: 'made_of', label: 'Made of', type: 'textarea', rows: 3 },
+    { name: 'learned', label: 'What I learned', type: 'textarea', rows: 4 },
   ],
 
-  detailBadge: (project) => (
-    <NameLink config={projectsCollection} id={project.id} from="status" value={project.status}>{labelFor(project.status)}</NameLink>
-  ),
+  recordPictures: { table: 'project_pictures', field: 'image_url', key: 'project_id' },
 
-  renderDetail: (project) => {
-    const skills = skillList(project.skills);
-    return (
-      <>
-        {project.summary && (
-          <DetailSection label="About">
-            <p className="whitespace-pre-wrap">{project.summary}</p>
-          </DetailSection>
-        )}
-        {skills.length > 0 && (
-          <DetailSection label="Skills">
-            <p className="[overflow-wrap:anywhere]">
-              {skills.map((skill, index) => (
-                <Fragment key={index}>{index > 0 && ' · '}<NameLink config={projectsCollection} id={project.id} from="skills" value={skill} /></Fragment>
-              ))}
-            </p>
-          </DetailSection>
-        )}
-      </>
-    );
+  page: {
+    body: (project, onUpdate) => (
+      <ProjectArticle
+        project={project}
+        canEdit={Boolean(onUpdate)}
+        status={<NameLink config={projectsCollection} id={project.id} from="status" value={project.status}>{labelFor(project.status)}</NameLink>}
+        skills={skillList(project.skills).map((skill) => <NameLink config={projectsCollection} id={project.id} from="skills" value={skill} />)}
+      />
+    ),
   },
 };

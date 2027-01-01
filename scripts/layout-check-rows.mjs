@@ -117,9 +117,23 @@ const kits = ['Work bag', `Weekend flight ${LONG}`, 'Desk', 'Gym', ...times(8, i
 const PLACES = [['IT', 'Naples'], ['IT', `Example valley ${LONG}`], ['JP', null], [null, null]];
 const recipes = plainRows('recipes').map((row, i) => ({ ...row, category: 'main', style: i % 2 ? null : 'Curry', cooked_on: i % 2 ? null : ['oven', 'hob'], tags: i % 3 ? null : ['quick', LONG], place_country: PLACES[i % 4][0], place_name: PLACES[i % 4][1] }));
 const recipeBooks = ['sage', 'sky', 'rose'].map((color, i) => ({ id: uuid(), name: `Example cookbook ${i ? i : LONG}`, color, book_id: null, created_at: NOW.toISOString() }));
+// The pages of their own: a long name, an unbroken word, a draft, a later one and a page full of pictures.
+const WORD = 'Anextremelylongwordthatdoesnotbreakanywhereatallwhichrunsonandonforeightyletters0';
+const prose = `An invented paragraph ${LONG}, set to be read.\n\nA second one, with ${WORD}.`;
+const thoughts = [
+  ['an-invented-essay', `An invented essay ${LONG}`, NOW.toISOString()],
+  ['an-invented-draft', `An invented draft ${WORD}`, null],
+  ['an-invented-later-note', 'An invented later note', new Date(NOW.getTime() + 30 * 864e5).toISOString()],
+].map(([slug, title, published_at], i) => ({ id: uuid(), slug, title, published_at, category: i ? 'note' : 'essay', excerpt: 'An invented line.', body: prose, image_url: null, ...stamp() }));
+const projects = [
+  ['an-invented-machine', `An invented machine ${WORD}`, 'in-progress', prose],
+  ['a-bare-project', 'A bare project', 'done', null],
+].map(([slug, title, status, text]) => ({ id: uuid(), slug, title, status, summary: 'An invented summary.', url: text && `https://example.com/${WORD}`, image: null, skills: text && `TypeScript, React, ${WORD}`, problem: text, approach: text, made_of: text, learned: text, ...stamp() }));
+const pictures = times(30, i => ({ id: uuid(), project_id: projects[0].id, image_url: 'https://example.com/picture.png', caption: i % 3 ? `An invented caption ${i}` : `An invented caption ${WORD}`, position: i, created_at: NOW.toISOString() }));
+
 /** Every table the check answers for. One not named here gets `plainRows`, or none under Finance and settings. */
 const ROWS = {
-  ...finance, ...travel, beliefs,
+  ...finance, ...travel, beliefs, thoughts, projects, project_pictures: pictures,
   belief_revisions: beliefs.slice(0, 2).flatMap(({ id }) => times(2, i => ({ id: uuid(), belief_id: id, author: 'Ann Example', quote: `An earlier invented wording ${LONG}.`, why: 'An invented earlier reason.', certainty: 'exploring', worded_at: i ? null : NOW.toISOString(), replaced_at: NOW.toISOString(), retired_at: null, change_note: i ? null : 'An invented conversation.' }))),
   movies: times(12, film), tv_shows: shows, tv_show_episodes: episodes,
   tv_show_seasons: shows.flatMap(row => row.tv_show_seasons.map(season => ({ ...season, tv_shows: row }))),

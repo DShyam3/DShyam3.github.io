@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
-import { recordAddress } from '@/collections/record-address';
+import { pageAddress, recordAddress } from '@/collections/record-address';
 import { collectionQuery } from '@/collections/useCollection';
 import { Skeleton } from '@/components/ui/skeleton';
 import { booksCollection, type BookRow } from '@/features/books/books';
@@ -28,13 +28,15 @@ const lastSeriesQuery = queryOptions({
 
 /** One title, not the collection's read, which carries every thought's whole text. */
 const lastEssayQuery = queryOptions({
-  queryKey: ['thoughts', 'last-essay'],
+  queryKey: ['thoughts', 'latest-essay'],
   queryFn: async () => {
     const { data, error } = await supabase
       .from('thoughts')
-      .select('id, title')
+      .select('slug, title')
       .eq('category', 'essay')
-      .order('created_at', { ascending: false })
+      // Asked of the owner too: the database would hand them drafts. A draft's date is null, which is not <= anything.
+      .lte('published_at', new Date().toISOString())
+      .order('published_at', { ascending: false })
       .limit(1);
     if (error) throw error;
     return data[0] ?? null;
@@ -56,9 +58,9 @@ export function LatelyRow() {
   const items = [
     book && { label: 'Reading', value: book.title, to: recordAddress('/books', book.id) },
     series.data && { label: 'Last series watched', value: series.data, to: '/watchlist/diary' },
-    project && { label: 'Building', value: project.title, to: recordAddress('/projects', project.id) },
+    project && { label: 'Building', value: project.title, to: pageAddress('/projects', project.slug) },
     city && { label: 'Latest city on my map', value: city.city_name, to: '/travel' },
-    essay.data && { label: 'Latest essay', value: essay.data.title, to: recordAddress('/thoughts', essay.data.id) },
+    essay.data && { label: 'Latest essay', value: essay.data.title, to: pageAddress('/thoughts', essay.data.slug) },
   ].filter((item) => !!item);
 
   // All at once: parts arriving one by one would push the page down each time.

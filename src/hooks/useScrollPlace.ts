@@ -25,7 +25,8 @@ const paneOf = (main: HTMLElement): HTMLElement => {
 /** With these held the link opens somewhere else, and this page stays as it is. */
 type Press = Pick<MouseEvent, 'metaKey' | 'ctrlKey' | 'shiftKey'>;
 
-const fromTop = (path: string, here: string, press?: Press): void => {
+/** Forgets how far down `path` was read. */
+export const fromTop = (path: string, here: string, press?: Press): void => {
   if (press?.metaKey || press?.ctrlKey || press?.shiftKey) return;
   remember(placeKey(path), null);
   const main = pageOf(here) === path ? document.getElementById('main') : null;

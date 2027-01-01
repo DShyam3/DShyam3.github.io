@@ -1,4 +1,5 @@
 import { dehydrate, hydrate, type DehydratedState, type QueryClient, type QueryKey } from '@tanstack/react-query';
+import { isPublished } from './published';
 
 const DB_NAME = 'dshyam-public-query-cache';
 /**
@@ -228,6 +229,17 @@ function expiredQueryHashes(snapshot: PersistedSnapshot | null, now: number): st
 }
 
 /**
+ * The owner's read of thoughts holds drafts, which are never written to the device. What is left is marked
+ * out of date, so a reload reads the whole list again.
+ */
+function withoutDrafts(entry: PersistedQuery, now: number): PersistedQuery {
+  const rows = entry.state.data;
+  if (entry.queryKey[0] !== 'thoughts' || !Array.isArray(rows)) return entry;
+  const shown = (rows as { published_at?: string | null }[]).filter((row) => isPublished(row.published_at, now));
+  return shown.length === rows.length ? entry : { ...entry, state: { ...entry.state, data: shown, isInvalidated: true } };
+}
+
+/**
  * Build a dehydrated snapshot containing only successful, allowlisted public
  * queries; with `only`, just the queries whose hashes it holds.
  */
@@ -247,7 +259,7 @@ export function buildPublicSnapshot(
   return {
     version: PUBLIC_CACHE_VERSION,
     savedAt: now,
-    state,
+    state: { ...state, queries: state.queries.map((entry) => withoutDrafts(entry, now)) },
   };
 }
 

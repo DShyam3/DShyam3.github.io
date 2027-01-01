@@ -29,16 +29,33 @@ export function displayPaths(url: string | null | undefined): string[] {
   return id ? [`display/${id}.jpg`, `display/${id}.${ext}`] : [];
 }
 
+/** The pictures a record keeps in a table of their own. None when they cannot be read: files are left, not guessed at. */
+export async function attachedPictures(config: { recordPictures?: { table: string; field: string; key: string } }, id: string): Promise<string[]> {
+  const kept = config.recordPictures;
+  if (!kept) return [];
+  const { data, error } = await (supabase as unknown as SupabaseClient).from(kept.table).select(kept.field).eq(kept.key, id)
+    .overrideTypes<Record<string, string>[], { merge: false }>();
+  if (error) {
+    console.error('Could not read the pictures of a deleted record:', error);
+    return [];
+  }
+  return data.map((row) => row[kept.field]);
+}
+
 /** Whether any record of any list still names the file. Throws when a list cannot be read. */
 async function stillNamed(id: string): Promise<boolean> {
   // Loaded here: the registry's own lists import the form, which imports this file.
   const { collections } = await import('./registry');
   const answers = await Promise.all(collections.map(async (config) => {
     const named = config.fields.filter((field) => canNameFile(field.type)).map((field) => `${field.name}.ilike.*${id}*`);
-    if (!named.length) return false;
-    const { data, error } = await (supabase as unknown as SupabaseClient).from(config.table).select('id').or(named.join(',')).limit(1);
-    if (error) throw error;
-    return data.length > 0;
+    const places = named.length ? [[config.table, named.join(',')]] : [];
+    if (config.recordPictures) places.push([config.recordPictures.table, `${config.recordPictures.field}.ilike.*${id}*`]);
+    for (const [table, filter] of places) {
+      const { data, error } = await (supabase as unknown as SupabaseClient).from(table).select('id').or(filter).limit(1);
+      if (error) throw error;
+      if (data.length > 0) return true;
+    }
+    return false;
   }));
   return answers.includes(true);
 }

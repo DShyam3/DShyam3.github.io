@@ -111,6 +111,11 @@ describe('searchEntries', () => {
   it('opens a record of a list app at its own address', () => {
     expect(searchRecords([books], 'letters')[0].to).toBe('/books?open=3');
   });
+
+  it('opens the page of a record that has one', () => {
+    const paged = { config: { ...books.config, page: { body: () => null } }, rows: books.rows.map((row) => ({ ...row, slug: `invented-${row.id}` })) };
+    expect(searchRecords([paged], 'letters')[0].to).toBe('/books/invented-3');
+  });
 });
 
 describe('matchesWords', () => {

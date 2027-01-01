@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Pencil } from '@/components/ui/icons';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { CardDetailDialog } from '@/components/cards/CardDetailDialog';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/hooks/use-toast';
 import { safeHref } from '@/lib/safe-url';
-import { closeRecord, recordIn } from '../record-address';
+import { closeRecord, pageAddress, recordIn } from '../record-address';
 import { collectionQuery } from '../useCollection';
 import { useConfirmRemove } from '../useConfirmRemove';
 import type { CollectionConfig, CollectionRow } from '../types';
@@ -57,6 +57,8 @@ export function OpenRecord<T extends CollectionRow>({ config, rows, shown: onPag
   }, [record, missing, id, noun, navigate, queryClient, config]);
 
   if (!record) return null;
+  // A link made before the record had a page of its own, and Home's.
+  if (config.page) return <Navigate to={pageAddress(config.path, String(record.slug))} replace />;
   const view = config.card.imageIsContent ? config.viewPicture : undefined;
   return (
     <>

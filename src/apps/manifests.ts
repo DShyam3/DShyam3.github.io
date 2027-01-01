@@ -47,6 +47,7 @@ export const CORE_APP_MANIFESTS: readonly AppManifest[] = [
     description: 'Engineering, robotics, and software projects.',
     icon: ToolCase,
     group: 'collection',
+    recordPages: true,
   }),
   defineApp({
     id: 'finance',
@@ -159,6 +160,7 @@ export const CORE_APP_MANIFESTS: readonly AppManifest[] = [
     description: 'Short essays, reflections, and working notes.',
     icon: Feather,
     group: 'collection',
+    recordPages: true,
     subRoutes: [
       {
         path: '/thoughts/year-in-hours',
@@ -265,10 +267,18 @@ export function isAppActive(app: AppManifest, pathname: string): boolean {
   return clean === base || clean.startsWith(`${base}/`);
 }
 
+/** One step below an app whose records have pages. Whether the record exists is for the page to say. */
+export const isRecordPage = (app: AppManifest, pathname: string): boolean => {
+  const clean = normalizePath(pathname).toLowerCase();
+  const rest = clean.slice(app.basePath.length + 1);
+  return app.recordPages === true && clean.startsWith(`${app.basePath}/`) && !!rest && !rest.includes('/');
+};
+
 /** Whether `pathname` opens a page of `app`, rather than "not found". */
 export function hasRoute(app: AppManifest, pathname: string): boolean {
   const clean = normalizePath(pathname).toLowerCase();
   return clean === app.basePath
     || (app.wildcard === true && isAppActive(app, clean))
-    || app.subRoutes?.some((route) => route.path === clean) === true;
+    || app.subRoutes?.some((route) => route.path === clean) === true
+    || isRecordPage(app, clean);
 }

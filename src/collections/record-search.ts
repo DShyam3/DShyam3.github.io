@@ -1,4 +1,4 @@
-import { recordAddress } from './record-address';
+import { pageAddress, recordAddress } from './record-address';
 import type { CollectionConfig, CollectionRow } from './types';
 
 /** One collection and the rows already read for it. */
@@ -49,7 +49,7 @@ export function collectionEntries({ config, rows }: RecordSearchSource): SearchE
       title,
       subtitle: config.card.subtitle?.(row)?.trim() || undefined,
       app: config.title,
-      to: recordAddress(config.path, row.id),
+      to: config.page ? pageAddress(config.path, String(row.slug)) : recordAddress(config.path, row.id),
       texts: fields.map((field) => String(row[field] ?? '')),
     }] : [];
   });
