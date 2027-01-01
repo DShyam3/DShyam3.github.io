@@ -14,17 +14,23 @@ export function createCallPacer(
   // Monotonic: a wall clock stepping back would hold every caller.
   now: () => number = () => performance.now(),
   sleep: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-): (share?: { kind: string; limit: number }) => Promise<void> {
+) {
+  type Share = { kind: string; limit: number };
   const recent: { at: number; kind: string | undefined }[] = [];
-  return async function slot(share) {
-    const kind = share?.kind;
+
+  function capacity(share?: Share) {
+    const at = now();
+    while (recent.length > 0 && at - recent[0].at >= windowMs) recent.shift();
     const cap = Math.max(1, Math.min(share?.limit ?? limit, limit));
+    const own = share ? recent.filter((call) => call.kind === share.kind) : [];
+    return { at, own, cap, remaining: Math.min(limit - recent.length, cap - own.length) };
+  }
+
+  async function slot(share?: Share) {
     for (;;) {
-      const at = now();
-      while (recent.length > 0 && at - recent[0].at >= windowMs) recent.shift();
-      const own = kind === undefined ? [] : recent.filter((call) => call.kind === kind);
-      if (recent.length < limit && own.length < cap) {
-        recent.push({ at, kind });
+      const { at, own, cap, remaining } = capacity(share);
+      if (remaining > 0) {
+        recent.push({ at, kind: share?.kind });
         return;
       }
       // Wait until enough of the oldest calls leave the window: overall, and
@@ -34,5 +40,7 @@ export function createCallPacer(
       if (own.length >= cap) until.push(own[own.length - cap].at);
       await sleep(windowMs - (at - Math.max(...until)));
     }
-  };
+  }
+  slot.remaining = (share?: Share) => Math.max(0, capacity(share).remaining);
+  return slot;
 }

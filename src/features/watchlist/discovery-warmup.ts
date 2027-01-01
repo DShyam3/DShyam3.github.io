@@ -4,7 +4,7 @@ import { todayLocal } from './watched-when';
 import { discoverySeeds, takeTurns, weekIndex, type DiscoverySource } from './discovery';
 import { readDiscoverSection, readNewsType } from './discovery-idle';
 import {
-  discoveryPeople, historyFilmsQuery, personCreditsQuery, request, seedSources, upcomingQuery, wildcardSources,
+  discoveryPeople, hasPageHeadroom, historyFilmsQuery, personCreditsQuery, request, seedSources, upcomingQuery, wildcardSources,
 } from './discovery-requests';
 import { discoverySourceOptions } from './discovery-source-cache';
 import { watchlistLibraryQuery } from './library-query';
@@ -17,13 +17,16 @@ import { dismissedSuggestionsQuery } from './useDismissedSuggestions';
 // Warm only raw pages. Discover still applies current answers, local edits and
 // visibility rules when it constructs the grid.
 export function recommendationTasks(client: QueryClient, sources: DiscoverySource[], ahead = false): Task[] {
-  return sources.map(({ endpoint, params }) => () => client.prefetchQuery({
-    ...discoverySourceOptions(endpoint, params, async () => {
-      const page = await request(endpoint, params);
-      return ahead ? { ...page, prepared: true } : page;
-    }),
-    meta: { warm: true },
-  }));
+  return sources.map(({ endpoint, params }) => async () => {
+    if (!hasPageHeadroom()) return;
+    await client.prefetchQuery({
+      ...discoverySourceOptions(endpoint, params, async () => {
+        const page = await request(endpoint, params);
+        return ahead ? { ...page, prepared: true } : page;
+      }),
+      meta: { warm: true },
+    });
+  });
 }
 
 export async function prepareDiscovery(client: QueryClient, enqueue: (tasks: Task[]) => void) {

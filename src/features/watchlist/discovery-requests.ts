@@ -27,7 +27,10 @@ const PAGE_CALLS_PER_MINUTE = 60;
 const WALK_CALLS_PER_MINUTE = 26;
 const DISCOVER_CALLS_PER_MINUTE = PAGE_CALLS_PER_MINUTE + WALK_CALLS_PER_MINUTE;
 const discoverSlot = createCallPacer(DISCOVER_CALLS_PER_MINUTE, 60_000);
-const pageSlot = () => discoverSlot({ kind: 'page', limit: PAGE_CALLS_PER_MINUTE });
+const pageShare = { kind: 'page', limit: PAGE_CALLS_PER_MINUTE };
+const pageSlot = () => discoverSlot(pageShare);
+// Leave half the page allowance for clicks across both media.
+export const hasPageHeadroom = () => discoverSlot.remaining(pageShare) > PAGE_CALLS_PER_MINUTE / 2;
 export const walkSlot = () => discoverSlot({ kind: 'walk', limit: WALK_CALLS_PER_MINUTE });
 
 /**
