@@ -2,13 +2,13 @@
 
 Updated 2027-01-01 · `claude/elegant-mccarthy-x2jil7` at `f94cca34` · [Site plan](PLAN.md) · [All apps](../README.md) · [Audit](../FEATURE_AUDIT.md) · [Roadmap](../ROADMAP.md)
 
-## Waiting to be published
+## Latest release
 
-Batch of 2027-01-01 on `claude/elegant-mccarthy-x2jil7` at `f94cca34`. **Built and tested locally, not published.** Migration `20270101120000` (recipes) is **not applied** to hosted. Two reviews are done and their findings fixed. Most of it was pressed in Chromium at iPhone size with invented rows; not signed in, not on a real phone.
+Batch of 2027-01-01 on `claude/elegant-mccarthy-x2jil7` at `f94cca34`. Live since 2027-01-01, `main` at `eee354bb`. Migration `20270101120000` (recipes) was applied to hosted first and recorded at its version; a signed-out read of the new columns and both tables works. The [Pages run](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53133255683) and CI passed. Two reviews are done and their findings fixed. Most of it was pressed in Chromium at iPhone size with invented rows; not signed in, not on a real phone.
 
 Touched apps: Finance (FIN-F5, F55, F32, F52 built), Inventory (INV-F14), Recipes (REC-F6, F8, F9 and F10 built; REC-F11 folded into REC-F12), Watchlist (WAT-F19), News (NEW-F10), Thoughts (THO-F13), Travel (TRA-F28), Articles (ART-F8), Projects (PRO-F8), Photos (PHO-F7 all but the camera and date), Inspiration (INS-F6), Links (LIN-F10), and the site (SIT-F27 built across apps; SIT-F32 kept, reworded).
 
-Next: the owner's yes. Then the migration on hosted, recorded at its own version, then push `main`. The order matters: the site reads the new recipe columns. Nothing here has been published or applied.
+Next: the owner looks at the trip picture (SIT-F32) and tries the batch signed in.
 
 ## Hosted backfill follow-up
 

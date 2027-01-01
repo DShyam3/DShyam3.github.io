@@ -13,7 +13,7 @@ FIN-F53, and the ISA figure by hand (FIN-B9, with `20261227173000_finance_isa_pa
 
 ## Now
 
-- Committed on `claude/elegant-mccarthy-x2jil7` at `f94cca34`. **Not published.** Migration `20270101120000` (recipes) is **not applied** to hosted; no finance table changed.
+- Committed on `claude/elegant-mccarthy-x2jil7` at `f94cca34`. Live since 2027-01-01, `main` at `eee354bb`. Migration `20270101120000` (recipes) is applied to hosted; no finance table changed.
 - Built, tested and pressed in Chromium at iPhone size with invented rows; not signed in, not on a real phone: FIN-F5 (pay extra each month), FIN-F55 (what it takes to beat the interest), FIN-F32 (subscription check), FIN-F52 (less at once on Today, Accounts, Income and Cash flow). Two reviews done, findings fixed; `check:layout` 0 faults.
 - Live since 2026-12-27, `main` at `33f99e5a`: FIN-F1 and FIN-F2 (a bank out of date, and going below zero, in Needs you). No database change. All five banks were in date, so neither has been seen on real rows.
 - FIN-B1 to FIN-B24 are fixed, except what PLAN keeps: FIN-B5 (one real Trading 212 export not tried).

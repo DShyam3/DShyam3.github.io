@@ -7,7 +7,7 @@ Updated 2027-01-01. What is left is in [PLAN.md](PLAN.md).
 - Tried in the real app on a phone-size screen, with invented trips and a stand-in database: publish, undo, unpublish, a failed publish, clearing a track, the import match, removing a country and a failed removal.
 - The reviewer (Opus) found six points on 2026-12-26. All are fixed, the sixth as TRA-B11. The fixes were not reviewed again.
 
-- TRA-F28 (Trips opens on its lead trip; Save a place in three steps; Map tools behind one button on a phone) is committed at `f94cca34` on `claude/elegant-mccarthy-x2jil7`. **Not published.** Map tools were pressed in Chromium at iPhone size, and `check:layout` found 0 faults.
+- TRA-F28 (Trips opens on its lead trip; Save a place in three steps; Map tools behind one button on a phone) is committed at `f94cca34` on `claude/elegant-mccarthy-x2jil7`. Live since 2027-01-01, `main` at `eee354bb`. Map tools were pressed in Chromium at iPhone size, and `check:layout` found 0 faults.
 
 ## Next
 1. TRA-F2, then TRA-F3.

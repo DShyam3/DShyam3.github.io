@@ -4,8 +4,8 @@ Updated 2027-01-01 · `claude/elegant-mccarthy-x2jil7` at `f94cca34` · [Plan](P
 
 ## Now
 
-- Committed on `claude/elegant-mccarthy-x2jil7` at `f94cca34`. **Not published.**
-- Migration `20270101120000_recipe_places_and_books.sql` is **not applied** to hosted. It adds the recipe columns (style, cooked on, tags, country, region or city) and the `recipe_books` and `recipe_book_entries` tables. Its own header says to apply it before publishing the site that reads these.
+- Committed on `claude/elegant-mccarthy-x2jil7` at `f94cca34`. Live since 2027-01-01, `main` at `eee354bb`.
+- Migration `20270101120000_recipe_places_and_books.sql` is applied to hosted. It adds the recipe columns (style, cooked on, tags, country, region or city) and the `recipe_books` and `recipe_book_entries` tables.
 - Built, tested and pressed in Chromium at iPhone size with invented rows; not signed in, not on a real phone: the form's new fields (REC-F6, REC-F8), the map (REC-F9), the cookbook wall (REC-F10), and the card and opened-recipe changes.
 - Next: REC-F12, the map's pins and country search.
 
