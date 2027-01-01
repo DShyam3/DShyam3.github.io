@@ -171,6 +171,7 @@ The detail view holds its size while it loads: the synopsis sits in a fixed four
 - The Watchlist works offline. A service worker keeps the site's shell and all Watchlist code. The library, schedule, news, diary, viewing orders, title details and ratings are kept in the browser for 30 days, so it reopens with no connection.
 - Marking episodes, seasons or films watched, and setting a personal rating, with no connection, are kept on the device (`Saved on this device`) and sent when the connection returns. A watch marked `now` keeps the time it was marked. Other edits say they need a connection. The owner's controls still show after an offline reload.
 - An open title is in the address (`?title=movie-12`). Back, or a phone's back swipe, closes it, and a reload or a shared link reopens it when the page shows that title's card. The Library's shelf, type, search, filters and sort are in the address too. Back to the Library returns to the same shelf and scroll position.
+- What a title names opens: a genre, its status and its shelf open the Library, or Finished, with only those; its franchise opens that franchise; a person opens their titles, and has an address of their own. A title named in Stats, Year in review or a person's list opens too, when the visitor may see it.
 
 **Sync:**
 
