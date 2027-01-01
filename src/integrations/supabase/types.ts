@@ -3539,6 +3539,8 @@ export type Database = {
           excerpt: string | null
           id: string
           image_url: string | null
+          published_on: string | null
+          slug: string
           title: string
         }
         ComputedFields: never
@@ -3549,6 +3551,8 @@ export type Database = {
           excerpt?: string | null
           id?: string
           image_url?: string | null
+          published_on?: string | null
+          slug: string
           title: string
         }
         Update: {
@@ -3558,6 +3562,8 @@ export type Database = {
           excerpt?: string | null
           id?: string
           image_url?: string | null
+          published_on?: string | null
+          slug?: string
           title?: string
         }
         Relationships: []

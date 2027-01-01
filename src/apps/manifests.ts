@@ -159,6 +159,8 @@ export const CORE_APP_MANIFESTS: readonly AppManifest[] = [
     description: 'Short essays, reflections, and working notes.',
     icon: Feather,
     group: 'collection',
+    // Each piece has its own address, which is a row and not in this list.
+    wildcard: true,
     subRoutes: [
       {
         path: '/thoughts/year-in-hours',

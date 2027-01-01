@@ -436,8 +436,11 @@ export function EntityFormDialog<T extends CollectionRow>({
       unsavedUploads.current = unsavedUploads.current.filter((url) => !Object.values(uploaded).includes(url));
       confirmed?.();
       setOpen(false);
-    } catch {
-      setSaveError('Could not save your changes. Your entries are still here; please try again.');
+    } catch (error) {
+      // 23505: a value that must be the only one of its kind, such as an address, is taken.
+      setSaveError((error as { code?: string } | null)?.code === '23505'
+        ? 'Another one is already saved under that name or address. Change it and try again.'
+        : 'Could not save your changes. Your entries are still here; please try again.');
     } finally {
       setSaving(false);
     }

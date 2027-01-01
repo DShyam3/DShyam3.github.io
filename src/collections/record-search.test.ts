@@ -42,6 +42,12 @@ const articles = source('/articles', [{ id: '1', title: 'Meditations at dawn' }]
 const photos = source('/photos', [{ id: '1', title: 'Untitled' }]);
 
 describe('searchRecords', () => {
+  it('opens a record with a page of its own there', () => {
+    const essays = source('/thoughts', [{ id: '1', title: 'Small rooms', slug: 'small-rooms' }], ['title']);
+    essays.config.page = (row: CollectionRow) => `/thoughts/${String(row.slug)}`;
+    expect(searchRecords([essays], 'rooms')[0].to).toBe('/thoughts/small-rooms');
+  });
+
   it('never searches a private collection', () => {
     const open = source('/beliefs', [{ id: '1', title: 'Example belief' }], ['title']);
     expect(searchRecords([open], 'example')).toHaveLength(1);

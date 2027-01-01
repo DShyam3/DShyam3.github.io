@@ -176,7 +176,7 @@ try {
       ...apps.ALL_APP_MANIFESTS.flatMap(app => [app.basePath, ...(app.subRoutes ?? []).map(sub => sub.path)]),
       ...finance.SURFACES.flatMap(surface => surface.tabs.map(finance.pathForTab)),
       ...income.INCOME_SUBTABS.map(tab => income.pathForIncome(tab.key)), income.pathForIncome('breakdown'),
-      '/recipes?view=map', '/recipes?view=books', '/auth',
+      '/recipes?view=map', '/recipes?view=books', '/thoughts/example-piece', '/auth',
     ];
   });
   await lister.close();

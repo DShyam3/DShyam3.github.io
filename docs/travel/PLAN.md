@@ -9,8 +9,7 @@ App folder: `src/features/travel/`.
 
 ## Next, in order
 
-1. **TRA-F2**, which turns flights already imported into dated visits.
-2. **TRA-F3**, one backup for all of Travel.
+1. **TRA-F3**, one backup for all of Travel. Built on the `codex/travel-days` branch; do not build it again.
 
 ## Bugs
 
@@ -21,16 +20,15 @@ App folder: `src/features/travel/`.
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
-| TRA-F2 | P1 | M | Suggest dated city visits from flights, each confirmed by hand | the rule below: a night there makes it a visit |
 | TRA-F3 | P1 | M | One backup for all of Travel, with saved places and packing lists | nothing |
 | TRA-F18 | P2 | S | **"How I count"**: the owner's rules in a few words beside the country count, for visitors too. First rule: "Only if I slept there" | nothing |
 | TRA-F19 | P2 | S | For the owner, a list of counted countries whose dated visits show no night there, to keep or remove | a visit's dates; an undated one is never listed |
 | TRA-F20 | P2 | S | **Favourite places in one list**, food first, across every city, by kind and by city. Each city's journal has its own today | nothing |
-| TRA-F21 | P2 | S | **Days away**: nights in each country and each year, the share of the year travelled, and the map shaded by nights spent | dated stays, so TRA-F2 first |
+| TRA-F21 | P2 | S | **Days away**: nights in each country and each year, the share of the year travelled, and the map shaded by nights spent | dated stays, which flights now suggest |
 | TRA-F23 | P2 | M | **Places from your photos**: read place and date from chosen photos on the device and suggest cities and dates, each confirmed by hand | the photo heatmap already reads the place. Google closed whole-library access in 2025 and Apple has none for websites, so photos are picked or exported. Check that an iPhone keeps the place when picking |
 | TRA-F24 | P2 | M | **Runs, walks and rides on the map**, from the files Strava or Apple Health export. Private, with the start and end near home left off if ever shared | a place to keep them, shared with Health in [ideas](../ideas/PLAN.md) |
 | TRA-F25 | P3 | S | Public holidays where a trip is going, on its days | fetched for that country and year only; check the source's licence |
-| TRA-F27 | P3 | S | **Days left under a limit**, such as 90 days in any 180: used, left, and the last safe day for a planned trip | dated stays, so TRA-F2 first. A guide, not advice: the limit is typed by the owner |
+| TRA-F27 | P3 | S | **Days left under a limit**, such as 90 days in any 180: used, left, and the last safe day for a planned trip | dated stays, which flights now suggest. A guide, not advice: the limit is typed by the owner |
 | TRA-F4 | P2 | S | Apply a changed flight on re-import | nothing |
 | TRA-F5 | P2 | M | Undo an import | an import id on each row |
 | TRA-F6 | P2 | S | Countdown to the next trip, here and on Home | the shared countdown in the [site plan](../site/PLAN.md) |

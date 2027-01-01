@@ -158,6 +158,8 @@ const sitePlugin = (): Plugin => {
               src: analytics.umamiScriptUrl,
               "data-website-id": analytics.umamiWebsiteId,
               "data-exclude-search": "true",
+              // src/lib/visit-counter.ts
+              "data-before-send": "beforeVisitIsCounted",
             },
             injectTo: "head",
           });

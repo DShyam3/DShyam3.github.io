@@ -341,7 +341,7 @@ export function EntityCard<T extends CollectionRow>({
           meta={meta}
           actions={onUpdate || onRemove ? actions : null}
           canEdit={Boolean(onUpdate)}
-          onOpen={() => openRecord(navigate, item.id)}
+          onOpen={() => (config.page ? navigate(config.page(item)) : openRecord(navigate, item.id))}
         />
       </div>
 

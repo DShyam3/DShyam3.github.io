@@ -1,27 +1,24 @@
 # Thoughts plan
 
 Written pieces, and pages to use rather than read: **Money Hub** and **A year in hours**.
-What it does today is in [FEATURES.md](FEATURES.md), closed decisions in [HISTORY.md](HISTORY.md), and
+What it does today is in [FEATURES.md](FEATURES.md), closed decisions in [HISTORY.md](HISTORY.md), the
+handoff in [STATE.md](STATE.md), and
 Money Hub's specification in [MONEY_HUB.md](MONEY_HUB.md). Priorities and sizes are explained in the [index](../README.md#how-to-read-a-plan).
 
 App folder: `src/features/thoughts/`.
 
 ## Next, in order
 
-1. **THO-F1**, a page and an address for each piece. There were no pieces on 2026-12-25; this is what makes
-   writing one worthwhile.
-2. **THO-F2 and THO-F3**, drafts and formatting.
-3. Money Hub's browser checks, under *Not checked*.
+1. Release pages, drafts and formatting: see [STATE.md](STATE.md). The database change goes first.
+2. Money Hub's browser checks, under *Not checked*.
 
 ## Features
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
-| THO-F1 | P1 | M | Each piece on its own page and address, in a comfortable reading width | a `slug` column |
-| THO-F2 | P1 | M | Drafts only the owner sees | `published_at`, and an access rule |
-| THO-F3 | P1 | M | Headings, links, lists, quotes and code | cleaned before it is shown |
 | THO-F4 | P2 | S | Reading time; seedling, budding or evergreen; last tended | columns |
-| THO-F5 | P3 | M | Contents beside a long piece; an RSS feed | THO-F1; the feed is made at build time |
+| THO-F5 | P3 | M | Contents beside a long piece; an RSS feed | the feed is made at build time |
+| THO-F15 | P2 | S | A shared link to a piece shows its title and line in a chat app, and search engines find it. Today they see the site's own title | `scripts/public-pages.mjs` writes a page per published piece at build time, so a new one needs a release |
 | THO-F6 | P3 | M | Links to books, films and projects, and "mentioned in" back on them | the shared links table |
 | THO-F7 | P3 | M | More pages to use: compounding, commute trade-offs, attention | nothing |
 | THO-F12 | P3 | S | Quotes and short thoughts beside the long pieces. | nothing |
@@ -60,6 +57,9 @@ shows what began where. The map is the place to look things up, not a page of te
 - Money Hub has no personal data and saves nothing. Its sums are Finance's pure modules in
   `src/lib/finance/`, so a tax rule is written once.
 - Monospace body text stays until there are real essays; then one reading face for this section only.
+
+- **A piece with no date is a draft**, and the database decides, by the day in the UK. The form, Home and the page follow it.
+- A header picture is in the public photo store, so its own address works for anyone who has it, draft or not.
 
 ## Not checked
 

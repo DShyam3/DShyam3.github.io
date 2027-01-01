@@ -245,6 +245,9 @@ export interface CollectionConfig<T extends CollectionRow> {
     dimmed?: (item: T) => boolean;
   };
 
+  /** The address of a record with a page of its own. Its card, the site search and an older link open that, not the details. */
+  page?: (item: T) => string;
+
   /** A look of the collection's own, as `data-presentation` on the grid's wrapper. */
   presentation?: 'catalogue';
 
