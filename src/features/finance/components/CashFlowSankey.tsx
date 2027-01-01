@@ -8,8 +8,7 @@ import { InfoTip } from '@/components/ui/info-tip';
  *
  * Identity never rests on colour. Every node carries its name and amount
  * directly, money in sits on the left and money out on the right, and "From
- * balances" is hatched as well as red, because red against green alone does
- * not separate for a deuteranope. The same figures are in the table view,
+ * balances" is hatched as well as gold. The same figures are in the table view,
  * which is the whole view below tablet width.
  */
 
@@ -19,12 +18,14 @@ import { Card } from '@/components/ui/card';
 import { formatGBP } from '@/features/finance/utils/calculations';
 import type { CashFlowSankey as CashFlowSankeyGraph, CashFlowSankeyNode, CashFlowSankeyNodeKind } from '@/lib/finance/cash-flow';
 
+/** Money in is teal and money out claret, as on every Cash Flow chart; gold is
+    money drawn from what was already saved. */
 const TONE: Record<CashFlowSankeyNodeKind, string> = {
-  source: 'hsl(var(--positive))',
-  kept: 'hsl(var(--positive))',
-  drawn: 'hsl(var(--destructive))',
+  source: 'hsl(var(--chart-1))',
+  kept: 'hsl(var(--chart-1))',
+  drawn: 'hsl(var(--chart-4))',
   hub: 'hsl(var(--foreground))',
-  category: 'hsl(var(--muted-foreground))',
+  category: 'hsl(var(--chart-5))',
 };
 
 const LABEL_MAX = 22;
@@ -59,18 +60,6 @@ interface LinkProps {
 const linkKind = (link: LinkProps['payload']): CashFlowSankeyNodeKind =>
   link.source.kind === 'hub' ? link.target.kind : link.source.kind;
 
-type GradientStop = { color: string; opacity: number };
-
-/** Each solid link fades from the tone it leaves to the tone it reaches. "From balances" is hatched instead. */
-const LINK_GRADIENT: Record<Exclude<CashFlowSankeyNodeKind, 'drawn'>, [GradientStop, GradientStop]> = {
-  source: [{ color: TONE.source, opacity: 0.38 }, { color: TONE.hub, opacity: 0.22 }],
-  kept: [{ color: TONE.hub, opacity: 0.25 }, { color: TONE.kept, opacity: 0.38 }],
-  category: [{ color: TONE.hub, opacity: 0.2 }, { color: TONE.category, opacity: 0.12 }],
-  // `linkKind` takes the far end of a hub link, so no link resolves to the
-  // hub itself; the entry is there because the type allows it.
-  hub: [{ color: TONE.hub, opacity: 0.2 }, { color: TONE.hub, opacity: 0.12 }],
-};
-
 function FlowTable({ graph }: { graph: CashFlowSankeyGraph }) {
   const into = graph.nodes.filter(n => n.kind === 'source' || n.kind === 'drawn');
   const out = graph.nodes.filter(n => n.kind === 'category' || n.kind === 'kept');
@@ -97,7 +86,6 @@ function FlowTable({ graph }: { graph: CashFlowSankeyGraph }) {
 export function CashFlowSankey({ sankey, loading }: { sankey: CashFlowSankeyGraph | null; loading?: boolean }) {
   const instanceId = useId().replace(/:/g, '');
   const hatchId = `cf-hatch-${instanceId}`;
-  const gradPrefix = `cf-grad-${instanceId}`;
 
   const fillFor = (kind: CashFlowSankeyNodeKind) => (kind === 'drawn' ? `url(#${hatchId})` : TONE[kind]);
 
@@ -128,7 +116,6 @@ export function CashFlowSankey({ sankey, loading }: { sankey: CashFlowSankeyGrap
           y={adjustedY}
           width={width}
           height={nodeHeight}
-          rx={3}
           fill={fillFor(payload.kind)}
           stroke={payload.kind === 'drawn' ? TONE.drawn : undefined}
           className="transition-opacity hover:opacity-80"
@@ -171,41 +158,15 @@ export function CashFlowSankey({ sankey, loading }: { sankey: CashFlowSankeyGrap
     const d = `M${sourceX},${sourceY} C${sourceControlX},${sourceY} ${targetControlX},${targetY} ${targetX},${targetY}`;
     const strokeWidth = Math.max(linkWidth, 2);
 
-    // "From balances" keeps the hatch: a gradient would leave it told apart
-    // by red alone, which a deuteranope cannot separate from green.
-    if (kind === 'drawn') {
-      return (
-        <path
-          d={d}
-          fill="none"
-          stroke={fillFor(kind)}
-          strokeWidth={strokeWidth}
-          strokeOpacity={0.45}
-          className="transition-opacity duration-150 opacity-90 hover:opacity-100"
-        />
-      );
-    }
-
-    // Scoped by this instance's id, as the hatch is, so two diagrams on one
-    // page cannot pick up each other's gradients.
-    const gradId = `${gradPrefix}-${payload.source.id}-${payload.target.id}`.replace(/[^a-zA-Z0-9-_]/g, '_');
-    const [from, to] = LINK_GRADIENT[kind];
     return (
-      <g>
-        <defs>
-          <linearGradient id={gradId} gradientUnits="userSpaceOnUse" x1={sourceX} y1={sourceY} x2={targetX} y2={targetY}>
-            <stop offset="0%" stopColor={from.color} stopOpacity={from.opacity} />
-            <stop offset="100%" stopColor={to.color} stopOpacity={to.opacity} />
-          </linearGradient>
-        </defs>
-        <path
-          d={d}
-          fill="none"
-          stroke={`url(#${gradId})`}
-          strokeWidth={strokeWidth}
-          className="transition-opacity duration-150 opacity-90 hover:opacity-100"
-        />
-      </g>
+      <path
+        d={d}
+        fill="none"
+        stroke={fillFor(kind)}
+        strokeWidth={strokeWidth}
+        strokeOpacity={kind === 'drawn' ? 0.55 : 0.3}
+        className="transition-opacity duration-150 hover:opacity-75"
+      />
     );
   };
 
@@ -258,7 +219,7 @@ export function CashFlowSankey({ sankey, loading }: { sankey: CashFlowSankeyGrap
                     return (
                       <div className="rounded-xl bg-card px-3 py-2 text-xs shadow-raised">
                         <div className="font-bold tabular-nums text-foreground">{formatGBP(value)}</div>
-                        <div className="text-muted-foreground">{label}</div>
+                        <div className="break-words text-muted-foreground">{label}</div>
                       </div>
                     );
                   }}

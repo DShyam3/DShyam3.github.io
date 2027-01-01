@@ -1,4 +1,5 @@
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { CellBar } from '@/components/ui/chart-cells';
 import { InfoTip } from '@/components/ui/info-tip';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PillSwitch } from '@/components/shared/PillSwitch';
@@ -25,7 +26,7 @@ export function TrafficChartSection({ inlineRange, setInlineRange, inlineTraffic
   return (
     <Fold
       id="dev-traffic"
-      title="TRAFFIC & ERRORS"
+      title="Traffic & errors"
       alert={inlineTrafficQuery.isError}
       wanted={inlineRange !== '24h'}
       note={inlineTrafficQuery.isError ? 'Could not load it' : !inlineTrafficQuery.isPending && `${inlineSummary.errors + inlineSummary.rateLimited} errors in ${inlineRange}`}
@@ -95,6 +96,7 @@ export function TrafficChartSection({ inlineRange, setInlineRange, inlineTraffic
                   stackId="inline-calls"
                   fill={series.color}
                   maxBarSize={24}
+                  shape={<CellBar />}
                   isAnimationActive={false}
                 />
               ))}

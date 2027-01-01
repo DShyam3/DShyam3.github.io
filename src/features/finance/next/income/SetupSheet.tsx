@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from '@/components/ui/icons';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sheet, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -459,7 +459,7 @@ function SetupBody({ onClose }: { onClose: () => void }) {
           type="button"
           onClick={save}
           disabled={!valid || saving}
-          className={cn('inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-sm font-bold text-primary-foreground disabled:opacity-50', FOCUS)}
+          className={cn('inline-flex min-h-11 items-center rounded-full bg-seal px-5 text-sm font-bold text-seal-foreground disabled:opacity-50', FOCUS)}
         >
           {saving ? 'Saving' : 'Save'}
         </button>

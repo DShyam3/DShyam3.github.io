@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight } from '@/components/ui/icons';
 import { addPounds } from '@/lib/finance/budget-plan';
 import { costAYear, costEachTime, lineSoFar, type SoFar, type YearOfBudget } from '@/lib/finance/budget-year';
 import { formatDayMonth } from '@/lib/format-date';

@@ -1,4 +1,4 @@
-import { Film, Star, Tv } from 'lucide-react';
+import { Film, Star, Tv } from '@/components/ui/icons';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { PosterCarousel } from '@/features/watchlist/components/PosterCarousel';
 import { ImdbLogo, MetacriticLogo, RottenTomatoesLogo, TmdbLogo } from '@/features/watchlist/components/ScoreLogos';
@@ -19,7 +19,7 @@ function RatingSourceBadge({ source, score }: { source: CoolFactsRatingSource; s
   if (source === 'mine') {
     return (
       <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold tabular-nums text-foreground">
-        <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" aria-hidden="true" />
+        <Star className="h-3.5 w-3.5 fill-current text-brass" aria-hidden="true" />
         {score}/10
       </span>
     );
@@ -74,7 +74,7 @@ export function HighestRatedSection({
         resetKey={activeSource}
         headerStart={
           <h2 id="facts-highest-rated-heading" className="text-[1.4rem] leading-tight">
-            <DotMatrixText text="HIGHEST RATED WATCHED" size="sm" />
+            <DotMatrixText text="Highest rated watched" size="sm" />
           </h2>
         }
         headerControls={

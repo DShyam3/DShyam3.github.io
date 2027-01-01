@@ -3,6 +3,15 @@
 Updated 2026-12-31 · `codex/loading-and-feature-audit` · HEAD `838edb63`.
 [Site plan](PLAN.md) · [All apps](../README.md) · [Audit](../FEATURE_AUDIT.md) · [Roadmap](../ROADMAP.md)
 
+## Voyager's Chart theme
+
+Updated 2027-01-01 · pushed to `main` from `claude/voyagers-chart` at the owner's word. Check its Pages run before calling it live. No database change.
+Done here: one map theme over every page, one icon set, one chart style, lighter paper, and the dashboard structure on Finance's Today and Cash flow. It closes SIT-F14 and SIT-F21. Rules and the owner's ten references are in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#charts).
+Seen only with invented data in Chrome. Not seen: real rows, a signed-in session, a real phone, Safari.
+Left of FIN-F52: one list on Today, one breakdown under Cash flow's chart, Accounts and Income folded.
+**Open branch to merge with care:** `claude/elegant-mccarthy-x2jil7` (not on `main` on 2027-01-01) changes 49 of the same files and has its own style guide and simpler pages. Where the two disagree on look, the owner decides. It may still import `lucide-react`, which is gone: use `src/components/ui/icons.tsx`.
+Next: the owner looks at the live site.
+
 ## Hosted backfill follow-up
 WAT-F27, NEW-F12 and DEV-F12 are committed in `140e38dd`. Hosted migration `20261231090000` is verified. `watchlist-cron-sync` v65 and `news-sync` v14 are active with JWT verification enabled.
 The first overnight snapshot recorded all 16 measures and OMDb reservations matched logged calls before these worker updates. Streaming remains paused with no recorded calls since the pause.

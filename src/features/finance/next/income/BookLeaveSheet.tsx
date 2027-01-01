@@ -191,7 +191,7 @@ export function BookLeaveSheet({ open, onOpenChange, initial, remaining, editing
               type="button"
               onClick={save}
               disabled={saving || !preview.valid}
-              className="inline-flex min-h-11 items-center rounded-full bg-primary px-4 text-sm font-bold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+              className="inline-flex min-h-11 items-center rounded-full bg-seal px-4 text-sm font-bold text-seal-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
             >
               Save{charge > 0 ? ` ${daysLabel(charge)}` : ''}
             </button>

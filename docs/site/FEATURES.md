@@ -1,5 +1,25 @@
 # What Site does
 
+## Look
+
+Every page shares one theme, Voyager's Chart: an old sea chart read on a retro
+instrument. By day the page is coffee-stained paper with dark brown ink. By night
+it is the same chart by candlelight. Gold marks rules and edges, and wax red marks
+the main action on a page. Whatever is chosen in a row of tabs or filters is a
+solid ink pill. Cards, menus and dialogs are plain solid colours with large
+rounded corners and a soft shadow.
+
+Headings are in Doto and everything else in Space Mono, in sentence case. All
+icons come from one pixel-drawn set. Emoji picked for a category or a list print
+in the same ink as the words beside them; brand logos keep their own colours.
+
+A striped chart rule runs under the header and above the footer. Pictures made of
+typed characters appear in a few places: a galleon on Home and while an app opens,
+a sea serpent on the 404 and error pages, and a chest on an empty investments page.
+
+Charts share one style. Amounts are columns of small ink squares, shares and
+progress are rows of ticks, and money labels are short. Shares are never pies.
+
 ## Workspace shell
 
 Every page sits in one frame: the header, the page in a middle card, and the
@@ -25,11 +45,11 @@ Search buttons alongside an interactive dot-matrix sphere that opens Search on
 click. The rail's own arrow collapses it into a compact icon-only strip, while
 the header's grid button hides the sidebar completely into standalone focus mode
 (both remembered in the browser), `?standalone=1` on any app URL hides the sidebar on opening (`?standalone=0` shows it), and once the sidebar is shown it stays shown. A search
-bar sits above the footer. The theme toggle pairs custom 9×9 dot-matrix sun and moon
-icons with a brass pull-cord dangling directly underneath — pulling down spins the icon
-faster the farther you pull (gliding over the page on the top layer), and letting go (or
-clicking) retracts the cord while the page crossfades and the spin settles upright onto
-light or dark mode — header controls share
+bar sits above the footer. The theme toggle is a small brass porthole over the sea,
+with the sun and the moon on one turning dial and a cord hanging under it. Pulling the cord
+turns the dial: the sun sets as the moon comes up. Letting go early swings it back, and a
+long pull winds it up so it goes round again before it settles. A click or the keyboard
+turns it too — header controls share
 a morphing tooltip, notifications across sign-in, saves, and errors route
 through one stacked toast tray, and shared dot-matrix labels, command-menu
 counts, travel itinerary headings, and the footer clock use dot-matrix lettering
@@ -152,11 +172,9 @@ Signing out also removes the owner's remembered Finance views, page-visit counts
 
 ## Interactions
 
-The theme toggle switches between light and dark mode. A theme picked from the toggle or ⌘K is kept for that tab's session, and other tabs, open or new, follow it until the next 7am or 7pm. The sun and moon each
-rise from the right and set to the left over 700ms. Supported browsers crossfade
-the page between palettes over 350ms; other browsers switch the palette immediately.
-The moon rises smoothly into place without overshooting. Reduced-motion
-preferences skip the animation.
+The theme toggle switches between light and dark mode. A theme picked from the toggle or ⌘K is kept for that tab's session, and other tabs, open or new, follow it until the next 7am or 7pm. Supported browsers
+crossfade the page between palettes over 350ms; other browsers switch at once. With
+reduced motion the dial jumps to its new place.
 
 Finance charts draw their grid lines, axes and reference lines in the current theme's colours.
 
@@ -166,7 +184,7 @@ From 700px the header's "+" button opens the social links to its right; between 
 
 Every route's content sits in one "middle card" between the fixed header and footer. The card is the page's only vertical scroller. From 768px wide it has a fine border, 24px corners and a quiet tint. Below 768px there is no frame and the ordinary page gutter is the inset.
 
-Section controls (filter bars) sit inside the card at its top. From 768px they pin as a frosted band, but only while they take at most a quarter of the card's height. Otherwise they scroll away with the content.
+Section controls (filter bars) sit inside the card at its top. From 768px they pin as a solid band, but only while they take at most a quarter of the card's height. Otherwise they scroll away with the content.
 
 Shared form controls keep keyboard focus outlines inside their edges. Long
 select and button labels wrap, and dialogs reserve a top strip for the close

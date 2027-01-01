@@ -1,5 +1,15 @@
 import { useId } from 'react';
-import { BedDouble, Bus, Car, ChevronDown, ChevronRight, Plane, Ship, Ticket, TrainFront } from 'lucide-react';
+import {
+  BedDouble,
+  Bus,
+  Car,
+  ChevronDown,
+  ChevronRight,
+  Plane,
+  Ship,
+  Ticket,
+  TrainFront,
+} from '@/components/ui/icons';
 import { formatDayMonth } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 import { groupByYear } from './journal-flights';

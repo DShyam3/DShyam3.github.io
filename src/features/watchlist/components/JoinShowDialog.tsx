@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Loader2, Plus } from 'lucide-react';
+import { Loader2, Plus } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { TmdbSearchDialog } from './TmdbSearchDialog';
 import { useTMDB } from '../useTMDB';

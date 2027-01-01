@@ -14,16 +14,8 @@
     background-color: hsl(var(--foreground));
     animation: twinkle var(--twinkle-duration, 3s) ease-in-out infinite;
     animation-delay: var(--twinkle-delay, 0s);
-    box-shadow: 0 0 2px hsl(var(--foreground) / 0.3);
 }
 
-/* Subtle glow for larger stars */
-.star[style*="width: 2"],
-.star[style*="width: 3"],
-.star[style*="width: 4"] {
-    box-shadow: 0 0 4px hsl(var(--foreground) / 0.4),
-                0 0 8px hsl(var(--foreground) / 0.2);
-}
 
 /* Natural twinkle animation */
 @keyframes twinkle {
@@ -51,9 +43,6 @@
     height: 4px;
     background: hsl(var(--foreground));
     border-radius: 50%;
-    box-shadow: 
-        0 0 6px 2px hsl(var(--foreground) / 0.8),
-        0 0 12px 4px hsl(var(--foreground) / 0.4);
     z-index: 2;
 }
 
@@ -140,15 +129,4 @@
             opacity: 0;
         }
     }
-}
-
-/* Dark mode enhancements - brighter stars */
-:root.dark .star {
-    box-shadow: 0 0 3px hsl(var(--foreground) / 0.5);
-}
-
-:root.dark .shooting-star-head {
-    box-shadow: 
-        0 0 8px 3px hsl(var(--foreground) / 0.9),
-        0 0 16px 6px hsl(var(--foreground) / 0.5);
 }

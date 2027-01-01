@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Check, EyeOff, Plus, X } from 'lucide-react';
+import { Check, EyeOff, Plus, X } from '@/components/ui/icons';
 import { Button, type ButtonProps } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useAuth } from '@/contexts/AuthContext';

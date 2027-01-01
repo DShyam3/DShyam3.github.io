@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight, Copy, Download, Share } from 'lucide-react';
+import { ChevronRight, Copy, Download, Share } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { PillCardContent } from '@/components/ui/pill-card';
@@ -76,7 +76,7 @@ function ThingBody({ thing, trail, onBack, heading }: {
         <div className="flex min-w-0 items-center gap-3">
           <ThingFace thing={thing} className="size-12 text-base" />
           <div className="flex min-w-0 flex-col">
-            <SheetTitle ref={heading} tabIndex={-1} className="text-base font-bold outline-none [overflow-wrap:anywhere]">{name}</SheetTitle>
+            <SheetTitle ref={heading} tabIndex={-1} className="font-mono text-base font-bold outline-none [overflow-wrap:anywhere]">{name}</SheetTitle>
             {view && (
               <p aria-live="polite" className="flex flex-wrap items-baseline gap-x-2">
                 <span className={cn(FIGURE, 'text-2xl', view.bad && 'text-destructive')}>{view.figure}</span>

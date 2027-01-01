@@ -7,7 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Trash2, Calendar, Heart, MoreHorizontal } from 'lucide-react';
+import { Trash2, Calendar, Heart, MoreHorizontal } from '@/components/ui/icons';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import { WatchlistItem, Season, useWatchlist } from '@/features/watchlist/useWatchlist';

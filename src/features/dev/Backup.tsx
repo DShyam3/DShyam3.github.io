@@ -37,7 +37,7 @@ export function Backup({ last, onComplete }: { last: string | null; onComplete: 
     <section aria-labelledby="dev-backup-heading" className="min-w-0 space-y-4 rounded-2xl bg-card shadow-card p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0 space-y-2">
-          <h2 id="dev-backup-heading" className="text-[1.4rem] leading-none"><DotMatrixText text="BACKUP" size="sm" /></h2>
+          <h2 id="dev-backup-heading" className="text-[1.4rem] leading-none"><DotMatrixText text="Backup" size="sm" /></h2>
           <p className="font-mono text-xs text-muted-foreground">{last ? `Last made on this device ${day(last)}` : 'None made on this device yet'}</p>
         </div>
         <Button className="min-h-11" disabled={Boolean(progress)} onClick={() => void start()}>

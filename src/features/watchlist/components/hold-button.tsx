@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check } from 'lucide-react';
+import { Check } from '@/components/ui/icons';
 import {
   clamp,
   createSpring,

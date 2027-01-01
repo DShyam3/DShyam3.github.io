@@ -1,5 +1,5 @@
 import { useState, type PointerEvent } from 'react';
-import { ChevronRight, Paperclip } from 'lucide-react';
+import { ChevronRight, Paperclip } from '@/components/ui/icons';
 import { BUREAU_BANDS, type BureauKey } from '@/lib/finance/credit';
 import type { ScoreLine } from '@/lib/finance/credit-history';
 import type { CreditScoreEntry } from '@/lib/finance/types';

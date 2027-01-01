@@ -1,8 +1,8 @@
-import { Trophy } from 'lucide-react';
+import { Trophy } from '@/components/ui/icons';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 
-export const EYEBROW = 'font-mono text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground';
+export const EYEBROW = 'font-mono text-xs font-medium text-muted-foreground';
 
 /** One superlative, poster first, figure loud. */
 export function RecordCard({

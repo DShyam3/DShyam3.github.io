@@ -1,60 +1,74 @@
 # Digital Garden — visual design system
 
-Status: foundation implemented locally; further page composition is planned below.
-The instrument-panel direction added on 11 September 2026 is **direction, not
-implementation** — nothing in it has shipped yet.
-Updated: 11 September 2026.
+Status: the "Voyager's Chart" theme below is the look of every page.
+
+## Adding something new
+
+Start here. Each line says what to use; the linked section says why. If a piece
+you need is not listed, look for the nearest page that has one and copy that
+before making another.
+
+| You are adding | Use | Rules |
+|---|---|---|
+| A page or an app | [the template](src/apps/_template/README.md), registered once in `src/apps/portable.tsx`. It brings the frame, menu, search and title | One answer first: [Direction](#direction) |
+| A card | `Card`, or `CARD` in Finance | No border, never a card in a card. A box inside one is `bg-well`: [Card look](#card-look) |
+| Space | `gap-4 lg:gap-6` between cards, `p-4 sm:p-6` in them | 4px steps only: [Spacing and containers](#spacing-and-containers) |
+| The main button | `Button` | One red button to a view, the rest quiet: [Palette](#palette) |
+| A choice, tab or filter | `SegmentedControl`; in Finance `SEG_BAR` on the page or `SEG_BOX` in a card, with `Seg` | Chosen is ink, never red |
+| A heading, words, an amount | `h1` to `h4`; plain text; `font-mono tabular-nums` | Doto for headings, Space Mono for the rest, sentence case, nothing under 12px: [Typography](#typography) |
+| A colour | A token: `positive`, `destructive`, `chart-1` to `chart-5`, `brass` | Never a hex value, never red for plain data: [Palette](#palette) |
+| An icon | `@/components/ui/icons` | No other icon package; ESLint refuses it |
+| An amount over time | `MonthBars` or `CellColumn`; `<CellBar />` in Recharts | Amount beside its mark, months named: [Charts](#charts) |
+| A share, budget or progress | `BarList`, `CategoryBar`, or a `ticks` row | Drawn against the whole. No pies |
+| Totals above their chart | `FigureStrip` | Pressing one draws it |
+| Something that stands for a record | `ThingName` in Finance, a link elsewhere | What stands for something opens it: [Direction](#direction) |
+| An empty or missing page | One line and the first step; `AsciiArt` if the whole page is empty | Nothing to say, nothing shown |
+| Motion | `opacity` and `transform`, under 300ms, off with reduced motion | [Interaction](#interaction-accessibility-and-performance) |
+
+Before it is finished:
+
+1. Look at it by day and by night, at 402, 430, 820 and 1440px.
+2. Try a very long name, no rows at all, and a huge amount.
+3. Use it with the keyboard alone. Anything pressed is at least 44px on a phone.
+4. Run `npm run lint`, `npm run typecheck`, `npm run check:layout -- /your-page`
+   and `npx --yes impeccable detect src/`.
+5. Say what it does in that app's `docs/<app>/FEATURES.md`.
 
 ## Direction
 
-A personal digital garden with calm, colourful dashboards: soft surfaces,
-rounded cards, precise information and occasional depth. The interface should
-feel considered and tactile while retaining Dhyan's existing dot-matrix identity.
+An old, coffee-stained sea chart read on a retro-futuristic instrument: paper
+grounds, sepia ink, dot-matrix lettering, gold for rules and one spot of wax
+red. The Travel atlas set the colours; the rest of the site follows it.
 
-**RonDesignLab is the primary register.** It sets the surface, the composition
-and the mood of nearly every page: near-white ground, large-radius cards, one
-or two gradient focal tiles, an oversized figure, and a lot of air. When a
-decision is contested, this is the reference that wins.
+The owner's words (December 2026), which settle arguments about taste:
 
-| Reference | What to borrow | Where it fits |
-|---|---|---|
-| Light health dashboard (Superpower) | Gradient focal tiles carrying one big figure, white supporting cards on a near-white ground, generous radius, a left icon rail | Finance overview, About, collection summaries |
-| Credit dashboard (Health Karma) | Oversized numeral with a smaller unit/decimal suffix, pill tab row, small circular action affordance per card, two-tone gradient pairs | Finance summary cards, net worth, any single-metric tile |
-| Floating credit detail panel | Frosted surface, grouped details, a timeline of marks, a clear bottom action | Detail dialogs, account and debt inspectors |
-| Sleep dashboard | Warm atmosphere and restrained glass over a meaningful scene | Selected immersive views |
-| Anatomy dashboard | A dominant object with biomarker cards beside it: figure, unit, threshold marker, one status word | Investments, health-shaped data, any "many measures of one subject" view |
-| Traffic management | Dark map as the whole canvas, metrics railed down one side, one floating glass card over the scene | Travel |
+- "a old coffee paper (pirates map) look ... and then royal accents like gold
+  and red", "largely doing a retro futuristic vibe".
+- On what it replaced: "neon looking colours and highlights ... just AI slop",
+  and "vibe coded" icons. So: no glow, no blur, no gradient fills, no pastel or
+  saturated highlight, no second icon family.
+- "minimal charts that look nice and also informative".
+- "everything is too rectangular ... it should be a bit more rounded".
+- "maybe this is too dark", about the first paper, so the ground is light.
 
-A second, *smaller* set from @srotimi_ui supplies the instrumentation — the
-ruled, bracketed, monospace grammar that sits inside those surfaces. It is an
-accent, not a competing direction. Where the two disagree, RonDesignLab wins.
+Things that carry the theme:
 
-| Reference | What to borrow | Where it fits |
-|---|---|---|
-| Craft configurator (wireframe hull, bracketed side panels) | Corner-bracketed panel frames, a measured rail of readouts beside one dominant object, tabular figures | Travel globe, investment portfolio, a single collection "spec sheet" view |
-| Terrain/threat mesh dashboard | Wireframe overlay on a real scene, markers that carry a label rather than only a colour, a thin activity strip along the bottom | Travel map, finance activity over time |
-| Warehouse/routing isometric | Muted scene, live rows pinned to one side, status as text plus mark | Not yet sited — hold until a page needs it |
-| Compass/radar and micro-bar clusters | The *grammar* of dense readouts: monospace figures, fixed decimals, ruled ticks | Finance summary strips, import and sync status |
-
-These are visual references, not product specifications. Their imagery, data,
-tiny labels and interaction assumptions should not be copied directly.
-
-**The mix, stated as a ratio.** Roughly four parts RonDesignLab to one part
-@srotimi_ui. Soft gradient surface is the default a page starts from; the
-instrument grammar is what a *measured* panel inside it gets. A page that reads
-as a control room has overshot. This site already owns the instrument half for
-free — Doto and Space Mono make every figure a technical figure without any new
-chrome — which is exactly why the deliberate work goes into the soft half.
-
-Two further things the references share, worth naming because they are cheap
-here and expensive elsewhere:
-
-- **The dot-matrix halftone inside the gradient tiles is our identity already.**
-  Ron's focal cards fade out through a dot grid. Doto is a dot-matrix face. The
-  same motif, one already in the font stack.
-- **Near-white, not white.** The ground in those shots is a shade below the
-  cards sitting on it, which is what lets a shadow-free card read as a card.
-  `--background: 48 25% 95%` against `--card: 0 0% 100%` already does this.
+- **Paper, not glass.** The page is one sheet with a soft stain
+  (`paper-grain.svg`), the same on every app. Cards are plain paper in the
+  shape that [Card look](#card-look) sets: big corners, a soft shadow, no frame.
+- **The scale bar.** The striped rule of a chart's margin runs under the header
+  and above the footer. Nothing else uses it.
+- **Night is the same chart by candlelight**, not a separate design: dark brown
+  paper, cream ink, the same gold.
+- **Ink is chosen, red is action.** See [Palette](#palette).
+- **ASCII engravings** (`AsciiArt`) stand in for illustrations, few and large:
+  the galleon on Home and the loader, the sea serpent on 404 and error pages,
+  the chest on an empty investments page. Each was matched to Space Mono's own
+  letter shapes, so it is only right in that face at line height 1. Draw a new
+  one the same way; three or four lines of slashes looked poor and was rejected.
+- **One icon set.** `src/components/ui/icons.tsx` wraps Pixelarticons, and
+  ESLint refuses any other source. Emoji the owner picks print in one ink
+  through Noto Emoji. Brand logos keep their own colours.
 
 **Show what is needed now; the rest comes when it is needed.** The owner, 26 December 2026: "functional ui and
 ux and showing only what is needed and slowly as things come up instead of showing everything at once". For every
@@ -114,7 +128,7 @@ it means something.
 | Card | `rounded-2xl bg-card shadow-card`, no border: `CARD` in [ui.tsx](src/features/finance/next/ui.tsx) for Finance, `Card` in [card.tsx](src/components/ui/card.tsx) or those three classes elsewhere. A border is for a state only, such as a service that is down or the top of a ranking. No corner brackets, no double frame. An item in a collection has the 16px corner and keeps its section's colour along the top edge |
 | Space in and round a card | See [Spacing and containers](#spacing-and-containers) |
 | Box inside a card | `WELL`: `rounded-xl bg-well`. Never a card on a card, never a bordered box in a bordered box |
-| Buttons and pickers | Pills. One filled pill (`bg-primary`) to a view, the rest quiet |
+| Buttons and pickers | Pills. One filled pill (`bg-seal`) to a view, the rest quiet |
 | Row of choices | `SEG_BOX` in a card, `SEG_BAR` on the page, with `Seg` inside. The chosen one is filled |
 | Section menu | The filled pill marks the section; the sub-menu marks its page with a quiet pill, so there is one filled pill in the menus |
 | Forms and details | `PillCardContent` in [pill-card.tsx](src/components/ui/pill-card.tsx). The card grows out of the pill that opened it and shrinks back into it: 280ms open, 220ms close, `clip-path` and `opacity` only, a plain fade with reduced motion. Not a side sheet and not a centred window |
@@ -136,23 +150,6 @@ The chart rules below, the 4px grid, the 12px floor, the 4.5:1 text contrast and
 the 44px touch target all still apply.
 
 ## The design vocabulary
-
-### Glassmorphism
-
-Translucent surfaces let a little of the background show through, while blur,
-an edge and a shadow separate the foreground layer.
-
-- Use glass for floating navigation, dialogs and future contextual inspectors.
-- Keep reading surfaces substantially opaque. The implemented navigation and
-  dialog fill is 96% opaque, with a 24px backdrop blur and a subtle colour wash.
-- Use one glass layer over a scene. Nested cards should use ordinary fills.
-- Keep forms and long passages on quiet backgrounds. Imagery must not show
-  through enough to compete with their contents.
-- Without blur support, the high-opacity fill must still be usable. Honour
-  reduced-transparency preferences with opaque surfaces.
-
-The aim is frosted depth. Refractive lens effects, moving highlights and heavy
-blur on every card are outside the current design.
 
 ### Bento layouts
 
@@ -197,58 +194,17 @@ simple controls, fine borders and a clear reading order.
   bar own the bottom edge, and navigation/search already live in the rail and
   header.
 
-### Ambient gradients
+### Plain fills
 
-Broad, static pools of colour provide atmosphere. They should feel like light
-falling across a surface, with no harsh bands behind text.
+Every page, card, tile, menu and dialog has one solid colour. A gradient is
+allowed only where it is a picture of something: the shade that keeps words
+readable on artwork, the spine of a book, the map looks' colour chips.
 
-- Use the route's accent in the page background, supported by peach and lavender.
-- Use a single accent on most cards; a focal card may combine two.
-- Keep dark-mode washes weaker so white and muted text stay readable.
-- Use CSS gradients for these effects. A large generated image is unnecessary.
-
-**When a gradient may carry meaning.** RonDesignLab's own note on these shots
-says the soft gradients "help communicate status, progress, and overall
-wellbeing at a glance" — which contradicts the rule this document has carried,
-that gradients mean nothing. Both are half right, so the rule is now split:
-
-- **Page and panel washes carry identity only.** The route accent behind About
-  or Finance says *where you are*, never *how you are doing*. Unchanged.
-- **A focal metric tile may carry status**, on three conditions: the stop
-  colours are picked by a computed threshold and not by hand; a text label
-  states the same status in words; and the figure itself is present and
-  readable. Colour is then the third telling of a fact, which is what the
-  accessibility rule below actually asks for.
-- **Never a spectrum.** Two or three named stops mapped to named bands. A
-  continuous green-to-red ramp implies a precision the underlying figure does
-  not have, and is unreadable to a large minority of viewers.
-- Status gradients use the status tokens, not `sage`/`peach`/`rose`. A rose
-  photo card and a red debt card must not be the same red.
-
-### Gradient metric cards
-
-The single most characteristic element in the references: a large-radius tile
-filled with a soft two-colour mesh gradient, one oversized figure sitting on
-it, and almost nothing else.
-
-- **One figure per tile.** The figure is the content. A label above it, a unit
-  or short qualifier after it, and at most one supporting line.
-- **The figure is large and light.** Scale up, do not embolden. Ron's `70`,
-  `730`, `832`, `$137,036` are all large and thin over colour.
-- **Suffix at a smaller size, baseline-aligned.** `$137` then `,036` smaller;
-  `12,340` then the minor unit smaller. This is where tabular numerals earn
-  their keep — a figure that changes must not shuffle its own decimal point.
-- **Mesh, not linear.** Two or three radial stops bleeding into each other,
-  soft-focus, no visible band. A linear gradient reads as a progress bar.
-- **Fade the tile out through a dot grid**, not through opacity. The halftone
-  motif is Doto's; it belongs here and nowhere else on the card.
-- **One small circular action per tile, top-right**, only if the tile has a
-  real destination. An arrow that leads nowhere is the commonest failure in
-  these shots.
-- **Text over gradient is checked at the tile's brightest point**, not its
-  average. Most of the reference tiles fail this; ours must not.
-- **Two per view, maximum.** Their whole effect depends on the white cards
-  around them. Six gradient tiles is a screensaver.
+- A tile with one large figure (`.gradient-metric-tile`, an old name) is pale
+  paper that fades into a dot grid. One figure, a label, at most one line under
+  it. Two in a view at most.
+- Dialogs and menus are opaque over a dimmed page, with no blur.
+- Colour never carries status alone; a word says it too.
 
 ### Spatial UI
 
@@ -292,33 +248,40 @@ low-contrast grey-on-grey panel copy, multi-column figure walls that no one
 reads, and any readout that exists to fill space. The references fail contrast
 throughout — they are stills, not interfaces that anyone has to use.
 
-Proposed tokens, not yet implemented, if this direction is built:
-
-| Token | Purpose |
-|---|---|
-| `--rule` | Hairline panel rules, tick marks and brackets |
-| `--grid-line` | Background lattice behind an instrument surface |
-| `--readout-label` | The one permitted uppercase label colour, meeting 4.5:1 |
-
 ## Palette
 
-**Sovereign Folio** — matte architectural surfaces, antique brass framing, warm
-parchment/obsidian-plum grounds, and solid matte enamel route pigments (no
-radial neon colour-fog washes). The HSL variables in [src/index.css](src/index.css)
-are authoritative. Hex values below are rounded equivalents for design tools.
+**Voyager's Chart.** The HSL variables in [src/index.css](src/index.css) are
+authoritative; this table says what each is for.
 
-| Role / token | Light | Dark | Use |
+| Token | Day | Night | Use |
 |---|---|---|---|
-| `background` | `#EBE4D5` | `#151218` | Warm rag parchment / obsidian-plum canvas |
-| `foreground` | `#1F1924` | `#EDE3CF` | Deep plum-charcoal / warm parchment ink |
-| `primary` | `#6B1D2B` | `#C49B50` | Tudor claret (light) / burnished antique brass (dark) |
-| `brass` | `#96702D` | `#C49B50` | Double-frame focal trim, focus rings, corner ticks |
-| `ribbon` | `#1F1924` | `#EDE0C4` | Active navigation/tab ribbon |
-| `sage` *(Indicolite)* | `#0F646D` | `#278591` | About, Finance, Recipes |
-| `sky` *(Gulf Blue)* | `#1E4B80` | `#5286B8` | Travel, Inventory, Links |
-| `lavender` *(Tyrian Purple)* | `#5E276B` | `#8D569F` | Books, Articles, Watchlist, Auth |
-| `peach` *(Saffron Orange)* | `#B36212` | `#C67825` | Inspiration, Thoughts, Projects, News |
-| `rose` *(Tudor Crimson)* | `#871F30` | `#AA3649` | Photos, Beliefs |
+| `background` | `42 54% 87%` | `28 38% 8%` | The sheet, with `paper-grain.svg` over it |
+| `card` / `popover` | `45 70% 93%` / `45 76% 95%` | `30 36% 12%` / lighter | Plates, menus |
+| `foreground` | `27 48% 12%` | cream | Ink |
+| `seal` | `3 69% 32%` | `4 56% 38%` | The one action that matters (default `Button`), the active mark |
+| `ribbon` | ink | cream | The selected tab, filter or page. Selected is never red |
+| `brass` | `37 69% 34%` | gold | Rules and marks. Words use `text-brass`, a darker ink |
+| `well` | `42 48% 85%` | `30 33% 16%` | A box inside a card |
+| `track` | palest paper | near black | The empty part of a meter |
+| `chart-1` | teal `174 35% 27%` | `176 38% 44%` | Money in, good |
+| `chart-5` | claret `3 69% 32%` | `7 62% 60%` | Money out |
+| `chart-4` | gold `37 69% 34%` | `43 62% 60%` | Drawn from savings, warning |
+| `chart-2` | map blue `216 34% 46%` | `212 38% 60%` | A second series beside those |
+
+The chart inks were run through a palette validator on 21 December 2026. By day
+and night every neighbouring pair can be told apart, with and without colour
+blindness, and all clear 3:1 on a card. They fall short of its saturation and
+lightness bands on purpose: matte ink is the look, so a series is always named
+in words as well.
+
+`sage`, `sky`, `lavender`, `peach` and `rose` are kept as names for section
+pigments (sea green, ink blue, sepia, ochre, wax red).
+
+**Selected is ink, action is red.** Whatever is chosen in a row (a tab, a
+filter, a view, a page) is `bg-ribbon text-ribbon-foreground`. The button that
+does something is `bg-seal text-seal-foreground`. A second row of tabs directly
+under the first uses a plain card pill, so two ink pills never stack.
+`SEG_ON`, `PillSwitch`, `SegmentedControl` and `Button` already follow this.
 
 Keep `positive`, `destructive`, and `chart-1` through `chart-5` separate from
 decorative accents. A rose photo card is not an error; a sage account card is
@@ -350,44 +313,22 @@ opacity modifier is what takes them below: `text-muted-foreground/70` on a
 - Chart axis ticks and reference labels use
   `fill: 'hsl(var(--muted-foreground))'`.
 
-Measured `muted-foreground` on each surface (WCAG ratio; blended tints worked
-out over `card`):
+Measured from the tokens (WCAG ratio, day / night):
 
-| Surface | Light `30 11% 33%` | Dark `34 12% 58%` |
-|---|---|---|
-| `background` | 5.84 | 6.39 |
-| `card` | 6.53 | 6.02 |
-| `popover` | 6.91 | 5.58 |
-| `secondary` / `well` | 5.22 | 5.27 / 6.52 |
-| `muted` | 5.31 | 5.40 |
-| `accent` (hover, focused menu item) | 5.25 | 4.82 |
-| `bg-card/50` over `background` | 6.18 | 6.21 |
-| `bg-muted/20` over `card` | 6.27 | 5.90 |
+| Surface | `muted-foreground` | `primary` | `destructive` | `positive` |
+|---|---|---|---|---|
+| `background` | 7.49 / 7.93 | 6.66 / 10.19 | 6.12 / 6.91 | 7.89 / 7.24 |
+| `card` | 8.71 / 7.05 | 7.74 / 9.06 | 7.12 / 6.15 | 9.18 / 6.44 |
+| `popover` | 9.33 / 6.34 | 8.29 / 8.15 | 7.63 / 5.53 | 9.83 / 5.79 |
+| `well`, `muted` | 6.96 / 6.15 | 6.19 / 7.90 | 5.69 / 5.36 | 7.34 / 5.62 |
+| `accent` (hover, focused menu item) | 6.39 / 5.20 | 5.68 / 6.68 | 5.23 / 4.53 | 6.74 / 4.75 |
 
-The token needed no change; at `/90` it already fails (4.27:1 light on
-`secondary`, 4.20:1 dark on `accent`).
+Words on `seal` are 7.89 / 6.43 and on `ribbon` 13.35 / 12.37. Chart inks clear
+3:1 on a card, which is enough for a mark and not for words: `text-chart-2`,
+`text-chart-4` and `text-brass` resolve to darker inks for that reason.
 
-Dark `destructive` was the one token below the floor at full strength
-(`352 64% 58%`: 4.38:1 on `card`, 3.51:1 on `accent`). It is `352 64% 66%`:
-5.71:1 on `card`, 5.30:1 on `popover`, 4.57:1 on `accent`, and dark
-`destructive-foreground` on it rose from 4.65:1 to 6.06:1.
-
-Chart-colour text, solid count badges and tinted chips were brought above
-4.5:1 in the follow-up pass:
-
-- Light `--chart-4` moved from `30 82% 38%` to `30 82% 30%` (5.88:1 on `card`,
-  4.71:1 on `well`, 4.92:1 on `bg-chart-4/10` over `muted/20`), and dark
-  `--chart-5` moved from `350 56% 58%` to `350 56% 65%` (5.63:1 on `card`,
-  4.51:1 on `accent`, 4.82:1 on `bg-chart-5/10` over `muted/20`).
-- Budget category count badges use `text-primary-foreground` instead of
-  `text-white` so the ink flips with the theme (5.98–9.78:1 across all
-  category colours in both themes).
-- Tinted chips carrying a token's own text colour cap their background at
-  `/10` (`bg-positive/10`, `bg-destructive/10`, `bg-primary/10`, `bg-chart-4/10`,
-  `bg-chart-5/10`) and never stack a tinted badge fill inside a tinted row
-  (badges inside `/10` sync rows use a border only). Half-day `/0.3` gradient
-  calendar cells use `text-foreground` (7.57–9.47:1). Hardcoded `text-amber-500`
-  warning text was replaced with `text-chart-4`.
+A tinted chip that carries its own colour as text keeps its fill at `/10`, and
+is never stacked on a row tinted the same way.
 
 ## Typography
 
@@ -422,45 +363,34 @@ the explanation is one tap away (`InfoTip`):
 - Never hover-only: `InfoTip` opens on click, tap and Enter, as a drawer on a
   phone.
 
-**Uppercase labels — the one permitted form.** The instrument references run on
-8–10px uppercase mono; at that size it is texture, not text. If an uppercase
-label is used here it is a single defined class, not an ad-hoc style:
-
-- 12px minimum, never smaller, and never applied to a value — only to the label
-  naming it.
-- `letter-spacing: 0.08em`, `text-transform: uppercase` on sentence-case source
-  text, so the accessible name and the copy in the codebase stay readable.
-- 4.5:1 against the blended panel background, checked at the brightest point.
-- One per panel group. A wall of uppercase labels is the thing being avoided.
-
-Everything else stays sentence case. This is the narrow exception to “avoid
-excessive all-caps labels” under *Soft minimalism*, and it settles the open
-uppercase-label question that the old site plan carried until 11 September
-2026.
+**No uppercase labels.** Labels, tabs, dates and headings are sentence case,
+without added letter spacing. The owner's name on Home and the city codes on a
+boarding pass are the exceptions. Section headings are Doto; a record's own
+title stays in Space Mono.
 
 ## Surface and component recipes
 
 | Component | Treatment | Implementation |
 |---|---|---|
-| App canvas | Three broad colour washes on the theme foundation | `AppShell`, route-derived `data-section` |
+| App canvas | Coffee paper with a soft stain, the same for every route | `AppShell`, `paper-grain.svg` |
 | Middle card | Quiet tint, fine border, 24px corners around each route's content; frameless below 768px | `AppShell`, `app-frame` |
-| Ordinary panel | Quiet tint, fine border, shallow shadow | `Card` / `surface-card` |
-| Focal panel | Stronger radial gradient with readable text | `ambient-card` or `Card` with `data-palette` |
+| Ordinary panel | Plain paper, soft shadow, no border | `Card` / `surface-card` |
+| Focal panel | The palest paper, otherwise an ordinary panel | `ambient-card` or `Card` with `data-palette` |
 | Collection card | Consistent image ratio, tinted text area, modest hover lift | `item-card`, `card-body` |
 | Cleaned card image | Product shots and logos sit on the theme, never on a white square: a cut-out copy on a softly lit muted stage with a drop shadow; a shot that cannot be cut safely (white on white, a large opening) on a plate of its own backdrop colour, dimmed with the picture in the dark theme; a one-colour logo inverted on the theme it would vanish into | `media-stage`, `media-cutout`, `media-plate`, `logo-tone-*`; `lib/images/image-cache.ts` |
 | Finance mark | One rounded-square tile for every payment, bank, bill and employer, never a circle: brand icons are full squares and a circle clips their corners. Only logos carry colour; initials and signs are grey. Money moved between the owner's own accounts wears the bank's logo, not an arrow | `MerchantAvatar`, `MARK_SHAPE`; `lib/finance/payee-mark.ts` |
-| Navigation | Pill control, frosted menu, coloured destination markers | `NavMenu`, `navigation-panel` |
+| Navigation | Ink block on the current page with a wax-red mark | `WorkspaceRail`, `NavMenu` |
 | Filters | Compact toolbar: primary facet select, search with a clear button, Filters popover whose trigger counts facets moved off their default, sort select | `FilterBar`, `CollectionPage` (sort) |
 | Explanation | An ⓘ beside a heading or figure that opens its explanation: popover on a pointer, drawer on a phone; 16px icon with a 44px touch target | `InfoTip` (Discover parts, Take-home by income slice) |
 | Toolbar panel | A small panel opened from a toolbar button: a bottom drawer on a phone, a popover anchored to the button elsewhere, scrolling inside itself. Use it rather than writing the Drawer/Popover switch again | `ResponsivePopover` (Filters, Links' failing-links panel) |
 | Finance summary | Large actual figure, explanation, optional secondary figure. Used on Debts and Student loan; Today has none | `SurfaceHero`, `finance-hero` |
-| Dialog | Frosted container over a dimmed, blurred backdrop | `DialogContent`, `glass-dialog` |
+| Dialog | Opaque paper over a dimmed page, no blur | `DialogContent`, `glass-dialog` |
 | Choice menu | Every pick from a fixed list opens the site's own menu, never the browser's: the system popup ignores the theme and the owner rejected it (November 2026). No `<select>` is left in `src`. 44px trigger on a coarse pointer; an empty choice ("None", "All") is a sentinel value mapped back to `''`, since a menu item cannot be valued `''` | `Select` |
 | Name picker | A field that offers names already used and takes a new one: a searchable popover list with an Add “name” row, never a `<datalist>`, whose popup is the browser's | `FranchisePicker` |
 | Travel | Map framed as the main visual, separate readable list | `travel-map-col`, `travel-sidebar` |
 | Travel map marks | Outline visited countries along their borders and coastlines. Reserve marked hexes for cities so country interiors retain their terrain in every appearance. | `DotMatrixGlobe` |
 | Travel map appearance | Keep the star field behind the globe. Classic pairs parchment by day with bronze and teal at night. Keep the appearance menu short with labelled hex swatches. On the Satellite globe, give live daylight its own switch so the same imagery works with or without sun tracking. | `DotMatrixGlobe`, `DropdownMenuRadioGroup` |
-| Gradient metric tile | Soft two-stop radial mesh, dot-grid halftone fade, oversized light `NumberFlow` figure | `.gradient-metric-tile` in `src/theme/motion.css`, used by `SurfaceHero` and `FactCards` |
+| Figure tile | Pale paper with a dot-grid fade and one large `NumberFlow` figure | `.gradient-metric-tile` in `src/theme/motion.css`, used by `SurfaceHero` and `FactCards` |
 | Instrument panel *(planned)* | Dark card, hairline rule, tabular readout rail | Not built — extend `ambient-card`, do not fork `Card` |
 | Readout rail *(planned)* | Label above figure, tabular numerals, unit always shown | Not built — compose from `MetricProgress` and existing figure styles |
 
@@ -588,6 +518,24 @@ an item's position in a list, so colours do not change whenever it is sorted.
 
 ### Charts
 
+- **One look, set in one place.** `src/theme/charts.css` styles every Recharts
+  chart: flat ink, solid hairline grid, one axis format (`axisGBP`, or `axisMoney` where a label has to be short). No dashed
+  grid, gradient fill or glow.
+- **Amounts are drawn in cells, shares in ticks.** A column of an amount is a
+  stack of small squares with pin-pricks above it up to the top of the scale
+  (`CellColumn` in `src/components/ui/cells.tsx`). The pin-pricks stand in for
+  gridlines. A share, a budget or progress is a row of ticks (`.ticks` or
+  `.bar-track` in `charts.css`), drawn against the whole, so 53% is never a full
+  bar; a length set against the longest row has no track. A Recharts bar takes `<CellBar />` and one line's ground takes
+  `cellGround()`, both in `chart-cells.tsx`. Two grounds never cross: the second
+  line has none. Where a month is chosen (`MonthBars`), its column alone is in ink. Cells print from the left
+  once, each column in 160ms, and not at all with reduced motion.
+- **Figures lead the chart they choose.** A page with a few totals and a chart
+  of them is one card: `FigureStrip` on top, split by hairlines, and the chart
+  below drawing the pressed one. Separate tiles are for figures no chart on the
+  page draws. Example: Cash flow.
+- **No pies.** Shares are a ledger (`BarList`): name, percent, amount and a bar.
+  The gauge on Today is the one ring, because it shows a limit.
 - **A label touches the mark it names.** A step's value sits on or just above
   that step, centred on it; a line's name sits at its end; a band's value sits
   inside it. Never place a label in open plot space, in a corner, or at an
@@ -656,7 +604,7 @@ brands, in portrait and landscape.
   the rem bounds scale, so `20vw` takes over from 1950px and caps at 3200px.
   A fixed width left it narrower than a single News column on wide screens.
 - Section toolbars open the card and never scroll on their own. From 768px
-  they pin as a frosted band while they take at most a quarter of the card's
+  they pin as a solid band while they take at most a quarter of the card's
   height; otherwise they scroll with the content. `AppShell` measures this
   and publishes `data-toolbar-pin`, `--toolbar-h` and `--frame-h` for sticky
   panes and scroll padding, so no section subtracts a guessed chrome height
@@ -780,6 +728,9 @@ Owner correction: detail views resized after opening, and the synopsis changed s
   change must not break touch scrolling, short viewports or the map's sizing.
 
 ## Implementation status
+
+The two lists below record the September 2026 rollout. Where they mention
+ambient backgrounds, frosted dialogs or glass, *Plain fills* above replaced it.
 
 ### Implemented in this refresh
 
@@ -945,8 +896,8 @@ What is already installed and worth using, in order of usefulness here:
 | Skill | Use it for | Caveat |
 |---|---|---|
 | `interfaces:better-ui` | Concentric radii, optical alignment, surface depth, hit areas — exactly the details a bracketed panel gets wrong | Operates on this repo directly, unlike the Apple reference below |
-| `interfaces:better-colors` | Building the `--rule` / `--grid-line` / `--readout-label` tokens and checking contrast on the dark panel | Semantic tokens only; will not invent the palette |
-| `interfaces:better-typography` | The uppercase-label rule, tabular numerals, the figure scale | Must be told which look the page is in: Doto and Space Mono are fixed in the old one, the system font in the white-card one |
+| `interfaces:better-colors` | Checking contrast of the map inks on paper and by candlelight | Semantic tokens only; will not invent the palette |
+| `interfaces:better-typography` | The no-uppercase rule, tabular numerals, the figure scale | Doto and Space Mono are fixed |
 | `dataviz` | Every readout rail, sparkline, meter and stat tile. Read it *before* writing chart code | Ships its own palette — swap for the tokens in `src/index.css`, do not adopt it wholesale |
 | `interfaces:better-layout` | Bento composition, reading order, progressive disclosure | — |
 | `interfaces:better-accessibility` | The 4.5:1 and `aria-hidden` obligations above | — |
@@ -960,9 +911,28 @@ Suggested brief for a combined pass, once a first panel exists:
 
 > Run `interfaces:better-interface` over the finance overview and the travel
 > map. Follow `DESIGN_SYSTEM.md`, especially *Instrument panels*. Doto, Space
-> Mono and the palette are fixed. Judge the panel against the 12px uppercase
+> Mono and the palette are fixed. Judge the panel against the 12px text
 > floor, 4.5:1 on the blended background, tabular figure alignment, and whether
 > every readout maps to a computed value. Report evidence and prioritised fixes.
+
+## Ten references from the owner — 1 January 2027
+
+Ten short films and stills of dashboards, given as "learn from this" and "I want
+this dashboard look and feel". Their colours were not wanted: the map keeps its own.
+
+| Taken | Where it is used |
+|---|---|
+| Columns of small squares, pin-pricks in place of gridlines | Every month chart in Finance, Dev's traffic |
+| Split bars and meters as ticks | `.ticks`, `.bar-track` |
+| A row of totals joined to the chart, the chosen one marked along its top edge | Cash flow |
+| One item in full ink, the rest quieter | Month charts |
+| Short black label on the one column that stands out | Cash flow, month charts |
+| Even columns with no holes between cards | Today, Cash flow |
+| Light ground, cards lighter still | `--background`, `--card` |
+
+Left out: blue and grey palettes, a white panel inside a tinted card (*no double
+frame*), pence in a paler ink (the Hide figures switch covers an amount as one
+piece of text), dashed lines, "ask AI" boxes, and figures made up to fill a tile.
 
 ## Review checklist
 
@@ -976,9 +946,8 @@ Suggested brief for a combined pass, once a first panel exists:
    date or badge. Then ask of each part: is it needed now, or only sometimes? See
    *Show what is needed now* under [Direction](#direction). Which words could the interface say instead? And does
    everything that stands for something open it?
-4. Check text over the strongest gradients, selected controls and chart legends.
-5. Check reduced motion and reduced transparency, including the fallback when
-   backdrop blur is unavailable.
+4. Check text over artwork, selected controls and chart legends.
+5. Check reduced motion.
 6. For finance, review a signed-in session with existing data before release.
    The local visual checks used actual shared components with clearly
    labelled illustrative figures; authenticated finance flows were not tested.

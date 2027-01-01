@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight } from '@/components/ui/icons';
 import { Button, buttonVariants } from '@/components/ui/button';
 import type { BillAsk } from '@/lib/finance/month-money';
 import { epochDay, isoOfEpochDay } from '@/lib/finance/dates';

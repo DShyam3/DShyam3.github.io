@@ -20,7 +20,7 @@ import {
   Copy,
   Check,
   Calendar,
-} from 'lucide-react';
+} from '@/components/ui/icons';
 import {
   formatSyncPart,
   NIGHTLY_SYNC_HOUR_UTC,
@@ -105,14 +105,14 @@ export function SyncDetailDialog({ entry, open, onOpenChange }: SyncDetailDialog
                 {entry.is_missed
                   ? 'MISSED'
                   : entry.sync_type === 'auto'
-                    ? 'AUTO SYNC'
+                    ? 'Auto sync'
                     : entry.sync_type === 'daily'
-                      ? 'DAILY SYNC'
-                      : 'MANUAL SYNC'}
-                {formatSyncPart(entry) && ` · ${formatSyncPart(entry)?.toUpperCase()}`}
+                      ? 'Daily sync'
+                      : 'Manual sync'}
+                {formatSyncPart(entry) && ` · ${formatSyncPart(entry)}`}
               </span>
               <DialogTitle className="text-sm font-semibold tracking-wide flex items-center gap-2">
-                <DotMatrixText text="SYNC RUN DETAILS" size="xs" />
+                <DotMatrixText text="Sync run details" size="xs" />
               </DialogTitle>
             </div>
             <span className="text-xs text-muted-foreground flex items-center gap-1">
@@ -137,7 +137,7 @@ export function SyncDetailDialog({ entry, open, onOpenChange }: SyncDetailDialog
           {/* Key Metrics Cards */}
           <div className="grid grid-cols-3 gap-2">
             <div className="rounded-lg border border-border/60 bg-secondary/30 p-2 flex flex-col justify-between">
-              <span className="text-xs text-muted-foreground uppercase font-medium">Result</span>
+              <span className="text-xs text-muted-foreground font-medium">Result</span>
               <div className="flex items-center gap-2 mt-1">
                 {entry.is_missed || entry.status === 'error' ? (
                   <>
@@ -161,7 +161,7 @@ export function SyncDetailDialog({ entry, open, onOpenChange }: SyncDetailDialog
             </div>
 
             <div className="rounded-lg border border-border/60 bg-secondary/30 p-2 flex flex-col justify-between">
-              <span className="text-xs text-muted-foreground uppercase font-medium flex items-center gap-1">
+              <span className="text-xs text-muted-foreground font-medium flex items-center gap-1">
                 <Layers className="h-3 w-3" />
                 Synced
               </span>
@@ -171,7 +171,7 @@ export function SyncDetailDialog({ entry, open, onOpenChange }: SyncDetailDialog
             </div>
 
             <div className="rounded-lg border border-border/60 bg-secondary/30 p-2 flex flex-col justify-between">
-              <span className="text-xs text-muted-foreground uppercase font-medium flex items-center gap-1">
+              <span className="text-xs text-muted-foreground font-medium flex items-center gap-1">
                 <Clock className="h-3 w-3" />
                 Duration
               </span>
@@ -240,7 +240,7 @@ export function SyncDetailDialog({ entry, open, onOpenChange }: SyncDetailDialog
           {entry.error_message && (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground uppercase">
+                <span className="text-xs font-medium text-muted-foreground">
                   {parsedErrors ? 'Raw Error Message' : 'Error Details'}
                 </span>
                 <Button
@@ -249,7 +249,7 @@ export function SyncDetailDialog({ entry, open, onOpenChange }: SyncDetailDialog
                   onClick={handleCopy}
                   className="h-6 px-2 text-xs text-muted-foreground hover:text-foreground gap-1"
                 >
-                  {copied ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
+                  {copied ? <Check className="h-3 w-3 text-positive" /> : <Copy className="h-3 w-3" />}
                   {copied ? 'Copied' : 'Copy'}
                 </Button>
               </div>

@@ -22,7 +22,7 @@ FIN-F53, and the ISA figure by hand (FIN-B9, with `20261227173000_finance_isa_pa
 - FIN-B1 to FIN-B24 are fixed, except what PLAN keeps: FIN-B5 (one real Trading 212 export not tried).
 - FIN-F26 (the emergency fund in months) is live since 2026-12-27, `main` at `08486fcc`. No database change. It has not been seen on real rows: a needs category filed oddly changes the cost.
 - Built, not live: dates 7 days ahead in Needs you (FIN-F3), when a debt's rate ends, and Trading 212 costs in pence and dollars (FIN-F4). No database change. Not covered, as no end date is stored: card offers, a 0% on a card account, a savings rate. A card's fee is assumed to fall on the day it was opened.
-- Next: FIN-F5. FIN-F52 waits for the owner to agree it.
+- Next: FIN-F5. Part of FIN-F52 (Cash flow's totals choose its chart) is on `main` since 2027-01-01; the rest waits for the owner to agree it.
 
 ## Known limits
 - Payments deleted or misdated before this change can come back, or stay misdated.

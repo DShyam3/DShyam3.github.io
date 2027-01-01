@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, CheckCircle2, ChevronDown, ChevronRight, Copy, Search, Terminal, X } from 'lucide-react';
+import { Check, CheckCircle2, ChevronDown, ChevronRight, Copy, Search, Terminal, X } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { InfoTip } from '@/components/ui/info-tip';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -164,7 +164,7 @@ export function LogStreamPanel({
   return (
     <Fold
       id="dev-log-debugger"
-      title="LOGS & DEBUGGER"
+      title="Logs & debugger"
       alert={unread}
       wanted={selectedService !== 'all' || mode !== 'errors'}
       note={unread && 'Could not read them'}

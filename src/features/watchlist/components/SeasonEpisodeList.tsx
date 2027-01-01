@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { PersonalRating } from './PersonalRating';
 import { Button } from '@/components/ui/button';
-import { CheckCircle2, Circle, Eye, EyeOff, Star } from 'lucide-react';
+import { CheckCircle2, Circle, Eye, EyeOff, Star } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
 import { formatMonthYear, formatShortDate } from '@/lib/format-date';
 import type { Season } from '@/features/watchlist/useWatchlist';
@@ -281,12 +281,12 @@ export function SeasonEpisodeList({
                         <span>· Watched {formatEpisodeDate(episode.watched_at)}</span>
                       ) : null}
                       {nextUp && (
-                        <span className="font-sans text-[10px] font-medium uppercase tracking-wider text-primary">
+                        <span className="font-sans text-[10px] font-medium text-primary">
                           · Next up
                         </span>
                       )}
                       {!released && (
-                        <span className="font-sans text-[10px] font-medium uppercase tracking-wider">
+                        <span className="font-sans text-[10px] font-medium">
                           · Upcoming
                         </span>
                       )}
@@ -312,7 +312,7 @@ export function SeasonEpisodeList({
                         )}
                       >
                         <Star
-                          className={cn('h-3 w-3', episode.personal_rating != null && 'fill-amber-400 text-amber-400')}
+                          className={cn('h-3 w-3', episode.personal_rating != null && 'fill-current text-brass')}
                           aria-hidden="true"
                         />
                         {episode.personal_rating != null ? <span>{episode.personal_rating}</span> : null}

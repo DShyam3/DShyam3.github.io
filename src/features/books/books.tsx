@@ -1,4 +1,4 @@
-import { BookOpen } from 'lucide-react';
+import { BookOpen } from '@/components/ui/icons';
 import { DetailSection } from '@/components/cards/CardDetailDialog';
 import { BOOK_CATEGORY_OPTIONS } from './book-categories';
 import { BookSearchDialog } from './BookSearchDialog';

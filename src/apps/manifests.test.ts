@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
-import { SFSparkles } from '@/components/ui/sf-symbols';
+import { DiamondGem } from '@/components/ui/icons';
 import {
   CORE_APP_MANIFESTS,
   isAppActive,
@@ -65,7 +65,7 @@ describe('app manifests registry', () => {
       name: 'Sandbox',
       tagline: 'Portable Test App',
       description: 'Standalone portable app mounted automatically into the suite.',
-      icon: SFSparkles,
+      icon: DiamondGem,
       group: 'app',
       accentHsl: '205 82% 58%',
       element: null,

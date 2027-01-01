@@ -1,5 +1,5 @@
 import { useContext, useState } from 'react';
-import { ArrowLeftRight, Banknote, CreditCard, Percent, PiggyBank } from 'lucide-react';
+import { ArrowLeftRight, Banknote, CreditCard, Percent, PiggyBank } from '@/components/ui/icons';
 import { bankMark, logoKey, payeeMark } from '@/lib/finance';
 import { cn } from '@/lib/utils';
 import { EmployerOrgsContext, payerLogo } from '../employer-logo';
@@ -59,7 +59,7 @@ export function MerchantAvatar({ merchant, fallbackName, ownMoney = false, bank,
 
   const Sign = mark.kind === 'brand' || mark.kind === 'initials' ? null : SIGN[mark.kind];
   return (
-    <span aria-hidden="true" title={'label' in mark ? mark.label : undefined} className={cn(base, 'bg-muted text-xs font-bold text-muted-foreground')}>
+    <span aria-hidden="true" title={'label' in mark ? mark.label : undefined} className={cn(base, 'bg-muted text-xs font-bold text-muted-foreground [.bg-well_&]:bg-card')}>
       {Sign ? <Sign className="size-1/2" /> : 'initials' in mark && mark.initials}
     </span>
   );

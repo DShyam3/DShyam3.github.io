@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { LayoutGrid, Library } from 'lucide-react';
+import { LayoutGrid, Library } from '@/components/ui/icons';
 import { CollectionPage } from '@/collections/components/CollectionPage';
 import type { CollectionConfig } from '@/collections/types';
 import { ActionButton } from '@/components/shared/ActionButton';

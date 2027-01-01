@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Globe } from 'lucide-react';
+import { Globe } from '@/components/ui/icons';
 import { formatDayMonth } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 import { asWritten, CERTAINTY, certaintyLabel, type BeliefRow } from './belief';

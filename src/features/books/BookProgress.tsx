@@ -10,8 +10,8 @@ export function ReadBar({ book }: { book: Pick<BookRow, 'current_page' | 'page_c
   const percent = readPercent(book);
   if (percent === null) return null;
   return (
-    <div role="progressbar" aria-label="Read" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-valuetext={`Page ${book.current_page} of ${book.page_count}`} className="h-2 w-full overflow-hidden rounded-full bg-muted">
-      <div className="h-full rounded-full bg-primary" style={{ width: `${percent}%` }} />
+    <div role="progressbar" aria-label="Read" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-valuetext={`Page ${book.current_page} of ${book.page_count}`} className="h-2 w-full ticks overflow-hidden bg-muted">
+      <div className="h-full bg-chart-1" style={{ width: `${percent}%` }} />
     </div>
   );
 }

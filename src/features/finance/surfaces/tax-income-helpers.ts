@@ -29,10 +29,10 @@ export const BENEFIT_PRESETS = [
   { key: 'annual_bonus', label: '🎯 Annual Bonus (default 10%)', name: 'Annual Bonus', amount: '10', type: 'percentage' as const, emoji: '🎯', notes: 'Performance / annual target bonus', kind: 'cash' as const },
   { key: 'private_medical', label: '🏥 Private Medical Insurance', name: 'Private Medical Insurance', amount: '1500', type: 'monetary' as const, emoji: '🏥', notes: 'Taxable Benefit in Kind (P11D)', kind: 'benefit-in-kind' as const },
   { key: 'dental', label: '🦷 Dental Cover', name: 'Dental Cover', amount: '400', type: 'monetary' as const, emoji: '🦷', notes: 'Taxable Benefit in Kind (P11D)', kind: 'benefit-in-kind' as const },
-  { key: 'travel_insurance', label: '✈️ Travel Insurance', name: 'Travel Insurance', amount: '350', type: 'monetary' as const, emoji: '✈️', notes: 'Employer travel cover (P11D)', kind: 'benefit-in-kind' as const },
+  { key: 'travel_insurance', label: '✈ Travel Insurance', name: 'Travel Insurance', amount: '350', type: 'monetary' as const, emoji: '✈', notes: 'Employer travel cover (P11D)', kind: 'benefit-in-kind' as const },
   { key: 'equity_rsus', label: '📈 Equity / RSUs', name: 'Equity / RSUs', amount: '5000', type: 'monetary' as const, emoji: '📈', notes: 'Annual stock / RSU grant', kind: 'cash' as const },
   { key: 'car_allowance', label: '🚗 Car Allowance', name: 'Car Allowance', amount: '3000', type: 'monetary' as const, emoji: '🚗', notes: 'Annual car allowance', kind: 'cash' as const },
-  { key: 'gym_wellness', label: '🏋️ Gym & Wellness', name: 'Gym & Wellness', amount: '600', type: 'monetary' as const, emoji: '🏋️', notes: 'Wellness / gym subsidy', kind: 'benefit-in-kind' as const },
+  { key: 'gym_wellness', label: '🏋 Gym & Wellness', name: 'Gym & Wellness', amount: '600', type: 'monetary' as const, emoji: '🏋', notes: 'Wellness / gym subsidy', kind: 'benefit-in-kind' as const },
   { key: 'tech_wfh', label: '💻 Tech / WFH Allowance', name: 'Tech / WFH Allowance', amount: '1000', type: 'monetary' as const, emoji: '💻', notes: 'Equipment / home office stipend', kind: 'cash' as const },
 ] as const;
 

@@ -1,4 +1,4 @@
-import { ChefHat } from 'lucide-react';
+import { ChefHat } from '@/components/ui/icons';
 import { uploadPhoto } from '@/lib/storage';
 import { parseLinkUrl } from '@/collections/link-icons';
 import { fetchRecipe } from './recipe-import';

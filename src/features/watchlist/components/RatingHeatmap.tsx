@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Check } from 'lucide-react';
+import { Check } from '@/components/ui/icons';
 import { InfoTip } from '@/components/ui/info-tip';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
@@ -120,7 +120,7 @@ function RankedHighlights({
 
   const renderList = (heading: string, entries: readonly RankedEntry[]) => (
     <div className="min-w-0 space-y-2">
-      <h5 className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{heading}</h5>
+      <h5 className="text-xs font-medium text-muted-foreground">{heading}</h5>
       <ul className="space-y-1">
         {entries.map((entry) => {
           const band = ratingBand(entry.score, scale);
@@ -185,7 +185,7 @@ function HorizontalBestToWorst({
 
   return (
     <div className="space-y-2 border-t border-border/60 pt-4">
-      <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+      <div className="flex items-center justify-between font-mono text-[10px] text-muted-foreground">
         <span>Best</span>
         {bottom3.length > 0 && <span>Worst</span>}
       </div>
@@ -578,7 +578,7 @@ export function FranchiseRatingHeatmap({
       />
 
       <div className="space-y-2 border-t border-border/60 pt-4">
-        <h5 className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+        <h5 className="text-xs font-medium text-muted-foreground">
           All Instalments ({summary.totalCount})
         </h5>
         <ul className="space-y-1">

@@ -1,4 +1,4 @@
-import { MapPin, Image as ImageIcon } from 'lucide-react';
+import { MapPin, Image as ImageIcon } from '@/components/ui/icons';
 import { DetailSection } from '@/components/cards/CardDetailDialog';
 import { uploadPhoto } from '@/lib/storage';
 import { saveCameraDetails } from './camera-details';

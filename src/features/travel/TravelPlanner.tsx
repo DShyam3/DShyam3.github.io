@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Bookmark, CalendarDays, Check, ExternalLink, Luggage, MapPin, Plus, Trash2 } from 'lucide-react';
+import { Bookmark, CalendarDays, Check, ExternalLink, Luggage, MapPin, Plus, Trash2 } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';

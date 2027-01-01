@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, MoreHorizontal, Plus } from 'lucide-react';
+import { Check, MoreHorizontal, Plus } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,

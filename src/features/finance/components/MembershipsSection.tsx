@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus } from '@/components/ui/icons';
 import { useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
@@ -171,8 +171,8 @@ function Face({ row: { membership: m, share }, open }: { row: MembershipFee; ope
         <span className="flex shrink-0 flex-col items-end tabular-nums [@container(min-width:19rem)]:grid [@container(min-width:19rem)]:w-[calc(var(--fee)+2.75rem)] [@container(min-width:19rem)]:grid-cols-[1fr_auto] [@container(min-width:19rem)]:items-baseline [@container(min-width:19rem)]:gap-y-1 [@container(min-width:54rem)]:contents">
           <b className="[@container(min-width:19rem)]:col-start-2 [@container(min-width:19rem)]:row-start-1 [@container(min-width:54rem)]:col-start-9 [@container(min-width:54rem)]:text-right">{pounds(m.annualFee)}<span className="sr-only"> a year,</span></b>
           <span className="text-xs text-muted-foreground [@container(min-width:19rem)]:row-start-1 [@container(min-width:54rem)]:col-start-8 [@container(min-width:54rem)]:text-right">{percent(share)}<span className="sr-only"> of all fees</span></span>
-          <span aria-hidden="true" className="hidden h-2 overflow-hidden rounded-full bg-muted [@container(min-width:19rem)]:col-span-2 [@container(min-width:19rem)]:block [@container(min-width:54rem)]:col-span-1 [@container(min-width:54rem)]:col-start-7 [@container(min-width:54rem)]:row-start-1">
-            <span className="block h-full rounded-full bg-chart-1" style={{ width: `${share}%` }} />
+          <span aria-hidden="true" className="hidden h-2 ticks overflow-hidden bg-muted [@container(min-width:19rem)]:col-span-2 [@container(min-width:19rem)]:block [@container(min-width:54rem)]:col-span-1 [@container(min-width:54rem)]:col-start-7 [@container(min-width:54rem)]:row-start-1">
+            <span className="block h-full bg-chart-1" style={{ width: `${share}%` }} />
           </span>
         </span>
       ) : <span className="shrink-0 text-muted-foreground [@container(min-width:54rem)]:col-start-9 [@container(min-width:54rem)]:text-right">Free</span>}

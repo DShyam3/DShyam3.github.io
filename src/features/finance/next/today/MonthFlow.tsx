@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { MonthMoney } from '@/lib/finance/month-money';
 import { formatWholeGBP } from '@/features/finance/utils/calculations';
@@ -27,14 +26,12 @@ interface Row {
 const FACES = 4;
 
 /** Where the month's money goes: one bar shared between its parts, and a row for each. */
-export function MonthFlow({ money: flow, faces, today, unavailable, children }: {
+export function MonthFlow({ money: flow, faces, today, unavailable }: {
   money: MonthMoney;
   faces: Record<MonthMoney['parts'][number]['key'], FlowFace[]>;
   today: string;
   /** Why there is nothing to draw. */
   unavailable: string | null;
-  /** Under the rows, whether or not the month is drawn. */
-  children?: ReactNode;
 }) {
   const { openThing } = useThings();
   const month = today.slice(0, 7);
@@ -63,13 +60,11 @@ export function MonthFlow({ money: flow, faces, today, unavailable, children }: 
             <span className={cn(FIGURE, 'text-3xl text-foreground')}>{formatWholeGBP(moneyIn)}</span>
             {moneyIn === 0 ? 'in, none seen yet' : flow.expected > 0 ? `in, ${formatWholeGBP(flow.expected)} of it to come` : 'in'}
           </button>
-          {/* Each part has its own ends and a least width: clipped to one shape, a small first part was a sliver of its corner. */}
-          <div aria-hidden="true" className="flex h-5 gap-1">
-            {rows.filter(row => !row.bad).map(row => (
-              <span key={row.label} className="flex min-w-6 overflow-hidden rounded-full" style={{ flex: `${row.gone + row.toCome} 1 0` }}>
-                {[row.gone, row.toCome].map((amount, i) => amount > 0 && <span key={row.tone[i]} className={cn('min-w-3', row.tone[i])} style={{ flex: `${amount} 1 0` }} />)}
-              </span>
-            ))}
+          {/* A tick at the least, so a small part is still seen. */}
+          <div aria-hidden="true" className="flex h-8">
+            {rows.filter(row => !row.bad).map(row => [row.gone, row.toCome].map((amount, i) => amount > 0 && (
+              <span key={`${row.label} ${i}`} className={cn('ticks min-w-2', row.tone[i])} style={{ flex: `${amount} 1 0` }} />
+            )))}
           </div>
           <ul className="-mx-2 -mb-2 grid grid-cols-1 gap-x-6 [@container(min-width:56rem)]:grid-cols-2">
             {rows.map(row => {
@@ -93,7 +88,6 @@ export function MonthFlow({ money: flow, faces, today, unavailable, children }: 
           </ul>
         </>
       )}
-      {children}
     </section>
   );
 }

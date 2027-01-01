@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { Package, SlidersHorizontal } from 'lucide-react';
+import { Package, SlidersHorizontal } from '@/components/ui/icons';
 import { CardGrid } from '@/components/shared/CardGrid';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';

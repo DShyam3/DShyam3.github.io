@@ -5,7 +5,7 @@
 
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, X } from 'lucide-react';
+import { Search, X } from '@/components/ui/icons';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -47,8 +47,8 @@ function Share({ percent }: { percent: number }) {
   return (
     <td className={cn('py-3 pl-6', BAR)}>
       <span className="flex items-center gap-3">
-        <span aria-hidden="true" className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
-          <span className="block h-full rounded-full bg-chart-4" style={{ width: `${percent}%` }} />
+        <span aria-hidden="true" className="h-2 flex-1 ticks overflow-hidden bg-muted">
+          <span className="block h-full bg-chart-4" style={{ width: `${percent}%` }} />
         </span>
         <span className="w-14 shrink-0 text-right">{percent.toFixed(1)}%</span>
       </span>

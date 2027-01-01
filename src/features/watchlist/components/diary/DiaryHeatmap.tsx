@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, X } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
@@ -106,7 +106,7 @@ export function DiaryHeatmap({
                 </button>
               </PopoverTrigger>
               <PopoverContent align="start" className="w-72 p-4 space-y-4">
-                <p className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
+                <p className="text-xs font-medium text-muted-foreground">
                   Jump to year
                 </p>
                 <div className="grid grid-cols-2 gap-2">

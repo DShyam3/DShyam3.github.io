@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff } from '@/components/ui/icons';
 import { ActionButton } from '@/components/shared/ActionButton';
 import { useBeliefsView } from './useBeliefsView';
 import { useFocusPageAfter } from './useFocusPageAfter';

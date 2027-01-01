@@ -1,5 +1,5 @@
 import { useState, type ReactNode, type Ref } from 'react';
-import { Calendar, Film } from 'lucide-react';
+import { Calendar, Film } from '@/components/ui/icons';
 
 /** Shared poster anatomy keeps every row's metadata and action baseline aligned. */
 export function PosterCard({ title, poster, subtitle, meta, actions, footer, scheduled, onSchedule, onOpen, cardRef }: {

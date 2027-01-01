@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Bookmark } from 'lucide-react';
+import { Bookmark } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { sharingAddress } from '@/collections/shared-address';
 

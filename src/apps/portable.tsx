@@ -16,7 +16,7 @@ import type { PortableAppDefinition } from './types';
  *     name: 'Notes',
  *     tagline: 'Scratchpad',
  *     description: 'Quick personal notes and snippets.',
- *     icon: SFNoteText,
+ *     icon: Notebook,
  *     group: 'app',
  *     accentHsl: '205 82% 58%',
  *     element: <NotesPage />,

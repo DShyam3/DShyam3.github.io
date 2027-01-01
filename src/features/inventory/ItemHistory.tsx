@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check } from 'lucide-react';
+import { Check } from '@/components/ui/icons';
 import { toast } from 'sonner';
 import { DetailSection } from '@/components/cards/CardDetailDialog';
 import { Button } from '@/components/ui/button';

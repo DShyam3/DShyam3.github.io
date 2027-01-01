@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { TwoFactorSetup } from '@/components/admin/TwoFactorSetup';
-import { Loader2, Lock } from 'lucide-react';
+import { Loader2, Lock } from '@/components/ui/icons';
 
 // Where to go once signed in or out: the page the header link was clicked
 // on, carried in router state. Only an in-app path is accepted -- anything
@@ -104,12 +104,12 @@ const Auth = () => {
       <div className="flex-1 flex flex-col selection:bg-primary/30">
         
         <div className="flex-1 flex flex-col items-center justify-center p-4">
-          <div data-palette="lavender" className="ambient-card w-full max-w-md bg-card/40 backdrop-blur-md rounded-[2rem] p-4 sm:p-6 border border-primary/10 shadow-2xl animate-in zoom-in-95 duration-500">
+          <div data-palette="lavender" className="ambient-card w-full max-w-md bg-card rounded-[2rem] p-4 sm:p-6 border border-primary/10 shadow-2xl animate-in zoom-in-95 duration-500">
             <div className="flex flex-col items-center mb-4 lg:mb-6">
               <div className="w-16 h-16 bg-primary/10 rounded-2xl flex items-center justify-center mb-4">
                 <Lock className="w-8 h-8 text-primary" />
               </div>
-              <DotMatrixText text="ADMIN ACCESS" size="md" className="tracking-[0.2em]" />
+              <DotMatrixText text="Admin access" size="md" />
               <p className="text-muted-foreground text-sm mt-2">
                 {mfaRequired
                   ? 'Verify your identity to enable admin mode'
@@ -147,7 +147,7 @@ const Auth = () => {
                 <div className="flex flex-col gap-4">
                   <Button
                     type="submit"
-                    className="w-full h-12 rounded-lg bg-primary hover:bg-primary/90 transition-all duration-300 shadow-lg shadow-primary/20 group"
+                    className="w-full h-12 rounded-lg transition-all duration-300 group"
                     disabled={loading || code.length !== 6}
                   >
                     {loading ? (
@@ -211,7 +211,7 @@ const Auth = () => {
                 </div>
                 <Button 
                   type="submit" 
-                  className="w-full h-12 rounded-lg bg-primary hover:bg-primary/90 transition-all duration-300 shadow-lg shadow-primary/20 group"
+                  className="w-full h-12 rounded-lg transition-all duration-300 group"
                   disabled={loading}
                 >
                   {loading ? (

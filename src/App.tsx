@@ -17,7 +17,6 @@ import { FinanceSession } from '@/features/finance/FinanceSession';
 import { renderAppRoutes } from '@/apps/routes';
 
 import { AuthProvider } from './contexts/AuthContext';
-import { DotMatrixProvider } from './contexts/DotMatrixContext';
 import { WorkspaceInspectorProvider } from './contexts/WorkspaceInspectorContext';
 
 import Auth from './pages/Auth';
@@ -63,11 +62,9 @@ function RestoringQueries({ children }: { children: React.ReactNode }) {
 // (see `src/apps/routes.tsx`) so its fetch only runs under `/watchlist/*`.
 const AppProviders = ({ children }: { children: React.ReactNode }) => (
   <AuthProvider>
-    <DotMatrixProvider>
-      <WorkspaceInspectorProvider>
-        <RestoringQueries><FinanceSession>{children}</FinanceSession></RestoringQueries>
-      </WorkspaceInspectorProvider>
-    </DotMatrixProvider>
+    <WorkspaceInspectorProvider>
+      <RestoringQueries><FinanceSession>{children}</FinanceSession></RestoringQueries>
+    </WorkspaceInspectorProvider>
   </AuthProvider>
 );
 

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Clock, RefreshCw, Sparkles, X } from 'lucide-react';
+import { Clock, RefreshCw, Moon, X } from '@/components/ui/icons';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { Button } from '@/components/ui/button';
 import { MarkNextEpisode } from '@/features/watchlist/components/MarkNextEpisode';
@@ -64,14 +64,14 @@ export function TonightSection({ type, onSelect }: TonightSectionProps) {
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
+          <Moon className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
           <h2 id="today-tonight-heading" className="news-pane-heading">
-            <DotMatrixText text="WATCH TONIGHT" size="sm" />
+            <DotMatrixText text="Watch tonight" size="sm" />
           </h2>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div role="group" aria-label="Available time" className="inline-flex flex-wrap items-center gap-1 rounded-2xl border border-border/60 bg-muted/40 p-1">
+          <div role="group" aria-label="Available time" className="inline-flex flex-wrap items-center gap-1 rounded-3xl bg-muted p-1">
             {TONIGHT_DURATION_OPTIONS.map((opt) => {
               const active = duration === opt.key;
               return (
@@ -87,7 +87,7 @@ export function TonightSection({ type, onSelect }: TonightSectionProps) {
                     't-press inline-flex min-h-8 items-center gap-1 rounded-full px-3 text-xs font-medium transition-colors',
                     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                     active
-                      ? 'bg-background text-foreground shadow-sm border border-border/60'
+                      ? 'bg-ribbon text-ribbon-foreground'
                       : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
@@ -149,7 +149,7 @@ export function TonightSection({ type, onSelect }: TonightSectionProps) {
                   </div>
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
+                      <span className="text-[11px] font-mono text-muted-foreground">
                         {pick.kind === 'continue' ? 'Continue' : 'Saved'}
                       </span>
                       {platformToShow && platformToShow !== 'Online' && (

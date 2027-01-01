@@ -1,7 +1,7 @@
 import { useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
-import { Check } from 'lucide-react';
+import { Check } from '@/components/ui/icons';
 import { AnimatedNumber } from '@/components/ui/animated-number';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { addMonths, epochDay, isoOfEpochDay } from '@/lib/finance/dates';
@@ -258,7 +258,7 @@ export function MoneyCalendar({ today, only, unavailable }: {
                 ['due', has('due'), <span className={LOOK.due}>£</span>],
                 ['late', has('late'), <span className={LOOK.late}>£</span>],
                 ['in', has('in'), <span className={LOOK.in}>+£</span>],
-                ['bill paid', drawn.some(c => c.done), <Check className="size-3 text-positive" strokeWidth={3} />, 'hidden [@container(min-width:40rem)]:flex'],
+                ['bill paid', drawn.some(c => c.done), <Check className="size-3 text-positive" />, 'hidden [@container(min-width:40rem)]:flex'],
                 ['pay', !only && own.some(d => d.pay?.landed), <ThingFace thing={PAY} className="size-5" />],
                 [usual ? 'expected' : 'pay expected', faded.length > 0, <ThingFace thing={usual ?? PAY} className="size-5 text-xs opacity-50" />],
                 ['day off', own.some(d => shade.get(d.date) === 'off'), <Swatch look="off" />],

@@ -134,7 +134,7 @@ export function BreakdownMeter({
       <div
         role="group"
         aria-label={`${title} breakdown`}
-        className="flex h-4 w-full items-center overflow-hidden rounded-full bg-secondary/70 p-0 gap-0"
+        className="flex h-4 w-full items-center overflow-hidden bar-track p-0 gap-0"
       >
         {segments.map((seg, i) => {
           const isSelected = selectedId === seg.id;

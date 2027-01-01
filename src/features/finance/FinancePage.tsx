@@ -63,7 +63,7 @@ import { INCOME_SUBTABS, INCOME_SUBTITLES, incomeSubFromPath, pathForIncome } fr
 import { FinanceSectionBoundary, FinanceSectionLoading } from './components/FinanceSectionBoundary';
 import { Button } from '@/components/ui/button';
 import { coversAllProfileData, describeTables, isSharedTable } from './unloaded-tables';
-import { ChevronLeft, Download, Eye, EyeOff, Loader2, Plus, Search } from 'lucide-react';
+import { ChevronLeft, Download, Eye, EyeOff, Loader2, Plus, Search } from '@/components/ui/icons';
 import { useHiddenFigures } from './useHiddenFigures';
 import type {
   BudgetCategory,
@@ -834,7 +834,7 @@ function FinanceView() {
                   onFocus={() => { unloadedRetryFocusedRef.current = true; }}
                   onBlur={() => { unloadedRetryFocusedRef.current = false; }}
                   onClick={retryUnloaded}
-                  className="shrink-0 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-card/80 aria-disabled:hover:text-foreground"
+                  className="shrink-0 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-card aria-disabled:hover:text-foreground"
                 >
                   {loadingDb && <Loader2 aria-hidden="true" className="animate-spin" />}
                   Try again

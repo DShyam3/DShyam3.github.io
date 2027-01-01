@@ -1,4 +1,5 @@
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { CellBar } from '@/components/ui/chart-cells';
 import { formatRelativeTime } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 import {
@@ -40,7 +41,7 @@ export function HistoryOverview({ historySummary, historyQuery, historyRange, ch
       </dl>
 
       <div className="space-y-4 rounded-xl border border-border/60 bg-card/40 p-4">
-        <h3 className="font-mono text-xs uppercase tracking-[0.08em] text-muted-foreground">
+        <h3 className="font-mono text-xs text-muted-foreground">
           Calls per {historyRange === '1h' ? '5 minutes' : historyRange === '24h' ? 'hour' : 'day'}
         </h3>
         {historyQuery.isPending ? (
@@ -87,6 +88,7 @@ export function HistoryOverview({ historySummary, historyQuery, historyRange, ch
                     stackId="calls"
                     fill={series.color}
                     maxBarSize={28}
+                    shape={<CellBar />}
                     isAnimationActive={false}
                   />
                 ))}
@@ -97,7 +99,7 @@ export function HistoryOverview({ historySummary, historyQuery, historyRange, ch
       </div>
 
       <div className="space-y-4 rounded-xl border border-border/60 bg-card/40 p-4">
-        <h3 className="font-mono text-xs uppercase tracking-[0.08em] text-muted-foreground">Busiest endpoints</h3>
+        <h3 className="font-mono text-xs text-muted-foreground">Busiest endpoints</h3>
         {historyEndpoints.length === 0 ? (
           <p className="text-sm text-muted-foreground">{historyQuery.isPending ? 'Loading…' : 'No endpoints recorded in this range.'}</p>
         ) : (

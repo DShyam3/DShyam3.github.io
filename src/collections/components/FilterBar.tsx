@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Filter, Search, X } from 'lucide-react';
+import { Filter, Search, X } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ResponsivePopover } from '@/components/ui/responsive-popover';

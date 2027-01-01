@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
-import { ExternalLink, Trash2, CalendarDays, Download } from 'lucide-react';
+import { ExternalLink, Trash2, CalendarDays, Download } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { openAndDownload } from '@/lib/download';
@@ -135,7 +135,7 @@ export function CardDetailDialog({
                   aria-label={isScheduled ? 'Edit schedule' : 'Schedule'}
                   className={cn(
                     'h-8 w-8 shrink-0',
-                    isScheduled ? 'text-primary-foreground' : 'text-muted-foreground',
+                    !isScheduled && 'text-muted-foreground',
                   )}
                 >
                   <CalendarDays className="h-4 w-4" />
@@ -149,7 +149,7 @@ export function CardDetailDialog({
                   <span className="text-xs text-muted-foreground">{subtitle}</span>
                 ) : null}
                 {badge ? (
-                  <span className="text-xs font-medium uppercase tracking-wider inline-flex min-h-5 items-center px-2 rounded bg-secondary text-muted-foreground">
+                  <span className="text-xs font-medium inline-flex min-h-5 items-center px-2 rounded bg-secondary text-muted-foreground">
                     {badge}
                   </span>
                 ) : null}
@@ -305,7 +305,7 @@ interface DetailSectionProps {
 export function DetailSection({ label, children, className }: DetailSectionProps) {
   return (
     <div className={cn('space-y-1', className)}>
-      <h4 className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+      <h4 className="text-xs font-medium text-muted-foreground">
         {label}
       </h4>
       <div className="text-sm">{children}</div>

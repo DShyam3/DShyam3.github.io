@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ArrowRight, Crosshair, Pause, Play, SkipBack, SkipForward, Square } from 'lucide-react';
+import { ArrowRight, Crosshair, Pause, Play, SkipBack, SkipForward, Square } from '@/components/ui/icons';
 import { DotMatrixGlobe, type DotMatrixGlobeProps } from '@/features/travel/globe/DotMatrixGlobe';
 import type { MapReplayLeg } from '@/features/travel/globe/routeOverlay';
 import { Button } from '@/components/ui/button';

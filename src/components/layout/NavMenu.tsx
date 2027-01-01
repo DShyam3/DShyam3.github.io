@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { AppIcon, getSectionIcon } from '@/components/ui/icon';
-import { SFTextformatSize } from '@/components/ui/sf-symbols';
+import { TextSize } from '@/components/ui/icons';
 import { useAuth } from '@/contexts/AuthContext';
 import { useDisplayMode } from '@/contexts/DisplayModeContext';
 import { Button } from '@/components/ui/button';
@@ -140,12 +140,12 @@ export function NavMenu({ className }: { className?: string }) {
             nine cells in both states. */}
         <span className="grid max-[699px]:hidden">
           <DotMatrixText
-            text="MENU"
+            text="Menu"
             size="xs"
             className={cn('col-start-1 row-start-1', open && 'invisible')}
           />
           <DotMatrixText
-            text="CLOSE"
+            text="Close"
             size="xs"
             className={cn('col-start-1 row-start-1', !open && 'invisible')}
           />
@@ -197,7 +197,6 @@ export function NavMenu({ className }: { className?: string }) {
                 >
                   <AppIcon
                     icon={SectionIcon}
-                    active={active}
                     className={cn(
                       'h-3.5 w-3.5 shrink-0',
                       active ? 'text-[hsl(var(--ribbon-foreground))]' : 'text-[hsl(var(--section-colour))]',
@@ -217,7 +216,7 @@ export function NavMenu({ className }: { className?: string }) {
           </nav>
           <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t pt-4">
             <Button variant={largerDisplay ? 'secondary' : 'outline'} onClick={toggleDisplaySize} aria-pressed={largerDisplay} aria-label={`Display size: ${largerDisplay ? 'Larger' : 'Standard'}`}>
-              <AppIcon icon={SFTextformatSize} className="h-4 w-4" />
+              <AppIcon icon={TextSize} className="h-4 w-4" />
               <DotMatrixText
                 text={`Size: ${largerDisplay ? 'Larger' : 'Standard'}`}
                 size="ui"

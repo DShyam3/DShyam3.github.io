@@ -40,20 +40,50 @@
 .app-shell {
   isolation: isolate;
   background-color: hsl(var(--background));
-  background-image: none;
+  background-image: url('./paper-grain.svg');
 }
 
-.app-header {
-  border-bottom-color: hsl(var(--brass) / 0.42);
+/* The sheet runs under the header and footer; only the frame scrolls. */
+.app-shell > .wide-container {
+  background: transparent;
 }
+
+/* Night keeps the same grain, held back so it never lifts the ground. */
+.dark .app-shell {
+  background-blend-mode: soft-light;
+}
+
+/* A chart's neatline: the black-and-paper degree scale along its edge. */
+.app-header {
+  border-bottom-width: 0;
+}
+
+.app-header::after,
+.app-footer::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  height: 5px;
+  border: 1px solid hsl(var(--foreground) / 0.7);
+  background: repeating-linear-gradient(
+    90deg,
+    hsl(var(--foreground) / 0.7) 0 24px,
+    transparent 24px 48px
+  );
+  pointer-events: none;
+}
+
+.app-header::after { bottom: 0; }
+.app-footer { position: relative; border-top-width: 0; }
+.app-footer::before { top: 0; }
 
 .app-header img {
-  box-shadow: 0 0 0 2px hsl(var(--brass) / 0.55);
+  box-shadow: 0 0 0 1px hsl(var(--foreground) / 0.45);
 }
 
 .app-header .nav-link {
   border: 1px solid hsl(var(--border));
-  border-radius: 0.25rem;
+  border-radius: var(--radius);
   background: hsl(var(--card));
   padding: 0.5rem 0.75rem;
 }
@@ -62,11 +92,8 @@
 .glass-dialog {
   background-color: hsl(var(--popover));
   background-image: none;
-  border-color: hsl(var(--brass) / 0.55);
-  box-shadow:
-    inset 0 0 0 3px hsl(var(--background)),
-    inset 0 0 0 4px hsl(var(--brass) / 0.24),
-    0 18px 40px -16px hsl(0 0% 0% / 0.55);
+  border-color: hsl(var(--foreground) / 0.45);
+  box-shadow: 0 12px 28px -12px hsl(28 40% 4% / 0.55);
 }
 
 .navigation-panel nav {

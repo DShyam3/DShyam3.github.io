@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import { Heart, RefreshCcw, Search, Trash2, X } from 'lucide-react';
+import { Heart, RefreshCcw, Search, Trash2, X } from '@/components/ui/icons';
 import { AppShell } from '@/components/layout/AppShell';
 import { CountLabel } from '@/components/shared/CountLabel';
 import { CardGrid } from '@/components/shared/CardGrid';
@@ -286,11 +286,11 @@ export default function WatchlistFavourites() {
                       Auto: {resolveFavouriteCategory(factsFor(r))}
                     </span>
                     {favAddedItems.has(key) ? (
-                      <span className="whitespace-nowrap text-xs font-bold text-foreground uppercase tracking-wider">
+                      <span className="whitespace-nowrap text-xs font-bold text-foreground">
                         Added
                       </span>
                     ) : existingFavouriteFor(r) ? (
-                      <span className="whitespace-nowrap text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                      <span className="whitespace-nowrap text-xs font-bold text-muted-foreground">
                         Already in favourites
                       </span>
                     ) : null}
@@ -476,7 +476,7 @@ export default function WatchlistFavourites() {
                             variant="secondary"
                             size="icon"
                             aria-label={`Remove ${fav.title} from favourites`}
-                            className="h-11 w-11 bg-background/80 backdrop-blur-sm"
+                            className="h-11 w-11 bg-background/80"
                             onClick={() =>
                               askDelete({
                                 name: fav.title,

@@ -1,5 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
-import { Image as ImageIcon, Loader2, Pencil, Plus, Upload, X } from 'lucide-react';
+import { Image as ImageIcon, Loader2, Pencil, Plus, Upload, X } from '@/components/ui/icons';
 import { toast } from 'sonner';
 import { beginSave } from '@/lib/load-metrics';
 import { matchesAccept } from '@/lib/file-signature';
@@ -629,7 +629,7 @@ export function EntityFormDialog<T extends CollectionRow>({
             variant="ghost"
             size="icon"
             aria-label={`Edit ${item ? config.card.title(item) : config.noun.singular}`}
-            className="card-actions transition-opacity bg-background/80 hover:bg-primary hover:text-primary-foreground w-7 h-7"
+            className="card-actions transition-opacity bg-background/80 w-7 h-7"
           >
             <Pencil className="w-3.5 h-3.5" />
           </Button>

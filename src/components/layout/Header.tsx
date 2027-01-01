@@ -4,11 +4,7 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 import { NavMenu } from './NavMenu';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { AppIcon } from '@/components/ui/icon';
-import {
-  SFMagnifyingglass,
-  SFPlus,
-  SFSquareGrid2x2Fill,
-} from '@/components/ui/sf-symbols';
+import { Search, Plus, LayoutGrid } from '@/components/ui/icons';
 import { socialIcons } from '@/components/icons/SocialIcons';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -76,10 +72,10 @@ export function Header({
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ring-offset-background',
                 railCollapsed
                   ? 'border-border/70 bg-secondary/40 text-muted-foreground hover:text-foreground hover:bg-secondary/70'
-                  : 'border-primary/35 bg-primary/10 text-primary hover:bg-primary/15',
+                  : 'border-foreground/40 bg-card text-foreground hover:bg-secondary/70',
               )}
             >
-              <AppIcon icon={SFSquareGrid2x2Fill} className="h-4 w-4" />
+              <AppIcon icon={LayoutGrid} className="h-4 w-4" />
             </button>
 
             <div
@@ -104,12 +100,12 @@ export function Header({
 
               <div className="header-identity-text flex flex-col items-start gap-1 leading-none max-[699px]:hidden">
                 <DotMatrixText
-                  text={SITE.name.toUpperCase()}
+                  text={SITE.name}
                   size="md"
                   className="text-foreground"
                 />
                 <DotMatrixText
-                  text={SITE.role.toUpperCase()}
+                  text={SITE.role}
                   size="xs"
                   className="text-muted-foreground"
                 />
@@ -132,7 +128,7 @@ export function Header({
                     socialOpen && 'rotate-45',
                   )}
                 >
-                  <AppIcon icon={SFPlus} className="h-4 w-4 text-foreground" />
+                  <AppIcon icon={Plus} className="h-4 w-4 text-foreground" />
                 </div>
               </Button>
 
@@ -177,9 +173,9 @@ export function Header({
                 {!isHome && (
                   <span
                     aria-hidden="true"
-                    className="hidden sm:flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg border border-[hsl(var(--section-colour)/0.32)] bg-[hsl(var(--section-colour)/0.14)] text-[hsl(var(--section-colour))]"
+                    className="hidden sm:flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground"
                   >
-                    <AppIcon icon={activeApp.icon} className="h-4 w-4" />
+                    <AppIcon icon={activeApp.icon} className="h-5 w-5" />
                   </span>
                 )}
                 <div className="min-w-0">
@@ -218,7 +214,7 @@ export function Header({
                     aria-label="Search apps and records"
                     className="nav-link flex flex-shrink-0 items-center justify-center gap-2 rounded text-xs hover:bg-secondary/70 transition-colors max-md:h-11 max-md:w-11 md:h-10"
                   >
-                    <AppIcon icon={SFMagnifyingglass} className="h-4 w-4 text-primary shrink-0 md:h-3.5 md:w-3.5" />
+                    <AppIcon icon={Search} className="h-4 w-4 shrink-0 md:h-3.5 md:w-3.5" />
                     <DotMatrixText text="Search" size="ui" wrap={false} className="hidden md:inline-flex" />
                     <kbd className="max-md:hidden inline-flex h-5 items-center rounded border border-border/70 bg-background/70 px-1 font-mono text-xs text-muted-foreground">
                       ⌘K

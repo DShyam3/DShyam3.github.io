@@ -1,5 +1,5 @@
 import type { FormEvent, ReactNode } from 'react';
-import { ChevronRight, Minus, Plus } from 'lucide-react';
+import { ChevronRight, Minus, Plus } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import type { MonthBudget } from '@/lib/finance/budget-carry';
 import { addPounds, spareOfPay, stepBudget } from '@/lib/finance/budget-plan';
@@ -33,9 +33,9 @@ export function BudgetBar({ spent, total, thick }: { spent: number; total: numbe
   const over = spent > total;
   const share = over ? (Math.max(0, total) / spent) * 100 : total > 0 ? (spent / total) * 100 : 0;
   return (
-    <span aria-hidden="true" className={cn('flex gap-1 overflow-hidden rounded-full bg-muted', thick ? 'h-3' : 'h-2')}>
+    <span aria-hidden="true" className={cn('ticks flex overflow-hidden bg-muted', thick ? 'h-3' : 'h-2')}>
       {share > 0 && <span className="bg-chart-2" style={{ width: `${share}%` }} />}
-      {over && <span className="min-w-1 flex-1 bg-destructive" />}
+      {over && <span className="min-w-2 flex-1 bg-destructive" />}
     </span>
   );
 }

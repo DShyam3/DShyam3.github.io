@@ -17,7 +17,7 @@ import { dayLabel, signedGBP } from '../today/today-model';
 import { CARD, Seg } from '../ui';
 import { SEG_BOX } from '@/components/shared/segments';
 
-/** This month as it goes: the pace of spending against the usual one, and which categories moved. */
+/** This month as it goes: the pace of spending against the usual one. */
 export function SoFar({ today }: { today: string }) {
   const { mockTransactions, spendingLedger, payslips, settings, budgetCategories, budgets } = useFinanceData();
   const everydayLedger = useEverydayLedger();
@@ -56,37 +56,34 @@ export function SoFar({ today }: { today: string }) {
   const delta = pacing.deltaVsHistorical ?? pacing.deltaVsBudget;
 
   return (
-    <div className="grid grid-cols-1 items-start gap-4 sm:gap-6 [@container(min-width:60rem)]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-      <section aria-label="Spending pace" className={cn(CARD, 'flex min-w-0 flex-col gap-4 p-4 sm:p-6')}>
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <h2 className="text-base font-bold">
-            {formatWholeGBP(pacing.actualToDate)} spent {!usual && delta !== null && 'from your budget '}{pacing.cycleMode === 'payday' ? 'since payday' : 'this month'}
-            {delta !== null && Math.abs(delta) >= 0.5 && <span className="font-normal text-muted-foreground">, {formatWholeGBP(Math.abs(delta))} {delta < 0 ? 'under' : 'over'} your {usual ? 'usual pace' : 'budget pace'}</span>}
-          </h2>
-          {payDay !== null && (
-            <div role="group" aria-label="Chart period" className={cn(SEG_BOX, 'shrink-0')}>
-              <Seg on={mode === 'payday'} onClick={() => setMode('payday')}>Pay cycle</Seg>
-              <Seg on={mode === 'calendar'} onClick={() => setMode('calendar')}>Month</Seg>
-            </div>
-          )}
-        </div>
-        <SpendChart
-          days={pacing.series.map(p => ({ actual: p.actual, pace: usual ? p.historicalPace : p.budgetPace }))}
-          start={pacing.cycleStart}
-          todayIndex={pacing.currentDayIndex - 1}
-          paceName={usual ? 'usual pace' : 'budget pace'}
-          biggest={biggest && { name: canonicalMerchantName(biggest.merchant || biggest.name), amount: biggest.amount, date: biggest.date.slice(0, 10) }}
-        />
-      </section>
-      <WhatChanged today={today} />
-    </div>
+    <section aria-label="Spending pace" className={cn(CARD, 'flex min-w-0 flex-col gap-4 p-4 sm:p-6')}>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <h2 className="text-base font-bold">
+          {formatWholeGBP(pacing.actualToDate)} spent {!usual && delta !== null && 'from your budget '}{pacing.cycleMode === 'payday' ? 'since payday' : 'this month'}
+          {delta !== null && Math.abs(delta) >= 0.5 && <span className="font-normal text-muted-foreground">, {formatWholeGBP(Math.abs(delta))} {delta < 0 ? 'under' : 'over'} your {usual ? 'usual pace' : 'budget pace'}</span>}
+        </h2>
+        {payDay !== null && (
+          <div role="group" aria-label="Chart period" className={cn(SEG_BOX, 'shrink-0')}>
+            <Seg on={mode === 'payday'} onClick={() => setMode('payday')}>Pay cycle</Seg>
+            <Seg on={mode === 'calendar'} onClick={() => setMode('calendar')}>Month</Seg>
+          </div>
+        )}
+      </div>
+      <SpendChart
+        days={pacing.series.map(p => ({ actual: p.actual, pace: usual ? p.historicalPace : p.budgetPace }))}
+        start={pacing.cycleStart}
+        todayIndex={pacing.currentDayIndex - 1}
+        paceName={usual ? 'usual pace' : 'budget pace'}
+        biggest={biggest && { name: canonicalMerchantName(biggest.merchant || biggest.name), amount: biggest.amount, date: biggest.date.slice(0, 10) }}
+      />
+    </section>
   );
 }
 
 const changeTone = (change: number) => change < 0 ? 'text-positive' : change > 0 ? 'text-destructive' : 'text-muted-foreground';
 
 /** The categories that moved most since last month. */
-function WhatChanged({ today }: { today: string }) {
+export function WhatChanged({ today }: { today: string }) {
   const everydayLedger = useEverydayLedger();
   const summary = useMemo(() => deriveFinanceChangeSummary(everydayLedger, today), [everydayLedger, today]);
   const { top, rest } = topSpendingChanges(summary, 4);
@@ -195,9 +192,9 @@ function SpendChart({ days, start, todayIndex, paceName, biggest }: {
           onPointerDown={onMove}
           onPointerLeave={() => setHover(null)}
         >
-          {ticks.map(t => <div key={t} aria-hidden="true" className="absolute inset-x-0 border-t border-dashed border-border" style={{ bottom: `${(t / top) * 100}%` }} />)}
+          {ticks.map(t => <div key={t} aria-hidden="true" className="absolute inset-x-0 border-t border-border" style={{ bottom: `${(t / top) * 100}%` }} />)}
           <svg viewBox="0 0 1000 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" aria-hidden="true">
-            {hasPace && <path d={pace} fill="none" className="stroke-muted-foreground" strokeWidth={1.5} strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />}
+            {hasPace && <path d={pace} fill="none" className="stroke-chart-4" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />}
             <path d={line} fill="none" className="stroke-positive" strokeWidth={2} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
           </svg>
           {showBig && biggest && (

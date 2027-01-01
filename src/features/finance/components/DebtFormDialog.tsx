@@ -9,7 +9,7 @@
  */
 
 import { useEffect, useId, useState, type KeyboardEvent } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { PillCardContent } from '@/components/ui/pill-card';
 import { Input } from '@/components/ui/input';

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink } from '@/components/ui/icons';
 import { InfoTip } from '@/components/ui/info-tip';
 import { SAFE_WITHDRAWAL_PERCENT, UK_STATE_PENSION_FULL_YEARS, UK_STATE_PENSION_MIN_YEARS } from '@/lib/finance/retirement';
 import { cn } from '@/lib/utils';
@@ -67,7 +67,7 @@ export function Later({ later, pot, yearly, niYears, freed, today, onSettings }:
       </OpenRow>
     )]);
     rows.push([yearAt(stateAge), (
-      <OpenRow key="state" open={open.has('state')} onToggle={() => toggle('state')} face={face('🏛️', <When top={yearAt(stateAge)} />, 'State Pension', `age ${stateAge}`, `+${about(state.annual / 12)}`, 'a month')}>
+      <OpenRow key="state" open={open.has('state')} onToggle={() => toggle('state')} face={face('🏛', <When top={yearAt(stateAge)} />, 'State Pension', `age ${stateAge}`, `+${about(state.annual / 12)}`, 'a month')}>
         <dl>
           <Line label="National Insurance years today"><b>{niYears}</b> of {UK_STATE_PENSION_FULL_YEARS}</Line>
           <Line label={`By ${Math.max(stopAt, later.age)}`}><b>{state.qualifyingYears}</b> of {UK_STATE_PENSION_FULL_YEARS}</Line>

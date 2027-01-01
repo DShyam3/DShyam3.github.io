@@ -1,4 +1,4 @@
-import { ChevronRight, X } from 'lucide-react';
+import { ChevronRight, X } from '@/components/ui/icons';
 import type { useVisitedCountries } from '@/features/travel/useVisitedCountries';
 import type { useVisitedCities } from '@/features/travel/useVisitedCities';
 

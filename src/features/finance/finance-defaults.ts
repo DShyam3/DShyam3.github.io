@@ -117,7 +117,7 @@ export const createDefaultBudgetCategories = (): BudgetCategory[] => [
     name: 'Shopping',
     budgeted: 0,
     group: 'wants',
-    emoji: '🛍️',
+    emoji: '🛍',
     items: [],
   },
   {
@@ -191,7 +191,7 @@ export const createDefaultBudgetCategories = (): BudgetCategory[] => [
     name: 'Travel',
     budgeted: 0,
     group: 'wants',
-    emoji: '✈️',
+    emoji: '✈',
     items: [],
   },
   {
@@ -247,7 +247,7 @@ export const DEFAULT_BUDGET_CATEGORIES = createDefaultBudgetCategories();
 
 export const DEFAULT_RECURRING_TEMPLATES: RecurringTemplate[] = [
   { name: 'Rent', category: 'Rent', emoji: '🏠', tag: 'RENT', defaultAmount: 0, frequency: 'monthly', linkedBudgetItemId: 'item_rent', budgetCategoryName: 'Home' },
-  { name: 'Council Tax', category: 'Council Tax', emoji: '🏛️', tag: 'COUNCIL TAX', defaultAmount: 0, frequency: 'monthly', linkedBudgetItemId: 'item_council_tax', budgetCategoryName: 'Home' },
+  { name: 'Council Tax', category: 'Council Tax', emoji: '🏛', tag: 'COUNCIL TAX', defaultAmount: 0, frequency: 'monthly', linkedBudgetItemId: 'item_council_tax', budgetCategoryName: 'Home' },
   { name: 'Energy', category: 'Energy', emoji: '💡', tag: 'ENERGY', defaultAmount: 0, frequency: 'monthly', linkedBudgetItemId: 'item_electric', budgetCategoryName: 'Home' },
   { name: 'Water', category: 'Water', emoji: '💧', tag: 'WATER', defaultAmount: 0, frequency: 'monthly', linkedBudgetItemId: 'item_water', budgetCategoryName: 'Home' },
   { name: 'Internet', category: 'Internet', emoji: '📶', tag: 'INTERNET', defaultAmount: 0, frequency: 'monthly', linkedBudgetItemId: 'item_internet', budgetCategoryName: 'Home' },

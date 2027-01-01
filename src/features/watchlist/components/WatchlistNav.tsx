@@ -3,20 +3,20 @@ import { Link, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { AppIcon } from '@/components/ui/icon';
 import {
-  SFBookClosedFill,
-  SFBooksVerticalFill,
-  SFCheckmarkCircleFill,
-  SFHeart,
-  SFHeartFill,
-  SFListNumber,
-  SFSparkles,
-  SFSunMaxFill,
-  type SFSymbolComponent,
-} from '@/components/ui/sf-symbols';
+  Notebook,
+  Library,
+  CheckCircle,
+  Heart,
+  List,
+  Compass,
+  Sun,
+  type IconComponent,
+} from '@/components/ui/icons';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { tabLink } from '@/hooks/useScrollPlace';
 import { useStretchyIndicator } from '@/lib/motion/useStretchyIndicator';
 import { cn } from '@/lib/utils';
+import { SEG_BAR } from '@/components/shared/segments';
 
 export type WatchlistView = 'today' | 'library' | 'discover' | 'diary';
 export type LibrarySubView = 'active' | 'finished' | 'favourites' | 'franchises';
@@ -24,23 +24,23 @@ export type LibrarySubView = 'active' | 'finished' | 'favourites' | 'franchises'
 const RUBBER_DOCK_LEAD = [640, 38] as const;
 const RUBBER_DOCK_TRAIL = [150, 16] as const;
 
-const VIEWS: { view: WatchlistView; to: string; label: string; Icon: SFSymbolComponent }[] = [
-  { view: 'today', to: '/watchlist', label: 'Today', Icon: SFSunMaxFill },
-  { view: 'library', to: '/watchlist/library', label: 'Library', Icon: SFBooksVerticalFill },
-  { view: 'discover', to: '/watchlist/discover', label: 'Discover', Icon: SFSparkles },
-  { view: 'diary', to: '/watchlist/diary', label: 'Diary', Icon: SFBookClosedFill },
+const VIEWS: { view: WatchlistView; to: string; label: string; Icon: IconComponent }[] = [
+  { view: 'today', to: '/watchlist', label: 'Today', Icon: Sun },
+  { view: 'library', to: '/watchlist/library', label: 'Library', Icon: Library },
+  { view: 'discover', to: '/watchlist/discover', label: 'Discover', Icon: Compass },
+  { view: 'diary', to: '/watchlist/diary', label: 'Diary', Icon: Notebook },
 ];
 
 const LIBRARY_SUB_VIEWS: {
   view: LibrarySubView;
   to: string;
   label: string;
-  Icon: SFSymbolComponent;
+  Icon: IconComponent;
 }[] = [
-  { view: 'active', to: '/watchlist/library', label: 'Active', Icon: SFBooksVerticalFill },
-  { view: 'finished', to: '/watchlist/finished', label: 'Finished', Icon: SFCheckmarkCircleFill },
-  { view: 'favourites', to: '/watchlist/favourites', label: 'Favourites', Icon: SFHeartFill },
-  { view: 'franchises', to: '/watchlist/franchises', label: 'Franchises', Icon: SFListNumber },
+  { view: 'active', to: '/watchlist/library', label: 'Active', Icon: Library },
+  { view: 'finished', to: '/watchlist/finished', label: 'Finished', Icon: CheckCircle },
+  { view: 'favourites', to: '/watchlist/favourites', label: 'Favourites', Icon: Heart },
+  { view: 'franchises', to: '/watchlist/franchises', label: 'Franchises', Icon: List },
 ];
 
 /**
@@ -70,7 +70,7 @@ export function WatchlistNav({ current, className }: { current: WatchlistView; c
       <span
         ref={pillRef}
         aria-hidden="true"
-        className="pointer-events-none absolute left-0 top-0 -z-10 rounded-full bg-secondary border border-border/60 opacity-0 will-change-transform"
+        className="pointer-events-none absolute left-0 top-0 -z-10 rounded-full bg-ribbon opacity-0 will-change-transform"
       />
       {VIEWS.map(({ view, to, label, Icon }) => {
         const active = view === current;
@@ -82,7 +82,7 @@ export function WatchlistNav({ current, className }: { current: WatchlistView; c
             className={cn(
               // On a phone the four share one row, without their icons.
               't-press relative z-10 flex-auto gap-2 rounded-full px-1 sm:flex-none sm:px-4',
-              active && 'text-secondary-foreground hover:bg-transparent',
+              active && 'text-ribbon-foreground hover:bg-transparent hover:text-ribbon-foreground',
             )}
           >
             <Link
@@ -91,7 +91,7 @@ export function WatchlistNav({ current, className }: { current: WatchlistView; c
               aria-current={active ? 'page' : undefined}
             >
               <span data-active={active ? 'true' : 'false'} className="t-pop-on-active hidden sm:inline-flex">
-                <AppIcon icon={Icon} active={active} className="h-4 w-4" />
+                <AppIcon icon={Icon} className="h-4 w-4" />
               </span>
               <DotMatrixText text={label} size="ui" wrap={false} />
             </Link>
@@ -112,13 +112,13 @@ export function LibrarySubNav({ current, className }: { current: LibrarySubView;
     <nav
       aria-label="Library views"
       className={cn(
-        'flex w-full flex-wrap items-center gap-1 rounded-2xl border border-border/60 bg-muted/40 p-1 sm:inline-flex sm:w-auto',
+        SEG_BAR,
+        'w-full flex-wrap items-center rounded-3xl sm:inline-flex sm:w-auto',
         className,
       )}
     >
       {LIBRARY_SUB_VIEWS.map(({ view, to, label, Icon }) => {
         const active = view === current;
-        const ResolvedIcon = view === 'favourites' && !active ? SFHeart : Icon;
         return (
           <Link
             key={view}
@@ -128,11 +128,11 @@ export function LibrarySubNav({ current, className }: { current: LibrarySubView;
               't-press inline-flex min-h-9 [@media(pointer:coarse)]:min-h-11 flex-auto items-center justify-center gap-2 rounded-full px-0 text-xs min-[360px]:px-1 sm:flex-none sm:px-3 font-medium transition-colors',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
               active
-                ? 'bg-background text-foreground shadow-sm border border-border/60'
+                ? 'bg-muted text-foreground'
                 : 'text-muted-foreground hover:text-foreground',
             )}
           >
-            <AppIcon icon={ResolvedIcon} active={active} className="hidden h-3.5 w-3.5 sm:block" />
+            <AppIcon icon={Icon} className={cn('hidden h-3.5 w-3.5 sm:block', view === 'favourites' && active && 'fill-current')} />
             <span>{label}</span>
           </Link>
         );

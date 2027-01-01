@@ -25,8 +25,8 @@ import {
 } from './ai-catalogue';
 import { Empty } from './NewsParts';
 
-const OPEN_COLOR = 'hsl(var(--positive))';
-const CLOSED_COLOR = 'hsl(var(--peach))';
+const OPEN_COLOR = 'hsl(var(--chart-1))';
+const CLOSED_COLOR = 'hsl(var(--chart-5))';
 const AXIS_TICK = { fontSize: 12, fill: 'hsl(var(--muted-foreground))' };
 
 function ChartLegend() {
@@ -127,13 +127,13 @@ export function TopModelsChart({
               <div className="flex items-center gap-2 pl-8">
                 <div
                   aria-hidden="true"
-                  className="h-2 flex-1 overflow-hidden rounded-full bg-muted/50"
+                  className="h-2 flex-1 overflow-hidden bar-track"
                 >
                   <div
                     className="h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none"
                     style={{
                       width: `${pct}%`,
-                      backgroundColor: isLeader ? color : `color-mix(in srgb, ${color} 72%, transparent)`,
+                      backgroundColor: color,
                     }}
                   />
                 </div>
@@ -231,7 +231,7 @@ export function ScoreVsPriceChart({
       >
         <ResponsiveContainer width="100%" height="100%">
           <ScatterChart margin={{ top: 12, right: 16, bottom: 28, left: 4 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+            <CartesianGrid stroke="hsl(var(--border))" vertical={false} />
             <XAxis
               type="number"
               dataKey="blendedUsd"
@@ -262,7 +262,7 @@ export function ScoreVsPriceChart({
             />
             <ZAxis range={[64, 64]} />
             <Tooltip
-              cursor={{ strokeDasharray: '3 3', stroke: 'hsl(var(--muted-foreground))' }}
+              cursor={{ stroke: 'hsl(var(--muted-foreground))' }}
               content={<ScatterTooltip benchmark={benchmark} />}
             />
             {closedPoints.length > 0 && (

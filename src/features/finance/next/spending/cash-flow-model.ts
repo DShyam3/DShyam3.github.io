@@ -209,14 +209,6 @@ export function chartColumns(months: readonly CashFlowMonth[], years: readonly C
   }));
 }
 
-/** Round gridlines from 0 to at least `max`, in no more than five steps. */
-export function axisTicks(max: number): number[] {
-  if (!(max > 0)) return [0];
-  const size = 10 ** Math.floor(Math.log10(max / 4));
-  const step = [1, 2, 2.5, 5, 10].map(n => n * size).find(n => n >= max / 4)!;
-  return Array.from({ length: Math.ceil(max / step) + 1 }, (_, i) => i * step);
-}
-
 /** The month that kept the most, among months with anything recorded. */
 export function bestMonth(months: readonly CashFlowMonth[]): CashFlowMonth | null {
   let best: CashFlowMonth | null = null;

@@ -27,7 +27,7 @@ export interface BarListProps {
 
 /**
  * Horizontal proportional breakdown list (Tremor Raw `BarList` pattern),
- * skinned strictly in Sovereign Folio tokens with tabular Space Mono figures.
+ * skinned in the theme tokens with tabular Space Mono figures.
  */
 export function BarList({
   data,
@@ -51,19 +51,19 @@ export function BarList({
     maxValue !== undefined && maxValue > 0 ? maxValue : Math.max(topValue, 1);
 
   return (
-    <div className={cn('space-y-2', className)} role="list">
+    <div className={cn('bar-list space-y-2', className)} role="list">
       {data.map((item, idx) => {
         const key = item.key ?? `${item.name}-${idx}`;
         const safeValue = Math.max(0, item.value);
         const pct = Math.max(0, Math.min(100, (safeValue / ceiling) * 100));
-        const fill = item.color ?? 'hsl(var(--primary))';
+        const fill = item.color ?? 'hsl(var(--chart-5))';
         const isLeader = topValue > 0 && safeValue === topValue;
         const isActive = activeKey !== undefined && activeKey === key;
         const formatted = item.valueLabel ?? valueFormatter(item.value);
 
         const rowBody = (
-          <div className="space-y-1">
-            <div className="flex items-baseline justify-between gap-3">
+          <div className="bar-row space-y-1">
+            <div className="bar-row-head flex items-baseline justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2">
                 {item.icon ? (
                   <span className="flex shrink-0 items-center">{item.icon}</span>
@@ -86,16 +86,14 @@ export function BarList({
             </div>
             <div
               aria-hidden="true"
-              className="h-2 w-full overflow-hidden rounded-full bg-muted/45"
+              className="bar-track w-full overflow-hidden"
             >
               <div
-                className="h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none"
+                className="h-full transition-[width] duration-300 motion-reduce:transition-none"
                 style={{
                   width: `${pct}%`,
                   minWidth: pct > 0 ? '4px' : undefined,
-                  backgroundColor: isLeader
-                    ? fill
-                    : `color-mix(in srgb, ${fill} 55%, transparent)`,
+                  backgroundColor: fill,
                 }}
               />
             </div>
@@ -168,7 +166,7 @@ export function CategoryBar({
       <div
         role="img"
         aria-label={ariaLabel}
-        className="relative flex h-2.5 w-full overflow-hidden rounded-full bg-muted/45"
+        className="bar-track relative flex h-3 w-full overflow-hidden"
       >
         {total > 0 &&
           segments.map((seg, idx) => {
@@ -178,7 +176,7 @@ export function CategoryBar({
               <div
                 key={`${seg.label}-${idx}`}
                 title={`${seg.label}: ${pct.toFixed(0)}%`}
-                className="h-full transition-[width] duration-300 first:rounded-l-full last:rounded-r-full"
+                className="h-full transition-[width] duration-300"
                 style={{
                   width: `${pct}%`,
                   backgroundColor: seg.color,

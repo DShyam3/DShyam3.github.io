@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { TriangleAlert } from 'lucide-react';
+import { TriangleAlert } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { ResponsivePopover } from '@/components/ui/responsive-popover';
 import { supabase } from '@/integrations/supabase/client';

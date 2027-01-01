@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Pencil, Route, Trash2, Upload } from 'lucide-react';
+import { Pencil, Route, Trash2, Upload } from '@/components/ui/icons';
 import { BoardingPass } from './boarding-pass';
 import { Button } from '@/components/ui/button';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
@@ -99,7 +99,7 @@ export function TravelItineraryDetail({ item, journal, isAdmin, airports, onDele
 
   return <div className="space-y-4">
     {/* The inspector's own header already names the kind. */}
-    <h2 className="text-lg font-semibold leading-snug">{item.title}</h2>
+    <h2 className="font-mono text-lg font-semibold leading-snug">{item.title}</h2>
     {item.kind === 'flight' && item.origin && item.destination && (
       <BoardingPass
         title={item.title}

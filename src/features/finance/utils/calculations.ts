@@ -54,6 +54,16 @@ export const formatGBP = (num: number) => {
   }).format(num);
 };
 
+/** The one money label for a chart axis: £0.60, £850, £1.05k, −£2k. Keeps two
+    decimals when it needs them, so no gridline is labelled with a rounded value. */
+export const axisGBP = (value: number) => {
+  const abs = Math.abs(value);
+  const text = abs >= 1000
+    ? `${Number((abs / 1000).toFixed(2))}k`
+    : Number.isInteger(abs) ? String(abs) : abs.toFixed(2).replace(/\.00$/, '');
+  return `${value < 0 ? '−' : ''}£${text}`;
+};
+
 export const formatWholeGBP = (num: number) => {
   return new Intl.NumberFormat('en-GB', {
     style: 'currency',
@@ -106,13 +116,13 @@ export const getCategoryDefaultEmoji = (name: string): string => {
   if (lower.includes('utilities') || lower.includes('bills') || lower.includes('energy') || lower.includes('water') || lower.includes('electricity') || lower.includes('internet') || lower.includes('phone')) return '⚡';
   if (lower.includes('entertainment') || lower.includes('fun') || lower.includes('movie') || lower.includes('netflix') || lower.includes('game') || lower.includes('sub')) return '🎬';
   if (lower.includes('savings') || lower.includes('invest') || lower.includes('investing') || lower.includes('emergency')) return '💰';
-  if (lower.includes('shopping') || lower.includes('clothes') || lower.includes('shop')) return '🛍️';
-  if (lower.includes('health') || lower.includes('medical') || lower.includes('gym') || lower.includes('fitness') || lower.includes('care')) return '❤️';
+  if (lower.includes('shopping') || lower.includes('clothes') || lower.includes('shop')) return '🛍';
+  if (lower.includes('health') || lower.includes('medical') || lower.includes('gym') || lower.includes('fitness') || lower.includes('care')) return '❤';
   if (lower.includes('donation')) return '🤝';
-  if (lower.includes('travel') || lower.includes('vacation')) return '✈️';
+  if (lower.includes('travel') || lower.includes('vacation')) return '✈';
   if (lower.includes('gift')) return '🎁';
   if (lower.includes('pet')) return '🐶';
-  if (lower.includes('insurance')) return '☂️';
+  if (lower.includes('insurance')) return '☂';
   if (lower.includes('loan')) return '💰';
   return '📂';
 };

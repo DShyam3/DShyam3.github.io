@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip as RechartsTooltip, XAxis, YAxis } from 'recharts';
+import { CellBar } from '@/components/ui/chart-cells';
 import { InfoTip } from '@/components/ui/info-tip';
 import { useFinanceData } from '../FinanceDataContext';
-import { formatGBP } from '../utils/calculations';
+import { formatGBP, axisGBP } from '../utils/calculations';
 import { cashbackByBank, summarizeCashback } from '@/lib/finance/cashback';
 import { formatDayMonth } from '@/lib/format-date';
 import { plural } from '../next/accounts/accounts-model';
@@ -168,7 +169,7 @@ export function CashbackSummaryCard() {
               <div className="h-40 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={visibleMonths}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border) / 0.3)" vertical={false} />
+                    <CartesianGrid stroke="hsl(var(--border))" vertical={false} />
                     <XAxis
                       dataKey="key"
                       tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }}
@@ -182,7 +183,7 @@ export function CashbackSummaryCard() {
                       tickLine={false}
                       axisLine={false}
                       width={44}
-                      tickFormatter={v => `£${v}`}
+                      tickFormatter={axisGBP}
                     />
                     <RechartsTooltip
                       formatter={(value: number, _name, item) => {
@@ -193,8 +194,8 @@ export function CashbackSummaryCard() {
                     />
                     <Bar
                       dataKey="total"
-                      fill="hsl(var(--primary))"
-                      radius={[4, 4, 0, 0]}
+                      shape={<CellBar />}
+                      fill="hsl(var(--chart-1))"
                       maxBarSize={28}
                     />
                   </BarChart>
@@ -235,9 +236,9 @@ export function CashbackSummaryCard() {
                         {formatGBP(bank.total)}
                       </span>
                     </div>
-                    <div className="h-1.5 w-full rounded-full bg-muted/50 overflow-hidden">
+                    <div className="h-1.5 w-full bar-track overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-primary/70"
+                        className="h-full bg-chart-1"
                         style={{ width: `${sharePct}%` }}
                       />
                     </div>

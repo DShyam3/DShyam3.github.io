@@ -27,7 +27,7 @@ import { checkPayslip, findDuplicatePayslip, findMissingPayslipMonths, parsePays
 import { mergeImportedPayslip, payslipInTheWay, payslipToReplace, samePay } from '@/lib/finance/payslip-save';
 import { cn } from '@/lib/utils';
 import { formatDate } from '@/lib/format-date';
-import { AlertTriangle, Ban, Check, FolderOpen, Upload } from 'lucide-react';
+import { AlertTriangle, Ban, Check, FolderOpen, Upload } from '@/components/ui/icons';
 import { ShowFiguresButton } from './ShowFiguresButton';
 
 type OrgRef = { name: string; aliases?: readonly string[]; logoUrl?: string | null };
@@ -332,7 +332,7 @@ export function PayslipImportDialog({ open, onOpenChange, orgs = [], files }: {
                     key={`${row.file.webkitRelativePath || row.file.name}:${row.slip.id}`}
                     className={cn(
                       'flex items-center gap-3 rounded-lg border px-3 py-2',
-                      usable ? 'border-border/40 bg-card/40' : 'border-destructive/30 bg-destructive/10',
+                      usable ? 'border-border/40 bg-card' : 'border-destructive/30 bg-destructive/10',
                     )}
                   >
                     <Checkbox

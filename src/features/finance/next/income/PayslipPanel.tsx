@@ -242,7 +242,7 @@ export function PayslipPanel({ payslip: p, orgs, inBank, onClose, onOpenPdf, onD
 
             <div className="mt-auto flex flex-wrap gap-2 border-t border-border p-4 sm:p-6">
               {p.storagePath && (
-                <button type="button" onClick={() => onOpenPdf(p.storagePath!)} className={`${action} bg-primary font-bold text-primary-foreground`}>
+                <button type="button" onClick={() => onOpenPdf(p.storagePath!)} className={`${action} bg-seal font-bold text-seal-foreground`}>
                   Open PDF
                 </button>
               )}
@@ -263,7 +263,7 @@ export function PayslipPanel({ payslip: p, orgs, inBank, onClose, onOpenPdf, onD
 function Bar({ pct, label, className }: { pct: number; label?: string; className: string }) {
   return (
     <div className="flex items-center gap-2">
-      <div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+      <div className="h-2 min-w-0 flex-1 overflow-hidden bar-track" aria-hidden="true">
         <div className={`h-full rounded-full ${className}`} style={{ width: `${pct}%` }} />
       </div>
       {label && <span className="w-10 shrink-0 text-right text-xs font-normal tabular-nums text-muted-foreground">{label}</span>}

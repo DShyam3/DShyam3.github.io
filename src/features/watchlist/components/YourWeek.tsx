@@ -1,6 +1,6 @@
 import { useState, type ComponentProps } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarDays, ChevronLeft, ChevronRight, Film, Tv } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Film, Tv } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
@@ -148,7 +148,7 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
           const isToday = key === todayKey;
           if ((compact && !isToday || month) && dayEvents.length === 0) return null;
           return (
-            <div key={key} className={cn('grid min-w-0 gap-2 rounded-lg border p-3', compact ? 'grid-cols-1' : 'grid-cols-[6rem_minmax(0,1fr)]', weekGrid && 'news-agenda-day', isToday ? 'border-primary/50 bg-primary/5' : 'border-border/60 bg-card/40')}>
+            <div key={key} className={cn('grid min-w-0 gap-2 rounded-lg border p-3', compact ? 'grid-cols-1' : 'grid-cols-[6rem_minmax(0,1fr)]', weekGrid && 'news-agenda-day', isToday ? 'border-primary/50 bg-primary/5' : 'border-border/60 bg-card')}>
               {/* Compact: "Wed 11 Nov" reads as one label, Today at the end. */}
               <div className={cn('flex gap-1 text-sm', compact ? 'flex-row flex-wrap items-baseline gap-x-2' : 'flex-col', weekGrid && 'news-agenda-day-head')}>
                 <span className="font-medium">{date.toLocaleDateString('en-GB', { weekday: 'short' })}{isToday && !compact && <>{' '}<span className="text-xs text-primary">Today</span></>}</span>
@@ -217,7 +217,7 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
                   isSelected ? 'border-primary' : 'border-transparent',
                 )}
               >
-                <span className={cn('grid size-8 place-items-center rounded-full', isToday && 'bg-primary font-bold text-primary-foreground')}>{date.getDate()}</span>
+                <span className={cn('grid size-8 place-items-center rounded-full', isToday && 'bg-seal font-bold text-seal-foreground')}>{date.getDate()}</span>
               </span>
               <span className="flex h-2 items-center justify-center gap-1" aria-hidden="true">
                 {dotCount > 0 ? (
@@ -269,7 +269,7 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
   const calendarToolbar = (
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div
-        className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-card/60 p-1"
+        className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-card p-1"
         role="group"
         aria-label="Calendar view"
       >
@@ -280,7 +280,7 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
           className={cn(
             't-press inline-flex h-8 items-center rounded-full px-3 font-mono text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             view === 'week'
-              ? 'bg-primary text-primary-foreground shadow-sm'
+              ? 'bg-ribbon text-ribbon-foreground'
               : 'text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground',
           )}
         >
@@ -293,7 +293,7 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
           className={cn(
             't-press inline-flex h-8 items-center rounded-full px-3 font-mono text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             view === 'month'
-              ? 'bg-primary text-primary-foreground shadow-sm'
+              ? 'bg-ribbon text-ribbon-foreground'
               : 'text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground',
           )}
         >
@@ -323,7 +323,7 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
             const key = calendarDateKey(date);
             return (
               <div key={key} className={cn('min-h-24 min-w-0 space-y-1', !inMonth(date) && 'opacity-60')}>
-                <p className="flex justify-center text-sm tabular-nums"><time dateTime={key} aria-current={key === todayKey ? 'date' : undefined} className={cn('grid size-8 place-items-center rounded-full', key === todayKey && 'bg-primary font-bold text-primary-foreground')}>{date.getDate()}</time></p>
+                <p className="flex justify-center text-sm tabular-nums"><time dateTime={key} aria-current={key === todayKey ? 'date' : undefined} className={cn('grid size-8 place-items-center rounded-full', key === todayKey && 'bg-seal font-bold text-seal-foreground')}>{date.getDate()}</time></p>
                 {events.filter((event) => event.date === key).map((event) => (
                   <div key={event.id}>
                     <Button variant="ghost" className={cn('h-auto w-full flex-col items-start gap-1 rounded-md px-1 py-2 text-left whitespace-normal', event.kind === 'suggestion' && 'border border-dashed border-border', event.unreleased && unreleasedClass)} aria-label={`${event.item.title}, ${event.kind === 'plan' ? 'planned' : 'suggested release'}, ${event.label}, ${key}${event.unreleased ? ', not out yet' : ''}`} onClick={() => setSelectedEvent(event)}>
@@ -351,7 +351,7 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
   return (
     <section id="your-week" className="news-pane news-pane-your-week col-span-full flex min-h-0 min-w-0 flex-col scroll-mt-4 space-y-4" tabIndex={0} role="region" aria-label="Your week calendar">
       <div className="news-pane-heading flex shrink-0 flex-wrap items-center justify-between gap-2">
-        <DotMatrixText text="YOUR CALENDAR" size="xs" />
+        <DotMatrixText text="Your calendar" size="xs" />
         <Button variant="outline" size="sm" onClick={() => setExpanded(true)}><CalendarDays className="h-4 w-4" />Full screen</Button>
       </div>
       <div className="flex shrink-0 flex-wrap items-start justify-between gap-2">

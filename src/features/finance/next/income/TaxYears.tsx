@@ -1,6 +1,6 @@
 import { Fragment, useId, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
 import { exactTaxYearOf, UK_TAX_YEARS, ukTaxRules, ukTaxYearLabel } from '@/lib/finance/uk-tax-years';
 import { useFinanceData } from '../../FinanceDataContext';

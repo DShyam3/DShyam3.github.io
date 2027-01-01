@@ -119,7 +119,7 @@ function PackageBody({ target, onClose, onDelete }: {
         <button type="button" disabled={saving} onClick={onClose} className={cn(BUTTON, 'ml-auto text-muted-foreground')}>
           Cancel
         </button>
-        <button type="button" onClick={() => void save()} disabled={saving} className={cn(BUTTON, 'bg-primary px-5 font-bold text-primary-foreground disabled:opacity-50')}>
+        <button type="button" onClick={() => void save()} disabled={saving} className={cn(BUTTON, 'bg-seal px-5 font-bold text-seal-foreground disabled:opacity-50')}>
           {saving ? 'Saving' : 'Save'}
         </button>
       </div>

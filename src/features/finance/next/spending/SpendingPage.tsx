@@ -191,7 +191,7 @@ export default function SpendingPage({ possibleTransfers, toReview }: {
             </div>
             {/* Room for every line a budgeted month can have, so what is below does not move as the months are pressed. */}
             <div className={cn(measured && 'min-h-28 sm:min-h-24')} aria-live="polite">
-              <h2 ref={figure} tabIndex={-1} className={cn(FIGURE, 'text-3xl outline-none')}>{formatGBP(view.total)}</h2>
+              <h2 ref={figure} tabIndex={-1} className={cn(FIGURE, 'font-mono text-3xl outline-none')}>{formatGBP(view.total)}</h2>
               {/* One name to press, and room for a finger between it and a "Show all" that had to go below. */}
               <p className="flex flex-wrap items-baseline gap-x-3 text-sm text-muted-foreground [overflow-wrap:anywhere] [@media(pointer:coarse)]:gap-y-6">
                 <span>

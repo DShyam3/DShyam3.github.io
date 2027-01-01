@@ -179,8 +179,8 @@ export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => vo
                       <b>{formatGBPNoPence(row.amount)}</b>
                     </span>
                   </span>
-                  <span aria-hidden="true" className="block h-2 rounded-full bg-muted">
-                    <span className={cn('block h-full rounded-full', SHARE_COLOUR[row.key])} style={{ width: `${row.pct}%` }} />
+                  <span aria-hidden="true" className="ticks block h-2 bg-muted">
+                    <span className={cn('block h-full', SHARE_COLOUR[row.key])} style={{ width: `${row.pct}%` }} />
                   </span>
                 </Press></li>
               ))}

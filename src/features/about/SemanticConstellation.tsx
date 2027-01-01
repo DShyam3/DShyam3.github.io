@@ -1,17 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  SFBanknoteFill,
-  SFBookFill,
-  SFBriefcaseFill,
-  SFCpuFill,
-  SFPauseFill,
-  SFPlayFill,
-  SFSafariFill,
-  SFSparkles,
-} from '@/components/ui/sf-symbols';
+import { Coins, BookOpen, Briefcase, Backpack, Pause, Play, Compass, Home } from '@/components/ui/icons';
 import type { WorkspaceInspectorTarget } from '@/contexts/WorkspaceInspectorContext';
 
-export type ClusterColorVar = '--primary' | '--sky' | '--peach' | '--lavender';
 
 export interface SemanticClusterNode {
   id: string;
@@ -21,7 +11,6 @@ export interface SemanticClusterNode {
    * cards above; repeating them here put every count on the page twice.
    */
   label: string;
-  colorVar: ClusterColorVar;
   coords: [number, number, number];
   radius: number;
   inspector: WorkspaceInspectorTarget;
@@ -48,7 +37,6 @@ export function buildSemanticClusters(
       id: 'cluster-home',
       code: '01',
       label: 'Home',
-      colorVar: '--primary',
       coords: [0, 0.08, 0.12],
       radius: 7.5,
       inspector: {
@@ -65,7 +53,6 @@ export function buildSemanticClusters(
       id: 'cluster-travel',
       code: '02',
       label: 'Travel',
-      colorVar: '--sky',
       coords: [-0.62, 0.34, 0.38],
       radius: 6.5,
       inspector: {
@@ -84,7 +71,6 @@ export function buildSemanticClusters(
       id: 'cluster-inventory',
       code: '03',
       label: 'Inventory',
-      colorVar: '--peach',
       coords: [0.66, 0.28, -0.25],
       radius: 6,
       inspector: {
@@ -100,7 +86,6 @@ export function buildSemanticClusters(
       id: 'cluster-library',
       code: '04',
       label: 'Library',
-      colorVar: '--lavender',
       coords: [-0.48, -0.46, -0.36],
       radius: 6,
       inspector: {
@@ -117,7 +102,6 @@ export function buildSemanticClusters(
       id: 'cluster-experience',
       code: '05',
       label: 'Experience',
-      colorVar: '--primary',
       coords: [0.46, -0.44, 0.42],
       radius: 6,
       inspector: {
@@ -132,7 +116,6 @@ export function buildSemanticClusters(
       id: 'cluster-treasury',
       code: '06',
       label: 'Finance',
-      colorVar: '--peach',
       coords: [0.06, 0.64, -0.48],
       radius: 5.5,
       inspector: {
@@ -290,11 +273,10 @@ export function SemanticConstellation({
   const refreshThemeVars = useCallback(() => {
     const styles = getComputedStyle(document.documentElement);
     const next = new Map<string, string>();
-    const vars = new Set<string>(['--foreground', '--muted-foreground', '--primary', '--card']);
-    for (const c of clusters) vars.add(c.colorVar);
+    const vars = new Set<string>(['--foreground', '--muted-foreground', '--seal', '--card']);
     for (const v of vars) next.set(v, styles.getPropertyValue(v).trim());
     themeVarsRef.current = next;
-  }, [clusters]);
+  }, []);
 
   const renderFrame = useCallback(() => {
     const canvas = canvasRef.current;
@@ -335,7 +317,7 @@ export function SemanticConstellation({
     const cy = height * 0.5;
     const baseR = Math.min(width, height) * 0.36;
 
-    ctx.strokeStyle = readHsl('--muted-foreground', 0.14);
+    ctx.strokeStyle = readHsl('--foreground', 0.22);
     ctx.lineWidth = 1;
     [0.45, 0.78, 1.08].forEach((mult) => {
       ctx.beginPath();
@@ -349,7 +331,7 @@ export function SemanticConstellation({
     ctx.lineTo(cx + baseR * 1.18, cy);
     ctx.moveTo(cx, cy - baseR * 1.18);
     ctx.lineTo(cx, cy + baseR * 1.18);
-    ctx.strokeStyle = readHsl('--muted-foreground', 0.08);
+    ctx.strokeStyle = readHsl('--foreground', 0.14);
     ctx.stroke();
 
     const { yaw, pitch } = rotationRef.current;
@@ -382,7 +364,7 @@ export function SemanticConstellation({
       ctx.moveTo(a.x, a.y);
       ctx.lineTo(b.x, b.y);
       ctx.strokeStyle = isHighlighted
-        ? readHsl('--primary', 0.45)
+        ? readHsl('--foreground', 0.5)
         : readHsl('--muted-foreground', 0.18);
       ctx.lineWidth = isHighlighted ? 1.35 : 0.85;
       ctx.stroke();
@@ -396,7 +378,7 @@ export function SemanticConstellation({
       const activeCluster = cluster.id === activeSelectedId;
       ctx.beginPath();
       ctx.arc(p.x, p.y, pt.size * p.scale, 0, Math.PI * 2);
-      ctx.fillStyle = readHsl(cluster.colorVar);
+      ctx.fillStyle = readHsl(activeCluster ? '--seal' : '--foreground');
       ctx.globalAlpha = activeCluster
         ? Math.min(0.85, pt.alpha * 1.7)
         : pt.alpha * 0.75;
@@ -411,7 +393,7 @@ export function SemanticConstellation({
       const isSelected = cluster.id === activeSelectedId;
       const isHovered = cluster.id === activeHoveredId;
       const nodeRadius = cluster.radius * scale * (isSelected ? 1.22 : isHovered ? 1.12 : 1);
-      const clusterColor = readHsl(cluster.colorVar);
+      const clusterColor = readHsl(isSelected ? '--seal' : '--foreground');
 
       // Outer halo for selected / hovered cluster
       if (isSelected || isHovered) {
@@ -633,17 +615,17 @@ export function SemanticConstellation({
     () => (id: string) => {
       switch (id) {
         case 'cluster-home':
-          return SFSparkles;
+          return Home;
         case 'cluster-travel':
-          return SFSafariFill;
+          return Compass;
         case 'cluster-inventory':
-          return SFCpuFill;
+          return Backpack;
         case 'cluster-library':
-          return SFBookFill;
+          return BookOpen;
         case 'cluster-experience':
-          return SFBriefcaseFill;
+          return Briefcase;
         default:
-          return SFBanknoteFill;
+          return Coins;
       }
     },
     [],
@@ -657,8 +639,8 @@ export function SemanticConstellation({
             className="inline-block h-2 w-2 rounded-full shrink-0 bg-primary"
             aria-hidden="true"
           />
-          <span className="text-xs uppercase tracking-[0.16em] text-muted-foreground truncate">
-            SITE INDEX
+          <span className="text-xs text-muted-foreground truncate">
+            Site index
           </span>
         </div>
         <button
@@ -670,12 +652,12 @@ export function SemanticConstellation({
         >
           {isPaused || reducedMotion ? (
             <>
-              <SFPlayFill className="h-3 w-3" />
+              <Play className="h-3 w-3" />
               <span>Orbit</span>
             </>
           ) : (
             <>
-              <SFPauseFill className="h-3 w-3" />
+              <Pause className="h-3 w-3" />
               <span>Pause</span>
             </>
           )}
@@ -713,12 +695,7 @@ export function SemanticConstellation({
               aria-pressed={active}
               className={`home-cluster-pill ${active ? 'home-cluster-pill--active' : ''}`}
             >
-              <span
-                className="h-2 w-2 rounded-full shrink-0"
-                style={{ backgroundColor: `hsl(var(${cluster.colorVar}))` }}
-                aria-hidden="true"
-              />
-              <Icon className="h-3 w-3 shrink-0 opacity-75" aria-hidden="true" />
+              <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span className="truncate">{cluster.label}</span>
             </button>
           );

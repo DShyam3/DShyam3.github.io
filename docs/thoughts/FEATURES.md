@@ -14,15 +14,15 @@ of 52 whole weeks, so days off follow from the working week, whichever days they
 fall on: 104 for five days, 156 for four. Commute days are limited to the working week, and the chosen number returns when the week is lengthened again. The card gives the working days a year
 and the hours in a working week. Free time is what the needs leave; the visitor
 chooses what goes in it (exercise as days a week then time each day in 15-minute
-steps, learning and socialising) and the rest is still free. The page shows a
-ring of the year in five slices (sleep, other needs, work, fitted in, still
-free); needs, free time, fitted in and still free as four figures; an average
+steps, learning and socialising) and the rest is still free. The page shows
+the year as one bar in five parts (sleep, other needs, work, fitted in, still
+free), each named with its amount; needs, free time, fitted in and still free as four figures; an average
 day as a 24-hour strip; a Your free time list giving each chosen activity and
 what is still free as a share of the free time; and a table of every activity
 by average day, average week and year, with needs and free time subtotals. A
 line under the table explains that the averages spread the whole year, so work
 reads below the working week: 34.8 hours against 40 when 34 days go to bank
-holidays and leave. A Show in switch gives the ring, the figures, the free-time
+holidays and leave. A Show in switch gives the bar, the figures, the free-time
 list and the table in seconds, minutes, hours, days or weeks, so the year reads
 as 31,536,000 seconds or 52.1 weeks. Entering more than a year holds brings a
 warning with the excess. The page opens on Dhyan's own year: a 40-hour week on

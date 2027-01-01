@@ -1,4 +1,4 @@
-import { Minus, Plus } from 'lucide-react';
+import { Minus, Plus } from '@/components/ui/icons';
 import { Link } from 'react-router-dom';
 import { Slider } from '@/components/ui/slider';
 import { cn } from '@/lib/utils';

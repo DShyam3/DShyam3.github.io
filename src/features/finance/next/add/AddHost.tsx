@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CalendarDays, CreditCard, FileUp, Palmtree, Receipt, Target, Wallet } from 'lucide-react';
+import { CalendarDays, CreditCard, FileUp, Palmtree, Receipt, Target, Wallet } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PillCardContent } from '@/components/ui/pill-card';

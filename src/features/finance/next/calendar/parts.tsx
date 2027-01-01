@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
 import { MARK_SHAPE } from '../../components/MerchantAvatar';
 import { formatGBP } from '../../utils/calculations';
@@ -104,7 +104,7 @@ export function DayFace({ number, look, joins, picked, today, bold, quiet }: {
       {look && <Strip look={look} joins={joins} />}
       {picked && <Strip look="picked" joins={picked} />}
       <span aria-hidden="true" data-face className="relative grid h-10 place-items-center">
-        <span className={cn('grid size-8 place-items-center rounded-full text-sm tabular-nums', today ? 'bg-primary font-bold text-primary-foreground' : bold ? 'font-bold' : quiet && !look && 'text-muted-foreground')}>{number}</span>
+        <span className={cn('grid size-8 place-items-center rounded-full text-sm tabular-nums', today ? 'bg-seal font-bold text-seal-foreground' : bold ? 'font-bold' : quiet && !look && 'text-muted-foreground')}>{number}</span>
       </span>
     </>
   );
@@ -134,7 +134,7 @@ export function DayMarks({ marks, fades, late, done }: {
           </span>
         ))}
       </span>
-      {done && <Check className="hidden size-3 text-positive [@container(min-width:40rem)]:block" strokeWidth={3} />}
+      {done && <Check className="hidden size-3 text-positive [@container(min-width:40rem)]:block" />}
     </span>
   );
 }

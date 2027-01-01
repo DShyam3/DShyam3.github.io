@@ -1,4 +1,4 @@
-import { Search, X } from 'lucide-react';
+import { Search, X } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -99,7 +99,7 @@ export function FranchisesToolbar({
                   't-press inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-xs sm:text-sm font-medium transition-colors',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
                   active
-                    ? 'bg-primary text-primary-foreground shadow-sm'
+                    ? 'bg-ribbon text-ribbon-foreground shadow-sm'
                     : 'text-foreground/80 hover:bg-muted/70 hover:text-foreground',
                 )}
               >
@@ -108,7 +108,7 @@ export function FranchisesToolbar({
                   className={cn(
                     'inline-flex min-h-5 items-center rounded-full px-2 font-mono text-xs tabular-nums',
                     active
-                      ? 'bg-primary-foreground/20 text-primary-foreground'
+                      ? 'bg-ribbon-foreground/20 text-ribbon-foreground'
                       : 'bg-muted text-muted-foreground',
                   )}
                 >

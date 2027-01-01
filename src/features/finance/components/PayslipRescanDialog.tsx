@@ -18,7 +18,7 @@ import { PillCardContent } from '@/components/ui/pill-card';
 import { formatGBP } from '@/features/finance/utils/calculations';
 import { checkPayslip, type Payslip } from '@/lib/finance';
 import { formatDate } from '@/lib/format-date';
-import { Check, RefreshCw } from 'lucide-react';
+import { Check, RefreshCw } from '@/components/ui/icons';
 
 interface RescanRow {
   existing: Payslip;

@@ -1,5 +1,19 @@
 import { useId, useState } from 'react';
-import { ArrowDown, ArrowUp, Check, CircleOff, EyeOff, Film, Loader2, Pencil, Play, Plus, Trash2, Tv, X } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  CircleOff,
+  EyeOff,
+  Film,
+  Loader2,
+  Pencil,
+  Play,
+  Plus,
+  Trash2,
+  Tv,
+  X,
+} from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';

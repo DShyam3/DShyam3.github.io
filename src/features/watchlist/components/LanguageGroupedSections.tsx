@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ChevronDown, ChevronRight, Film, Sparkles, Tv } from 'lucide-react';
+import { ChevronDown, ChevronRight, Film, Smile, Tv } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import type { LanguageGroup } from '@/features/watchlist/language-groups';
@@ -110,7 +110,7 @@ export function LanguageGroupedSections<T>({
           {
             key: 'cartoons',
             label: 'Cartoons',
-            icon: <Sparkles className="h-3.5 w-3.5" />,
+            icon: <Smile className="h-3.5 w-3.5" />,
             items: group.cartoons,
           },
         ].filter((sub) => sub.items.length > 0);
@@ -131,7 +131,7 @@ export function LanguageGroupedSections<T>({
               ) : (
                 <ChevronDown className="h-4 w-4 text-muted-foreground transition-colors group-hover/header:text-foreground" />
               )}
-              <DotMatrixText text={group.label.toUpperCase()} size="xs" />
+              <DotMatrixText text={group.label} size="xs" />
               <DotMatrixText text={`(${group.items.length})`} size="xs" />
             </button>
 

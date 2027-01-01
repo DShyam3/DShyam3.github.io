@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight } from '@/components/ui/icons';
 import { AppShell } from '@/components/layout/AppShell';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { CategoryBar } from '@/components/ui/bar-list';
@@ -103,7 +103,7 @@ function OverviewStrip({
         className="ambient-card flex flex-col justify-between gap-4 rounded-2xl p-4 sm:p-6"
       >
         <div className="flex items-baseline justify-between gap-2">
-          <DotMatrixText text="TOP TEXT MODEL" size="xs" />
+          <DotMatrixText text="Top text model" size="xs" />
           {topText && (
             <span className="shrink-0 font-mono text-2xl font-bold tabular-nums text-foreground">
               {formatBenchmarkScore(topText.rating, 'text')}
@@ -128,7 +128,7 @@ function OverviewStrip({
         className="flex flex-col justify-between gap-4 rounded-2xl bg-card shadow-card p-4 sm:p-6"
       >
         <div className="flex items-baseline justify-between gap-2">
-          <DotMatrixText text={`NEW IN ${NEW_MODEL_DAYS}D`} size="xs" />
+          <DotMatrixText text={`New in ${NEW_MODEL_DAYS}d`} size="xs" />
           <span className="font-mono text-2xl font-bold tabular-nums text-foreground">
             {failed.models ? '—' : recentModels.length}
           </span>
@@ -136,8 +136,8 @@ function OverviewStrip({
         <CategoryBar
           ariaLabel={`${openRecent} open weight and ${closedRecent} closed models added in the last ${NEW_MODEL_DAYS} days`}
           segments={[
-            { label: 'Open', value: openRecent, color: 'hsl(var(--positive))' },
-            { label: 'Closed', value: closedRecent, color: 'hsl(var(--peach))' },
+            { label: 'Open', value: openRecent, color: 'hsl(var(--chart-1))' },
+            { label: 'Closed', value: closedRecent, color: 'hsl(var(--chart-5))' },
           ]}
           valueFormatter={(v) => String(v)}
         />
@@ -148,7 +148,7 @@ function OverviewStrip({
         className="flex flex-col justify-between gap-4 rounded-2xl bg-card shadow-card p-4 sm:p-6"
       >
         <div className="flex items-baseline justify-between gap-2">
-          <DotMatrixText text="LOCAL READY" size="xs" />
+          <DotMatrixText text="Local ready" size="xs" />
           <span className="font-mono text-2xl font-bold tabular-nums text-foreground">
             {failed.models ? '—' : localStats ? localStats.runnable : allModels.filter((m) => m.is_open_weight).length}
           </span>
@@ -221,7 +221,7 @@ function Leaderboard({ benchmarks, models, pending, failed }: {
   return (
     <NewsSection
       id="news-leaderboard"
-      title="LEADERBOARD"
+      title="Leaderboard"
       info={
         <div className="space-y-2">
           <p>
@@ -381,7 +381,7 @@ function Headlines({ items, sources, loading, failed }: {
   return (
     <NewsSection
       id="news-headlines"
-      title="HEADLINES"
+      title="Headlines"
       info={sources.length ? <p>Checked every hour across {sources.map((s) => s.name).join(', ')}.</p> : undefined}
       actions={isAdmin && <FollowSite sources={sources} />}
     >
@@ -396,7 +396,7 @@ function Headlines({ items, sources, loading, failed }: {
                 className={cn(
                   'inline-flex min-h-8 items-center rounded-full border px-3 text-xs font-medium transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:min-h-11',
                   sourceFilter === 'all'
-                    ? 'border-primary bg-primary text-primary-foreground'
+                    ? 'border-ribbon bg-ribbon text-ribbon-foreground'
                     : 'border-border/70 bg-card text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground',
                 )}
               >
@@ -413,7 +413,7 @@ function Headlines({ items, sources, loading, failed }: {
                     className={cn(
                       'inline-flex min-h-8 items-center rounded-full border px-3 text-xs font-medium transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:min-h-11',
                       active
-                        ? 'border-primary bg-primary text-primary-foreground'
+                        ? 'border-ribbon bg-ribbon text-ribbon-foreground'
                         : 'border-border/70 bg-card text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground',
                     )}
                   >
@@ -523,7 +523,7 @@ function NewModels({ recent, arenaByKey, loading, failed }: {
   return (
     <NewsSection
       id="news-new-models"
-      title="NEW RELEASES"
+      title="New releases"
       info={<p>Models added to OpenRouter in the last {NEW_MODEL_DAYS} days, with price per million tokens (input / output).</p>}
     >
       {loading ? <LoadingRows rows={5} /> : recent.length === 0 ? (failed ? <LoadFailed what="the models" /> : <Empty>No new models in the last {NEW_MODEL_DAYS} days.</Empty>) : (

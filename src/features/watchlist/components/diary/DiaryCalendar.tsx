@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, Tv } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, Tv } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
@@ -215,7 +215,7 @@ export function DiaryCalendar({
                   aria-label={`Choose month, currently ${monthLabel}`}
                   className="inline-flex min-h-11 items-center gap-2 rounded-lg text-left hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <DotMatrixText text={monthLabel.toUpperCase()} size="sm" />
+                  <DotMatrixText text={monthLabel} size="sm" />
                   <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 </button>
               </PopoverTrigger>
@@ -366,7 +366,7 @@ export function DiaryCalendar({
                     <span
                       className={cn(
                         'grid size-8 place-items-center rounded-full text-sm tabular-nums text-muted-foreground',
-                        isToday && 'bg-primary font-bold text-primary-foreground',
+                        isToday && 'bg-seal font-bold text-seal-foreground',
                       )}
                     >
                       {cell.dayNumber}
@@ -390,7 +390,7 @@ export function DiaryCalendar({
                     isSelected ? 'border-primary' : 'border-transparent',
                   )}
                 >
-                  <span className={cn('grid size-8 place-items-center rounded-full text-sm font-bold tabular-nums', isToday && 'bg-primary text-primary-foreground')}>
+                  <span className={cn('grid size-8 place-items-center rounded-full text-sm font-bold tabular-nums', isToday && 'bg-seal text-seal-foreground')}>
                     {cell.dayNumber}
                   </span>
 
@@ -435,7 +435,7 @@ export function DiaryCalendar({
             className="rounded-2xl bg-card shadow-card p-4 sm:p-6 space-y-4"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
+              <span className="text-xs font-medium text-muted-foreground">
                 {formatDayHeading(selectedEntry.day)}
               </span>
               <Button variant="ghost" size="sm" className="min-h-9 text-xs" onClick={() => onSelectDay(null)}>

@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarClock, ChevronDown, Film, Loader2, Plus, Tv, User } from 'lucide-react';
+import { CalendarClock, ChevronDown, Film, Loader2, Plus, Tv, User } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -59,7 +59,7 @@ function CollapsibleSection({
             className={
               subtle
                 ? 'text-xs font-medium text-muted-foreground'
-                : 'text-xs font-semibold uppercase tracking-wider text-muted-foreground'
+                : 'text-xs font-semibold text-muted-foreground'
             }
           >
             {title}
@@ -247,7 +247,7 @@ export function PersonFilmographyDialog({
                           return (
                             <div
                               key={`${item.category}:${item.id}`}
-                              className="flex items-center gap-3 rounded-xl border border-border/60 bg-card/50 p-2"
+                              className="flex items-center gap-3 rounded-xl border border-border/60 bg-card p-2"
                             >
                               {item.image_url ? (
                                 <img

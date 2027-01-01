@@ -1,5 +1,5 @@
 import type { ComponentType, ReactNode } from 'react';
-import type { SFSymbolComponent } from '@/components/ui/sf-symbols';
+import type { IconComponent } from '@/components/ui/icons';
 
 export type AppGroup = 'hub' | 'app' | 'collection' | 'system';
 
@@ -25,8 +25,8 @@ export interface AppManifest {
   tagline: string;
   /** Brand-agnostic meta description for SEO and link previews. */
   description: string;
-  /** SF Symbol shown in the sidebar, header badge, mobile menu, and ⌘K palette. */
-  icon: SFSymbolComponent;
+  /** Icon shown in the sidebar, header badge, mobile menu, and ⌘K palette. */
+  icon: IconComponent;
   /** Visual grouping in the sidebar page list. */
   group: AppGroup;
   /** Admin-only apps are hidden from visitors who are not signed in as admin. */

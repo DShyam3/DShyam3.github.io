@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
-import { X } from 'lucide-react';
+import { X } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import type { UserHoliday } from '@/lib/finance';
 import { addMonths } from '@/lib/finance/dates';
@@ -297,7 +297,7 @@ function SmallMonth({ month, open, bands, onOpen }: { month: CalendarMonth; open
           return (
             <span key={`${row}-${col}`} className="relative grid h-6 place-items-center">
               {day && band && <Strip small look={band.look} joins={joinsOf(week, col, d => bands.get(d.iso)?.run === band.run)} />}
-              {day && <span className={cn('relative grid h-5 min-w-5 place-items-center rounded-full text-xs tabular-nums', day.today ? 'bg-primary font-bold text-primary-foreground' : COSTS.has(day.kind) ? 'font-bold' : (day.weekend || day.bank) && !band && 'text-muted-foreground')}>{day.day}</span>}
+              {day && <span className={cn('relative grid h-5 min-w-5 place-items-center rounded-full text-xs tabular-nums', day.today ? 'bg-seal font-bold text-seal-foreground' : COSTS.has(day.kind) ? 'font-bold' : (day.weekend || day.bank) && !band && 'text-muted-foreground')}>{day.day}</span>}
             </span>
           );
         }))}

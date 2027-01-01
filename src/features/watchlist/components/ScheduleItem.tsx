@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu';
-import { Tv, Film, Clock, Calendar, ArrowRightLeft, MoreHorizontal, Trash2 } from 'lucide-react';
+import { Tv, Film, Clock, Calendar, ArrowRightLeft, MoreHorizontal, Trash2 } from '@/components/ui/icons';
 import { WatchlistItem, Season } from '@/features/watchlist/useWatchlist';
 import type { TitleRef } from '@/features/watchlist/title-ref';
 import { formatRuntime } from '@/features/watchlist/watchlist-utils';

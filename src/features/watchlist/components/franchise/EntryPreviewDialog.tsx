@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Check, Loader2, Plus, X } from 'lucide-react';
+import { Check, Loader2, Plus, X } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { useWorkspaceInspector } from '@/contexts/WorkspaceInspectorContext';
@@ -68,7 +68,7 @@ export function TmdbPreviewBody({
 
   return (
     <div className="space-y-4">
-      <div className="dark relative -mx-4 -mt-4 overflow-hidden bg-slate-950 p-4 text-white">
+      <div className="dark relative -mx-4 -mt-4 overflow-hidden bg-background p-4 text-white">
         {backdropUrl ? (
           <img
             src={backdropUrl}
@@ -79,12 +79,12 @@ export function TmdbPreviewBody({
         ) : (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-br from-slate-800 via-slate-900 to-slate-950"
+            className="pointer-events-none absolute inset-0 bg-card"
           />
         )}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/92 via-black/55 to-black/25"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/70 to-black/50"
         />
 
         <div className="relative flex items-end gap-4">
@@ -105,7 +105,7 @@ export function TmdbPreviewBody({
           ) : null}
 
           <div className="min-w-0 flex-1 space-y-1">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[10px] uppercase tracking-wider text-white/80">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[10px] text-white/80">
               {detail?.platform ? (
                 <span className="inline-flex items-center drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
                   <PlatformBadge platform={detail.platform} size={15} />

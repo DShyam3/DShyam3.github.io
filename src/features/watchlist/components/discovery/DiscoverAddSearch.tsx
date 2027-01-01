@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Loader2, Plus, Search } from 'lucide-react';
+import { Loader2, Plus, Search } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { findExistingTitle } from '@/features/watchlist/existing-title';
 import type { LibraryType } from '@/features/watchlist/library-state';
@@ -118,11 +118,11 @@ export function DiscoverAddSearch({ type }: { type: LibraryType }) {
         const key = `${result.media_type}-${result.id}`;
         const existing = existingFor(result);
         return pending.has(key) ? (
-          <span className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+          <span className="flex items-center gap-2 text-xs font-bold text-muted-foreground">
             <Loader2 className="h-3.5 w-3.5 animate-spin" />Adding…
           </span>
         ) : existing ? (
-          <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{alreadyWatched(result) ? 'Already watched' : 'Already in library'}</span>
+          <span className="text-xs font-bold text-muted-foreground">{alreadyWatched(result) ? 'Already watched' : 'Already in library'}</span>
         ) : null;
       }}
     />

@@ -17,7 +17,7 @@ export interface TrackerProps {
 
 const CELL_TONE: Record<TrackerTone, string> = {
   ok: 'bg-positive',
-  warn: 'bg-warning',
+  warn: 'bg-chart-4',
   error: 'bg-destructive',
   muted: 'bg-muted-foreground/25',
 };

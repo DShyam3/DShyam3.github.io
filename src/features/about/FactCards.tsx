@@ -1,15 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  SFArrowRight,
-  SFBriefcaseFill,
-  SFCpuFill,
-  SFMovieclapperFill,
-  SFSafariFill,
-  SFTvFill,
-  type SFSymbolComponent,
-} from '@/components/ui/sf-symbols';
+import { ArrowRight, Briefcase, Cpu, Clapperboard, Compass, Tv, type IconComponent } from '@/components/ui/icons';
 import { supabase } from '@/integrations/supabase/client';
 import { selectAllPages } from '@/integrations/supabase/select-all-pages';
 import { useAuth } from '@/contexts/AuthContext';
@@ -64,7 +56,7 @@ const LOADING = 'Loading…';
 interface Fact {
   id: string;
   kicker: string;
-  icon: SFSymbolComponent;
+  icon: IconComponent;
   /**
    * A gradient tint, for at most two cards: DESIGN_SYSTEM allows two gradient
    * panels a view, and a row of them reads as a screensaver. The rest are plain panels.
@@ -170,7 +162,7 @@ export function FactCards({ onOpenExperience }: FactCardsProps) {
     pick: ReturnType<typeof featuredFavourite>,
     items: FavouriteTitle[],
     noun: Noun,
-    icon: SFSymbolComponent,
+    icon: IconComponent,
     palette: string | undefined,
   ): Fact | null => {
     if (!pick) {
@@ -199,7 +191,7 @@ export function FactCards({ onOpenExperience }: FactCardsProps) {
     countryListFailed ? null : {
       id: 'travel',
       kicker: 'Travelled to',
-      icon: SFSafariFill,
+      icon: Compass,
       palette: 'sky',
       // The headline matches the Travel page's: every country and territory.
       // The UN count, the one people usually mean by "countries", sits under it.
@@ -243,25 +235,25 @@ export function FactCards({ onOpenExperience }: FactCardsProps) {
       stacked: true,
       opens: 'Travel', onOpen: () => navigate('/travel'),
     },
-    favouriteFact('movie', film, films, { one: 'film', many: 'films' }, SFMovieclapperFill, 'peach'),
-    favouriteFact('tv', show, series, { one: 'series', many: 'series' }, SFTvFill, undefined),
+    favouriteFact('movie', film, films, { one: 'film', many: 'films' }, Clapperboard, 'peach'),
+    favouriteFact('tv', show, series, { one: 'series', many: 'series' }, Tv, undefined),
     role
       ? {
         id: 'work',
         kicker: 'Working as',
-        icon: SFBriefcaseFill,
+        icon: Briefcase,
         value: role.title,
         label: [role.company && `at ${role.company}`, role.start_date && `since ${role.start_date}`].filter(Boolean).join(' · '),
         opens: 'Experience & CV', onOpen: onOpenExperience,
       }
       : experienceLoading
-        ? { id: 'work', kicker: 'Working as', icon: SFBriefcaseFill, value: LOADING, label: '', opens: 'Experience & CV', onOpen: onOpenExperience }
+        ? { id: 'work', kicker: 'Working as', icon: Briefcase, value: LOADING, label: '', opens: 'Experience & CV', onOpen: onOpenExperience }
         : null,
     carried > 0
       ? {
         id: 'gear',
         kicker: 'Carrying',
-        icon: SFCpuFill,
+        icon: Cpu,
         value: `${carried} ${carried === 1 ? 'thing' : 'things'}`,
         label: 'My everyday carry',
         opens: 'Inventory', onOpen: () => navigate('/inventory'),
@@ -279,7 +271,7 @@ export function FactCards({ onOpenExperience }: FactCardsProps) {
               <span className="fact-card-top">
                 <Icon className="h-[1.1rem] w-[1.1rem] shrink-0 text-primary" aria-hidden="true" />
                 <span className="readout-label">{fact.kicker}</span>
-                <SFArrowRight className="ml-auto h-3 w-3 shrink-0 text-primary" aria-hidden="true" />
+                <ArrowRight className="ml-auto h-3 w-3 shrink-0 text-primary" aria-hidden="true" />
               </span>
               <span className={`fact-card-body${fact.stacked ? ' fact-card-body--stacked' : ''}`}>
                 {fact.media && <span className="fact-card-media">{fact.media}</span>}

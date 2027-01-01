@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Loader2, Save } from 'lucide-react';
+import { Loader2, Save } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import {
   buildOrderView,

@@ -41,7 +41,7 @@
 }
 
 .travel-views button, .travel-layer-menu {
-  border-radius: 0.375rem;
+  border-radius: 999px;
   gap: 0.5rem;
   min-height: 2.75rem;
   padding: 0 0.75rem;
@@ -50,11 +50,11 @@
 }
 
 .travel-views button svg { width: 1rem; height: 1rem; }
-.travel-views button[aria-pressed="true"], .travel-layer-menu[data-state="open"] {
-  background: hsl(var(--secondary));
-  color: hsl(var(--foreground));
-  font-weight: 700;
+.travel-views button[aria-pressed="true"] {
+  background: hsl(var(--ribbon));
+  color: hsl(var(--ribbon-foreground));
 }
+.travel-layer-menu[data-state="open"] { background: hsl(var(--secondary)); color: hsl(var(--foreground)); }
 
 @media (max-width: 639px) {
   .travel-views { flex: 1; justify-content: space-between; gap: 0; }
@@ -142,7 +142,7 @@
   width: 100%;
   min-width: 0;
   height: 0.25rem;
-  border-radius: 1rem;
+  border-radius: var(--radius);
   overflow: hidden;
   background: hsl(var(--border) / 0.5);
 }
@@ -219,7 +219,7 @@
   outline-offset: -2px;
 }
 @media (hover: hover) and (pointer: fine) {
-  .travel-sidebar button:hover, .travel-views button:hover, .travel-layer-menu:hover { background: hsl(var(--secondary)); }
+  .travel-sidebar button:hover, .travel-views button:not([aria-pressed="true"]):hover, .travel-layer-menu:hover { background: hsl(var(--secondary)); }
   .travel-country-row:hover, .city-list-row:hover { background: hsl(var(--secondary)); }
   .travel-country-row .travel-country-link:hover,
   .travel-country-row .travel-remove-btn:hover,
@@ -362,14 +362,13 @@
   flex-shrink: 0;
   padding: 0 8px;
   min-height: 20px;
-  border-radius: 6px;
+  border-radius: var(--radius);
   border: 1px solid hsl(var(--border) / 0.7);
   background: hsl(var(--muted) / 0.35);
   color: hsl(var(--foreground));
   font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
   line-height: 1.4;
   cursor: pointer;
   touch-action: manipulation;

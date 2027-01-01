@@ -1,4 +1,4 @@
-import { Check, Tv } from 'lucide-react';
+import { Check, Tv } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
@@ -29,7 +29,7 @@ function ServiceGrid({
 }) {
   return (
     <div className="space-y-2">
-      <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+      <p className="text-[11px] font-medium text-muted-foreground">
         {title}
       </p>
       <div className="grid grid-cols-2 gap-2">
@@ -59,11 +59,11 @@ function ServiceGrid({
                 className={cn(
                   'inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors',
                   active
-                    ? 'border-primary bg-primary text-primary-foreground'
+                    ? 'border-ribbon bg-ribbon text-ribbon-foreground'
                     : 'border-border bg-transparent',
                 )}
               >
-                {active && <Check className="h-2.5 w-2.5 stroke-[3]" />}
+                {active && <Check className="h-2.5 w-2.5" />}
               </span>
             </button>
           );

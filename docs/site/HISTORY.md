@@ -1102,3 +1102,11 @@ Reason: links between apps need somewhere to land. A card that opened itself cou
 Decision: one button on Dev copies every table and stored file into a zip on the device. It asks the database what exists and checks each part against that count. What is left out is a named list with its reason.
 
 Reason: the owner wanted one button, not one for each app. A list of what to copy would miss the next app; a list of what to leave out copies it unasked. That is the opposite of the rule for what reaches a model, because here the danger is a gap, and the file goes only to the owner. Bank keys stay out, as a file on a phone is no place for them. The zip is written here, in about 60 lines, rather than with a new package.
+
+### One theme for the whole site: Voyager's Chart — 2027-01-01
+
+Decision: every app shares one look taken from the Travel atlas: coffee paper and ink by day, the same chart by candlelight at night, gold for rules, wax red for the action. Fills are solid, charts share one stylesheet, and every icon comes from one Pixelarticons module that ESLint enforces. Section colours stay as the line along a collection card's top edge.
+
+Reason: the owner found fonts, labels, charts and icons out of step, and called the glowing colours "just AI slop". Drawing our own dot-matrix icons was the other plan. A maintained pixel set gives the same look without each new icon having to be drawn.
+
+Boundary: the card shape the owner chose in December stands: big corners, soft shadow, no frame. An earlier draft gave cards a double gold frame, and it was dropped for that reason. Maps, book spines and brand logos keep their own colours.

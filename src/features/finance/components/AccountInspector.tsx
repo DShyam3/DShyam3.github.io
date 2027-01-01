@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { PillCardContent } from '@/components/ui/pill-card';
 import { Sheet, SheetTitle } from '@/components/ui/sheet';
@@ -126,7 +126,7 @@ function AccountBody({ account, link, linksKnown, followed, onRenew, renewing, s
       <div className="flex min-w-0 items-center gap-3 pr-10">
         <BankLogo name={issuer || account.name} className="size-12 text-base" />
         <div className="min-w-0">
-          <SheetTitle className="text-base font-bold [overflow-wrap:anywhere]">{account.name}</SheetTitle>
+          <SheetTitle className="font-mono text-base font-bold [overflow-wrap:anywhere]">{account.name}</SheetTitle>
           <p className="text-xs text-muted-foreground">{[issuer && bankOf(issuer).name, kindOf(account)].filter(Boolean).join(' · ')}</p>
         </div>
       </div>

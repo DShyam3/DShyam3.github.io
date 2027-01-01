@@ -141,7 +141,7 @@ export function PlanPrefsSheet({ open, onOpenChange, prefs, onChange, yearLabel 
           >
             Reset
           </button>
-          <button type="button" onClick={() => onOpenChange(false)} className={cn(BUTTON, 'ml-auto bg-primary px-5 font-bold text-primary-foreground')}>
+          <button type="button" onClick={() => onOpenChange(false)} className={cn(BUTTON, 'ml-auto bg-seal px-5 font-bold text-seal-foreground')}>
             Done
           </button>
         </div>

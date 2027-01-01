@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, SlidersHorizontal, X } from 'lucide-react';
+import { Search, SlidersHorizontal, X } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { DateRangePicker } from '@/components/ui/date-range-picker';
@@ -235,7 +235,7 @@ export function PaymentList({ transactions, filter, start, months, guesses, poss
               <Button type="button" variant="outline" className={cn('h-11 border-transparent', wide ? 'bg-well' : 'bg-card shadow-card')}>
                 <SlidersHorizontal aria-hidden="true" />
                 Filter
-                {hiddenFilters > 0 && <span className="rounded-full bg-primary px-2 text-xs text-primary-foreground">{hiddenFilters}</span>}
+                {hiddenFilters > 0 && <span className="rounded-full bg-ribbon px-2 text-xs text-ribbon-foreground">{hiddenFilters}</span>}
               </Button>
             </SheetTrigger>
             <PillCardContent aria-describedby={undefined} className="max-w-sm">

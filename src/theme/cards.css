@@ -25,11 +25,3 @@
 .glass-dialog { border-color: transparent; box-shadow: var(--shadow-raised); }
 /* The derived small corner is right for a chip and makes a 16px box a circle. */
 [role='checkbox'] { border-radius: 5px; }
-/* Recharts writes a white box in its own style attribute, on dark too. */
-.recharts-default-tooltip {
-  background-color: hsl(var(--card)) !important;
-  border-color: transparent !important;
-  border-radius: var(--radius-xl) !important;
-  box-shadow: var(--shadow-raised);
-  font-size: 0.75rem;
-}

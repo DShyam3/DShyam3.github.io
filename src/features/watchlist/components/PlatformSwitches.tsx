@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react';
+import { Check } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { allButMine, isOnlyMine, NO_SERVICE, PLATFORM_SWITCHES } from '../subscriptions';
@@ -64,11 +64,11 @@ export function PlatformSwitches({ off, onChange, counts, subscribed }: {
                 aria-hidden="true"
                 className={cn(
                   'inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border',
-                  active ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground/60',
+                  active ? 'border-ribbon bg-ribbon text-ribbon-foreground' : 'border-muted-foreground/60',
                   last && 'opacity-50',
                 )}
               >
-                {active && <Check className="h-3 w-3 stroke-[3]" />}
+                {active && <Check className="h-3 w-3" />}
               </span>
               {hasPlatformLogo(platform)
                 ? <PlatformLogo platform={platform} size={16} maxWidth={90} muted={!active} />

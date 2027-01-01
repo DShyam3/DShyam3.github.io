@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Star } from 'lucide-react';
+import { Star } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { toISODate } from '@/lib/finance/dates';
 import { pressedTooSoon } from '@/lib/pressed-too-soon';

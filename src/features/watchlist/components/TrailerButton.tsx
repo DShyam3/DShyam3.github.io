@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ExternalLink, Play } from 'lucide-react';
+import { ExternalLink, Play } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,

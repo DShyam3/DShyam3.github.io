@@ -17,8 +17,8 @@ function Meter({ label, used, limit }: { label: string; used: number; limit: num
           {formatBytes(used)} of {formatBytes(limit)} · {formatBytes(Math.max(0, limit - used))} left
         </span>
       </p>
-      <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)} className="h-2 overflow-hidden rounded-full bg-muted">
-        <div className={cn('h-full rounded-full', share > NEARLY_FULL ? 'bg-destructive' : 'bg-positive')} style={{ width: `${share * 100}%` }} />
+      <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)} className="h-2 ticks overflow-hidden bg-muted">
+        <div className={cn('h-full', share > NEARLY_FULL ? 'bg-destructive' : 'bg-positive')} style={{ width: `${share * 100}%` }} />
       </div>
     </div>
   );
@@ -41,7 +41,7 @@ export function RoomLeft({ usage, fullest }: ReturnType<typeof useRoom>) {
   return (
     <Fold
       id="dev-room"
-      title="ROOM LEFT"
+      title="Room left"
       alert={fullest > NEARLY_FULL}
       note={usage.isError ? 'Could not read the sizes' : usage.data && `${Math.round(fullest * 100)}% used`}
     >

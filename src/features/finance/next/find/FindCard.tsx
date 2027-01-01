@@ -1,6 +1,6 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Download, MessageCircleQuestion } from 'lucide-react';
+import { ArrowRight, Download, MessageCircleQuestion } from '@/components/ui/icons';
 import { Command, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { PillCardContent } from '@/components/ui/pill-card';
 import { Sheet, SheetTitle } from '@/components/ui/sheet';

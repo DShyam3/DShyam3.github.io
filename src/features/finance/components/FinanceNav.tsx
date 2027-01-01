@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Briefcase, Landmark, LayoutDashboard, Plus, Receipt, Target } from 'lucide-react';
+import { Briefcase, Landmark, LayoutDashboard, Plus, Receipt, Target } from '@/components/ui/icons';
 import { tabLink } from '@/hooks/useScrollPlace';
 import { useStretchyIndicator } from '@/lib/motion/useStretchyIndicator';
 import { cn } from '@/lib/utils';
@@ -30,7 +30,7 @@ export function FinanceTopNav({ active }: { active: SurfaceKey }) {
 
   return (
     <nav ref={row} aria-label="Finance" className={cn(SEG_BAR, 'relative isolate')}>
-      <span ref={pill} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 -z-10 rounded-full bg-primary opacity-0 will-change-transform" />
+      <span ref={pill} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 -z-10 rounded-full bg-ribbon opacity-0 will-change-transform" />
       {SURFACES.map(surface => {
         const current = surface.key === active;
         return (
@@ -42,7 +42,7 @@ export function FinanceTopNav({ active }: { active: SurfaceKey }) {
             className={cn(
               'inline-flex min-h-11 items-center whitespace-nowrap rounded-full px-3 text-sm xl:px-4 font-medium transition-colors duration-150',
               FOCUS,
-              current ? 'text-primary-foreground' : SEG_OFF,
+              current ? 'text-ribbon-foreground' : SEG_OFF,
             )}
           >
             {surface.label}
@@ -59,7 +59,7 @@ export function FinanceBottomNav({ active, onAdd }: { active: SurfaceKey; onAdd?
   return (
     <div className="relative">
     {onAdd && (
-      <button type="button" aria-label="Add" onClick={onAdd} className={cn('absolute bottom-full right-4 mb-4 md:mb-[72px] grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-raised', FOCUS, 'focus-visible:ring-offset-2 focus-visible:ring-offset-background')}>
+      <button type="button" aria-label="Add" onClick={onAdd} className={cn('absolute bottom-full right-4 mb-4 md:mb-[72px] grid size-14 place-items-center rounded-full bg-seal text-seal-foreground shadow-raised', FOCUS, 'focus-visible:ring-offset-2 focus-visible:ring-offset-background')}>
         <Plus className="size-6" aria-hidden="true" />
       </button>
     )}

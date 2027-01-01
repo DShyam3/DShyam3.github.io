@@ -333,7 +333,7 @@ function PayslipBody({ target, orgs, reveal, onReveal, onClose, onSwitch, onDele
           type="button"
           onClick={() => void save()}
           disabled={saving || reading || !!duplicate}
-          className={cn(BUTTON, 'bg-primary px-5 font-bold text-primary-foreground disabled:opacity-50')}
+          className={cn(BUTTON, 'bg-seal px-5 font-bold text-seal-foreground disabled:opacity-50')}
         >
           {saving ? 'Saving' : 'Save'}
         </button>

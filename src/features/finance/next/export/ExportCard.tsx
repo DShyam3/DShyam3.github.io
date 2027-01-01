@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Copy, Download } from 'lucide-react';
+import { Copy, Download } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { PillCardContent } from '@/components/ui/pill-card';
 import { Sheet, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';

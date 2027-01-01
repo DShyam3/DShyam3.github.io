@@ -12,7 +12,7 @@ import {
   DrawerContent,
   DrawerTitle,
 } from '@/components/ui/drawer';
-import { SFArrowUpRight, SFXmark } from '@/components/ui/sf-symbols';
+import { ArrowUpRight, X } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
 import { useReturnFocus } from './useReturnFocus';
 
@@ -21,9 +21,9 @@ function getRowToneClass(tone?: InspectorMetadataRow['tone']): string {
     case 'accent':
       return 'text-primary';
     case 'amber':
-      return 'text-[hsl(var(--peach))]';
+      return 'text-brass';
     case 'sky':
-      return 'text-[hsl(var(--sky))]';
+      return 'text-chart-2';
     default:
       return 'text-foreground';
   }
@@ -37,7 +37,7 @@ function DockedDetailHeader({
   onClose: () => void;
 }) {
   return (
-    <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/50 bg-popover/95 px-4 py-3 backdrop-blur-md">
+    <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/50 bg-popover px-4 py-3">
       <p className="readout-label truncate text-primary">
         {eyebrow}
       </p>
@@ -48,7 +48,7 @@ function DockedDetailHeader({
         aria-label="Clear selection"
         className="t-press inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-background/60 text-muted-foreground transition-colors hover:text-foreground"
       >
-        <SFXmark className="h-3.5 w-3.5" aria-hidden="true" />
+        <X className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
     </div>
   );
@@ -90,7 +90,7 @@ function InspectorBody({ target, onNavigate, onClose }: InspectorBodyProps) {
                 aria-label="Close inspector"
                 className="t-press -mt-1 -mr-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-background/60 text-muted-foreground hover:text-foreground transition-colors"
               >
-                <SFXmark className="h-3.5 w-3.5" aria-hidden="true" />
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             ) : null}
           </div>
@@ -142,7 +142,7 @@ function InspectorBody({ target, onNavigate, onClose }: InspectorBodyProps) {
                 )}
               >
                 <span className="truncate">{target.primaryAction.label}</span>
-                <SFArrowUpRight className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+                <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
               </Link>
             ) : null}
             {target.secondaryAction?.to ? (
@@ -250,7 +250,7 @@ export function WorkspaceInspector() {
           onOpenAutoFocus={() => returnFocus.remember(selectionOpener)}
           onCloseAutoFocus={returnFocus.restore}
           className={cn(
-            'inset-x-2 bottom-0 z-50 mx-auto max-w-lg rounded-t-2xl border border-border/75 bg-popover/95 shadow-2xl focus:outline-none sm:inset-x-4',
+            'inset-x-2 bottom-0 z-50 mx-auto max-w-lg rounded-t-2xl border border-border/75 bg-popover shadow-2xl focus:outline-none sm:inset-x-4',
             dockedDetail?.stableSize ? 'h-[86dvh]' : 'max-h-[86dvh]',
           )}
         >

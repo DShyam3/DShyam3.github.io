@@ -140,9 +140,7 @@
   position: sticky;
   top: 0;
   z-index: 20;
-  background-color: hsl(var(--background) / .86);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background-color: hsl(var(--background));
   box-shadow: 0 1px 0 hsl(var(--border) / .45);
 }
 /* Controls a phone has elsewhere (Finance's menu is its bottom bar) leave no empty band. */

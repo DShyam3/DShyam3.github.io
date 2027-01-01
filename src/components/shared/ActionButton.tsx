@@ -1,12 +1,12 @@
 import { forwardRef } from 'react';
-import type { LucideIcon } from 'lucide-react';
+import type { IconComponent } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { cn } from '@/lib/utils';
 
 interface ActionButtonProps extends React.ComponentPropsWithoutRef<typeof Button> {
   /** Sits left of the label, e.g. Plus for an add button. */
-  icon?: LucideIcon;
+  icon?: IconComponent;
   /** Set in the dot-matrix face and upper-cased, like the nav. */
   label: string;
   /** e.g. animate-spin while a upload is in flight. */
@@ -50,7 +50,7 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(
     >
       {Icon && <Icon className={cn('h-4 w-4 shrink-0', iconClassName)} />}
       <DotMatrixText
-        text={label.toUpperCase()}
+        text={label}
         size="xs"
         wrap={false}
         className={labelClassName}

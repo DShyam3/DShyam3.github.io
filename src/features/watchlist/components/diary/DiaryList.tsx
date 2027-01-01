@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Tv } from 'lucide-react';
+import { Tv } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { isCalendarDate, isOnOrBefore, localNoonIso, todayLocal } from '@/features/watchlist/watched-when';
@@ -66,7 +66,7 @@ function EditDate({
         className="w-72 space-y-4"
       >
         <div className="space-y-1">
-          <p className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
+          <p className="text-xs font-medium text-muted-foreground">
             Quick set
           </p>
           <div className="flex flex-wrap gap-2">

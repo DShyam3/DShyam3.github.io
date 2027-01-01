@@ -1,7 +1,7 @@
 /** The small pieces the Plan cards share. */
 
 import { useState, type ReactNode } from 'react';
-import { Minus, PiggyBank, Plus, Wallet } from 'lucide-react';
+import { Minus, PiggyBank, Plus, Wallet } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
 import { MARK_SHAPE } from '../../components/MerchantAvatar';
 import { poundsOf } from '../../utils/calculations';
@@ -37,7 +37,7 @@ export const When = ({ top, under }: { top: ReactNode; under?: ReactNode }) => (
 /** A row's sign gives way to its words on the narrowest screens. */
 export const SPARE = '[@container(max-width:22rem)]:hidden';
 
-const MARK = { pay: [Wallet, 'bg-chart-2/15 text-chart-2'], put: [PiggyBank, 'bg-primary text-primary-foreground'] } as const;
+const MARK = { pay: [Wallet, 'bg-chart-2/15 text-chart-2'], put: [PiggyBank, 'bg-ribbon text-ribbon-foreground'] } as const;
 /** The sign for something that is not a bill or a bank: pay, money put away, a spend being tried, or an emoji. */
 export function Mark({ sign }: { sign: string }) {
   const [Icon, tint] = MARK[sign as keyof typeof MARK] ?? [null, sign === '?' ? 'border border-dashed border-muted-foreground font-bold' : 'bg-muted'];

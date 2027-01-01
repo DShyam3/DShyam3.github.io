@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Plane, RotateCw } from 'lucide-react';
+import { Plane, RotateCw } from '@/components/ui/icons';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { loadHexTier, type HexTierData } from '@/features/travel/globe/hexMapData';
 import type { GeoPoint } from './travel-routes';
@@ -164,10 +164,10 @@ function FlightRouteMap({
     const card = readCssHsl(style, '--card', isDark ? '270 15% 12%' : '42 36% 97%');
     const border = readCssHsl(style, '--border', isDark ? '270 12% 24%' : '38 22% 80%');
 
-    // Classic atlas palette harmonised with Sovereign Folio parchment & obsidian-plum.
-    const seaFill = isDark ? '#182228' : '#D4E0DE';
-    const landFill = isDark ? '#2B2731' : '#EFE7D6';
-    const accentLandFill = isDark ? '#3D3428' : '#E2D0AE';
+    // Classic atlas palette harmonised with Voyager's Chart parchment & obsidian-plum.
+    const seaFill = isDark ? '#16302f' : '#c9d2bf';
+    const landFill = isDark ? '#33261a' : '#f4e8cb';
+    const accentLandFill = isDark ? '#5a4527' : '#d9bd80';
     const coastStroke = isDark ? 'rgba(237, 227, 207, 0.34)' : 'rgba(72, 58, 44, 0.44)';
     const borderStroke = isDark ? 'rgba(237, 227, 207, 0.14)' : 'rgba(72, 58, 44, 0.18)';
     const gridStroke = isDark ? 'rgba(237, 227, 207, 0.08)' : 'rgba(42, 72, 76, 0.11)';
@@ -442,7 +442,7 @@ function FlightRouteMap({
     >
       <canvas ref={canvasRef} className="block h-full w-full" />
       {trackPoints && trackPoints.length >= 2 && (
-        <span className="pointer-events-none absolute right-2 top-2 rounded-full border border-border/70 bg-card/90 px-2 font-mono text-[10px] leading-4 text-foreground">
+        <span className="pointer-events-none absolute right-2 top-2 rounded-full border border-border/70 bg-card px-2 font-mono text-[10px] leading-4 text-foreground">
           GPS track
         </span>
       )}

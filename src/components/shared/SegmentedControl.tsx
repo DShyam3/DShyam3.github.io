@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { useStretchyIndicator } from '@/lib/motion/useStretchyIndicator';
 import { cn } from '@/lib/utils';
+import { SEG_BAR } from '@/components/shared/segments';
 
 const TAB_PILL_LEAD = [620, 40] as const;
 const TAB_PILL_TRAIL = [170, 19] as const;
@@ -45,14 +46,15 @@ export function SegmentedControl<T extends string>({
       role="radiogroup"
       aria-label={label}
       className={cn(
-        'relative isolate inline-flex max-w-full shrink-0 flex-wrap items-center gap-1 rounded-3xl border border-border/70 bg-card/60 p-1',
+        SEG_BAR,
+        'relative isolate inline-flex max-w-full shrink-0 flex-wrap items-center rounded-3xl',
         className,
       )}
     >
       <span
         ref={pillRef}
         aria-hidden="true"
-        className="pointer-events-none absolute left-0 top-0 -z-10 rounded-full bg-primary opacity-0 will-change-transform"
+        className="pointer-events-none absolute left-0 top-0 -z-10 rounded-full bg-ribbon opacity-0 will-change-transform"
       />
       {options.map((option) => {
         const selected = option.key === value;
@@ -67,8 +69,8 @@ export function SegmentedControl<T extends string>({
               't-press relative z-10 h-11 whitespace-nowrap rounded-full px-3 text-sm transition-colors duration-150',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
               selected
-                ? 'text-primary-foreground'
-                : 'text-foreground/75 hover:bg-muted/70 hover:text-foreground',
+                ? 'text-ribbon-foreground'
+                : 'text-foreground hover:bg-muted/70 hover:text-foreground',
             )}
           >
             {option.label}

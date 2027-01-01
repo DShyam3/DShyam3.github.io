@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from '@/components/ui/icons';
 import {
   getLeaveYearBounds,
   leaveYearOfDate,
@@ -46,7 +46,7 @@ import {
 } from './leave-model';
 
 const GHOST = 'inline-flex min-h-11 items-center rounded-full border border-border px-4 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
-const PRIMARY = 'inline-flex min-h-11 items-center rounded-full bg-primary px-4 text-sm font-bold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+const PRIMARY = 'inline-flex min-h-11 items-center rounded-full bg-seal px-4 text-sm font-bold text-seal-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 const STEP = 'inline-flex h-11 w-11 items-center justify-center rounded-full border border-border bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 // Kept in this browser per leave year, as the old page did, so they carry over.
@@ -59,7 +59,7 @@ const loadPrefs = (year: number): PlanPrefs => {
   }
 };
 
-const BAR_CLASS = { booked: 'bg-primary', plan: 'bg-positive', last: 'bg-muted-foreground' } as const;
+const BAR_CLASS = { booked: 'bg-chart-1', plan: 'bg-positive', last: 'bg-muted-foreground' } as const;
 
 function Tile({ label, value, children }: { label: string; value: string; children?: React.ReactNode }) {
   return (
@@ -297,8 +297,8 @@ export function Leave({ asked, onEditSetup }: {
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-6">
         <Tile label="Left" value={`${fmtDays(insight.remaining)} days`}>
-          <div role="img" aria-label={`${fmtDays(insight.allowanceUsed)} of ${fmtDays(effectiveAllowance)} days used`} className="h-2 overflow-hidden rounded-full bg-muted">
-            <div className="h-full rounded-full bg-primary" style={{ width: `${usedPct}%` }} />
+          <div role="img" aria-label={`${fmtDays(insight.allowanceUsed)} of ${fmtDays(effectiveAllowance)} days used`} className="h-2 overflow-hidden bar-track">
+            <div className="h-full bg-chart-1" style={{ width: `${usedPct}%` }} />
           </div>
         </Tile>
         <Tile label="Booked" value={`${fmtDays(insight.allowanceUsed)} days`}>
@@ -449,8 +449,8 @@ export function Leave({ asked, onEditSetup }: {
             <li key={b.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 [@container(min-width:36rem)]:grid-cols-[8rem_minmax(0,1fr)_16rem]">
               <span className="text-muted-foreground">{b.label}</span>
               <span className="text-right tabular-nums [@container(min-width:36rem)]:order-last"><b>{b.off}</b> {b.note}</span>
-              <div className="col-span-2 h-2 overflow-hidden rounded-full bg-muted [@container(min-width:36rem)]:col-span-1">
-                <div className={cn('h-full rounded-full', BAR_CLASS[b.key])} style={{ width: `${b.pct}%` }} />
+              <div className="ticks col-span-2 h-2 overflow-hidden [@container(min-width:36rem)]:col-span-1">
+                <div className={cn('h-full', BAR_CLASS[b.key])} style={{ width: `${b.pct}%` }} />
               </div>
             </li>
           ))}
