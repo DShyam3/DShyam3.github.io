@@ -19,7 +19,7 @@ import { cn } from '@/lib/utils';
 import { pathForIncome } from './paths';
 import { CARD, Label as Heading, LINK, Seg } from '../ui';
 import { SEG_BOX } from '@/components/shared/segments';
-import { KeptChart } from './KeptChart';
+import { PayChart } from './PayChart';
 import {
   applyChange,
   availableChanges,
@@ -369,8 +369,8 @@ export function Calculator() {
         </Card>
       </div>
 
-      <Card label="What a raise keeps" title="What each extra £10k is worth">
-        <KeptChart input={input} />
+      <Card label="As you earn more" title="What happens as you earn more">
+        <PayChart input={input} />
       </Card>
 
       {watch.length > 0 && (
