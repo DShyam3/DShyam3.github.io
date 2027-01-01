@@ -144,6 +144,8 @@ A collection card's detail, and an EDC card's, opens in the workspace inspector
 and the details scroll within the inspector. Admins edit and delete a collection
 record from its detail as well as from the card.
 
+In an opened record, an underlined name opens the list with only what shares it: an author, a genre, a brand, a category, a status, a skill, a tag or a place. The filter or search it set shows, so it can be cleared, and Back returns to the record. A name nothing else shares stays plain.
+
 A link field in an admin form takes only an `http`, `https` or `mailto` address, and the form refuses any other value. A saved address of another kind shows without a link. Images uploaded to a collection must be JPEG, PNG, GIF, WebP or HEIC files, judged by their contents rather than their name. A picture address may start with `https://`, `/` (a file on this site, such as `/image.png`) or `data:image/`.
 
 A stored image that stops loading shows the collection's placeholder tile, the
