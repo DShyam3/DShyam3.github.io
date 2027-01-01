@@ -9,7 +9,7 @@ App folder: `src/features/thoughts/`.
 
 ## Next, in order
 
-1. Release pages, drafts and formatting: see [STATE.md](STATE.md). The database change goes first.
+1. **THO-F15**, before the first piece is shared.
 2. Money Hub's browser checks, under *Not checked*.
 
 ## Features

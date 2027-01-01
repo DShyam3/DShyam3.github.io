@@ -2,7 +2,7 @@
 Updated 2027-01-01. What is left is in [PLAN.md](PLAN.md).
 
 ## Now
-- City visits suggested from flights (TRA-F2) are built on `claude/voyagers-chart`, not pushed. No database change: a No is kept with the imports that were left out. Tried in Chromium with invented flights: Yes, No, Later, Undo, and a city not on the map. Not tried on the owner's real flights.
+- City visits suggested from flights (TRA-F2) are live since 2027-01-01, `main` at `a32576a9`. No database change: a No is kept with the imports that were left out. Tried in Chromium with invented flights: Yes, No, Later, Undo, and a city not on the map. Not tried on the owner's real flights.
 - `codex/travel-days` holds another tool's unreleased Travel work (days away, trip purpose, backups, entry rules). It changes `useTravelJournal.ts`, `TravelJournalWorkspace.tsx` and `docs/travel/`; expect the documents to clash.
 - TRA-F1 ("Did this happen?") is live since 2026-12-27, `main` at `1cee1dc6`. No database change. Tried in Chromium at iPhone size on invented trips: Yes pressed twice saves once, Undo, Later. Saying Yes to a flight adds it to Wrapped, which counts the countries it touched, layovers too, as before.
 - TRA-B1 to TRA-B10 are fixed, on `main` and live since 2026-12-26. TRA-B11 is live since 2026-12-27, `main` at `04c2c1ae`: codes alone no longer make a CSV row a flight.
