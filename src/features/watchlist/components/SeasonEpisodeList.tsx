@@ -174,7 +174,7 @@ export function SeasonEpisodeList({
           <span className="font-mono text-xs font-semibold text-foreground">
             {currentSeason.season_number === 0 ? 'Specials' : `Season ${currentSeason.season_number}`}
           </span>
-          <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+          <span className="font-mono text-xs tabular-nums text-muted-foreground">
             {formatSeasonDate(currentSeason.release_date)}
             {seasonRuntimeMinutes > 0 ? ` · ${formatRuntime(seasonRuntimeMinutes)}` : ''}
           </span>
@@ -194,7 +194,7 @@ export function SeasonEpisodeList({
             aria-pressed={spoilerGuard}
             onClick={toggleSpoilerGuard}
             className={cn(
-              'inline-flex min-h-8 items-center gap-1 rounded-full border px-2 text-[11px] font-medium transition-colors',
+              'inline-flex min-h-8 items-center gap-1 rounded-full border px-2 text-xs font-medium transition-colors',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               spoilerGuard
                 ? 'border-primary/60 bg-primary/10 text-foreground'
@@ -259,7 +259,7 @@ export function SeasonEpisodeList({
                 )}
               >
                 <div className="flex items-start gap-2 text-xs">
-                  <span className="shrink-0 pt-1 font-mono text-[11px] text-muted-foreground">
+                  <span className="shrink-0 pt-1 font-mono text-xs text-muted-foreground">
                     E{episode.episode_number}
                   </span>
                   <div className="min-w-0 flex-1">
@@ -274,19 +274,19 @@ export function SeasonEpisodeList({
                         ? `Episode ${episode.episode_number}`
                         : episode.title || 'Title unavailable'}
                     </div>
-                    <div className="flex flex-wrap items-center gap-x-2 font-mono text-[10px] tabular-nums text-muted-foreground">
+                    <div className="flex flex-wrap items-center gap-x-2 font-mono text-xs tabular-nums text-muted-foreground">
                       <span>{formatEpisodeDate(episode.release_date)}</span>
                       {episode.runtime ? <span>· {formatRuntime(episode.runtime)}</span> : null}
                       {watched && episode.watched_at ? (
                         <span>· Watched {formatEpisodeDate(episode.watched_at)}</span>
                       ) : null}
                       {nextUp && (
-                        <span className="font-sans text-[10px] font-medium text-primary">
+                        <span className="font-sans text-xs font-medium text-primary">
                           · Next up
                         </span>
                       )}
                       {!released && (
-                        <span className="font-sans text-[10px] font-medium">
+                        <span className="font-sans text-xs font-medium">
                           · Upcoming
                         </span>
                       )}
@@ -307,7 +307,7 @@ export function SeasonEpisodeList({
                           setRatingEpKey((prev) => (prev === epRateKey ? null : epRateKey));
                         }}
                         className={cn(
-                          'ui-hit-area inline-flex h-5 cursor-pointer items-center gap-1 rounded px-1 font-mono text-[10px] tabular-nums transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                          'ui-hit-area inline-flex h-5 cursor-pointer items-center gap-1 rounded px-1 font-mono text-xs tabular-nums transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                           episode.personal_rating != null ? 'text-foreground' : 'text-muted-foreground',
                         )}
                       >

@@ -30,7 +30,8 @@ Seen only with invented data in Chrome. Not seen: real rows, a signed-in session
 Joined with the January batch: its folded pages keep their structure and take this look. Its style guide is in DESIGN_SYSTEM.md. A branch started before this one may still import `lucide-react`, which is gone: use `src/components/ui/icons.tsx`.
 The theme is live: [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53136237371) passed.
 Glass menus and dialogs, no bars under the header or over the footer, and a theme dial that stops after one half-turn: joined with the search work and pushed to `main` at the owner's word, 2027-01-01. Blur speed on a real phone is not checked.
-Next: the owner looks at the live site.
+Every label under 12px is now 12px, mostly in Watchlist's opened titles, and a test keeps it so: pushed to `main` at the owner's word, 2027-01-01.
+Next: the owner looks at the live site. The iPhone simulator check waits, at the owner's word.
 
 ## Hosted backfill follow-up
 WAT-F27, NEW-F12 and DEV-F12 are committed in `140e38dd`. Hosted migration `20261231090000` is verified. `watchlist-cron-sync` v66 and `news-sync` v14 are active with JWT verification enabled.

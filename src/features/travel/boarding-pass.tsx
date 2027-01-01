@@ -442,7 +442,7 @@ function FlightRouteMap({
     >
       <canvas ref={canvasRef} className="block h-full w-full" />
       {trackPoints && trackPoints.length >= 2 && (
-        <span className="pointer-events-none absolute right-2 top-2 rounded-full border border-border/70 bg-card px-2 font-mono text-[10px] leading-4 text-foreground">
+        <span className="pointer-events-none absolute right-2 top-2 rounded-full border border-border/70 bg-card px-2 font-mono text-xs leading-4 text-foreground">
           GPS track
         </span>
       )}
