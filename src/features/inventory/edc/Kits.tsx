@@ -8,7 +8,7 @@ import { Check, Pencil, Plus, Trash2 } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { useAskToDiscard } from '@/features/about/useAskToDiscard';
+import { useAskToDiscard } from '@/hooks/useAskToDiscard';
 import { kitCandidates, kitItemsToSave, kitNameError, kitsOf, type Kit } from '@/features/inventory/kits';
 import type { InventoryRow } from '@/features/inventory/types';
 import { kitsQuery, useKits } from '@/features/inventory/useKits';
