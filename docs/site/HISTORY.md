@@ -1111,6 +1111,14 @@ Reason: the owner found fonts, labels, charts and icons out of step, and called 
 
 Boundary: the card shape the owner chose in December stands: big corners, soft shadow, no frame. An earlier draft gave cards a double gold frame, and it was dropped for that reason. Maps, book spines and brand logos keep their own colours.
 
+### Glass for what floats, paper for what stays — 2027-01-01
+
+Decision: every menu, dialog, sheet, message and tip is frosted glass from one class. Cards, lists and the page stay solid paper.
+
+Reason: the owner compared both on real pages, by day and by night, and chose glass everywhere. How clear it is comes from a sum, not taste: small text must read over the worst page there could be. At night the page behind is darkened as well, or pale text would fail over a bright map.
+
+Boundary: no glass on glass, and plain paper for anyone who asks their device for less transparency or more contrast.
+
 ### One search finds everything but Finance and Beliefs — 2027-01-01
 
 Each app turns its own rows into plain entries, and one function matches and groups them. Results sit under their app and share the limit evenly, since a common word filled the whole list from one list.

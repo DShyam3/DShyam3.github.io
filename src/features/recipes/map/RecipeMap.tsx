@@ -137,7 +137,7 @@ export default function RecipeMap({ items, allItems, loading, isAdmin }: Collect
             role="dialog"
             aria-label={`Recipes from ${heading}`}
             onKeyDown={(event) => event.key === 'Escape' && closePin()}
-            className="absolute inset-x-2 top-2 flex max-h-[calc(100%-16px)] flex-col rounded-2xl border border-border bg-popover p-4 text-popover-foreground shadow-xl sm:left-auto sm:w-80"
+            className="glass absolute inset-x-2 top-2 flex max-h-[calc(100%-16px)] flex-col rounded-2xl border p-4 text-popover-foreground sm:left-auto sm:w-80"
           >
             <div className="flex items-center justify-between gap-2">
               <h3 className="min-w-0 break-words text-base font-semibold">{heading}</h3>

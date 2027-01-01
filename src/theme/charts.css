@@ -34,10 +34,9 @@
 }
 
 .recharts-default-tooltip {
-  background-color: hsl(var(--popover)) !important;
+  background-color: hsl(var(--popover) / var(--glass-alpha)) !important;
   border: 0 !important;
   border-radius: var(--radius) !important;
-  box-shadow: var(--shadow-card) !important;
   color: hsl(var(--popover-foreground)) !important;
   font-family: var(--font-body) !important;
   font-size: 0.75rem !important;

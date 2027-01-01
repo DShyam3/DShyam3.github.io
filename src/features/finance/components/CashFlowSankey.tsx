@@ -217,7 +217,7 @@ export function CashFlowSankey({ sankey, loading }: { sankey: CashFlowSankeyGrap
                       : (item as LaidOutNode).label;
                     const value = isLink ? (item as LinkProps['payload']).value : (item as LaidOutNode).amount;
                     return (
-                      <div className="rounded-xl bg-card px-3 py-2 text-xs shadow-raised">
+                      <div className="glass rounded-xl px-3 py-2 text-xs">
                         <div className="font-bold tabular-nums text-foreground">{formatGBP(value)}</div>
                         <div className="break-words text-muted-foreground">{label}</div>
                       </div>

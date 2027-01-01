@@ -199,7 +199,7 @@ export function CommandDock() {
 
       <DialogPrimitive.Root open={commandOpen} onOpenChange={setCommandOpen}>
         <DialogPrimitive.Portal>
-          <DialogOverlay className="bg-background/75 !animate-none" />
+          <DialogOverlay className="!animate-none" />
           <DialogPrimitive.Content
             data-command-dock=""
             aria-describedby={undefined}
@@ -210,7 +210,7 @@ export function CommandDock() {
             }}
             onCloseAutoFocus={returnFocus.restore}
             onPointerDownOutside={ignoreOverlayPointerDown()}
-            className="!fixed left-1/2 top-3 z-50 flex max-h-[82dvh] w-[calc(100%-1.5rem)] max-w-2xl -translate-x-1/2 flex-col overflow-hidden rounded-2xl border border-border/75 bg-popover shadow-2xl focus:outline-none sm:top-6 sm:w-[calc(100%-3rem)] md:top-16"
+            className="glass !fixed left-1/2 top-3 z-50 flex max-h-[82dvh] w-[calc(100%-1.5rem)] max-w-2xl -translate-x-1/2 flex-col overflow-hidden rounded-2xl border focus:outline-none sm:top-6 sm:w-[calc(100%-3rem)] md:top-16"
           >
             <DialogPrimitive.Title className="sr-only">
               Search apps and records

@@ -321,7 +321,7 @@ export function SeasonEpisodeList({
                     <span
                       className={cn(
                         'text-xs',
-                        watched ? 'text-foreground' : 'text-muted-foreground/60',
+                        watched ? 'text-foreground' : 'text-muted-foreground',
                       )}
                       aria-label={watched ? 'Watched' : 'Unwatched'}
                     >

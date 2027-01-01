@@ -2,8 +2,8 @@
 
 Updated 2027-01-01 · `codex/loading-and-feature-audit` · HEAD `eee354bb` · [Site plan](PLAN.md) · [All apps](../README.md) · [Audit](../FEATURE_AUDIT.md) · [Roadmap](../ROADMAP.md)
 
-## Five features, live 2027-01-01
-`main` at `a12a2d7c`, [Pages run](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53185702114) passed: the passport (TRA-F26), everything named opens in Watchlist (WAT-F21), the pay graph (FIN-F47), full-screen photos (PHO-F1) and names that filter in the lists (SIT-F29). No database or server change. The reviewer (Opus) found seven points in the first four, then six in the lists and those fixes; all are fixed, the last six not reviewed again. Pressed in Chromium at phone size with invented rows, signed in. Not tried: a real iPhone (sharing a passport page, swiping photos, the edge swipe back), a screen reader.
+## Five features
+Live: `main` at `a12a2d7c`, [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53185702114) passed. The passport (TRA-F26), everything named opens in Watchlist (WAT-F21), the pay graph (FIN-F47), full-screen photos (PHO-F1) and names that filter in the lists (SIT-F29). No database or server change. The reviewer (Opus) found seven points in the first four, then six in the lists and those fixes; all are fixed, the last six not reviewed again. Pressed in Chromium at phone size with invented rows, signed in. Not tried: a real iPhone (sharing a passport page, swiping photos, the edge swipe back), a screen reader.
 
 ## Search everything
 SIT-F2 is live since 2027-01-01, `main` at `f2aa4700`; [Pages run](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53171947866) passed. No database or server change. With it went a Travel fix: with a city open, Back changed the address and the page stayed. The review's seven points are fixed and were not reviewed again. Tried in Chromium at iPhone size with invented rows; not signed in, not on a real phone. Saved planner places are not searched.
@@ -17,10 +17,12 @@ SIT-C10 is done on hosted, 2027-01-01: the 109 indexes in `public` and `supabase
 
 ## Voyager's Chart theme
 
-Updated 2027-01-01 · pushed to `main` from `claude/voyagers-chart` at the owner's word. Check its Pages run before calling it live. No database change.
+Updated 2027-01-01 · pushed to `main` from `claude/voyagers-chart` at the owner's word. No database change.
 Done here: one map theme over every page, one icon set, one chart style, lighter paper, and the dashboard structure on Finance's Today and Cash flow. It closes SIT-F14 and SIT-F21. Rules and the owner's ten references are in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#charts).
 Seen only with invented data in Chrome. Not seen: real rows, a signed-in session, a real phone, Safari.
-Joined with the January batch: its folded pages keep their structure and take this look. Its style guide is in DESIGN_SYSTEM.md except layered glass, which is an open question there. A branch started before this one may still import `lucide-react`, which is gone: use `src/components/ui/icons.tsx`.
+Joined with the January batch: its folded pages keep their structure and take this look. Its style guide is in DESIGN_SYSTEM.md. A branch started before this one may still import `lucide-react`, which is gone: use `src/components/ui/icons.tsx`.
+The theme is live: [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53136237371) passed.
+Glass menus and dialogs, no bars under the header or over the footer, and a theme dial that stops after one half-turn: joined with the search work and pushed to `main` at the owner's word, 2027-01-01. Blur speed on a real phone is not checked.
 Next: the owner looks at the live site.
 
 ## Hosted backfill follow-up

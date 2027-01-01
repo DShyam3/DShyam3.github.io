@@ -243,7 +243,7 @@ export function MorphTooltipGroup({
           ref={tailRef}
           aria-hidden="true"
           className={cn(
-            'pointer-events-none invisible absolute left-0 z-50 hidden h-2 w-2 border border-border/70 bg-popover [@media(hover:hover)_and_(pointer:fine)]:block',
+            'pointer-events-none invisible absolute left-0 z-50 hidden h-2 w-2 border border-[hsl(var(--popover))] bg-popover dark:border-foreground/15 [@media(hover:hover)_and_(pointer:fine)]:block',
             side === 'top' ? '-top-2 border-l-0 border-t-0' : '-bottom-2 border-b-0 border-r-0',
           )}
         />
@@ -252,7 +252,7 @@ export function MorphTooltipGroup({
           id={tooltipId}
           role="tooltip"
           className={cn(
-            'pointer-events-none invisible absolute left-0 z-50 hidden h-7 items-center justify-center overflow-hidden rounded-lg border border-border/70 bg-popover px-2 font-mono text-xs font-medium text-popover-foreground shadow-md [@media(hover:hover)_and_(pointer:fine)]:flex',
+            'glass pointer-events-none invisible absolute left-0 z-50 hidden h-7 items-center justify-center overflow-hidden rounded-lg border px-2 font-mono text-xs font-medium text-popover-foreground [@media(hover:hover)_and_(pointer:fine)]:flex',
             side === 'top' ? 'bottom-[calc(100%+8px)]' : 'top-[calc(100%+8px)]',
           )}
         >

@@ -6,8 +6,10 @@ Every page shares one theme, Voyager's Chart: an old sea chart read on a retro
 instrument. By day the page is coffee-stained paper with dark brown ink. By night
 it is the same chart by candlelight. Gold marks rules and edges, and wax red marks
 the main action on a page. Whatever is chosen in a row of tabs or filters is a
-solid ink pill. Cards, menus and dialogs are plain solid colours with large
-rounded corners and a soft shadow.
+solid ink pill. Cards are plain paper with large
+rounded corners and a soft shadow. Menus, dialogs, messages and tips are frosted
+glass, so the page shows faintly through them; they turn to plain paper for
+anyone whose device asks for less transparency or more contrast.
 
 Headings are in Doto and everything else in Space Mono, in sentence case. All
 icons come from one pixel-drawn set. Emoji picked for a category or a list print
@@ -47,8 +49,8 @@ the header's grid button hides the sidebar completely into standalone focus mode
 (both remembered in the browser), `?standalone=1` on any app URL hides the sidebar on opening (`?standalone=0` shows it), and once the sidebar is shown it stays shown. A search
 bar sits above the footer. The theme toggle is a small brass porthole over the sea,
 with the sun and the moon on one turning dial and a cord hanging under it. Pulling the cord
-turns the dial: the sun sets as the moon comes up. Letting go early swings it back, and a
-long pull winds it up so it goes round again before it settles. A click or the keyboard
+turns the dial: the sun sets as the moon comes up. Letting go early swings it back;
+otherwise it finishes its one half-turn and stops. A click or the keyboard
 turns it too — header controls share
 a morphing tooltip, notifications across sign-in, saves, and errors route
 through one stacked toast tray, and shared dot-matrix labels, command-menu

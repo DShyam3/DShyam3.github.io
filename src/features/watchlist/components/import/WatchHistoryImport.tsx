@@ -119,7 +119,7 @@ function ImportDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (op
           </div>
         )}
 
-        <DialogFooter className="sticky bottom-0 bg-background pt-2">
+        <DialogFooter className="sticky bottom-0 rounded-xl bg-popover p-2">
           {stage === 'done'
             ? <Button onClick={() => close(false)}>Close</Button>
             : <>

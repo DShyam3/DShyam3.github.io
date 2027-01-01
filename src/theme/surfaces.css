@@ -53,30 +53,6 @@
   background-blend-mode: soft-light;
 }
 
-/* A chart's neatline: the black-and-paper degree scale along its edge. */
-.app-header {
-  border-bottom-width: 0;
-}
-
-.app-header::after,
-.app-footer::before {
-  content: '';
-  position: absolute;
-  inset-inline: 0;
-  height: 5px;
-  border: 1px solid hsl(var(--foreground) / 0.7);
-  background: repeating-linear-gradient(
-    90deg,
-    hsl(var(--foreground) / 0.7) 0 24px,
-    transparent 24px 48px
-  );
-  pointer-events: none;
-}
-
-.app-header::after { bottom: 0; }
-.app-footer { position: relative; border-top-width: 0; }
-.app-footer::before { top: 0; }
-
 .app-header img {
   box-shadow: 0 0 0 1px hsl(var(--foreground) / 0.45);
 }
@@ -88,12 +64,59 @@
   padding: 0.5rem 0.75rem;
 }
 
-.navigation-panel,
-.glass-dialog {
-  background-color: hsl(var(--popover));
+/* Glass: everything that floats over the page for a moment -- menus, dialogs,
+   sheets, messages, tips. Cards on the page stay solid. The page shows through
+   as far as small text still reads at 4.5:1 over anything, pure black by day
+   and pure white by night; glass.test.ts does that sum from these numbers. */
+:root { --glass-alpha: 1; }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --glass-alpha: 0.68; }
+  /* Glass over glass is mud: a menu or a tip over a dialog or a menu is nearly
+     solid. A `glass-ink` dialog has no pane of its own, so its pane is the first. */
+  :is([role='dialog'], [data-radix-popper-content-wrapper]) ~ [data-radix-popper-content-wrapper] > *,
+  [role='dialog']:not(.glass-ink) :is(.glass, .recharts-default-tooltip) { --glass-alpha: 0.94; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root,
+  :is([role='dialog'], [data-radix-popper-content-wrapper]) ~ [data-radix-popper-content-wrapper] > *,
+  [role='dialog']:not(.glass-ink) :is(.glass, .recharts-default-tooltip) { --glass-alpha: 1; }
+}
+
+/* Inks a step stronger than on solid paper. */
+:is(.glass, .glass-ink, .recharts-default-tooltip) {
+  --muted-foreground: 32 40% 22%;
+  --primary: 3 69% 27%;
+  --destructive: 6 76% 26%;
+  --brass-ink: 36 76% 19%;
+  --blue-ink: 216 45% 26%;
+}
+.dark :is(.glass, .glass-ink, .recharts-default-tooltip) {
+  --muted-foreground: 36 28% 66%;
+  --primary: 40 36% 72%;
+  --destructive: 7 56% 74%;
+  --positive: 152 28% 62%;
+  --brass-ink: 41 53% 62%;
+  --blue-ink: 205 33% 72%;
+}
+
+.glass,
+.recharts-default-tooltip,
+[data-sonner-toast][data-styled].glass {
+  background-color: hsl(var(--popover) / var(--glass-alpha));
   background-image: none;
-  border-color: hsl(var(--foreground) / 0.45);
-  box-shadow: 0 12px 28px -12px hsl(28 40% 4% / 0.55);
+  border-color: hsl(var(--popover));
+  box-shadow: inset 0 1px 0 hsl(45 80% 97% / 0.5), var(--shadow-raised);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  backdrop-filter: blur(18px) saturate(1.5);
+}
+
+.dark :is(.glass, .recharts-default-tooltip),
+.dark [data-sonner-toast][data-styled].glass {
+  border-color: hsl(var(--foreground) / 0.16);
+  box-shadow: inset 0 1px 0 hsl(45 80% 97% / 0.1), var(--shadow-raised);
+  /* Last, so a white page behind is held down to 45%. */
+  -webkit-backdrop-filter: blur(18px) saturate(2.2) brightness(0.45);
+  backdrop-filter: blur(18px) saturate(2.2) brightness(0.45);
 }
 
 .navigation-panel nav {
@@ -183,21 +206,10 @@
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  .navigation-panel,
-  .glass-dialog,
   .surface-card,
   .ambient-card,
-  .item-card,
-  [data-command-dock],
-  [data-vaul-drawer] {
+  .item-card {
     background-color: hsl(var(--card));
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
-
-  [data-vaul-overlay] {
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
   }
 }
 

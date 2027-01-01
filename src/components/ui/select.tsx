@@ -82,7 +82,7 @@ const SelectContent = React.forwardRef<
       <SelectPrimitive.Content
         ref={ref}
         className={cn(
-          "origin-radix-select spring-menu-content relative z-50 max-h-[min(24rem,var(--radix-select-content-available-height,24rem))] min-w-[min(8rem,var(--radix-select-content-available-width,100vw))] max-w-[min(calc(100vw-2rem),var(--radix-select-content-available-width,100vw))] overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md duration-150 ease-out data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
+          "glass origin-radix-select spring-menu-content relative z-50 max-h-[min(24rem,var(--radix-select-content-available-height,24rem))] min-w-[min(8rem,var(--radix-select-content-available-width,100vw))] max-w-[min(calc(100vw-2rem),var(--radix-select-content-available-width,100vw))] overflow-hidden rounded-md border text-popover-foreground duration-150 ease-out data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
           position === "popper" &&
             "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
           className,

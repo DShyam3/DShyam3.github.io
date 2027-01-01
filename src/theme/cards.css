@@ -22,6 +22,5 @@
   border-radius: var(--radius-xl);
   box-shadow: none;
 }
-.glass-dialog { border-color: transparent; box-shadow: var(--shadow-raised); }
 /* The derived small corner is right for a chip and makes a 16px box a circle. */
 [role='checkbox'] { border-radius: 5px; }

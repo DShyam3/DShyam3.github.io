@@ -191,7 +191,7 @@ function WorthChart({ series, range, today }: { series: readonly NetWorthHistory
                 const point = payload?.[0]?.payload as NetWorthHistoryPoint | undefined;
                 if (!active || !point) return null;
                 return (
-                  <p className="whitespace-nowrap rounded-xl bg-card px-3 py-2 text-xs shadow-raised">
+                  <p className="glass whitespace-nowrap rounded-xl px-3 py-2 text-xs">
                     <b className="tabular-nums">{pounds(point.netWorth)}</b> {point.month === today.slice(0, 7) ? 'now' : monthYear(point.month)}{isEstimate(point, today) && ', estimated'}
                   </p>
                 );

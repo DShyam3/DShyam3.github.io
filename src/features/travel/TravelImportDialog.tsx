@@ -190,7 +190,7 @@ export function TravelImportDialog({ open, onOpenChange, existing, trips, declin
             </div>}
             {shown.length > 0 && <div className="overflow-x-auto rounded-xl border border-border">
               <table className="w-full text-sm"><caption className="sr-only">Import preview. Existing source records cannot be overwritten.</caption>
-                <thead className="sticky top-0 bg-background"><tr><th className="p-2 text-left">Save</th><th className="p-2 text-left">Journey / activity</th><th className="p-2 text-left">Status</th></tr></thead>
+                <thead className="sticky top-0 bg-popover"><tr><th className="p-2 text-left">Save</th><th className="p-2 text-left">Journey / activity</th><th className="p-2 text-left">Status</th></tr></thead>
                 <tbody>{shown.map(({ row, index }) => {
                   const previous = bySource.get(row.source_key);
                   return <tr key={row.source_key} className="border-t border-border">

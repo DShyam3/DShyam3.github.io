@@ -23,7 +23,7 @@ export function Dim({ onPress }: { onPress: (e: MouseEvent) => void }) {
   return createPortal(
     <motion.div
       aria-hidden="true"
-      className="pointer-events-auto fixed inset-0 z-40 bg-background/70"
+      className="pointer-events-auto fixed inset-0 z-40 bg-black/30 dark:bg-black/50"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1, transition: { duration: 0.2, ease: EASE_OUT_STRONG } }}
       exit={{ opacity: 0, transition: { duration: 0.2, ease: EASE_OUT_STRONG } }}
@@ -105,7 +105,7 @@ export function DayBubble({ day, today, grid, byKey, paymentOf, onClose }: {
         ref={box}
         forceMount
         aria-describedby={undefined}
-        className={cn('fixed z-50 text-popover-foreground outline-none', !here && '!pointer-events-none')}
+        className={cn('glass-ink fixed z-50 text-popover-foreground outline-none', !here && '!pointer-events-none')}
         style={{ left: at?.left ?? 0, top: at?.top ?? 0 }}
         onOpenAutoFocus={e => { if (!byKey) { e.preventDefault(); box.current?.focus({ preventScroll: true }); } }}
         // The calendar puts the focus back on the day at once, not when the bubble has gone.
@@ -128,8 +128,14 @@ export function DayBubble({ day, today, grid, byKey, paymentOf, onClose }: {
           {at && (
             <>
               <span aria-hidden="true" className="absolute inset-0 rounded-2xl shadow-raised" />
+              {/* Tall enough for the neck and the ring round the day, which the path draws below the box. */}
+              <span
+                aria-hidden="true"
+                className="glass pointer-events-none absolute inset-x-0 top-0"
+                style={{ height: at.h + 4 * at.r, clipPath: `path("${bubblePath(at.w, at.h, at.x, at.r)}")`, transformOrigin: `0 ${at.h / 2}px`, transform: at.up ? undefined : 'scaleY(-1)', boxShadow: 'none' }}
+              />
               <svg aria-hidden="true" width={at.w} height={at.h} className="pointer-events-none absolute inset-0 overflow-visible">
-                <path d={bubblePath(at.w, at.h, at.x, at.r)} transform={at.up ? undefined : `matrix(1 0 0 -1 0 ${at.h})`} className="fill-popover stroke-foreground/10" />
+                <path d={bubblePath(at.w, at.h, at.x, at.r)} transform={at.up ? undefined : `matrix(1 0 0 -1 0 ${at.h})`} className="fill-none stroke-foreground/10" />
               </svg>
             </>
           )}

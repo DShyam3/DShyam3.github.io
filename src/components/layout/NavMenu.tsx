@@ -160,7 +160,7 @@ export function NavMenu({ className }: { className?: string }) {
         ref={panelRef}
         hidden={!open}
         data-open={open ? 'true' : 'false'}
-        className="navigation-panel dynamic-menu-panel absolute left-2 right-2 top-full z-40 mt-2 overflow-hidden rounded-lg border border-border bg-background p-1 shadow-[0_2px_4px_-2px_hsl(30_10%_15%/0.12),0_18px_40px_-12px_hsl(30_10%_15%/0.28)] md:left-0 md:right-0 dark:shadow-[0_2px_4px_-2px_hsl(0_0%_0%/0.5),0_18px_40px_-12px_hsl(0_0%_0%/0.7)]"
+        className="glass navigation-panel dynamic-menu-panel absolute left-2 right-2 top-full z-40 mt-2 overflow-hidden rounded-lg border p-1 md:left-0 md:right-0"
       >
         {/* The frame stands still and only this moves, so nothing slides over the frame's edge. As tall as the screen
             has room for under the header: on most phones that is all of it, and nothing scrolls. */}

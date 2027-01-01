@@ -153,7 +153,7 @@ export function StopSearchInput({ id, name, label, kind, value, lat, lon, onChan
         <div
           role="listbox"
           aria-label={`${label} suggestions`}
-          className="absolute left-0 right-0 top-full z-50 mt-1 max-h-56 overflow-y-auto rounded-xl border border-border bg-popover p-1 shadow-lg"
+          className="glass absolute left-0 right-0 top-full z-50 mt-1 max-h-56 overflow-y-auto rounded-xl border p-1"
         >
           {combined.map(item => (
             <button

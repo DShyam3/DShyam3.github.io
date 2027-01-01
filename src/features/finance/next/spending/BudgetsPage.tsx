@@ -323,7 +323,7 @@ export default function BudgetsPage() {
       {saving && (inYear || !changes.some(row => open.has(row.category.id))) && (
         // Beside the Add button on a phone.
         <div role="group" aria-label="Changes not saved" className="pointer-events-none sticky bottom-5 z-20 flex max-lg:pr-16 lg:justify-center">
-          <div className="pointer-events-auto flex min-w-0 items-center gap-3 rounded-full bg-popover py-2 pl-5 pr-2 text-xs shadow-raised">
+          <div className="glass pointer-events-auto flex min-w-0 items-center gap-3 rounded-full py-2 pl-5 pr-2 text-xs">
             <span role="status" className="min-w-0 tabular-nums">{changes.length} {changes.length === 1 ? 'change' : 'changes'}{spare !== null && <span className="block whitespace-nowrap text-muted-foreground">Spare {pounds(spare)}</span>}</span>
             <Button type="button" variant="outline" className="h-11 bg-card" onClick={() => { setTyped({}); focusRow(changes[0]!.category.id); }}>Undo</Button>
             <Button type="button" className="h-11" onClick={() => void saveAmounts(changes[0]!.category.id)}>Save</Button>
