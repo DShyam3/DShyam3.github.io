@@ -14,25 +14,21 @@ The push to `main` containing `c6eb4bdb` passed [Pages](https://github.com/DShya
 
 [Hosted release](../site/STATE.md#hosted-api-guards) at `9524bcaa` passed Pages. Verified migration `20261231140000` raises Streaming to 990 per billing month and keeps OMDb at 900 per UTC day. **Keep Streaming paused.** No budget row or claims. Verify UTC billing boundaries and fresh usage before seeking separate activation approval. Compare provider readings after activation.
 
-## Local investigation
-The prior Finance release included the corrected [WAT-F26 benchmark](../../performance/dev-loading-baseline.md#corrected-browser-comparison).
-All 100 sessions fetched TV once, including return visits. With 80 ms added per database GET and six seconds
-in Finance, the median Library switch took 75.5 ms with a successful calendar list and 145 ms with a refusal.
-The retry experiment ran only in Chrome.
-The [read-only review](../site/STATE.md#finance-queue) confirmed TV bypasses the Finance queue. Its worst recorded request predates retained
-gateway data. Live calendar retries remain unproven. WAT-F26 stays open for direct signed-in verification.
-The best load order varied with CPU. One signed-in Dev warmup on `5c15122b` completed both reads without a spike.
-On prior Finance release `67575b43`, a fresh signed-in Dev warmup completed both reads successfully. No Finance visit or calendar test.
+## Loading investigation
+Signed-in Chrome on `a12a2d7` went from Dev to Watchlist to Library. TV data was ready before navigation with no queue wait or errors. Finance stayed closed. A separate hosted calendar listing succeeded. WAT-F26 remains open because live retries are unverified.
+WAT-B12 and WAT-F23 passed signed in. Films filled after switching from Series. The first two Show more presses were quick. A later refill stalled and arrived in two waves. Cards stayed in order without duplicates. Original filters restored.
+All observed proxy requests succeeded. A local replay of the rolling page limit matched both delays, though the browser queue was not measured directly. WAT-F29 is checked locally. Background recommendation requests yield to clicks and a slow genre page can show early matches. Deployment and the signed-in timing comparison are pending. Switch from Series to Films, repeat Show more, check order and duplicates, then restore the filters.
+The [local WAT-F26 benchmark](../../performance/dev-loading-baseline.md#corrected-browser-comparison) simulated calendar refusal in Chrome. The best load order varied with CPU. TV bypasses the [Finance queue](../site/STATE.md#finance-queue). The earlier spike predates retained gateway data.
 
 | Date | Scope | Result |
 |---|---|---|
+| 2027-01-01 | WAT-F29 local | Lint 0/0, both typechecks, build, 5,449 app tests and 279 Edge tests passed. Review cleared. Graphify and Floorplan refreshed. |
+| 2027-01-01 | Discover | Mock delayed responses and empty batches passed. Layout passed at five widths and both text sizes. Impeccable found zero source issues and the same three preview findings as main. Ship check 90/100, no blockers. Semgrep skipped. |
+| 2027-01-01 | Main `85c513f4` | Lint, both typechecks, 279 Edge tests, CI and [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53139188449) passed. |
 | 2027-01-01 | Episode ratings | Lint 0/0, both typechecks, build, 5,391 app tests and 278 Edge tests passed. Isolated PostgreSQL 17 upgrade, fresh schema and concurrent claims passed. Graphify and Floorplan refreshed. |
 | 2027-01-01 | Episode audit | Mock Chrome passed five widths at both text sizes, including empty history and errors. Impeccable found 0 source issues, 3 advisories and the four existing signed-out findings. Ship-check scored 91/100, beta, 0 blockers. Semgrep skipped. |
 
 ## Now
-- WAT-B12 and WAT-F23 are checked locally in the release checkout based on upgraded `origin/main`.
-  Signed-in verification remains pending. Check Films after switching from Series, then press
-  Show more twice and verify that existing cards stay in order. No database changes.
 - WAT-F3, the rewatch log, is first in the plan. WAT-F24 and WAT-F25 cover ranking and explanations.
 - WAT-F19 reached main in `eee354bb`. Signed-in checks remain open for Today, Library filters and Diary.
 - WAT-F1, WAT-F2 and WAT-F14 are live. Chromium at phone size covered marking the next episode,

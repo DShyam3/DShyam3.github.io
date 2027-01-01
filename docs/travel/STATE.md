@@ -11,7 +11,7 @@ Updated 2027-01-01. What is left is in [PLAN.md](PLAN.md).
 
 - Live since 2027-01-01 with SIT-F2, `main` at `f2aa4700`: a city left open made the page draw without end, so Back and the menu changed the address and not the page. The journal's cache key is now kept between draws.
 
-- The passport (TRA-F26) is built and not live: see the [site state](../site/STATE.md). Whether a flag can be put into a shared picture depends on its host allowing it, which could not be tried from here; without it the country's two letters stay.
+- The passport (TRA-F26) is live since 2027-01-01: see the [site state](../site/STATE.md). Whether a flag can be put into a shared picture depends on its host allowing it, which could not be tried from here; without it the country's two letters stay.
 
 ## Next
 1. TRA-F2, then TRA-F3.
