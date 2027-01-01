@@ -8,6 +8,7 @@ import { ArrowLeft, Pencil, Trash2 } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/contexts/AuthContext';
+import { fromTop } from '@/hooks/useScrollPlace';
 import { tabAddress } from '@/lib/last-address';
 import { remember } from '@/lib/remember';
 import NotFound from '@/pages/NotFound';
@@ -33,7 +34,13 @@ function RecordView<T extends CollectionRow>({ config, slug }: { config: Collect
   const [gone, setGone] = useState(false);
   const [unread, setUnread] = useState(false);
   const seen = useRef(false);
+  const left = useRef(false);
   const missing = !record && gone;
+
+  // Once it has gone, so has how far down it was read: a draft's address is its title, and signing out takes both.
+  useEffect(() => () => {
+    if (left.current) fromTop(pathname, '');
+  }, [pathname]);
 
   useEffect(() => {
     if (record) {
@@ -43,17 +50,18 @@ function RecordView<T extends CollectionRow>({ config, slug }: { config: Collect
     if (!ready) return;
     // It was here and has just been deleted, or stopped being this visitor's to read.
     if (seen.current) {
+      left.current = true;
       void navigate(config.path, { replace: true });
       return;
     }
-    let left = false;
+    let stale = false;
     setUnread(false);
     // The rows here may be a copy older than the record, so the server is asked before it is called gone.
     queryClient.fetchQuery({ ...collectionQuery(config), staleTime: 0 }).then(
-      (fresh) => { if (!left && !fresh.some((row) => row.slug === slug)) setGone(true); },
-      () => { if (!left) setUnread(true); },
+      (fresh) => { if (!stale && !fresh.some((row) => row.slug === slug)) setGone(true); },
+      () => { if (!stale) setUnread(true); },
     );
-    return () => { left = true; };
+    return () => { stale = true; };
   }, [record, ready, slug, navigate, queryClient, config]);
 
   const title = record ? config.card.title(record) : missing ? 'Page Not Found' : undefined;
