@@ -15,6 +15,8 @@ import { recall, remember } from './remember';
 const VIEW_KEYS = new Set([
   // Shared by several pages
   'view', 'sort', 'type', 'kind', 'status', 'mode', 'period', 'scores', 'category', 'genre', 'owned', 'shown',
+  // Inventory
+  'kit',
   // Watchlist
   'shelf', 'platform', 'language', 'show', 'progress', 'tab', 'month', 'day', 'year', 'people', 'calendar', 'time', 'series',
   // Travel

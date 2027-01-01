@@ -113,6 +113,7 @@ const beliefs = times(6, i => ({ id: uuid(), quote: i ? `An invented belief, num
 
 const EDC = ['Tech', 'Wardrobe'];
 const inventory = plainRows('inventory_items', 9).map((row, i) => ({ ...row, category: EDC[i % 2], is_edc: true, is_wishlist: false, gone_on: null, gone_reason: null }));
+const kits = ['Work bag', `Weekend flight ${LONG}`, 'Desk', 'Gym', ...times(8, i => `Example kit ${i + 1}`)].map(name => ({ id: uuid(), name, created_at: NOW.toISOString() }));
 const PLACES = [['IT', 'Naples'], ['IT', `Example valley ${LONG}`], ['JP', null], [null, null]];
 const recipes = plainRows('recipes').map((row, i) => ({ ...row, category: 'main', style: i % 2 ? null : 'Curry', cooked_on: i % 2 ? null : ['oven', 'hob'], tags: i % 3 ? null : ['quick', LONG], place_country: PLACES[i % 4][0], place_name: PLACES[i % 4][1] }));
 const recipeBooks = ['sage', 'sky', 'rose'].map((color, i) => ({ id: uuid(), name: `Example cookbook ${i ? i : LONG}`, color, book_id: null, created_at: NOW.toISOString() }));
@@ -124,6 +125,8 @@ const ROWS = {
   tv_show_seasons: shows.flatMap(row => row.tv_show_seasons.map(season => ({ ...season, tv_shows: row }))),
   watchlist_rewatches: rewatches,
   inventory_items: inventory,
+  inventory_kits: kits,
+  inventory_kit_items: kits.flatMap(({ id }, i) => inventory.slice(0, 2 + (i % 4)).map(item => ({ kit_id: id, item_id: item.id, created_at: NOW.toISOString() }))),
   recipes, recipe_books: recipeBooks,
   recipe_book_entries: recipes.slice(0, 5).map(({ id }, i) => ({ recipe_id: id, recipe_book_id: recipeBooks[i % 2].id, created_at: NOW.toISOString() })),
   recipe_cooks: recipes.flatMap(({ id }) => times(3, i => ({ id: uuid(), recipe_id: id, made_on: day(i * 30), rating: i ? 4 : null, next_time: i < 2 ? `An invented note ${LONG}.` : null, created_at: NOW.toISOString() }))),
