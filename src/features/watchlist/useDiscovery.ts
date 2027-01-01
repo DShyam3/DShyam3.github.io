@@ -44,6 +44,7 @@ import { recommendationTasks } from './discovery-warmup';
 import { nextDiscoveryPage, sourceItems, useDiscoveryPages } from './useDiscoveryPages';
 import {
   discoveryPeople,
+  hasPageHeadroom,
   historyFilmsQuery,
   personCreditsQuery,
   request,
@@ -636,7 +637,7 @@ export function useDiscovery(type: LibraryType, visible: {
   }, [type, visible.recommendations, feedsReady, recommendationsSettled, filmTaste, seriesTaste, week]);
 
   // Expanding one filter must not expand another or spend its refill allowance.
-  type Expansion = { target: number; before?: number; pages: number };
+  type Expansion = { target: number; before?: number; pages: number; genresFirst: boolean };
   const [requests, setRequests] = useState<Partial<Record<LibraryType, Expansion>>>({});
   const expansion = requests[type];
   const target = expansion?.target ?? TARGET_RECOMMENDATIONS;
@@ -651,11 +652,20 @@ export function useDiscovery(type: LibraryType, visible: {
       index === 0 ? first : matchSources(media, profile, week, index)),
     read: request<TMDBSearchResponse>,
   });
+  // Observe the same reads as the pending batch. A slow source needn't hold up eligible cards.
+  const nextMatchIndex = pool.data ? nextDiscoveryPage(pool.data.pageParams, MATCH_BATCHES) : undefined;
+  const arriving = useSourceMatches(
+    expansion?.before !== undefined && pool.isFetchingNextPage && nextMatchIndex !== undefined
+      ? matchFeeds.flatMap(({ media, profile }) => matchSources(media, profile, week, nextMatchIndex))
+      : [], false, feedsReady,
+  );
   const { items: recommendations, spareCount } = useMemo(() => {
     if (!matchFeeds.length || !pool.data) return { items: directMatches, spareCount: 0 };
-    return fillMatches(type, directMatches, pool.data.pages.flatMap(page => page.items), liveTaste,
-      knownKeys, alreadyWatchedKeys, recommendationsOrderByType.current[type], target, start);
-  }, [type, directMatches, matchFeeds, pool.data, liveTaste, knownKeys, alreadyWatchedKeys, target, start]);
+    // Keep most places open for the full ranking, even if one source answers first.
+    const limit = arriving.length ? target - TARGET_RECOMMENDATIONS + 4 : target;
+    return fillMatches(type, directMatches, pool.data.pages.flatMap(page => page.items).concat(arriving), liveTaste,
+      knownKeys, alreadyWatchedKeys, recommendationsOrderByType.current[type], limit, start);
+  }, [type, directMatches, matchFeeds, pool.data, arriving, liveTaste, knownKeys, alreadyWatchedKeys, target, start]);
 
   // A whole batch can be known. Bound the follow-up reads even when nothing qualifies.
   const rounds = useRef({ movie: new Set<number>(), tv: new Set<number>(), all: new Set<number>() });
@@ -679,9 +689,12 @@ export function useDiscovery(type: LibraryType, visible: {
   );
   const noNewMatches = expansion?.before === forYouOrder.current[type].size;
   const directPages = activeQueries.reduce((sum, query) => sum + (query.data?.pages.length ?? 0), 0);
+  // One direct round is still available if the cheaper batches fell short or failed.
+  const deferredDirect = !!expansion?.genresFirst && short && !findingMatches && directPages === expansion.pages;
   // With no genre pool left, look past an empty direct page on an explicit click.
-  const continueDirect = noNewMatches && (!matchFeeds.length || (!!pool.data && !moreMatches)) &&
-    directPages - expansion.pages < AUTO_EMPTY_ROUNDS * activeQueries.length && hasMore && !isError && !partlyFailed;
+  const emptyDirect = noNewMatches && (!matchFeeds.length || (!!pool.data && !moreMatches)) &&
+    directPages - expansion.pages < AUTO_EMPTY_ROUNDS * activeQueries.length;
+  const continueDirect = (deferredDirect || emptyDirect) && hasMore && !isError && !partlyFailed;
   const upcomingCurated = useMemo(() => {
     if (!visible.upcoming || !answersSettled) return [];
     const curated = curateDiscovery(
@@ -801,13 +814,13 @@ export function useDiscovery(type: LibraryType, visible: {
 
   // A full grid can prepare one more batch without displaying it or using
   // extra calls beyond the automatic page budget. Show more joins these reads.
-  const refillIndex = needsMatches && pool.data ? nextDiscoveryPage(pool.data.pageParams, MATCH_BATCHES) : undefined;
+  const refillIndex = needsMatches ? nextMatchIndex : undefined;
   const warmBatch = refillIndex === undefined ? batch : `genres/${type}/${refillIndex}`;
   const warmNext = !!session && isAdmin && confirmedAdmin && !mfaRequired && visible.recommendations && feedsReady &&
     recommendationsSettled && !loadingMore && !readingMatches && !isError && !matchesFailed &&
     recommendations.length >= target && spareCount < TARGET_RECOMMENDATIONS;
   useEffect(() => {
-    if (!warmNext || (!autoRecPagesRef.current.has(warmBatch) && autoRecPagesRef.current.size >= AUTO_PAGE_CAP)) return;
+    if (!warmNext || !hasPageHeadroom() || (!autoRecPagesRef.current.has(warmBatch) && autoRecPagesRef.current.size >= AUTO_PAGE_CAP)) return;
     // When the grid needed genre matches, prepare the next refill instead of another sparse direct page.
     const sources = refillIndex !== undefined
       ? matchFeeds.map(({ media, profile }) => matchSources(media, profile, week, refillIndex))
@@ -919,8 +932,11 @@ export function useDiscovery(type: LibraryType, visible: {
       rounds.current[type].clear();
       const before = afterSkip ? undefined : forYouOrder.current[type].size;
       const target = (afterSkip ? 0 : recommendations.length) + TARGET_RECOMMENDATIONS;
-      setRequests(previous => ({ ...previous, [type]: { target, before, pages: directPages } }));
-      if (spareCount >= TARGET_RECOMMENDATIONS) return;
+      // When genre matches already fill gaps, avoid racing a second set of requests near the limit.
+      const genresFirst = !afterSkip && !isError && !partlyFailed && needsMatches && moreMatches && !matchesFailed &&
+        spareCount < TARGET_RECOMMENDATIONS && !hasPageHeadroom();
+      setRequests(previous => ({ ...previous, [type]: { target, before, pages: directPages, genresFirst } }));
+      if (spareCount >= TARGET_RECOMMENDATIONS || genresFirst) return;
       if (matchesFailed) loadNext(pool);
       for (const q of activeQueries) loadNext(q);
     },
