@@ -11,8 +11,9 @@ description. A line under the link field says what is happening: "Reading the
 recipe…", then "Filled in from the page. Check it before saving.", "The page gives
 no recipe details." or "Couldn't read that page. Fill in the recipe yourself."
 Text the owner typed is never overwritten. "Whose recipe" is Mine or From a
-source and sets the Personal or Reference label; an imported recipe is From a
-source, and a recipe left unset is the owner's own.
+source; an imported recipe is From a source, and a recipe left unset is the owner's own. An opened recipe from a source says Reference recipe.
+
+Each recipe can also have a style, the ways it is cooked (oven, hob, grill, air fryer, slow cooker, microwave or no cooking), tags such as quick or vegetarian, and a place. Its category is one of Main, Breakfast, Lunch, Sides, Snacks, Desserts, Drinks or Sauces. Style, the ways cooked, tags and place are under More in the form. A place is a country picked from a list, with a region or city typed beside it. Import does not fill a place in, and nothing is guessed from a name. The list shows each recipe as a picture, its title and its time, and search covers the title, description, style, tags and place. An opened recipe shows its style, ways cooked, tags and place as chips above its facts.
 
 An opened recipe starts with how many it serves and how long it takes, such as
 "Serves 4 · 15 min preparation · 1 hr 30 min cooking", leaving out what is not known. A
@@ -44,3 +45,10 @@ and each beeps and says so when it is up, as long as the phone is on and not set
 Closing asks first while a timer runs; leaving with the phone's Back does not, and opening
 the recipe again brings a running timer back. Done starts it afresh next time. Nothing
 about the cooking is saved.
+
+
+The Recipes page has three views, List, Map and Books, switched with a control above the list.
+
+**Map** shows a pin for each place a recipe is from, on the globe. The countries with recipes are buttons above it. Choosing one turns the map to it and lists only its recipes. Pressing a pin opens a card of the recipes from that place, each with its picture, title, time and place name. Recipes from one place share a pin. Under the map the same recipes are listed by country, and a recipe with no place is under No place yet. A pin's place is worked out from its country and town each time the map opens, and is not stored.
+
+**Books** stands the recipes on a wall of cookbooks, with Loose pages for any recipe in none. A cookbook is either a real one from Books, which keeps its cover there, or a book made here with a name and a colour. A recipe can be in several books. Opening a book lists its recipes. An opened recipe names its books, each a way to that book, and the owner chooses them from a list. In Books, a cookbook on the wall links to its recipes.

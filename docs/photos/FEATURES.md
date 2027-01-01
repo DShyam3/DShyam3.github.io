@@ -4,8 +4,8 @@ Photos is a public wall of chosen pictures. Each has a caption, a place, a
 photographer (left blank when the owner took it) and a longer description.
 There is no search or filter.
 
-A card shows the picture, caption, place and photographer. Opening it shows a
-mid-size copy of the photograph, its longest side 2048px, with its description
+A card shows the picture alone. Opening it shows a
+mid-size copy of the photograph, its longest side 2048px, with its caption, place, photographer and description,
 and a button to download it. A picture that moves opens as its original.
 
 Only the signed-in owner can add, edit or delete a photo. A photo is uploaded, up
@@ -13,7 +13,7 @@ to 50 MB, as JPEG, PNG, WebP, GIF or HEIC. The wall shows a smaller copy. The
 download is the uploaded picture at full quality, without its place, camera and
 date.
 
-Camera and date are kept where only the owner can read them. The place is not
+Camera and date are kept where only the owner can read them, and the page does not show them yet. The place is not
 kept.
 
 HEIC is accepted from a browser that can read it, such as Safari on an iPhone.

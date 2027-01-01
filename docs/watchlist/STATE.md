@@ -1,5 +1,5 @@
 # Watchlist state
-Updated 2026-12-31 · `codex/loading-and-feature-audit` · HEAD `838edb63` · [Plan](PLAN.md)
+Updated 2027-01-01 · `codex/loading-and-feature-audit` · HEAD `838edb63` · [Plan](PLAN.md). Branch `claude/elegant-mccarthy-x2jil7` at `f94cca34` holds WAT-F19, unpublished.
 
 WAT-F27 holds ambiguous episode IDs across seasons. No historical ratings corrected. The [main release](../site/STATE.md#hosted-backfill-follow-up) including `140e38dd` passed Pages. Signed-in Dev matched the hosted title totals.
 
@@ -16,7 +16,7 @@ All 100 sessions fetched TV once, including return visits. With 80 ms added per 
 in Finance, the median Library switch took 75.5 ms with a successful calendar list and 145 ms with a refusal.
 The retry experiment ran only in Chrome. The Finance queue change leaves TV loading unchanged.
 
-The [read-only review](../site/STATE.md#release-and-next-decision) confirmed TV bypasses the Finance queue. Its worst recorded request predates retained
+The [read-only review](../site/STATE.md#finance-queue) confirmed TV bypasses the Finance queue. Its worst recorded request predates retained
 gateway data. Live calendar retries remain unproven. WAT-F26 stays open for direct signed-in verification.
 The best load order varied with CPU. One signed-in Dev warmup on `5c15122b` completed both reads without a spike.
 On prior Finance release `67575b43`, a fresh signed-in Dev warmup completed both reads successfully. No Finance visit or calendar test.
@@ -31,8 +31,8 @@ On prior Finance release `67575b43`, a fresh signed-in Dev warmup completed both
 - WAT-B12 and WAT-F23 are checked locally in the release checkout based on upgraded `origin/main`.
   Signed-in verification remains pending. Check Films after switching from Series, then press
   Show more twice and verify that existing cards stay in order. No database changes.
-- WAT-F3, the rewatch log, remains the first feature in the plan.
-  WAT-F24 and WAT-F25 cover trend ranking and explanations.
+- WAT-F3, the rewatch log, is first in the plan; WAT-F24 and WAT-F25 cover ranking and explanations.
+- WAT-F19 (Today leaves out empty sections, Library's filters in one row, Diary folds older weeks) is committed at `f94cca34` on `claude/elegant-mccarthy-x2jil7`. **Not published.** `check:layout` found 0 faults; not signed in.
 - WAT-F1, WAT-F2 and WAT-F14 are live. Chromium at phone size covered marking the next episode,
   Undo, duplicate presses and the finished season confirmation. Offline and signed-in checks remain open.
 - WAT-F20 and WAT-F22 are live with hosted migration `20261227170000_watchlist_joined_shows`.

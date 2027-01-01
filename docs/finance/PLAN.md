@@ -10,8 +10,7 @@ App folder: `src/features/finance/`. Sums: `src/lib/finance/`.
 
 ## Next, in order
 
-1. **FIN-F5**, the debt what-if, with **FIN-F55**, what it takes to beat the interest.
-2. **FIN-F6**, the rest of the investment prices: Kraken, then EODHD.
+1. **FIN-F6**, the rest of the investment prices: Kraken, then EODHD.
 
 The rule behind the order: anything that quietly shows a wrong number goes before anything that shows a
 new one.
@@ -28,8 +27,6 @@ Found by reading the code on 2026-12-25 and 26. The fixes are live, and one row 
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
-| FIN-F5 | P1 | M | Debt what-if: months and interest saved by an extra £X, highest rate first against smallest first | nothing |
-| FIN-F55 | P2 | M | **What it takes to beat the interest**, on each debt: what stops it growing, and what pays it down, shown beside what you pay now. **Student loan:** the salary where the repayment equals the interest, and how far your pay is from it. **Car loan, mortgage, card, personal loan:** the monthly payment that covers the interest, and the pay before tax that would bring in any shortfall. The owner's idea, 2026-12-27 | nothing: the rates, balances and pay are stored. On Plan 2 the interest rises with pay, so the salary is solved for, not divided out. Say when a student loan would be written off first, as beating the interest may then not matter. Facts, never advice |
 | FIN-F6 | P1 | L | Investment prices beyond Trading 212, which has its own update: Kraken next, then EODHD for funds held elsewhere. Then a value-over-time chart for each account and for all of them, performance against a benchmark, and allocation | check that EODHD's free key covers UK funds; see *Prices* |
 | FIN-F8 | P2 | M | Statement and broker files with any columns: the owner matches them once | Lloyds, Nationwide, Starling, Revolut and Barclays are now read directly by their column names (from memory; no real file tried). This is the rest, for good |
 | FIN-F9 | P2 | S | Edit a payment's date | nothing |
@@ -47,7 +44,6 @@ Found by reading the code on 2026-12-25 and 26. The fixes are live, and one row 
 | FIN-F29 | P2 | M | **Joint accounts**: your share of an account, used for its balance, its spending and net worth | a share column; owner: is half the usual |
 | FIN-F30 | P2 | M | **Split a payment with someone** as you review it: who, how much, and what is still owed. Income's People page already spots the money coming back | *Other people's names* under *Owner decides* |
 | FIN-F31 | P2 | M | **Receipts on a payment**: a photo or PDF read in the browser, its lines offered as a split across categories | a table and a private folder; the reading rules in 7.P |
-| FIN-F32 | P2 | S | **Monthly check-up of subscriptions**: one pass through them, Keep or Cancel, with the price and what each has cost so far | nothing |
 | FIN-F33 | P2 | S | Cash flow's bars coloured by category, with a short run-down on hover or tap | at most about six colours, the rest as Other |
 | FIN-F34 | P2 | M | **Help to set a budget** from take-home pay: start from what was spent lately or a plain split of needs, wants and savings, then adjust | Rules only, no model |
 | FIN-F35 | P2 | S | Banks refreshed when Finance opens and the last sync is hours old | how often each bank allows it; see *Knowing sooner* |
@@ -73,7 +69,6 @@ Found by reading the code on 2026-12-25 and 26. The fixes are live, and one row 
 | FIN-F42 | P3 | S | Payments to a mortgage, car finance or personal loan listed on that debt's card, as the student loan's are | nothing |
 | FIN-F43 | P3 | S | Words in a friend's payment reference used to suggest what it paid back | nothing |
 | FIN-F44 | P3 | S | A credit checklist ticked by hand: on the electoral roll, how long at the address, mix of credit | nothing |
-| FIN-F52 | P1 | L | **Show less at once.** **Today:** what is left and what is due next. The same payments now show in the calendar, Coming up, Paid so far and Biggest purchases; keep one, and open the rest from it. **Accounts:** net worth and accounts, with pensions, memberships and credit as one line each. **Income:** next pay and take-home, with "Your setup" folded once it is filled in. **Cash flow:** in, out and kept, then one breakdown, with the review and "What changed" opening from it. Money owed and late bills are never folded | the owner agrees; built with this app's look. The rule is *Show what is needed now* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction) |
 
 ## Cleanups
 
@@ -86,6 +81,7 @@ Found by reading the code on 2026-12-25 and 26. The fixes are live, and one row 
 | FIN-C6 | L | **Nothing fitted to one person.** What another person could not use as it is: rules for one bank (`cashback.ts`: Santander's nameless credits up to £50, Chase's wording), one key for one Trading 212 account, bureaus tied to one app each (`FinanceDataContext.tsx:290`), about 440 shops and banks named in `merchant-directory.ts` with a second list in `merchant-logo-cache`, colours for five banks (`utils/calculations.ts:144`), payday on the 25th and a pay date of 2026-01-02 (`payday.ts:26,86`, `finance-defaults.ts:43`), logos from this site's About page. Move each to a setting or a row; keep UK rules, and say the app is for the UK |
 | FIN-C7 | S | The thresholds that are choices, not law, in one file with a reason each: 30% card use, 10% costly debt, £25 a year worth saying, the credit words. Today in `alerts.ts:199-206` and `credit-health.ts:15-23,99` |
 | FIN-C8 | S | Every yearly figure in the year's row. Still written elsewhere: the ISA £20,000 and pension £60,000 allowances (the pension's twice: `net-worth-history.ts:263`, `retirement.ts:129`), and the £100,000 taper and childcare limits and £10,000 enrolment trigger (`uk-tax-core.ts:156-172`) |
+| FIN-C9 | S | One take-home for everyone who owes two student loans. Debts reads the loans that are recorded (`BeatInterest.tsx`); Income still reads the one plan in settings (`ukTaxInputFromSettings`), so the two can differ for a person with both an undergraduate and a postgraduate loan |
 | FIN-C5 | – | `useFinanceToolContext.ts` has no caller until the chat box is back. Keep |
 
 ## Owner decides

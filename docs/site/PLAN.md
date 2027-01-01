@@ -14,7 +14,7 @@ Anything about the whole site, or that two apps share. An idea for one app goes 
 | Area | How it is done today | Open items |
 |---|---|---|
 | Look and theme: colours, fonts, cards, light and dark | `DESIGN_SYSTEM.md`, `src/theme/README.md`, `src/theme/`, `src/index.css` | SIT-F14, SIT-F20, SIT-F21, SIT-C2, SIT-C9 |
-| Layout and navigation: sidebar, header, ⌘K, phone and tablet | `src/components/layout/`, `src/apps/` | SIT-F3, SIT-F4, SIT-F8, SIT-F19, SIT-F27 |
+| Layout and navigation: sidebar, header, ⌘K, phone and tablet | `src/components/layout/`, `src/apps/` | SIT-F3, SIT-F4, SIT-F8, SIT-F19 |
 | Movement and touch | `src/theme/motion.css`, `src/lib/motion/` | SIT-F18 |
 | Lists and forms | `src/collections/` | SIT-F5 to SIT-F7, SIT-F12, SIT-F22, SIT-F25 |
 | Search and links between apps | `src/collections/record-search.ts` | SIT-F2, SIT-F9, SIT-F13, SIT-F29 |
@@ -25,9 +25,8 @@ Anything about the whole site, or that two apps share. An idea for one app goes 
 
 ## Next, in order
 
-1. **SIT-F27**, show less at once, and *How things join up*, app by app.
-2. **SIT-F15**, stage 1, the iPhone checks. They find the next bugs.
-3. **SIT-F2**, search that covers every app.
+1. **SIT-F15**, stage 1, the iPhone checks. They find the next bugs.
+2. **SIT-F2**, search that covers every app.
 
 ## Bugs
 
@@ -46,7 +45,7 @@ Anything about the whole site, or that two apps share. An idea for one app goes 
 | SIT-F6 | P2 | S | Choose the order of a list | nothing |
 | SIT-F7 | P2 | M | Copy a pasted picture into the site's own storage in every list, as Inventory and Links do, with the same choice to clear its background. Never for photos or recipes. One list of the records with a missing or dead picture; a dead one is marked on its card today | nothing |
 | SIT-F8 | P2 | M | One countdown and one list of changes, shared | when a second app needs each: TRA-F6 is the first; Inventory's warranties count their own days in `warranty.ts` |
-| SIT-F9 | P2 | L | **Links between records**, confirmed by hand: `entity_links`, taking the stricter privacy of its two sides. The owner wants the site to feel connected, 2026-12-26 | the pairs and their order are in *How things join up* below; the first real pair is a recipe and its cookbook, REC-F10 |
+| SIT-F9 | P2 | L | **Links between records**, confirmed by hand: `entity_links`, taking the stricter privacy of its two sides. The owner wants the site to feel connected, 2026-12-26 | the pairs and their order are in *How things join up* below; the first real pair is a recipe and its cookbook, built with its own table |
 | SIT-F10 | P3 | S | "Last updated" when shown from the saved copy | nothing |
 | SIT-F31 | P2 | M | **Give the open page first use of database reads.** Reuse queued Finance and library requests on navigation. Bound the requests a preload can start, including follow-up pages. Keep saves independent and cancel queued work at sign-out. | Check WAT-F26 with DEV-F9 first. If calendar failures recur, [test allowing work during retry waits](../../performance/dev-loading-baseline.md#corrected-browser-comparison) while protecting active attempts. Measure FIN-F54 separately. Keep public, offline and Data Saver rules. [Audit](../ROADMAP.md#first-comparison) |
 | SIT-F11 | P2 | M | Sign in with a passkey: Face ID or Touch ID, no password | Supabase has it in beta since May 2026, so its calls may change. Keep the password until it is settled. Check that it counts as the second step (`aal2`); never loosen `is_admin()` for it |
@@ -62,9 +61,8 @@ Anything about the whole site, or that two apps share. An idea for one app goes 
 | SIT-F22 | P3 | S | A date field starts on today where today is the likely answer | never a finish or watch date by itself |
 | SIT-F25 | P3 | S | Upvotes on Links and Recipes | suggested: only the owner's, as a star. Votes from visitors would be the first public write, against *Not built on purpose* and the `is_admin()` rule |
 | SIT-F26 | P2 | L | **A look of its own for each app**, one strong idea each on the shared base: see *A look for each app* | after the improvement review; the owner picks which, one app at a time |
-| SIT-F27 | P1 | L | **Show less at once.** Every page brought to the rule *Show what is needed now* in `DESIGN_SYSTEM.md`, one app at a time: see *What to trim first* | the owner picks from the list; done together with that app's look, SIT-F26 |
-| SIT-F33 | P2 | M | **Hierarchy, the 8-point grid and the type scale on what is already built**, one app at a time, to the rules added to `DESIGN_SYSTEM.md` on 2026-12-27. A test then stops new sizes off the scale, as the spacing test does for the 4px step | done with SIT-F27 for the same app. About 53 sizes in square brackets of 10 and 11px, and 44 of 20 and 30px, to look at |
-| SIT-F32 | P3 | S | **A full-bleed hero, tried on one app**, with layered glass over it. Suggested: one trip in Travel, or an opened book | the owner sees it before a second app gets one |
+| SIT-F33 | P2 | M | **Hierarchy, the 8-point grid and the type scale on what is already built**, one app at a time, to the rules added to `DESIGN_SYSTEM.md` on 2026-12-27. A test then stops new sizes off the scale, as the spacing test does for the 4px step | done app by app. Files changed in the batch of 2027-01-01 are to follow it; no test checks that yet. About 53 sizes in square brackets of 10 and 11px, and 44 of 20 and 30px, to look at |
+| SIT-F32 | P3 | S | **The big picture on an opened trip**, in Travel, with layered glass over it. Wait for the owner's opinion before a second app gets one | the owner's opinion |
 | SIT-F29 | P2 | S | **What a card names, filters.** Author, genre, brand, category, skill and status in an opened record open that app's list with only those. Done once in `src/collections/` | the filters exist in the address already; a photo's place does not |
 | SIT-F23 | P2 | S | **The pretend account, for every app.** A local copy of the database already has one, with an invented Finance profile (`npm run dev:test`, `supabase/README.md`). Add invented rows for the other apps | never on the live database. SIT-F15 uses it to add, change and delete |
 | SIT-F24 | P3 | M | A nightly job that uses a model's free tier for small jobs, such as sorting links. Confirmed by the owner, 2026-12-26 | a key. A short list of allowed fields from public rows, with no person's name: free tiers may keep what they are sent. The site works the same without it |
@@ -81,6 +79,7 @@ Anything about the whole site, or that two apps share. An idea for one app goes 
 | SIT-C5 | S | Run `test:sql`, `check:layout` and the check that hosted matches the schema files in CI; all three are run by hand |
 | SIT-C9 | M | Is there too much of our own? List each control built here beside what the browser or an installed part already gives, and drop what earns nothing |
 | SIT-C10 | M | **The database's sorting rules were updated by a Postgres upgrade and its text indexes were not rebuilt**, so it logs a warning thousands of times a day. Rebuild them, then mark the new version as in use. A wrong order could hide a row from a search or let a duplicate in; none has been seen | owner approves: it holds up writes for a moment. After a backup |
+| SIT-C11 | S | **One part that opens from a line.** Finance's `OpenRow`, News's `NewsSection`, and the two `Fold.tsx` in Thoughts and Dev do the same thing. Share one from `src/components/` |
 | SIT-C6 | S | The function files load `supabase-js` 2.39.8, which matches a low-severity notice (GHSA-8r88-6cj9-9fh5). No function calls the part concerned; raise it at the next deploy of all eleven |
 
 ## Owner's own steps, outside the code
@@ -104,7 +103,7 @@ Recipes' are the owner's choice. The rest are suggestions, not agreed.
 | Books | A shelf of real spines (BOO-F10) | Stripe Press, Verso |
 | Travel | A passport of stickers (TRA-F26) | Airported |
 | Watchlist | A wall of posters, and a ticket stub for each film seen | Letterboxd, Mubi |
-| Recipes | A map with a pin for each dish where it is from (REC-F9), and a wall of cookbooks (REC-F10) | the owner's ideas; Mela and printed cookbooks for the card |
+| Recipes | A map with a pin for each dish where it is from, and a wall of cookbooks (both built; the map's next step is REC-F12) | the owner's ideas; Mela and printed cookbooks for the card |
 | Inventory | A product catalogue: each thing cut out on plain ground with its specification | Teenage Engineering, Braun catalogues |
 | Photos | A contact sheet, then one picture alone on the page | Glass, printed contact sheets |
 | Finance | A paper statement: large quiet figures, ruled lines | Copilot Money, Mercury |
@@ -114,18 +113,6 @@ Recipes' are the owner's choice. The rest are suggestions, not agreed.
 | Beliefs | A commonplace book: one ruled page with notes in the margin. Built, 2026-12-26 | the owner's choice |
 | Dev | A departure board of services | airport split-flap boards |
 | About | A printed CV with a timeline: built 2026-12-26 for the Experience tab | Read.cv |
-
-## What to trim first
-
-For SIT-F27. Each app's plan has its own row saying what comes first and what waits. Suggested from its pages at phone
-size with invented rows, 2026-12-26, so real pages may differ; not agreed yet. In this order, most crowded or most used first:
-
-[WAT-F19](../watchlist/PLAN.md), [FIN-F52](../finance/PLAN.md), [NEW-F10](../news/PLAN.md), [DEV-F6](../dev/PLAN.md),
-[THO-F13](../thoughts/PLAN.md), [BOO-F12](../books/PLAN.md), [REC-F11](../recipes/PLAN.md), [TRA-F28](../travel/PLAN.md),
-[PHO-F7](../photos/PLAN.md), [PRO-F8](../projects/PLAN.md), [ART-F8](../articles/PLAN.md), [LIN-F10](../links/PLAN.md), [INS-F6](../inspiration/PLAN.md).
-
-What every list app shares is done once, here: edit and delete move off each card into the opened card on a phone, a
-long list starts short with "Show all" and the count, and an empty section is left out.
 
 ## How things join up
 
@@ -139,7 +126,7 @@ apps, Travel's packing list reads Inventory, and News reads the computers in it.
 | Trip and payments | What a trip cost, on the trip | The trip's dates, offered; the owner takes some out | FIN-F18 |
 | Leave and trips | A day off shows the trip it is for, and a trip the leave it uses | Dates | with FIN-F18 |
 | Streaming bill and Watchlist | What each service costs beside what was watched on it this month | Service name, confirmed once | SIT-F9 |
-| Recipe and cookbook | Books opens a cookbook on its recipes; a recipe opens its book | Picked on the recipe | SIT-F9, REC-F10 |
+| Recipe and cookbook | Books opens a cookbook on its recipes; a recipe opens its book | Picked on the recipe | SIT-F9 |
 | Photo and place | A city on the map shows its photos; a photo opens its place and trip | Place name and date, confirmed | SIT-F9 |
 | Author and Inspiration | A person's books on their card | Same name | SIT-F9 |
 | Essay, article, book and belief | What a belief or an essay rests on, and what a book led to | Picked | SIT-F9, BEL-F4 |

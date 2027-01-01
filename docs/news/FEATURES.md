@@ -4,7 +4,7 @@ AI models, benchmark scores and headlines, at `/news`. The page opens with an
 overview of three figures (the top text model with its score, how many models
 were added in the last 30 days split open and closed, and how many open models
 the owner's computers can run), then four sections: Leaderboard, Headlines beside New
-releases on a wide screen, and Run it yourself.
+releases on a wide screen, and Run it yourself. Leaderboard, New releases and Run it yourself each fold to one line, and the leaderboard's line names the leading model.
 
 The overview says when the page was last synced, going by whichever board, feed
 or model list has waited longest. Once that is over six hours, or a source has
@@ -14,18 +14,17 @@ missing with a "Try again" button, and that section says so.
 **Leaderboard** compares models across four public benchmarks: LMArena Text
 (style-controlled), LMArena Code (WebDev), LMArena Vision (style-controlled) and
 the Epoch Capabilities Index (ECI, a composite of 57 objective benchmarks under
-CC BY 4.0). A switch shows the top 10 as bars, score against price, or a table with
+CC BY 4.0). Under Filters, Chart view shows the top 10 as bars, score against price, or a table with
 all four scores side by side, the licence and the OpenRouter price in and out.
 Choosing a benchmark sorts by it. A price is always the model's own listing: a "(Fast)" version, or
-another size, is a separate model. All, Open and Closed filter the list, and 15
+another size, is a separate model. Licence, under Filters (All, Open or Closed), filters the list, and 15
 table rows show at a time.
 
 **Headlines** shows the newest headlines from nine AI feeds: OpenAI, Google AI,
 Google DeepMind, Hugging Face, Mistral AI, Simon Willison's blog, The Verge (AI),
 Ars Technica (AI) and MIT Technology Review (AI), and from any site the owner follows. The newest leads with its
 summary. Each opens the article in a new tab. Buttons filter by the five sources
-with the most headlines. Seven show at first, up to 60 with "Show more
-headlines". The info button lists the sources.
+with the most headlines. Five show at first, and "Show more headlines" adds five at a time, up to the 60 the page loads. The info button lists the sources.
 
 For the owner, a bookmark on each headline saves it to Articles as unread, with the
 page's author and picture where it gives them. Once saved, the bookmark is filled in and

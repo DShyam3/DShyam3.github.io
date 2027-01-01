@@ -25,7 +25,7 @@ A photo is up to three files, `gallery/`, `previews/` and `display/`; deleting i
 | PHO-F4 | P2 | S | Search, sort by date, several uploads at once | nothing |
 | PHO-F5 | P3 | S | Group by camera and lens, matched to the camera in Inventory | PHO-F2 |
 | PHO-F6 | P3 | M | Show a photo in its Travel city or trip | the shared links table |
-| PHO-F7 | P3 | S | **Show less at once.** First: the pictures alone. Caption, place and camera come when one is opened | the owner agrees; built with this app's look. The rule is *Show what is needed now* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction) |
+| PHO-F7 | P3 | S | **Show less at once**, the last part: the card is the picture alone now. The camera and the date taken are saved on upload (`photo_camera_details`) but an opened photo does not show them | the owner agrees what an opened photo shows; built with this app's look |
 
 ## Where it is going
 

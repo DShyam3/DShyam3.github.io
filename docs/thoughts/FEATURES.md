@@ -1,11 +1,11 @@
 # What Thoughts does
 
-Thoughts holds written pieces, filtered by category, and two pages to use rather
+Thoughts holds written pieces, each a title and one line, its short summary, with the category as the filter, and two pages to use rather
 than read, both pinned as cards marked Interactive that sit first on Thoughts while
 nothing is being searched or filtered. **Money Hub** opens at `/thoughts/money-hub`:
 a public comparison of a salary across 41 cities, with no personal data and nothing
-saved. **A year in hours** has its own page, opened from its card. It splits the
-year into needs and free time.
+saved. Currency, Payroll and Moving costs each open from a line. A line with nothing entered still reads: Moving costs says "None entered" and Payroll "Usual settings". **A year in hours** has its own page, opened from its card. It splits the
+year into needs and free time. The answer and its chart sit above the sliders. The sliders fold into three groups, Needs, Working year and Free time, one open at a time, and a closed group's line gives its hours.
 Needs are sleep / time in bed, personal care, eating, housework and errands,
 caring for others, work and the commute. The working year sets working days a
 week (weekends included), bank holidays, leave and time at work a day, which

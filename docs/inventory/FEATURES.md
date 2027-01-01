@@ -43,6 +43,7 @@ If a copy ever fails to load, the card shows the original picture instead.
 The item form asks for Ownership, Owned or Wishlist. Switching a wishlist item
 to Owned is how it is marked as bought. EDC is not offered as a category in the
 form; an item joins EDC through Include in Everyday Carry (EDC) or Edit EDC.
+Pasting a product's link into the form fills in the name and a picture from that page, and never a price. A price typed into the name is refused, and a price the page shows is left out. If the page cannot be read, the form says so and the item is typed in by hand.
 In Wardrobe and HomeLab, an item whose subcategory is missing or belongs to
 another category is listed last, under "Uncategorized". Saving an item under
 another category drops a subcategory that does not belong to it. A price can be

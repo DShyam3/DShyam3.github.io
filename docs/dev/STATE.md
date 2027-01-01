@@ -29,7 +29,7 @@ A browser-only experiment restored preloading during retry waits. A preload can 
 
 ## Next decision
 
-The [read-only review](../site/STATE.md#release-and-next-decision) found substantial hosted latency on a likely match for a Finance spike.
+The [read-only review](../site/STATE.md#finance-queue) found substantial hosted latency on a likely match for a Finance spike.
 Finance queries wrote temporary data. I/O time and exact SQL and browser phase timings per request remain unknown.
 Older Finance API measurements included queue waits. Traffic bursts alone were inconclusive. WAT-F26 remains unproven.
 The [local Finance comparison](../../performance/finance-snapshot-plans.md) did not explain the live spike.

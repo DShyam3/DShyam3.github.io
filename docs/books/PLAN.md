@@ -24,7 +24,7 @@ App folder: `src/features/books/`.
 
 ## The shelf, for Recipes
 
-The cookbook wall (REC-F10) uses the same shelf. `src/features/books/shelf/` knows nothing of Books: `Shelf` takes
+The cookbook wall uses the same shelf. `src/features/books/shelf/` knows nothing of Books: `Shelf` takes
 an id, title, author, cover and page count for each, and says which was pressed. Move that folder to shared code when
 Recipes starts. The owner's references are [Stripe Press](https://stripe.press) and Verso by Elizabeth Ma
 ([video](https://youtu.be/_h4xPzU_dAQ)). Left out of the first version: the neighbours' titles fading out beside the

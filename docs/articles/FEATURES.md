@@ -5,13 +5,12 @@ type, link, picture and a note on what was good about it. The type is Articles o
 Publications and is used as the filter. Search covers the title and author.
 
 Each article is unread, being read or finished, and can be starred. Filters narrows the
-list to one of those or to the starred. A card says Unread or Reading beside the author, and
+list to one of those or to the starred. The Reading filter starts on Not finished, so finished articles wait behind it, a button under the list says how many and shows them, and a search still finds them. A card says Unread or Reading beside the author, and
 nothing once finished. Opening one gives the owner the next step, "Start reading" or
 "Finished today", and a star; the day it was finished is shown when it is known. A new
 article starts as unread.
 
-Each card shows a wide picture, the title, the author, the type and the note, and
-opens its details. The title links to the piece.
+Each card shows a wide picture, the title, the author and the type, and opens its details. The note opens with the article, and the title links to the piece. The list runs unread, then reading, then finished, newest first within each.
 
 Only the signed-in owner can add, edit or delete an article. Pasting
 a link fills in an empty title, author and picture from the page, where it gives them, and

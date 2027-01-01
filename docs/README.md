@@ -12,10 +12,10 @@ Proposed order for review, 2026-12-28. Confirm the next batch before implementat
 | Order | Work | What can be shared |
 |---|---|---|
 | 1 | [Dev](dev/PLAN.md) health and background jobs, DEV-F6 and DEV-F8 | The sections already fold. The [TV investigation](../performance/dev-loading-baseline.md#why-the-tv-read-started-late) found that a refused calendar listing delayed several apps. With a healthy listing, TV, Travel countries and Inventory items loaded before navigation. Check for real retries before changing the queue under SIT-F31. Server job progress has its own data source. |
-| 2 | [Recipes](recipes/PLAN.md) map and cookbook wall | REC-F8 before REC-F9, using Travel's map. REC-F10 can reuse the Books shelf independently. |
-| 3 | [Site](site/PLAN.md) review of what to keep, combine or remove | Pair SIT-F26 and SIT-F27 with the app's own changes and SIT-F15 phone checks. Review shared search and links once. |
+| 2 | [Recipes](recipes/PLAN.md) map pins and country search | REC-F12; the map still draws with Travel's globe. |
+| 3 | [Site](site/PLAN.md) review of what to keep, combine or remove | Pair SIT-F26 with the app's own changes and SIT-F15 phone checks. Review shared search and links once. |
 
-Other picks by size remain INV-F14 for a product link, FIN-F5 for the debt comparison, then WAT-F3
+Other picks by size remain WAT-F3
 for rewatches and FIN-F6 for investment prices. Review [Ideas](ideas/PLAN.md) against existing apps
 before starting another one. [Finance](finance/PLAN.md#owner-decides) and
 [Watchlist](watchlist/PLAN.md#owner-decides) have decisions for the owner.

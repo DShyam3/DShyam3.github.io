@@ -1,11 +1,13 @@
 # Travel state
-Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md).
+Updated 2027-01-01. What is left is in [PLAN.md](PLAN.md).
 
 ## Now
 - TRA-F1 ("Did this happen?") is live since 2026-12-27, `main` at `1cee1dc6`. No database change. Tried in Chromium at iPhone size on invented trips: Yes pressed twice saves once, Undo, Later. Saying Yes to a flight adds it to Wrapped, which counts the countries it touched, layovers too, as before.
 - TRA-B1 to TRA-B10 are fixed, on `main` and live since 2026-12-26. TRA-B11 is live since 2026-12-27, `main` at `04c2c1ae`: codes alone no longer make a CSV row a flight.
 - Tried in the real app on a phone-size screen, with invented trips and a stand-in database: publish, undo, unpublish, a failed publish, clearing a track, the import match, removing a country and a failed removal.
 - The reviewer (Opus) found six points on 2026-12-26. All are fixed, the sixth as TRA-B11. The fixes were not reviewed again.
+
+- TRA-F28 (Trips opens on its lead trip; Save a place in three steps; Map tools behind one button on a phone) is committed at `f94cca34` on `claude/elegant-mccarthy-x2jil7`. **Not published.** Map tools were pressed in Chromium at iPhone size, and `check:layout` found 0 faults.
 
 ## Next
 1. TRA-F2, then TRA-F3.
@@ -26,6 +28,7 @@ Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md).
 - A signed-out visitor reads no trips, visits, memories or itinerary, and is refused packing, spots and declined imports. The 30 access rules match the local database, where the tests with public and private trips pass. Nothing is published yet, so a real published row is untried. Visited countries and cities are public on purpose.
 
 ## Not checked
+- TRA-F28 signed in, on real trips or on a real phone.
 - A real backup restore with a track against the real database.
 - A real Flightradar24 or FlightAware KML.
 - A real Flighty file beside a real calendar.
