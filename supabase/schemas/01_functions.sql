@@ -496,3 +496,45 @@ GRANT ALL ON FUNCTION "public"."finance_keep_row_scope"() TO "anon";
 GRANT ALL ON FUNCTION "public"."finance_keep_row_scope"() TO "authenticated";
 
 GRANT ALL ON FUNCTION "public"."finance_keep_row_scope"() TO "service_role";
+
+-- The address of a thought or a project, made from its title when a row arrives
+-- without one and never changed after. Trigger arguments are words the site
+-- already uses as addresses, which are numbered like a taken one. Two inserts of
+-- one title at the same moment would collide on the unique key (23505).
+CREATE OR REPLACE FUNCTION "public"."set_slug"() RETURNS "trigger"
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $_$
+DECLARE
+    base text;
+    candidate text;
+    suffix text := '';
+    n integer := 1;
+    taken boolean;
+BEGIN
+    IF coalesce(NEW.slug, '') <> '' THEN
+        RETURN NEW;
+    END IF;
+    -- NFD splits an accented letter into the letter and a mark, which is dropped.
+    -- An apostrophe goes the same way, so "It's" is "its".
+    base := lower(regexp_replace(normalize(coalesce(NEW.title, ''), NFD), '[\u0300-\u036f''\u2019]', '', 'g'));
+    base := btrim(regexp_replace(base, '[^a-z0-9]+', '-', 'g'), '-');
+    base := coalesce(nullif(rtrim(left(base, 80), '-'), ''), 'untitled');
+    LOOP
+        candidate := rtrim(left(base, 80 - length(suffix)), '-') || suffix;
+        EXECUTE format('SELECT EXISTS (SELECT 1 FROM %I.%I WHERE slug = $1)', TG_TABLE_SCHEMA, TG_TABLE_NAME)
+            INTO taken USING candidate;
+        EXIT WHEN NOT taken AND (candidate = ANY (TG_ARGV)) IS NOT TRUE;
+        n := n + 1;
+        suffix := '-' || n;
+    END LOOP;
+    NEW.slug := candidate;
+    RETURN NEW;
+END;
+$_$;
+
+ALTER FUNCTION "public"."set_slug"() OWNER TO "postgres";
+
+-- A trigger fires without EXECUTE, so nobody needs it.
+REVOKE ALL ON FUNCTION "public"."set_slug"() FROM PUBLIC, "anon", "authenticated";
+GRANT EXECUTE ON FUNCTION "public"."set_slug"() TO "service_role";

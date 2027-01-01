@@ -36,6 +36,7 @@ export const KEYS: Record<string, string[]> = {
   finance_merchant_logos: ['slug'],
   finance_payroll_names: ['role_key'],
   image_cache: ['source_hash'],
+  inventory_kit_items: ['kit_id', 'item_id'],
   inventory_private: ['item_id'],
   inventory_uses: ['item_id', 'used_on'],
   link_checks: ['link_id'],

@@ -27,7 +27,7 @@ const TABLE_APPS: ReadonlyArray<[RegExp, string]> = [
   [/^photos$|^photo_/, 'Photos'],
   [/^belief(s$|_)/, 'Beliefs'],
   [/^thoughts$/, 'Thoughts'],
-  [/^projects$/, 'Projects'],
+  [/^projects$|^project_/, 'Projects'],
 ];
 
 export const appForTable = (table: string) => TABLE_APPS.find(([pattern]) => pattern.test(table))?.[1] ?? 'Site and shared';
