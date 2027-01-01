@@ -22,11 +22,16 @@ export function NameLink<T extends CollectionRow>({ config, id, from, value, chi
   const { data } = useQuery(collectionQuery<T>(config));
   const to = filterAddress(config, from, value);
   if (!to || !isShared(config, data ?? [], id, from, value)) return <>{children}</>;
+  return <QuietLink to={to} path={config.path}>{children}</QuietLink>;
+}
+
+/** The link an opened record's names are drawn as. `path` is the list it leads to. */
+export function QuietLink({ to, path, children }: { to: string; path: string; children: ReactNode }) {
   return (
     <Link
       to={to}
       onClick={(event) => {
-        startAfresh(config.path, window.location.pathname, event);
+        startAfresh(path, window.location.pathname, event);
         // The record goes, and this link with it. A page opened in another tab leaves the focus here.
         window.setTimeout(() => {
           if (document.activeElement === document.body) document.getElementById('content')?.focus({ preventScroll: true });

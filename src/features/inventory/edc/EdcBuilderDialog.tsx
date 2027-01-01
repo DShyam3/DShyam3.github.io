@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Check, ChevronDown, Package, Plus } from '@/components/ui/icons';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
@@ -18,44 +18,25 @@ interface EdcBuilderDialogProps {
   updateItem: (id: string, updates: Partial<InventoryRow>) => Promise<unknown>;
 }
 
-export function EdcBuilderDialog({ open, onOpenChange, onCloseAutoFocus, allItems, updateItem }: EdcBuilderDialogProps) {
+/** Search, a category and one row an item, for choosing from the inventory. The caller orders the candidates. */
+export function ItemPicker({ candidates, isOn, marks, button }: {
+  candidates: InventoryRow[];
+  isOn: (item: InventoryRow) => boolean;
+  marks: (item: InventoryRow) => ReactNode;
+  button: (item: InventoryRow) => ReactNode;
+}) {
   const [category, setCategory] = useState('all');
   const [search, setSearch] = useState('');
-  const [savingId, setSavingId] = useState<string | null>(null);
-  const pending = useRef(false);
-  // Wishlist items are not owned, so they cannot be chosen. One already
-  // flagged as EDC stays listed, as Remove only, so it can be cleared.
-  const candidates = allItems.filter((item) => !item.gone_on && (!item.is_wishlist || item.is_edc));
   const categories = [...new Set(candidates.map(edcCategoryLabel))].sort();
   const query = search.trim().toLowerCase();
   const filteredItems = candidates.filter((item) =>
     (category === 'all' || edcCategoryLabel(item) === category)
     && (!query || [item.name, item.brand, edcCategoryLabel(item), item.subcategory]
       .some((value) => value?.toLowerCase().includes(query))),
-  ).sort((a, b) => a.name.localeCompare(b.name));
-
-  const toggleEdc = async (item: InventoryRow) => {
-    if (pending.current) return;
-    pending.current = true;
-    setSavingId(item.id);
-    try {
-      await updateItem(item.id, { is_edc: !item.is_edc });
-      toast.success(`${item.is_edc ? 'Removed' : 'Added'} ${item.name} ${item.is_edc ? 'from' : 'to'} EDC`);
-    } catch {
-      toast.error(`Could not update ${item.name}. Please try again.`);
-    } finally {
-      pending.current = false;
-      setSavingId(null);
-    }
-  };
+  );
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl" onCloseAutoFocus={onCloseAutoFocus}>
-        <DialogHeader>
-          <DialogTitle>Edit EDC</DialogTitle>
-          <DialogDescription>Choose your everyday carry from what you own. Changes save automatically.</DialogDescription>
-        </DialogHeader>
+    <>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="min-w-0 space-y-2 text-sm">
             <span>Search inventory</span>
@@ -81,22 +62,67 @@ export function EdcBuilderDialog({ open, onOpenChange, onCloseAutoFocus, allItem
         ) : (
           <ul className="space-y-2">
             {filteredItems.map((item) => (
-              <li key={item.id} className={cn('flex items-center gap-3 rounded-lg border p-3', isInEdc(item) ? 'border-primary bg-primary/5' : 'border-border')}>
+              <li key={item.id} className={cn('flex items-center gap-3 rounded-lg border p-3', isOn(item) ? 'border-primary bg-primary/5' : 'border-border')}>
                 <EdcThumb image={item.image ?? undefined} />
                 <div className="min-w-0 flex-1">
                   <p className="break-words text-sm font-medium">{item.name}</p>
                   <p className="break-words text-xs text-muted-foreground">{[item.brand, edcCategoryLabel(item)].filter(Boolean).join(' · ')}</p>
-                  {item.is_wishlist && <p className="text-xs text-muted-foreground">Wishlist · not shown in EDC</p>}
-                  {isInEdc(item) && <p className="text-xs text-primary">In EDC</p>}
+                  {marks(item)}
                 </div>
-                <Button size="sm" variant={item.is_edc ? 'secondary' : 'outline'} disabled={savingId !== null} aria-pressed={Boolean(item.is_edc)} aria-label={`${item.is_edc ? 'Remove' : 'Add'} ${item.name} ${item.is_edc ? 'from' : 'to'} EDC`} onClick={() => void toggleEdc(item)}>
-                  {item.is_edc ? <Check className="h-4 w-4" aria-hidden="true" /> : <Plus className="h-4 w-4" aria-hidden="true" />}
-                  {savingId === item.id ? 'Saving…' : item.is_edc ? 'Remove' : 'Add'}
-                </Button>
+                {button(item)}
               </li>
             ))}
           </ul>
         )}
+    </>
+  );
+}
+
+export function EdcBuilderDialog({ open, onOpenChange, onCloseAutoFocus, allItems, updateItem }: EdcBuilderDialogProps) {
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const pending = useRef(false);
+  // Wishlist items are not owned, so they cannot be chosen. One already
+  // flagged as EDC stays listed, as Remove only, so it can be cleared.
+  const candidates = allItems.filter((item) => !item.gone_on && (!item.is_wishlist || item.is_edc))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const toggleEdc = async (item: InventoryRow) => {
+    if (pending.current) return;
+    pending.current = true;
+    setSavingId(item.id);
+    try {
+      await updateItem(item.id, { is_edc: !item.is_edc });
+      toast.success(`${item.is_edc ? 'Removed' : 'Added'} ${item.name} ${item.is_edc ? 'from' : 'to'} EDC`);
+    } catch {
+      toast.error(`Could not update ${item.name}. Please try again.`);
+    } finally {
+      pending.current = false;
+      setSavingId(null);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl" onCloseAutoFocus={onCloseAutoFocus}>
+        <DialogHeader>
+          <DialogTitle>Edit EDC</DialogTitle>
+          <DialogDescription>Choose your everyday carry from what you own. Changes save automatically.</DialogDescription>
+        </DialogHeader>
+        <ItemPicker
+          candidates={candidates}
+          isOn={isInEdc}
+          marks={(item) => (
+            <>
+              {item.is_wishlist && <p className="text-xs text-muted-foreground">Wishlist · not shown in EDC</p>}
+              {isInEdc(item) && <p className="text-xs text-primary">In EDC</p>}
+            </>
+          )}
+          button={(item) => (
+            <Button size="sm" variant={item.is_edc ? 'secondary' : 'outline'} disabled={savingId !== null} aria-pressed={Boolean(item.is_edc)} aria-label={`${item.is_edc ? 'Remove' : 'Add'} ${item.name} ${item.is_edc ? 'from' : 'to'} EDC`} onClick={() => void toggleEdc(item)}>
+              {item.is_edc ? <Check className="h-4 w-4" aria-hidden="true" /> : <Plus className="h-4 w-4" aria-hidden="true" />}
+              {savingId === item.id ? 'Saving…' : item.is_edc ? 'Remove' : 'Add'}
+            </Button>
+          )}
+        />
         <DialogFooter><Button onClick={() => onOpenChange(false)}>Done</Button></DialogFooter>
       </DialogContent>
     </Dialog>
