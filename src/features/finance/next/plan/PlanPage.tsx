@@ -289,7 +289,7 @@ export default function PlanPage() {
       {changed && (
         // Beside the Add button on a phone.
         <div role="group" aria-label="Not saved yet" className="pointer-events-none sticky bottom-5 z-20 flex max-lg:pr-16 lg:justify-center">
-          <div className="pointer-events-auto flex min-w-0 items-center gap-3 rounded-full bg-popover py-2 pl-5 pr-2 text-xs shadow-raised">
+          <div className="glass pointer-events-auto flex min-w-0 items-center gap-3 rounded-full py-2 pl-5 pr-2 text-xs">
             <span role="status" className="min-w-0 tabular-nums"><b className="whitespace-nowrap">{glance(total)} a month</b><span className="block whitespace-nowrap text-muted-foreground">was {glance(partsTotal(saved))}</span></span>
             <Button type="button" variant="outline" className="h-11 bg-card" onClick={() => { setTrial(NOTHING); focusOn('put-away'); }}>Undo</Button>
             <Button type="button" className="h-11" onClick={() => { void saveParts(); focusOn('put-away'); }}>Save</Button>

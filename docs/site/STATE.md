@@ -12,11 +12,13 @@ The January batch including WAT-F19 reached `main` at `eee354bb`. [Pages](https:
 
 ## Voyager's Chart theme
 
-Updated 2027-01-01 · pushed to `main` from `claude/voyagers-chart` at the owner's word. Check its Pages run before calling it live. No database change.
+Updated 2027-01-01 · pushed to `main` from `claude/voyagers-chart` at the owner's word. No database change.
 Done here: one map theme over every page, one icon set, one chart style, lighter paper, and the dashboard structure on Finance's Today and Cash flow. It closes SIT-F14 and SIT-F21. Rules and the owner's ten references are in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#charts).
 Seen only with invented data in Chrome. Not seen: real rows, a signed-in session, a real phone, Safari.
-Joined with the January batch: its folded pages keep their structure and take this look. Its style guide is in DESIGN_SYSTEM.md except layered glass, which is an open question there. A branch started before this one may still import `lucide-react`, which is gone: use `src/components/ui/icons.tsx`.
-Next: the owner looks at the live site.
+Joined with the January batch: its folded pages keep their structure and take this look. Its style guide is in DESIGN_SYSTEM.md. A branch started before this one may still import `lucide-react`, which is gone: use `src/components/ui/icons.tsx`.
+The theme is live: [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53136237371) passed.
+Glass menus and dialogs are built on the same branch, not pushed. Blur speed on a real phone is not checked.
+Next: push the glass at the owner's word, then the owner looks at the live site.
 
 ## Hosted backfill follow-up
 WAT-F27, NEW-F12 and DEV-F12 are committed in `140e38dd`. Hosted migration `20261231090000` is verified. `watchlist-cron-sync` v66 and `news-sync` v14 are active with JWT verification enabled.

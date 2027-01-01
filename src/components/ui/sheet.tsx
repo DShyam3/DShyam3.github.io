@@ -23,7 +23,7 @@ const SheetOverlay = React.forwardRef<
   <SheetPrimitive.Close asChild>
     <SheetPrimitive.Overlay
       className={cn(
-        "fixed inset-0 z-50 bg-black/80 data-[state=open]:animate-in data-[state=open]:fade-in-0",
+        "fixed inset-0 z-50 bg-black/30 dark:bg-black/50 data-[state=open]:animate-in data-[state=open]:fade-in-0",
         className,
       )}
       {...dismissOnRelease(onTouchEnd)}
@@ -40,7 +40,7 @@ SheetOverlay.displayName = SheetPrimitive.Overlay.displayName;
 // content until an exit animation ends, and for those 300ms focus sat on a
 // live Save that Enter, pressed just after Escape, would press again.
 const sheetVariants = cva(
-  "fixed z-50 max-h-[100dvh] max-w-full overflow-y-auto overflow-x-hidden gap-4 bg-background p-4 sm:p-6 shadow-lg transition ease-in-out data-[state=open]:animate-in data-[state=open]:duration-500",
+  "glass fixed z-50 max-h-[100dvh] max-w-full overflow-y-auto overflow-x-hidden gap-4 p-4 sm:p-6 transition ease-in-out data-[state=open]:animate-in data-[state=open]:duration-500",
   {
     variants: {
       side: {

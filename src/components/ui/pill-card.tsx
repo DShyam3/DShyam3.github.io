@@ -41,7 +41,7 @@ function shrink(from: DOMRect, pill: Element) {
   const to = pill.getBoundingClientRect();
   if (to.width === 0) return;
   const ghost = document.createElement('div');
-  ghost.className = 'pointer-events-none fixed z-50 rounded-2xl bg-card shadow-raised';
+  ghost.className = 'pointer-events-none glass fixed z-50 rounded-2xl';
   Object.assign(ghost.style, { left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px` });
   document.body.append(ghost);
   const run = ghost.animate(
@@ -122,9 +122,9 @@ export function PillCardContent({ className, bodyClassName, children, onPointerD
   const body = useRef<HTMLDivElement>(null);
   return (
     <DialogPrimitive.Portal>
-      <SheetOverlay className="bg-black/25" />
+      <SheetOverlay />
       <DialogPrimitive.Content
-        className={cn('pill-card fixed z-50 flex max-h-[calc(100dvh_-_1.5rem_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom))] w-[calc(100vw-1.5rem)] max-w-md flex-col overflow-hidden rounded-2xl bg-card text-card-foreground shadow-raised outline-none', className)}
+        className={cn('glass pill-card fixed z-50 flex max-h-[calc(100dvh_-_1.5rem_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom))] w-[calc(100vw-1.5rem)] max-w-md flex-col overflow-hidden rounded-2xl text-card-foreground outline-none', className)}
         onPointerDownOutside={ignoreOverlayPointerDown(onPointerDownOutside)}
         {...openerFocus}
         {...props}

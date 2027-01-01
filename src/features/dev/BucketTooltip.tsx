@@ -5,7 +5,7 @@ export function BucketTooltip({ active, payload }: { active?: boolean; payload?:
   const point = payload[0].payload;
   const total = point.ok + point.rate_limited + point.error;
   return (
-    <div className="rounded-lg border border-border bg-popover px-3 py-2 font-mono text-xs text-popover-foreground shadow-md">
+    <div className="glass rounded-lg border px-3 py-2 font-mono text-xs text-popover-foreground">
       <p className="font-medium">{point.span}</p>
       <p className="text-muted-foreground">{total.toLocaleString()} call{total === 1 ? '' : 's'}</p>
       {total > 0 && (

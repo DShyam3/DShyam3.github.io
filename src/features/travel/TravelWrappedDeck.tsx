@@ -172,7 +172,7 @@ export function TravelWrappedDeck({ open, onOpenChange, summary }: TravelWrapped
         </div>
         {summary.mappedLegs > 0 && <PassportMap summary={summary} />}
         <div aria-live="polite" aria-atomic="true" className="min-h-48 space-y-4 tabular-nums [overflow-wrap:anywhere]">
-          <h3 className="text-sm font-bold text-chart-1">{current.title}</h3>
+          <h3 className="text-sm font-bold text-positive">{current.title}</h3>
           <p className="text-4xl font-bold tracking-tight">{current.value}</p>
           {current.comparison && <p className="text-sm font-medium">{current.comparison}</p>}
           <div className="space-y-4 text-sm text-muted-foreground">{current.detail}</div>

@@ -161,7 +161,7 @@ function ScatterTooltip({
   const point = active ? payload?.[0]?.payload : undefined;
   if (!point) return null;
   return (
-    <div className="min-w-48 rounded-lg border border-border/60 bg-popover p-3 font-mono text-xs text-foreground shadow-xl">
+    <div className="glass min-w-48 rounded-lg border p-3 font-mono text-xs text-foreground">
       <p className="font-semibold leading-snug">{point.name}</p>
       <p className="mt-1 text-muted-foreground">
         {point.organization ? `${point.organization} · ` : ''}{point.isOpen ? 'Open weights' : 'Closed'}

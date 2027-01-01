@@ -37,7 +37,7 @@ function DockedDetailHeader({
   onClose: () => void;
 }) {
   return (
-    <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/50 bg-popover px-4 py-3">
+    <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/50 px-4 py-3">
       <p className="readout-label truncate text-primary">
         {eyebrow}
       </p>
@@ -204,7 +204,7 @@ export function WorkspaceInspector() {
         }}
       >
         <DialogPrimitive.Portal>
-          <DialogOverlay className="bg-background/75" />
+          <DialogOverlay />
           <DialogPrimitive.Content
             aria-describedby={undefined}
             onOpenAutoFocus={() => returnFocus.remember(selectionOpener)}
@@ -213,7 +213,7 @@ export function WorkspaceInspector() {
               if (commandOpen) event.preventDefault();
             }}
             className={cn(
-              'fixed left-1/2 z-50 flex max-h-[88dvh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 flex-col overflow-hidden rounded-2xl border border-border/75 bg-popover shadow-2xl duration-150 focus:outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
+              'glass fixed left-1/2 z-50 flex max-h-[88dvh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 flex-col overflow-hidden rounded-2xl border duration-150 focus:outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
               dockedDetail?.stableSize ? 'top-[6dvh] h-[88dvh] origin-top' : 'top-1/2 -translate-y-1/2',
             )}
           >
@@ -246,11 +246,10 @@ export function WorkspaceInspector() {
       >
         <DrawerContent
           aria-describedby={undefined}
-          overlayClassName="bg-background/75"
           onOpenAutoFocus={() => returnFocus.remember(selectionOpener)}
           onCloseAutoFocus={returnFocus.restore}
           className={cn(
-            'inset-x-2 bottom-0 z-50 mx-auto max-w-lg rounded-t-2xl border border-border/75 bg-popover shadow-2xl focus:outline-none sm:inset-x-4',
+            'inset-x-2 bottom-0 z-50 mx-auto max-w-lg rounded-t-2xl border focus:outline-none sm:inset-x-4',
             dockedDetail?.stableSize ? 'h-[86dvh]' : 'max-h-[86dvh]',
           )}
         >

@@ -1110,3 +1110,11 @@ Decision: every app shares one look taken from the Travel atlas: coffee paper an
 Reason: the owner found fonts, labels, charts and icons out of step, and called the glowing colours "just AI slop". Drawing our own dot-matrix icons was the other plan. A maintained pixel set gives the same look without each new icon having to be drawn.
 
 Boundary: the card shape the owner chose in December stands: big corners, soft shadow, no frame. An earlier draft gave cards a double gold frame, and it was dropped for that reason. Maps, book spines and brand logos keep their own colours.
+
+### Glass for what floats, paper for what stays — 2027-01-01
+
+Decision: every menu, dialog, sheet, message and tip is frosted glass from one class. Cards, lists and the page stay solid paper.
+
+Reason: the owner compared both on real pages, by day and by night, and chose glass everywhere. How clear it is comes from a sum, not taste: small text must read over the worst page there could be. At night the page behind is darkened as well, or pale text would fail over a bright map.
+
+Boundary: no glass on glass, and plain paper for anyone who asks their device for less transparency or more contrast.

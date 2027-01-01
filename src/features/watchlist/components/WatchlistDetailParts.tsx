@@ -70,6 +70,9 @@ export function RuntimeRow({
   );
 }
 
+/** Clears the end of the fourth line for `Read more`. A mask, because a patch of colour would show on glass. */
+const LAST_LINE_FADE = '[mask:linear-gradient(#000_0_0)_no-repeat_top/100%_calc(100%-1.7em),linear-gradient(90deg,#000_calc(100%-9em),transparent_calc(100%-6.5em))_no-repeat_bottom/100%_1.75em]';
+
 /**
  * A synopsis held to four lines in a box that is four lines tall from the
  * first paint, loading or not, so a season's longer synopsis or a late load
@@ -105,7 +108,7 @@ export function DetailSynopsis({ text, loading }: { text?: string; loading: bool
     <div className="relative">
       <p
         ref={ref}
-        className={cn('min-h-[6.5em] leading-relaxed text-muted-foreground', !expanded && 'line-clamp-4')}
+        className={cn('min-h-[6.5em] leading-relaxed text-muted-foreground', !expanded && 'line-clamp-4', clipped && !expanded && LAST_LINE_FADE)}
       >
         {text}
       </p>
@@ -118,7 +121,7 @@ export function DetailSynopsis({ text, loading }: { text?: string; loading: bool
             "cursor-pointer rounded font-medium text-foreground underline decoration-border underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:decoration-foreground [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:-inset-y-3 [@media(pointer:coarse)]:before:-inset-x-2 [@media(pointer:coarse)]:before:content-['']",
             expanded
               ? 'relative mt-1 leading-relaxed'
-              : 'absolute bottom-0 right-0 bg-popover pl-1 leading-relaxed shadow-[-1.5em_0_1em_hsl(var(--popover))]',
+              : 'absolute bottom-0 right-0 pl-1 leading-relaxed',
           )}
         >
           {expanded ? 'Show less' : 'Read more'}

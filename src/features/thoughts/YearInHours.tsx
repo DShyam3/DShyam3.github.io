@@ -690,7 +690,7 @@ export function YearInHours() {
                           className="h-full rounded-full transition-[width,opacity] duration-200 ease-out hover:opacity-80 cursor-pointer"
                         />
                       </TooltipTrigger>
-                      <TooltipContent className="bg-popover text-popover-foreground border border-border/40 rounded-lg p-3 shadow-md font-mono text-xs max-w-56">
+                      <TooltipContent className="rounded-lg p-3 font-mono text-xs max-w-56">
                         <div className="font-bold mb-1">{slice.label}</div>
                         <div className="space-y-1 text-muted-foreground text-xs">
                           <p>Daily: <span className="text-foreground font-semibold tabular-nums">{slice.hoursPerDay.toFixed(1)} hrs</span></p>

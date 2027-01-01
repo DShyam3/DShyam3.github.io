@@ -89,7 +89,8 @@ shows as the line along the top edge of a collection card:
 | `peach` | Inspiration, Thoughts, Projects |
 | `rose` | Photos, Beliefs |
 
-Every surface is a solid fill: no glass, no gradient wash. `ambient-card` and
+Every surface on the page is a solid fill with no gradient wash. Whatever floats
+over it takes `.glass`, set once in `surfaces.css`. `ambient-card` and
 `data-palette` are kept as names for the palest paper.
 
 Words in gold or map blue use `text-brass`, `text-chart-4` and `text-chart-2`,

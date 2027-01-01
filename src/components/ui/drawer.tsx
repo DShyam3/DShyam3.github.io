@@ -30,7 +30,7 @@ const DrawerOverlay = React.forwardRef<
   <DrawerPrimitive.Overlay
     ref={ref}
     data-vaul-overlay=""
-    className={cn('fixed inset-0 z-50 bg-black/45', className)}
+    className={cn('fixed inset-0 z-50 bg-black/30 dark:bg-black/50', className)}
     {...props}
   />
 ));
@@ -39,16 +39,15 @@ DrawerOverlay.displayName = DrawerPrimitive.Overlay.displayName;
 const DrawerContent = React.forwardRef<
   React.ElementRef<typeof DrawerPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DrawerPrimitive.Content> & {
-    overlayClassName?: string;
     hideHandle?: boolean;
   }
->(({ className, children, overlayClassName, hideHandle = false, ...props }, ref) => (
+>(({ className, children, hideHandle = false, ...props }, ref) => (
   <DrawerPortal>
-    <DrawerOverlay className={overlayClassName} />
+    <DrawerOverlay />
     <DrawerPrimitive.Content
       ref={ref}
       className={cn(
-        'fixed inset-x-0 bottom-0 z-50 mt-24 flex max-h-[88dvh] flex-col rounded-t-xl border border-border/75 bg-popover text-popover-foreground shadow-2xl focus:outline-none',
+        'glass fixed inset-x-0 bottom-0 z-50 mt-24 flex max-h-[88dvh] flex-col rounded-t-xl border text-popover-foreground focus:outline-none',
         className,
       )}
       {...props}

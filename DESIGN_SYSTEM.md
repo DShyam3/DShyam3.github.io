@@ -13,6 +13,7 @@ before making another.
 | A page or an app | [the template](src/apps/_template/README.md), registered once in `src/apps/portable.tsx`. It brings the frame, menu, search and title | One answer first: [Direction](#direction) |
 | A card | `Card`, or `CARD` in Finance | No border, never a card in a card. A box inside one is `bg-well`: [Card look](#card-look) |
 | Space | `gap-4 lg:gap-6` between cards, `p-4 sm:p-6` in them | 4px steps only: [Spacing and containers](#spacing-and-containers) |
+| A menu, dialog, sheet, message or tip | The shared ones in `src/components/ui`, which are already glass. One made by hand takes the `glass` class and no `bg-`, `border-` colour or `shadow-` of its own | Glass floats, cards stay paper: [Layers](#layers) |
 | The main button | `Button` | One red button to a view, the rest quiet: [Palette](#palette) |
 | A choice, tab or filter | `SegmentedControl`; in Finance `SEG_BAR` on the page or `SEG_BOX` in a card, with `Seg` | Chosen is ink, never red |
 | A heading, words, an amount | `h1` to `h4`; plain text; `font-mono tabular-nums` | Doto for headings, Space Mono for the rest, sentence case, nothing under 12px: [Typography](#typography) |
@@ -45,7 +46,7 @@ The owner's words (December 2026), which settle arguments about taste:
 - "a old coffee paper (pirates map) look ... and then royal accents like gold
   and red", "largely doing a retro futuristic vibe".
 - On what it replaced: "neon looking colours and highlights ... just AI slop",
-  and "vibe coded" icons. So: no glow, no blur, no gradient fills, no pastel or
+  and "vibe coded" icons. So: no glow, no gradient fills, no pastel or
   saturated highlight, no second icon family.
 - "minimal charts that look nice and also informative".
 - "everything is too rectangular ... it should be a bit more rounded".
@@ -53,9 +54,10 @@ The owner's words (December 2026), which settle arguments about taste:
 
 Things that carry the theme:
 
-- **Paper, not glass.** The page is one sheet with a soft stain
+- **Paper, with glass laid over it.** The page is one sheet with a soft stain
   (`paper-grain.svg`), the same on every app. Cards are plain paper in the
-  shape that [Card look](#card-look) sets: big corners, a soft shadow, no frame.
+  shape that [Card look](#card-look) sets: big corners, a soft shadow, no frame. Only what floats over
+  the page for a moment is glass: [Layers](#layers).
 - **The scale bar.** The striped rule of a chart's margin runs under the header
   and above the footer. Nothing else uses it.
 - **Night is the same chart by candlelight**, not a separate design: dark brown
@@ -164,17 +166,27 @@ the 44px touch target all still apply.
 
 ### Layers
 
-What is above what, as the owner asked on 27 December 2026, said in paper: height is a bigger shadow, not a blur.
+What is above what, as the owner asked on 27 December 2026, and as they chose on 1 January 2027 after seeing both on real pages: "Let's do the glass everywhere", meaning every menu and dialog.
 
 | Layer | What | Surface |
 |---|---|---|
 | Ground | The page, a map, a picture | `bg-background` with the grain |
 | Content | Cards, lists, forms, figures | Solid `bg-card`, `shadow-card` |
-| Floating | Navigation, a toolbar, the one card over a map or a picture | Solid `bg-popover` or `bg-card`, a deeper shadow |
-| Over everything | Dialog, sheet, menu, message | Solid `bg-popover`, the deepest shadow, the page dimmed behind |
+| Resting | The header, side menu, toolbars | Solid `bg-popover` or `bg-card` |
+| Floating | Menu, dialog, sheet, message, tip, the card over a map, a chart's readout | `glass`; under a dialog or sheet the page is dimmed too |
 
-**Open question for the owner.** That day's request was for layered *glass*. The map theme that followed is paper, and
-their words on it were "neon looking ... just AI slop", so nothing is frosted now. Ask before bringing glass back.
+The rules for glass, all kept in one class, `.glass` in [surfaces.css](src/theme/surfaces.css):
+
+- **Never on a card, a list or a form on the page.** Glass says "this will go away".
+- **Words come first.** Small text keeps 4.5:1 over any page, even pure black by day or pure white by night. That is what
+  sets how clear the glass is, 68% paper, and why its greys and reds are a step stronger.
+  [glass.test.ts](src/theme/glass.test.ts) does the sum for the text inks and fails if either moves. Words in
+  `text-chart-1`, or any ink thinned with `/60`, are not covered: do not put them on glass. It also keeps the blur in that one file.
+- **No glass on glass.** A menu or tip over a dialog or another menu is 94% paper. Boxes inside a dialog are solid.
+- **No solid patches in it.** To clear room over words, fade them with a mask, as `DetailSynopsis` does. A bar that stays
+  put while the dialog scrolls under it is `bg-popover` with round corners.
+- It turns to plain paper when someone asks their device for less transparency or more contrast, and in a browser
+  without blur. Every dialog dims the page by the same amount.
 
 ### Full-bleed hero
 
@@ -243,7 +255,7 @@ readable on artwork, the spine of a book, the map looks' colour chips.
 - A tile with one large figure (`.gradient-metric-tile`, an old name) is pale
   paper that fades into a dot grid. One figure, a label, at most one line under
   it. Two in a view at most.
-- Dialogs and menus are opaque over a dimmed page, with no blur.
+- Dialogs and menus are glass: [Layers](#layers).
 - Colour never carries status alone; a word says it too.
 
 ### Spatial UI
@@ -442,7 +454,7 @@ title stays in Space Mono.
 | Explanation | An ⓘ beside a heading or figure that opens its explanation: popover on a pointer, drawer on a phone; 16px icon with a 44px touch target | `InfoTip` (Discover parts, Take-home by income slice) |
 | Toolbar panel | A small panel opened from a toolbar button: a bottom drawer on a phone, a popover anchored to the button elsewhere, scrolling inside itself. Use it rather than writing the Drawer/Popover switch again | `ResponsivePopover` (Filters, Links' failing-links panel) |
 | Finance summary | Large actual figure, explanation, optional secondary figure. Used on Debts and Student loan; Today has none | `SurfaceHero`, `finance-hero` |
-| Dialog | Opaque paper over a dimmed page, no blur | `DialogContent`, `glass-dialog` |
+| Dialog | Glass over a dimmed page; `glass-dialog` sets its size and insets | `DialogContent`, `glass` |
 | Choice menu | Every pick from a fixed list opens the site's own menu, never the browser's: the system popup ignores the theme and the owner rejected it (November 2026). No `<select>` is left in `src`. 44px trigger on a coarse pointer; an empty choice ("None", "All") is a sentinel value mapped back to `''`, since a menu item cannot be valued `''` | `Select` |
 | Name picker | A field that offers names already used and takes a new one: a searchable popover list with an Add “name” row, never a `<datalist>`, whose popup is the browser's | `FranchisePicker` |
 | Travel | Map framed as the main visual, separate readable list | `travel-map-col`, `travel-sidebar` |
@@ -785,7 +797,7 @@ Owner correction: detail views resized after opening, and the synopsis changed s
 - A wireframe, mesh or lattice is decoration over a working layout. Remove it
   entirely under reduced motion or a missing WebGL context and the page must
   still read; the figures beside it are the content.
-- Keep blur on a few floating layers. Collection grids should not create a
+- Blur belongs to `.glass` alone. Collection grids should not create a
   backdrop filter for every item.
 - Keep the header/footer and main scroll ownership in `AppShell`. A visual
   change must not break touch scrolling, short viewports or the map's sizing.
@@ -793,7 +805,7 @@ Owner correction: detail views resized after opening, and the synopsis changed s
 ## Implementation status
 
 The two lists below record the September 2026 rollout. Where they mention
-ambient backgrounds, frosted dialogs or glass, *Plain fills* above replaced it.
+ambient backgrounds, *Plain fills* above replaced it; for glass, see *Layers*.
 
 ### Implemented in this refresh
 

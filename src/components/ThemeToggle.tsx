@@ -14,7 +14,6 @@ import {
   FLICK_VELOCITY_PX_S,
   PULL_THRESHOLD_PX,
   dialAngleForPull,
-  windUpTurns,
   type ResolvedThemeMode,
 } from './theme-wheel';
 import './ThemeToggle.css';
@@ -43,8 +42,8 @@ const star = (x: number, y: number, r: number) =>
 /**
  * Sun and moon on one turning dial, seen through a porthole over the sea, as
  * on a moon-phase watch. The cord turns the dial: pull and the sun sets as the
- * moon comes up, let go early and it swings back. A long pull winds it up and
- * it goes round again before it settles.
+ * moon comes up, let go early and it swings back. However long the
+ * pull, it settles once and never goes round again.
  */
 export function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
@@ -63,7 +62,7 @@ export function ThemeToggle() {
   const pageTransition = useRef<ViewTransition | null>(null);
   const requestedTheme = useRef<ResolvedThemeMode>(mode);
   const pointerHandledClick = useRef(false);
-  const turnRef = useRef<((next: ResolvedThemeMode, turns?: number, tug?: boolean) => void) | null>(null);
+  const turnRef = useRef<((next: ResolvedThemeMode, tug?: boolean) => void) | null>(null);
 
   const applyTheme = useCallback(
     (next: ResolvedThemeMode) => {
@@ -190,9 +189,9 @@ export function ThemeToggle() {
       render();
     };
 
-    turnRef.current = (next, turns = 0, tug = false) => {
+    turnRef.current = (next, tug = false) => {
       if ((base % 360 !== 0) === (next === 'dark')) return;
-      base += 180 + turns * 360;
+      base += 180;
       if (prefersReducedMotion()) {
         settleNow();
         return;
@@ -204,9 +203,9 @@ export function ThemeToggle() {
       wake();
     };
 
-    const toggle = (turns: number, tug: boolean) => {
+    const toggle = (tug: boolean) => {
       const next = base % 360 === 0 ? 'dark' : 'light';
-      turnRef.current?.(next, turns, tug);
+      turnRef.current?.(next, tug);
       applyTheme(next);
     };
 
@@ -238,6 +237,8 @@ export function ThemeToggle() {
     const release = (cancelled: boolean) => {
       if (!dragging) return;
       dragging = false;
+      // The hover peek would turn the dial a second time once it has settled.
+      peeking = false;
       pointerHandledClick.current = !cancelled;
       cordX.t = 0;
       cordY.t = 0;
@@ -245,7 +246,7 @@ export function ThemeToggle() {
       const distance = Math.hypot(pointer.x - anchor.x, pointer.y - anchor.y - CORD_REST_Y);
       const clicked = pointer.travel < DRAG_CLICK_EPS_PX;
       const pulled = distance >= PULL_THRESHOLD_PX || (distance > 12 && pointer.speed >= FLICK_VELOCITY_PX_S);
-      if (!cancelled && (clicked || pulled)) toggle(clicked ? 0 : windUpTurns(distance), clicked);
+      if (!cancelled && (clicked || pulled)) toggle(clicked);
       else if (prefersReducedMotion()) settleNow();
     };
     const onUp = () => release(false);
@@ -289,7 +290,7 @@ export function ThemeToggle() {
     pointerHandledClick.current = false;
     if (answered) return;
     const next = requestedTheme.current === 'dark' ? 'light' : 'dark';
-    turnRef.current?.(next, 0, true);
+    turnRef.current?.(next, true);
     applyTheme(next);
   };
 

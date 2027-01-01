@@ -23,7 +23,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
         toastOptions={{
           classNames: {
             toast:
-              'group toast data-[visible=true]:!pointer-events-auto !pr-12 !rounded-2xl !border !border-border/80 !bg-popover !text-popover-foreground !shadow-xl font-mono',
+              'glass group toast data-[visible=true]:!pointer-events-auto !pr-12 !rounded-2xl !border !text-popover-foreground font-mono',
             title: '!text-xs !font-semibold !text-foreground',
             description: '!text-xs !text-muted-foreground',
             actionButton:

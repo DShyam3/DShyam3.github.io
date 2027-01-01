@@ -81,10 +81,10 @@ export default {
           5: 'hsl(var(--chart-5))',
         },
       },
-      // Gold and blue are pale enough to fill a bar but not to read as words.
+      // Gold, blue and claret fill a bar but are too close to the paper to read as words.
       textColor: {
         brass: 'hsl(var(--brass-ink))',
-        chart: { 2: 'hsl(var(--blue-ink))', 4: 'hsl(var(--brass-ink))' },
+        chart: { 2: 'hsl(var(--blue-ink))', 4: 'hsl(var(--brass-ink))', 5: 'hsl(var(--destructive))' },
       },
       // Paper lies flat. Only a sheet that floats over the page casts a shadow.
       boxShadow: {
