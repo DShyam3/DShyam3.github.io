@@ -118,4 +118,8 @@ UPDATE public.finance_profiles
 SET owner_user_id = '00000000-0000-4000-a000-000000000001'
 WHERE name = 'Demo';
 
+-- The migrations schedule the hosted jobs, by the hosted address. A local copy
+-- has no key for them, so each run was refused there, every hour.
+SELECT cron.unschedule(jobid) FROM cron.job;
+
 COMMIT;

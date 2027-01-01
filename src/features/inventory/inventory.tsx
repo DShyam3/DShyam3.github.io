@@ -13,6 +13,7 @@ import { costPerUse } from './cost-per-use';
 import { GONE_REASONS } from './gone';
 import { GoneStatus, PrivateFacts } from './ItemHistory';
 import { priceLeftIn, TRAILING_PRICE, withoutPrices } from './private-details';
+import { fetchProduct } from './product-link';
 import type { InventoryRow } from './types';
 import { daysLeft, daysUntil, isEnding } from './warranty';
 import { WarrantyStatus } from './WarrantyStatus';
@@ -412,6 +413,7 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
 
   advancedLabel: 'Only you see these · optional',
   fields: [
+    { name: 'link', label: 'Link', type: 'url' },
     { name: 'name', label: 'Name', type: 'text', required: true },
     { name: 'brand', label: 'Brand', type: 'text' },
     {
@@ -463,7 +465,6 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
       defaultValue: 'false',
     },
     { name: 'image', label: 'Image URL', type: 'image' },
-    { name: 'link', label: 'Link', type: 'url' },
     { name: 'description', label: 'Description', type: 'textarea' },
     {
       name: 'specs',
@@ -485,6 +486,16 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
     { name: 'warranty_ends_on', label: 'Warranty ends', type: 'date', advanced: true },
     { name: 'notes', label: 'Private notes', type: 'textarea', advanced: true },
   ],
+
+  fillFrom: {
+    field: 'link',
+    fill: fetchProduct,
+    hint: "Pasting a product's link fills in the name and picture.",
+    pending: 'Reading the page…',
+    filled: 'Filled in from the page. Check it before saving.',
+    nothing: 'The page gives no product details.',
+    failed: "Couldn't read that page. Fill in the item yourself.",
+  },
 
   validate: (values) => {
     const errors: Record<string, string> = {};

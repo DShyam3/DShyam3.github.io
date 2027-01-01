@@ -29,6 +29,7 @@ import { dayLabel } from '../today/today-model';
 import { CARD, LINK, STACK, Tile } from '../ui';
 import { BILLS_AHEAD, BillsMonths } from './BillsMonths';
 import { RepeatSuggestions } from './RepeatSuggestions';
+import { SubscriptionCheck } from './SubscriptionCheck';
 import { dearestMonth, laterBills, monthRows, monthsAhead, type BillRow, type BillRowStatus } from './bills-model';
 
 interface BillsPageProps {
@@ -119,6 +120,7 @@ export default function BillsPage({
     const radar = detectSubscriptionLifecycles(subscriptionPayments(ledger), today);
     return {
       audit: auditSubscriptions(radar.subscriptions, today),
+      all: radar.subscriptions,
       byId: new Map(radar.subscriptions.map(s => [s.id, s])),
       cancelled: radar.subscriptions.filter(s => s.status === 'cancelled'),
     };
@@ -394,6 +396,7 @@ export default function BillsPage({
             <p className="text-sm text-muted-foreground">Payments did not load.</p>
           ) : (
             <>
+              <SubscriptionCheck subscriptions={subs.all} rises={rises} today={today} formatGBP={formatGBP} headingId={SUBSCRIPTIONS} />
               {showCancelled && (
                 <ul aria-label="Cancelled" className="text-sm">
                   {subs.cancelled.map(s => (
