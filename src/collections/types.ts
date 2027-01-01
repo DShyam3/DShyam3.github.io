@@ -297,6 +297,12 @@ export interface CollectionConfig<T extends CollectionRow> {
   /** Drawn beside the text of the opened record, in place of its picture. */
   detailPicture?: (item: T, canEdit: boolean) => ReactNode;
 
+  /**
+   * Draws the opened record's picture over the whole screen. Only with `imageIsContent`: pressing the picture
+   * opens it. `shown` is what the search and sort leave on the page, in order.
+   */
+  viewPicture?: (item: T, shown: T[], canEdit: boolean, onClose: () => void) => ReactNode;
+
   /** Contents of the detail dialog, below the shared chrome. `onUpdate` is there for whoever may edit. */
   renderDetail?: (item: T, onUpdate?: (updates: Partial<T>) => unknown) => ReactNode;
 

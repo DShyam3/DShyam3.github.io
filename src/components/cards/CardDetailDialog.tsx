@@ -14,6 +14,8 @@ interface CardDetailDialogProps {
    * For collections where the picture is the point rather than a cover.
    */
   imageIsContent?: boolean;
+  /** Makes the large picture a button, for a collection that can show it full screen. */
+  onImagePress?: () => void;
   /** Filename offered when downloading. Defaults to the title. */
   downloadName?: string;
   /** Sit the image on a logo's white plate, without the photo hairline. */
@@ -56,6 +58,7 @@ export function CardDetailDialog({
   children,
   badge,
   imageIsContent,
+  onImagePress,
   downloadName,
   imageIsLogo,
   cleanImage,
@@ -104,6 +107,7 @@ export function CardDetailDialog({
               logo={Boolean(imageIsLogo)}
               clean={Boolean(cleanImage)}
               canEdit={Boolean(canEdit)}
+              onPress={imageIsContent ? onImagePress : undefined}
             />
           ) : null}
 
@@ -197,6 +201,7 @@ export function CardDetailDialog({
     link,
     children,
     imageIsContent,
+    onImagePress,
     downloadName,
     imageIsLogo,
     cleanImage,
@@ -236,6 +241,7 @@ function DetailImage({
   logo,
   clean,
   canEdit,
+  onPress,
 }: {
   src: string;
   /** Shown if `src` will not load: a photo stored before it had a display copy. */
@@ -244,6 +250,7 @@ function DetailImage({
   logo: boolean;
   clean: boolean;
   canEdit: boolean;
+  onPress?: () => void;
 }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const shown = useShownImage(source, clean);
@@ -261,7 +268,7 @@ function DetailImage({
     ) : null;
   }
 
-  return (
+  const picture = (
     <div
       className={cn(
         'flex justify-center rounded-xl border border-border/50 p-2',
@@ -281,6 +288,17 @@ function DetailImage({
       />
     </div>
   );
+  return onPress ? (
+    <button
+      type="button"
+      data-view-picture
+      aria-label={`View ${alt} full screen`}
+      onClick={onPress}
+      className="block w-full cursor-zoom-in rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      {picture}
+    </button>
+  ) : picture;
 }
 
 function DownloadLink({ href, name }: { href: string; name: string }) {
