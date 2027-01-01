@@ -77,3 +77,21 @@ export function countFilters<T extends CollectionRow>(
 ): Record<string, string> {
   return current[key] === value ? current : nextFilters(facets, current, key, value);
 }
+
+/** The rows every facet in `filters` lets through. `exceptKey` leaves one out, for that facet's own counts. */
+export function applyFacets<T extends CollectionRow>(
+  facets: FacetDef<T>[],
+  items: T[],
+  filters: Record<string, string>,
+  exceptKey?: string,
+): T[] {
+  return facets.reduce((acc, facet) => {
+    const value = filters[facet.key];
+    if (facet.key === exceptKey || facet.hiddenWhen?.(filters) || !value || value === ALL) return acc;
+    if (facet.match) {
+      return acc.filter((item) => facet.match!(item, value));
+    }
+    // String comparison so boolean columns (is_wishlist) work as facets.
+    return acc.filter((item) => String(item[facet.field]) === value);
+  }, items);
+}

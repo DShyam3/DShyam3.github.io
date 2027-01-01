@@ -7,6 +7,7 @@ import { fetchArticle } from './article-metadata';
 import { ArticleReading } from './ArticleReading';
 import { SaveFromAnywhere } from './SaveFromAnywhere';
 import { articleSubtitle, readingFormErrors, STATUSES } from './reading';
+import { NameLink } from '@/collections/components/NameLink';
 import type { CollectionConfig, CollectionRow } from '@/collections/types';
 
 export interface ArticleRow extends CollectionRow {
@@ -120,6 +121,21 @@ export const articlesCollection: CollectionConfig<ArticleRow> = {
   },
 
   validate: (values) => readingFormErrors(values),
+
+  detailSubtitle: (article) => {
+    const { id, status, author } = article;
+    const state = status !== 'finished' && STATUSES.find((one) => one.key === status)?.label;
+    return articleSubtitle(article) && (
+      <>
+        {state && <NameLink config={articlesCollection} id={id} from="status" value={status}>{state}</NameLink>}
+        {state && author && ' · '}
+        {author && <>by <NameLink config={articlesCollection} id={id} from="author" value={author} /></>}
+      </>
+    );
+  },
+  detailBadge: (article) => (
+    <NameLink config={articlesCollection} id={article.id} from="category" value={article.category}>{labelFor(article.category)}</NameLink>
+  ),
 
   renderDetail: (article, onUpdate) => (
     <>

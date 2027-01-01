@@ -1,6 +1,7 @@
 import { User } from '@/components/ui/icons';
 import { DetailSection } from '@/components/cards/CardDetailDialog';
 import { uploadPhoto } from '@/lib/storage';
+import { NameLink } from '@/collections/components/NameLink';
 import type { CollectionConfig, CollectionRow } from '@/collections/types';
 
 export interface InspirationRow extends CollectionRow {
@@ -61,7 +62,9 @@ export const inspirationsCollection: CollectionConfig<InspirationRow> = {
 
   renderDetail: (person) => (
     <>
-      <p className="text-sm text-muted-foreground">{labelFor(person.category)}</p>
+      <p className="text-sm text-muted-foreground">
+        <NameLink config={inspirationsCollection} id={person.id} from="category" value={person.category}>{labelFor(person.category)}</NameLink>
+      </p>
       {person.why_i_like && (
         <DetailSection label="What I Take From Them">
           <p className="whitespace-pre-wrap">{person.why_i_like}</p>

@@ -1,6 +1,8 @@
+import { Fragment } from 'react';
 import { FolderGit2 } from '@/components/ui/icons';
 import { DetailSection } from '@/components/cards/CardDetailDialog';
 import { uploadPhoto } from '@/lib/storage';
+import { NameLink } from '@/collections/components/NameLink';
 import type { CollectionConfig, CollectionRow } from '@/collections/types';
 
 export interface ProjectRow extends CollectionRow {
@@ -88,8 +90,12 @@ export const projectsCollection: CollectionConfig<ProjectRow> = {
     { name: 'image', label: 'Image', type: 'image' },
   ],
 
+  detailBadge: (project) => (
+    <NameLink config={projectsCollection} id={project.id} from="status" value={project.status}>{labelFor(project.status)}</NameLink>
+  ),
+
   renderDetail: (project) => {
-    const skills = skillList(project.skills).join(' · ');
+    const skills = skillList(project.skills);
     return (
       <>
         {project.summary && (
@@ -97,9 +103,13 @@ export const projectsCollection: CollectionConfig<ProjectRow> = {
             <p className="whitespace-pre-wrap">{project.summary}</p>
           </DetailSection>
         )}
-        {skills && (
+        {skills.length > 0 && (
           <DetailSection label="Skills">
-            <p className="[overflow-wrap:anywhere]">{skills}</p>
+            <p className="[overflow-wrap:anywhere]">
+              {skills.map((skill, index) => (
+                <Fragment key={index}>{index > 0 && ' · '}<NameLink config={projectsCollection} id={project.id} from="skills" value={skill} /></Fragment>
+              ))}
+            </p>
           </DetailSection>
         )}
       </>

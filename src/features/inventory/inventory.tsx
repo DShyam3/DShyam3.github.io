@@ -17,6 +17,7 @@ import { fetchProduct } from './product-link';
 import type { InventoryRow } from './types';
 import { daysLeft, daysUntil, isEnding } from './warranty';
 import { WarrantyStatus } from './WarrantyStatus';
+import { NameLink } from '@/collections/components/NameLink';
 import type { CollectionConfig } from '@/collections/types';
 
 /**
@@ -273,11 +274,10 @@ const privateLines = (item: InventoryRow, uses?: number): [string, string][] =>
   ] as [string, string][]).filter(([, value]) => value);
 
 /** Where an item is filed, in words: "Wardrobe · Shoes". */
-const filedUnder = (item: InventoryRow) =>
-  [
-    CATEGORIES.find((category) => category.key === item.category)?.label,
-    SUBCATEGORIES[item.category]?.find((option) => option.key === item.subcategory)?.label,
-  ].filter(Boolean).join(' · ');
+const filedUnder = (item: InventoryRow) => ({
+  category: CATEGORIES.find((category) => category.key === item.category)?.label,
+  subcategory: SUBCATEGORIES[item.category]?.find((option) => option.key === item.subcategory)?.label,
+});
 
 /** The form's word for no reason, as nothing has gone. */
 const STILL_HERE = 'none';
@@ -550,6 +550,17 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
     return null;
   },
 
+  detailSubtitle: (item) => item.brand
+    ? <NameLink config={inventoryCollection} id={item.id} from="brand" value={item.brand} />
+    : undefined,
+  // A reason for going is not a filter, so it stays plain.
+  detailBadge: (item) => {
+    if (item.gone_reason) return undefined;
+    if (item.is_wishlist) return <NameLink config={inventoryCollection} id={item.id} from="owned" value="true">Wishlist</NameLink>;
+    if (isInEdc(item)) return <NameLink config={inventoryCollection} id={item.id} from="category" value="edc">EDC</NameLink>;
+    return undefined;
+  },
+
   renderDetail: (item, onUpdate) => {
     // The public rows hold no line prices; taken out again here for a copy from before that.
     const shown = (text: string | null) => (item.forOwner ? text : text && withoutPrices(text)) ?? '';
@@ -558,7 +569,12 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
     const filed = filedUnder(item);
     return (
       <>
-        {filed && <p className="text-muted-foreground">{filed}</p>}
+        {filed.category && (
+          <p className="text-muted-foreground">
+            <NameLink config={inventoryCollection} id={item.id} from="category" value={item.category}>{filed.category}</NameLink>
+            {filed.subcategory && ` · ${filed.subcategory}`}
+          </p>
+        )}
         {specs.length > 0 && (
           <DetailSection label="Specs">
             <SpecTable lines={specs} />
