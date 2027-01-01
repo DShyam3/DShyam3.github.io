@@ -831,3 +831,9 @@ A shared air date can describe a whole season. Combining every result for that d
 ### Keep each score with its episode ID — 2027-01-01
 
 Episode numbers and dates can coincide across a release. Replacing a known ID requires a distinctive title and date match. A bundled episode keeps its current part ID when the response still contains it, regardless of order. Saving both versions together lets the owner trace a lost score without attaching it to a different ID. A stale or conflicting season write rolls back as a unit.
+
+### A removed title and a refused episode are answers — 2027-01-01
+
+TMDB's 404 for a title it removed counts as an answer in usage, not an error. The nightly run still asks: the calls are free, and asking is how a restored title comes back. The opened title says so when it needs something TMDB would have supplied; a fully filled title does not ask, so it stays quiet.
+
+OMDb can refuse one episode with "Error getting data" while answering the rest. That episode is now marked checked and waits its normal turn. Nothing is marked when OMDb answered nothing else, or when the episode pass stopped after repeated errors, as that looks like an outage.

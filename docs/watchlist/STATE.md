@@ -1,7 +1,9 @@
 # Watchlist state
 Updated 2027-01-01 · `codex/loading-and-feature-audit` · HEAD `eee354bb` · [Plan](PLAN.md)
 
-WAT-F28 is checked locally. The approved release needs migration `20270101123000` and the updated Watchlist worker. Verify repairs on the next scheduled run in Dev. Earlier losses cannot be reconstructed. WAT-B14 remains open for provider errors.
+WAT-F28 is checked locally. The approved release needs migration `20270101123000` and the updated Watchlist worker. Verify repairs on the next scheduled run in Dev. Earlier losses cannot be reconstructed.
+
+WAT-B13 and WAT-B14 are fixed on `claude/elegant-mccarthy-x2jil7`, not deployed. They need `watchlist-cron-sync`, `tmdb-proxy` and the site. Then check the next 06:00 UTC run: no TMDB `HTTP 404` errors, and the refused OMDb episode gets `imdb_checked_at`. That worker also carries WAT-F28, so migration `20270101123000` must stay applied first.
 
 WAT-F27 holds ambiguous episode IDs across seasons. No historical ratings corrected. The [main release](../site/STATE.md#hosted-backfill-follow-up) including `140e38dd` passed Pages. Signed-in Dev matched the hosted title totals.
 

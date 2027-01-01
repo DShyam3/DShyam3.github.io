@@ -2138,7 +2138,7 @@ serve(async (req) => {
         )
         // OMDb answered for others, so these are IDs it cannot read: each waits its turn like an
         // episode with no score, rather than leading every night's queue. In an outage none is marked.
-        for (const { imdbId } of omdbAnswered ? refused : []) {
+        for (const { imdbId } of omdbAnswered && consecutiveErrors < OMDB_MAX_CONSECUTIVE_ERRORS ? refused : []) {
           const { error } = await supabaseAdmin
             .from('tv_show_episodes')
             .update({ imdb_checked_at: new Date().toISOString() })

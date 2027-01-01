@@ -99,7 +99,8 @@ export function omdbPatch(scores: OmdbScores | null, checkedAt: string) {
   }
 }
 
-// Season results never consume a direct check. Only an answer for this episode does.
+// Season results never consume a direct check. Only an answer for this episode does,
+// or the run marking one OMDb refused while it answered for others.
 export function omdbEpisodePatch(outcome: OmdbOutcome, checkedAt: string) {
   if (outcome.kind === 'error' || outcome.kind === 'limit') return null
   return {

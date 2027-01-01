@@ -11,6 +11,9 @@ WAT-F28 and DEV-F13 are checked locally. Release approved. Only migration `20270
 The January batch including WAT-F19 reached `main` at `eee354bb`. [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53133255683) passed and hosted Recipes migration `20270101120000` is verified. Signed-in and real-phone checks remain open.
 Most of it was pressed in Chromium at iPhone size with invented rows. Next: the owner looks at the trip picture (SIT-F32).
 
+## Database housekeeping
+SIT-C10 is done on hosted, 2027-01-01: the 109 indexes in `public` and `supabase_migrations` were rebuilt and the recorded collation version refreshed to 2.40. Supabase's own indexes were checked and were in order. Warnings for this database stopped at 12:08 UTC; `template1` still logs one a minute, belongs to Supabase and is harmless. No separate backup was taken first.
+
 ## Hosted backfill follow-up
 WAT-F27, NEW-F12 and DEV-F12 are committed in `140e38dd`. Hosted migration `20261231090000` is verified. `watchlist-cron-sync` v66 and `news-sync` v14 are active with JWT verification enabled.
 The first overnight snapshot recorded all 16 measures and OMDb reservations matched logged calls before these worker updates. Streaming remains paused with no recorded calls since the pause.

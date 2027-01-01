@@ -247,6 +247,8 @@ export function WatchlistDetailDialog({
     },
   });
 
+  const goneFromTmdb = isNotFound(tmdbError);
+
   const hasSeasons = Boolean(isTVShow && item.seasons && item.seasons.length > 0);
   const regularSeasons = isTVShow ? (item.seasons?.filter((season) => season.season_number > 0) ?? []) : [];
   const regularSeasonCount = regularSeasons.length;
@@ -710,7 +712,7 @@ export function WatchlistDetailDialog({
             </div>
           ) : null}
 
-          {isAdmin && isNotFound(tmdbError) ? (
+          {isAdmin && goneFromTmdb ? (
             <p className="text-sm text-muted-foreground">
               No longer on TMDB, so it will not update. Search for it to add it again.
             </p>
@@ -767,6 +769,7 @@ export function WatchlistDetailDialog({
   }, [
     open,
     isAdmin,
+    goneFromTmdb,
     setPersonalRating,
     ratingsStatus,
     instanceId,
