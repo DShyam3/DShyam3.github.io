@@ -3643,7 +3643,7 @@ export type Database = {
           excerpt: string | null
           id: string
           image_url: string | null
-          published_at: string | null
+          published_on: string | null
           slug: string
           title: string
         }
@@ -3655,8 +3655,8 @@ export type Database = {
           excerpt?: string | null
           id?: string
           image_url?: string | null
-          published_at?: string | null
-          slug?: string
+          published_on?: string | null
+          slug: string
           title: string
         }
         Update: {
@@ -3666,7 +3666,7 @@ export type Database = {
           excerpt?: string | null
           id?: string
           image_url?: string | null
-          published_at?: string | null
+          published_on?: string | null
           slug?: string
           title?: string
         }

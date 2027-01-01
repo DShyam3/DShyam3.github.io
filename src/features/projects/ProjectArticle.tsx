@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from 'react';
-import { PageImage, Paragraphs, RecordHeading } from '@/collections/components/record-page-parts';
+import { PageImage, Paragraphs, RecordHeading } from './page-parts';
 import { DetailSection } from '@/components/cards/CardDetailDialog';
 import { ExternalLink } from '@/components/ui/icons';
 import { Badge } from '@/components/ui/badge';

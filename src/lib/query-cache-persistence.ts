@@ -1,5 +1,4 @@
 import { dehydrate, hydrate, type DehydratedState, type QueryClient, type QueryKey } from '@tanstack/react-query';
-import { isPublished } from './published';
 
 const DB_NAME = 'dshyam-public-query-cache';
 /**
@@ -12,7 +11,7 @@ const STORE_NAME = 'queries';
 const LEGACY_STORE = 'snapshots';
 
 /** Bump whenever a persisted query's row shape changes incompatibly. */
-export const PUBLIC_CACHE_VERSION = 2;
+export const PUBLIC_CACHE_VERSION = 1;
 
 /** Discard a persisted query older than 24 hours, unless it is kept for offline use below. */
 export const MAX_PERSISTED_AGE_MS = 24 * 60 * 60 * 1000;
@@ -51,7 +50,6 @@ const PUBLIC_COLLECTION_TABLES = new Set([
   'links',
   'photos',
   'recipes',
-  'thoughts',
 ]);
 
 const PUBLIC_WATCHLIST_KEYS = new Set([
@@ -104,7 +102,7 @@ export function maxPersistedAgeMs(queryKey: QueryKey): number {
 /**
  * Strict allowlist of query keys safe to persist in browser IndexedDB.
  *
- * Finance, Beliefs, Watchlist sync_log/dismissals, signed
+ * Finance, Beliefs, Thoughts (the owner's read holds drafts), Watchlist sync_log/dismissals, signed
  * Travel photo URLs, and admin Travel journal rows are never persisted to disk.
  * Raw TMDB `discovery-source` and `discovery-person` pages are flushed empty on
  * `SIGNED_OUT` (`AuthContext.tsx`) so admin-weighted lookups never outlast a session.
@@ -229,17 +227,6 @@ function expiredQueryHashes(snapshot: PersistedSnapshot | null, now: number): st
 }
 
 /**
- * The owner's read of thoughts holds drafts, which are never written to the device. What is left is marked
- * out of date, so a reload reads the whole list again.
- */
-function withoutDrafts(entry: PersistedQuery, now: number): PersistedQuery {
-  const rows = entry.state.data;
-  if (entry.queryKey[0] !== 'thoughts' || !Array.isArray(rows)) return entry;
-  const shown = (rows as { published_at?: string | null }[]).filter((row) => isPublished(row.published_at, now));
-  return shown.length === rows.length ? entry : { ...entry, state: { ...entry.state, data: shown, isInvalidated: true } };
-}
-
-/**
  * Build a dehydrated snapshot containing only successful, allowlisted public
  * queries; with `only`, just the queries whose hashes it holds.
  */
@@ -259,7 +246,7 @@ export function buildPublicSnapshot(
   return {
     version: PUBLIC_CACHE_VERSION,
     savedAt: now,
-    state: { ...state, queries: state.queries.map((entry) => withoutDrafts(entry, now)) },
+    state,
   };
 }
 

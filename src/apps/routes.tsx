@@ -1,8 +1,5 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { Navigate, Outlet, Route } from 'react-router-dom';
-import { RecordPage } from '@/collections/components/RecordPage';
-import { projectsCollection } from '@/features/projects/projects';
-import { thoughtsCollection } from '@/features/thoughts/thoughts';
 import { AppShell } from '@/components/layout/AppShell';
 import { PageLoader } from '@/components/layout/PageLoader';
 import { FinanceRoute } from '@/features/finance/FinanceSession';
@@ -91,7 +88,7 @@ const CORE_ROUTE_BINDINGS: Record<string, AppRouteBinding> = {
       '/watchlist/facts': <WatchlistFacts />,
     },
   },
-  projects: { id: 'projects', element: <Projects />, recordElement: <RecordPage config={projectsCollection} /> },
+  projects: { id: 'projects', element: <Projects /> },
   inventory: { id: 'inventory', element: <Inventory /> },
   links: { id: 'links', element: <Links /> },
   books: { id: 'books', element: <Books /> },
@@ -107,7 +104,6 @@ const CORE_ROUTE_BINDINGS: Record<string, AppRouteBinding> = {
       '/thoughts/year-in-hours': <YearInHours />,
       '/thoughts/money-hub': <MoneyHub />,
     },
-    recordElement: <RecordPage config={thoughtsCollection} />,
   },
   dev: { id: 'dev', element: <Dev /> },
 };
@@ -176,11 +172,6 @@ export function renderAppRoutes(): ReactNode[] {
           );
         }
       }
-    }
-
-    if (binding.recordElement) {
-      // The router ranks a sub route's own address above this one.
-      routes.push(<Route key={`record:${app.id}`} path={`${app.basePath}/:slug`} element={binding.recordElement} />);
     }
 
     if (app.redirects) {

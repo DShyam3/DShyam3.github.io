@@ -3,7 +3,7 @@ import { BookOpen, ExternalLink, Image, Quote, Trash2, X, type IconComponent } f
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { openRecord, pageAddress } from '../record-address';
+import { openRecord } from '../record-address';
 import { fromTop } from '@/hooks/useScrollPlace';
 import { useConfirmRemove } from '../useConfirmRemove';
 import { EntityFormDialog } from './EntityFormDialog';
@@ -362,7 +362,7 @@ export function EntityCard<T extends CollectionRow>({
           actions={onUpdate || onRemove ? actions : null}
           canEdit={Boolean(onUpdate)}
           onOpen={() => openRecord(navigate, item.id)}
-          href={config.page ? pageAddress(config.path, String(item.slug)) : undefined}
+          href={config.page?.(item)}
         />
       </div>
 

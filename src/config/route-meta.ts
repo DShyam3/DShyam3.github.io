@@ -1,7 +1,6 @@
 import { SITE } from './site';
 import { ALL_APP_MANIFESTS } from '@/apps/useActiveApp';
 import type { AppManifest } from '@/apps/types';
-import { isRecordPage } from '@/apps/manifests';
 
 export interface RouteMeta {
   /** Path pattern or exact pathname (e.g. "/projects"). */
@@ -103,10 +102,6 @@ export function resolveRouteMeta(pathname: string): RouteMeta {
       return entry.meta;
     }
   }
-
-  // A record's page names itself once its row is read; until then it is its app's.
-  const app = ALL_APP_MANIFESTS.find((entry) => isRecordPage(entry, lower));
-  if (app) return { title: app.name, description: app.description, path: clean };
 
   return { ...NOT_FOUND_META, path: clean };
 }

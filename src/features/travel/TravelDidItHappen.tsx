@@ -7,6 +7,7 @@ import { formatDayMonth } from '@/lib/format-date';
 import { epochDayToIso, todayEpochDay } from '@/lib/motion/date-range-math';
 import { pressedTooSoon } from '@/lib/pressed-too-soon';
 import { questionsToAsk, type Question } from './did-it-happen';
+import { TravelStaySuggestion } from './TravelStaySuggestion';
 import type { TravelItinerary, TravelTrip } from './journal-types';
 import { travelJournalQuery, type JournalController } from './useTravelJournal';
 
@@ -25,7 +26,7 @@ export function TravelDidItHappen({ journal }: { journal: JournalController }) {
   const queue = questionsToAsk(journal.data.trips, journal.data.itinerary, epochDayToIso(todayEpochDay()))
     .filter(question => !later.has(question.row.id));
   const question = queue[0];
-  if (!question) return null;
+  if (!question) return <TravelStaySuggestion journal={journal} />;
   const { row } = question;
   const dates = [...new Set([row.start_date, row.end_date])].filter(Boolean).map(date => formatDayMonth(date, { withYear: true })).join(' – ');
 

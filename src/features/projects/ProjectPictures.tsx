@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { PageImage } from '@/collections/components/record-page-parts';
+import { PageImage } from './page-parts';
 import { removeUnusedFiles } from '@/collections/stored-files';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';

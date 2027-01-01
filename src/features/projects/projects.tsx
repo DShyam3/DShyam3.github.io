@@ -1,8 +1,6 @@
 import { FolderGit2 } from '@/components/ui/icons';
 import { uploadPhoto } from '@/lib/storage';
-import { NameLink } from '@/collections/components/NameLink';
 import type { CollectionConfig, CollectionRow } from '@/collections/types';
-import { ProjectArticle } from './ProjectArticle';
 
 export interface ProjectRow extends CollectionRow {
   title: string;
@@ -26,7 +24,7 @@ const STATUSES = [
   { key: 'planned', label: 'Planned' },
 ];
 
-const labelFor = (key: string) => STATUSES.find((s) => s.key === key)?.label ?? key;
+export const labelFor = (key: string) => STATUSES.find((s) => s.key === key)?.label ?? key;
 
 // What is being built now leads, then the finished, then the planned.
 const STATUS_ORDER = ['in-progress', 'done', 'planned'];
@@ -35,11 +33,13 @@ const STATUS_ORDER = ['in-progress', 'done', 'planned'];
  * Skills are typed as one comma-separated line, because the generated form
  * has no list field. Blank entries and stray spaces are dropped.
  */
-const skillList = (skills: string | null): string[] =>
+export const skillList = (skills: string | null): string[] =>
   (skills ?? '')
     .split(',')
     .map((skill) => skill.trim())
     .filter(Boolean);
+
+export const projectAddress = ({ slug }: { slug: string }): string => `/projects/${slug}`;
 
 /** Things built, being built, and planned. */
 export const projectsCollection: CollectionConfig<ProjectRow> = {
@@ -53,6 +53,8 @@ export const projectsCollection: CollectionConfig<ProjectRow> = {
   searchFields: ['title', 'summary', 'skills'],
 
   facets: [{ key: 'status', field: 'status', options: STATUSES }],
+
+  page: projectAddress,
 
   // One order, so no sort control.
   sortOptions: [
@@ -99,15 +101,4 @@ export const projectsCollection: CollectionConfig<ProjectRow> = {
   ],
 
   recordPictures: { table: 'project_pictures', field: 'image_url', key: 'project_id' },
-
-  page: {
-    body: (project, onUpdate) => (
-      <ProjectArticle
-        project={project}
-        canEdit={Boolean(onUpdate)}
-        status={<NameLink config={projectsCollection} id={project.id} from="status" value={project.status}>{labelFor(project.status)}</NameLink>}
-        skills={skillList(project.skills).map((skill) => <NameLink config={projectsCollection} id={project.id} from="skills" value={skill} />)}
-      />
-    ),
-  },
 };

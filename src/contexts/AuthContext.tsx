@@ -105,7 +105,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         // refresh re-asks; one dropped request on a refresh used to take the
         // admin controls away mid-session.
         let lastAnswer: { userId: string; admin: boolean } | null = null;
-        let wasAdmin = false;
+        // Whether this tab has been a visitor's, whose lists hold no drafts.
+        let wasVisitor = false;
 
         const resolveAdmin = async (session: Session | null) => {
             const current = ++generation;
@@ -154,7 +155,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             if (event === 'SIGNED_OUT') {
                 setVerifiedOwner(null);
                 setConfirmedAdmin(false);
-                wasAdmin = false;
                 endReadSession();
                 resetLoads();
                 forgetAll();
@@ -164,6 +164,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
                 // pages (`discovery-source` / `discovery-person`) never outlast sign-out.
                 void flushPublicQueryPersistence(queryClient, { force: true });
             }
+            if (!session) wasVisitor = true;
             setSession(session);
             // Read off the session itself, never by calling back into
             // `supabase.auth` from this callback, which can deadlock.
@@ -175,12 +176,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
                 if (current !== generation) return;
                 setConfirmedAdmin(!!session && lastAnswer?.userId === session.user.id && lastAnswer.admin);
                 setVerifiedOwner(admin ? session?.user.id ?? storedAdmin() : null);
-                // Umami's own switch: the address of a draft is its title, and the owner is no visitor. It stays on this
-                // device after signing out.
-                if (admin) try { localStorage.setItem('umami.disabled', '1'); } catch { /* Storage is off. */ }
-                // A list read before signing in has no drafts in it.
-                if (admin && !wasAdmin) void queryClient.invalidateQueries({ queryKey: ['thoughts'] });
-                wasAdmin = admin;
+                if (admin && session && wasVisitor) {
+                    wasVisitor = false;
+                    void queryClient.invalidateQueries({ queryKey: ['thoughts'] });
+                }
                 setOwnerCheck(answered ? 'answered' : 'failed');
                 if (!answered) {
                     toast.error('Could not check that this is you', {

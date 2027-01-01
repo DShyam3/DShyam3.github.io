@@ -8,9 +8,6 @@ export const recordIn = (search: string): string | null => new URLSearchParams(s
 /** Where one record of a list app opens, from anywhere on the site. */
 export const recordAddress = (path: string, id: string): string => `${path}?${new URLSearchParams({ [KEY]: id })}`;
 
-/** The page of a record that has one. */
-export const pageAddress = (path: string, slug: string): string => `${path}/${slug}`;
-
 const addressWith = (id: string | null) => {
   const params = new URLSearchParams(window.location.search);
   if (id) params.set(KEY, id);

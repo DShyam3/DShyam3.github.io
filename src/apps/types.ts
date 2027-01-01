@@ -45,8 +45,6 @@ export interface AppManifest {
   wildcard?: boolean;
   /** Optional nested routes with their own titles and descriptions. */
   subRoutes?: readonly AppSubRouteMeta[];
-  /** Each record of its list has a page at `basePath/<slug>`. */
-  recordPages?: boolean;
   /** Optional legacy paths that redirect to `basePath`. */
   redirects?: readonly string[];
 }
@@ -66,8 +64,6 @@ export interface AppRouteBinding {
   layout?: ComponentType;
   /** Elements for each sub-route path declared in `AppManifest.subRoutes`. */
   subRouteElements?: Record<string, ReactNode>;
-  /** Element at `basePath/:slug`, for an app with `recordPages`. */
-  recordElement?: ReactNode;
 }
 
 export interface PortableAppDefinition extends AppManifest {

@@ -7,12 +7,13 @@ CREATE TABLE IF NOT EXISTS "public"."thoughts" (
     "category" "text" DEFAULT 'essay'::"text" NOT NULL,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "slug" "text" NOT NULL,
-    -- NULL is a draft, and so is an insert that does not say: a slip then hides a piece instead of publishing it.
-    "published_at" timestamp with time zone,
-    CONSTRAINT "thoughts_slug_key" UNIQUE ("slug"),
-    CONSTRAINT "thoughts_slug_check" CHECK ("slug" ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
-    -- /thoughts/<these> are pages of their own.
-    CONSTRAINT "thoughts_slug_not_reserved" CHECK ("slug" NOT IN ('money-hub', 'year-in-hours'))
+    -- NULL is a draft; a future date appears that day.
+    "published_on" "date",
+    CONSTRAINT "thoughts_slug_check" CHECK ((
+        "slug" ~ '^[a-z0-9]+(-[a-z0-9]+)*$'
+        AND "length"("slug") <= 100
+        AND "slug" NOT IN ('money-hub', 'year-in-hours')
+    ))
 );
 
 ALTER TABLE "public"."thoughts" OWNER TO "postgres";
@@ -20,13 +21,14 @@ ALTER TABLE "public"."thoughts" OWNER TO "postgres";
 ALTER TABLE ONLY "public"."thoughts"
     ADD CONSTRAINT "thoughts_pkey" PRIMARY KEY ("id");
 
-CREATE TRIGGER "set_slug" BEFORE INSERT ON "public"."thoughts"
-    FOR EACH ROW EXECUTE FUNCTION "public"."set_slug"('money-hub', 'year-in-hours');
+ALTER TABLE ONLY "public"."thoughts"
+    ADD CONSTRAINT "thoughts_slug_key" UNIQUE ("slug");
 
-CREATE POLICY "Public Read Access" ON "public"."thoughts" FOR SELECT
-    USING ("published_at" IS NOT NULL AND "published_at" <= "now"());
-
-CREATE POLICY "Admin read" ON "public"."thoughts" FOR SELECT TO "authenticated" USING ((SELECT "public"."is_admin"()));
+-- The day turns at UK midnight; current_date would follow a time zone the caller can set.
+CREATE POLICY "Published or admin read" ON "public"."thoughts" FOR SELECT USING ((
+    ("published_on" IS NOT NULL AND "published_on" <= ("now"() AT TIME ZONE 'Europe/London')::"date")
+    OR (SELECT "public"."is_admin"())
+));
 
 CREATE POLICY "Admin insert" ON "public"."thoughts" FOR INSERT TO "authenticated" WITH CHECK ((SELECT "public"."is_admin"()));
 

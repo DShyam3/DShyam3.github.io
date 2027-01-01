@@ -245,6 +245,9 @@ export interface CollectionConfig<T extends CollectionRow> {
     dimmed?: (item: T) => boolean;
   };
 
+  /** The address of a record with a page of its own. Its card, the site search and an older link open that, not the details. */
+  page?: (item: T) => string;
+
   /** A look of the collection's own, as `data-presentation` on the grid's wrapper. */
   presentation?: 'catalogue';
 
@@ -293,15 +296,6 @@ export interface CollectionConfig<T extends CollectionRow> {
    * for none.
    */
   pinnedCards?: () => ReactNode | null;
-
-  /**
-   * A record opens on a page of its own, /<path>/<slug>, rather than over the list. The table needs a `slug`,
-   * and the app's manifest `recordPages`. `body` is the page; `ownerActions` sit beside Edit and Delete.
-   */
-  page?: {
-    body: (item: T, onUpdate?: (updates: Partial<T>) => Promise<unknown>) => ReactNode;
-    ownerActions?: (item: T, onUpdate: (updates: Partial<T>) => Promise<unknown>) => ReactNode;
-  };
 
   /** Pictures of a record kept in a table of their own: `field` holds the address, `key` the record's id. */
   recordPictures?: { table: string; field: string; key: string };

@@ -236,20 +236,6 @@ it('keeps saving after one save fails', async () => {
   }
 });
 
-it('never writes a draft to the device, and reads the list again after a reload', () => {
-  const owner = new QueryClient();
-  const out = { id: 'a', published_at: '2020-01-01T00:00:00Z' };
-  owner.setQueryData(['thoughts', 'all'], [out, { id: 'draft', published_at: null }, { id: 'later', published_at: '2999-01-01T00:00:00Z' }]);
-  const snapshot = buildPublicSnapshot(owner);
-  expect(snapshot.state.queries[0].state.data).toEqual([out]);
-  expect(owner.getQueryData(['thoughts', 'all'])).toHaveLength(3);
-
-  const next = new QueryClient();
-  hydratePublicSnapshot(next, snapshot);
-  expect(next.getQueryData(['thoughts', 'all'])).toEqual([out]);
-  expect(next.getQueryState(['thoughts', 'all'])?.isInvalidated).toBe(true);
-});
-
 describe('isPersistablePublicQueryKey', () => {
   it('allows public collections, watchlist public data, and anonymous travel', () => {
     expect(isPersistablePublicQueryKey(['books', '*', undefined])).toBe(true);
@@ -283,6 +269,8 @@ describe('isPersistablePublicQueryKey', () => {
     expect(isPersistablePublicQueryKey(['travel-packing-inventory', 'user-123'])).toBe(false);
     expect(isPersistablePublicQueryKey(['travel-photo', 'public', false, 'a.jpg'])).toBe(false);
     expect(isPersistablePublicQueryKey(['inventory_private', 'user-123'])).toBe(false);
+    // The owner's read of Thoughts holds drafts.
+    expect(isPersistablePublicQueryKey(['thoughts', 'id, title', undefined])).toBe(false);
     expect(isPersistablePublicQueryKey(['inventory_items', 'id, name, price, image', undefined])).toBe(false);
     expect(isPersistablePublicQueryKey(['unknown-table'])).toBe(false);
   });
