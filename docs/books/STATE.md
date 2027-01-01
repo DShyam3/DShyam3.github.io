@@ -1,6 +1,12 @@
 # Books state
 Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md).
 
+## Cover flash while scrolling the shelf: fixed on the branch, not live
+The owner saw a cover behind the spines for a split second on an iPhone. Likely cause: a book turning back hides its cover and lays it
+flat at the same moment, and a busy phone may do the second first. A resting cover and its page tops now have no size either, so a
+late hide shows nothing. Shown by holding the hide back in Chromium: 39 covers before, none after. The flash itself was never
+reproduced: Chromium does not do it, and WebKitGTK here draws 3D wrongly. The owner's iPhone has to confirm it.
+
 ## Last closed: covers and details overnight (BOO-F13), live 2026-12-27
 `main` at `5d464d6`. `20261227190000_books_nightly_fill` is on hosted, run with `execute_sql` and recorded at its own version. The
 function `books-nightly-fill` is deployed as one line importing it from that commit. It runs at 01:35 UTC.

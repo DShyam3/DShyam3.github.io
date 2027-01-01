@@ -2,8 +2,8 @@
 
 Updated 2027-01-01 · `codex/loading-and-feature-audit` · HEAD `eee354bb` · [Site plan](PLAN.md) · [All apps](../README.md) · [Audit](../FEATURE_AUDIT.md) · [Roadmap](../ROADMAP.md)
 
-## Five features, not live
-On `claude/elegant-mccarthy-x2jil7`, not on `main`: the passport (TRA-F26), everything named opens in Watchlist (WAT-F21), the pay graph (FIN-F47), full-screen photos (PHO-F1) and names that filter in the lists (SIT-F29). No database or server change. The reviewer (Opus) found seven points in the first four, then six in the lists and those fixes; all are fixed, the last six not reviewed again. Pressed in Chromium at phone size with invented rows, signed in. Not tried: a real iPhone (sharing a passport page, swiping photos, the edge swipe back), a screen reader. Next: the owner's yes to publish.
+## Five features, live 2027-01-01
+`main` at `a12a2d7c`, [Pages run](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53185702114) passed: the passport (TRA-F26), everything named opens in Watchlist (WAT-F21), the pay graph (FIN-F47), full-screen photos (PHO-F1) and names that filter in the lists (SIT-F29). No database or server change. The reviewer (Opus) found seven points in the first four, then six in the lists and those fixes; all are fixed, the last six not reviewed again. Pressed in Chromium at phone size with invented rows, signed in. Not tried: a real iPhone (sharing a passport page, swiping photos, the edge swipe back), a screen reader.
 
 ## Search everything
 SIT-F2 is live since 2027-01-01, `main` at `f2aa4700`; [Pages run](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53171947866) passed. No database or server change. With it went a Travel fix: with a city open, Back changed the address and the page stayed. The review's seven points are fixed and were not reviewed again. Tried in Chromium at iPhone size with invented rows; not signed in, not on a real phone. Saved planner places are not searched.
