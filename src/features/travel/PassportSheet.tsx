@@ -42,9 +42,11 @@ function Badges({ sticker, x, y }: { sticker: Sticker; x: number; y: number }) {
         : <path d={vehicleMarker(kind, item.vehicle_type).path} transform="scale(.75) translate(-12 -12)" fill={INK} />}
     </Round>
     {country && <Round x={x + 24} y={y}>
+      {/* Its own, as a browser may drop a clip that stands on a page it is not drawing. */}
+      <clipPath id={`flag-${item.id}`}><circle r="13" /></clipPath>
       {/* The letters show until the flag is here, or if it never comes. */}
       <text textAnchor="middle" y="4" fontSize="12" fontWeight="700" fill={INK}>{country}</text>
-      <image href={`https://flagcdn.com/w80/${country.toLowerCase()}.png`} x="-20" y="-13" width="40" height="26" preserveAspectRatio="xMidYMid slice" clipPath="url(#passport-round)"
+      <image href={`https://flagcdn.com/w80/${country.toLowerCase()}.png`} x="-20" y="-13" width="40" height="26" preserveAspectRatio="xMidYMid slice" clipPath={`url(#flag-${item.id})`}
         onError={event => { event.currentTarget.style.display = 'none'; }} />
     </Round>}
   </>;
@@ -85,7 +87,7 @@ function StickerFace({ sticker, id }: { sticker: Sticker; id: string }) {
     <rect x={-w / 2 + 4} y={-h / 2 + 38} width={w - 8} height={h - 52} fill={PAPER} />
     <Place lines={place} y={-h / 2 + 54} size={fit(place, w - 24, 28)} fill={INK} style={{ fontFamily: HAND }} />
     <text {...middle} y={-h / 2 + 80} fontSize="12" fill={INK} style={{ fontFamily: HAND }}>{[service, date].filter(Boolean).join(', ')}</text>
-    <Badges sticker={sticker} x={w / 2 - 28} y={h / 2 - 4} />
+    <Badges sticker={sticker} x={w / 2 - 35} y={h / 2 - 4} />
   </>;
 
   const big = fit(place, w, 62);
@@ -94,7 +96,7 @@ function StickerFace({ sticker, id }: { sticker: Sticker; id: string }) {
   return <>
     <g fill={tone} {...cut}>
       <Place lines={place} y={-14} size={big} strokeWidth="12" />
-      <text y={foot} strokeWidth="9" fontSize="13">{[service, date].filter(Boolean).join(' · ')}</text>
+      <text y={foot} strokeWidth="6" fontSize="12">{[service, date].filter(Boolean).join(' · ')}</text>
     </g>
     <Badges sticker={sticker} x={sticker.country ? -12 : 0} y={foot + 21} />
   </>;
@@ -106,7 +108,6 @@ export const PassportSheet = memo(function PassportSheet({ page, number, onOpen 
 }) {
   return (
     <svg viewBox={`0 0 ${PAGE.width} ${PAGE.height}`} role="group" aria-label={`Page ${number}${page.year ? `, ${page.year}` : ''}`} style={{ fontFamily: 'var(--font-body)' }}>
-      <clipPath id="passport-round"><circle r="13" /></clipPath>
       <g fill="none" stroke={INK} aria-hidden="true">
         <path d={WAVES} strokeOpacity=".07" />
         <path d={LANDMARKS[number % LANDMARKS.length]} strokeOpacity=".16" strokeWidth="1.5" strokeLinejoin="round" />

@@ -10,6 +10,7 @@ type Listed<T extends CollectionRow> = Pick<CollectionConfig<T>, 'path' | 'admin
  * list cannot be narrowed that way.
  */
 export function filterAddress<T extends CollectionRow>(config: Listed<T>, from: string, value: string): string | null {
+  if (!value.trim()) return null;
   const facet = config.facets.find((one) => one.key === from);
   // A private page's search words stay out of the address (useCollection).
   if (facet ? !facet.options.some((option) => option.key === value)
@@ -30,4 +31,17 @@ export function rowsAt<T extends CollectionRow>(config: Listed<T>, rows: T[], ad
   const words = params.get('q') ?? '';
   const searched = words ? rows.filter((row) => matchesWords(row, config.searchFields ?? [], words)) : rows;
   return applyFacets(config.facets, searched, searchFilters(config.facets, filtersIn(config.facets, params), words));
+}
+
+/** Another row has `value` itself. A search finds part of a word anywhere, so its column is asked as well. */
+export function isShared<T extends CollectionRow>(config: Listed<T>, rows: T[], id: string, from: string, value: string): boolean {
+  const address = filterAddress(config, from, value);
+  if (!address) return false;
+  const plain = (words: unknown) => String(words ?? '').trim().toLowerCase();
+  const named = (row: T) => {
+    const held = plain(row[from as keyof T]);
+    return held === plain(value) || held.split(',').some((part) => part.trim() === plain(value));
+  };
+  const isFacet = config.facets.some((facet) => facet.key === from);
+  return rowsAt(config, rows, address).some((row) => row.id !== id && (isFacet || named(row)));
 }

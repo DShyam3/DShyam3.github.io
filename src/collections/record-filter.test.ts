@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filterAddress, rowsAt } from './record-filter';
+import { filterAddress, isShared, rowsAt } from './record-filter';
 import type { CollectionRow, FacetDef } from './types';
 
 const facets: FacetDef<CollectionRow>[] = [
@@ -24,6 +24,15 @@ describe('filterAddress', () => {
   it('puts a searched column in the search box, leaving what a search already covers', () => {
     expect(filterAddress(config, 'author', 'Ann Example')).toBe('/things?q=Ann+Example&state=all');
     expect(shown('author', 'Ann Example')).toEqual(['1', '2']);
+  });
+
+  it('is shared only when another row has the name itself, not a word that holds it', () => {
+    const skills = { path: '/things', facets: [], searchFields: ['skills'] };
+    const held: CollectionRow[] = [{ id: '1', skills: 'C, Java' }, { id: '2', skills: 'JavaScript, React' }, { id: '3', skills: 'react' }];
+    const shared = (id: string, value: string) => isShared(skills, held, id, 'skills', value);
+    expect([shared('1', 'C'), shared('1', 'Java'), shared('2', 'React'), shared('1', ' ')]).toEqual([false, false, true, false]);
+    expect(isShared(config, rows, '1', 'kind', 'a')).toBe(true);
+    expect(isShared(config, rows, '3', 'kind', 'b')).toBe(false);
   });
 
   it('gives nothing for a column that is not searched, a value no option has, or a private search', () => {

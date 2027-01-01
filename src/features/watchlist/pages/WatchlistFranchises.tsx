@@ -438,8 +438,9 @@ export default function WatchlistFranchises() {
     : null;
   const answered = useRef('');
   useEffect(() => {
-    if (!target || answered.current === asked) return;
-    answered.current = asked ?? '';
+    if (!asked) answered.current = '';
+    if (!asked || !target || answered.current === asked) return;
+    answered.current = asked;
     setOpenCards((prev) => new Set(prev).add(target.cardKey));
     // After the card has opened and taken its full width.
     const frame = requestAnimationFrame(() => document
