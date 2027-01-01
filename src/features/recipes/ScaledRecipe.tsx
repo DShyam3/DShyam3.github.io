@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { ClipboardList, Minus, Plus } from '@/components/ui/icons';
+import { NameLink } from '@/collections/components/NameLink';
 import { DetailSection } from '@/components/cards/CardDetailDialog';
 import { PillSwitch } from '@/components/shared/PillSwitch';
 import { Badge } from '@/components/ui/badge';
@@ -10,10 +11,10 @@ import { MadeIt } from './MadeIt';
 import { latestNote } from './made-it';
 import { useCooks } from './useCooks';
 import { otherMeasures } from './compare-measures';
-import { RECIPE_NUMBERS, countryName, recipeFacts } from './recipe-facts';
+import { RECIPE_NUMBERS, countryName, recipeFacets, recipeFacts } from './recipe-facts';
 import { canScale, scaleLine, shoppingList, staysAsWritten } from './scale-ingredients';
 import { RecipeBooks } from './wall/RecipeBooks';
-import type { RecipeRow } from './recipes';
+import { recipesCollection, type RecipeRow } from './recipes';
 
 const MULTIPLES = [{ key: '0.5', label: '½×' }, { key: '1', label: '1×' }, { key: '2', label: '2×' }] as const;
 
@@ -62,14 +63,26 @@ export function ScaledRecipe({ recipe, owner }: { recipe: RecipeRow; owner: bool
   const facts = recipeFacts(scalable ? { ...recipe, servings: null } : recipe);
 
   const place = recipe.place_country && [recipe.place_name, countryName(recipe.place_country)].filter(Boolean).join(', ');
-  const chips = [recipe.style, ...(recipe.cooked_on ?? []), ...(recipe.tags ?? []), place].filter((chip): chip is string => Boolean(chip));
+  // Each word with the filter, or the searched column, that finds the others like it.
+  const chips = [
+    { text: recipe.style, from: 'style', value: recipe.style },
+    ...(recipe.cooked_on ?? []).map((way) => ({ text: way, from: 'cooked', value: way })),
+    ...(recipe.tags ?? []).map((tag) => ({ text: tag, from: 'tag', value: tag })),
+    { text: place, from: 'country', value: recipe.place_country },
+  ].filter((chip): chip is { text: string; from: string; value: string } => Boolean(chip.text && chip.value));
+  // The page's filters, as far as this recipe uses them.
+  const listed = { ...recipesCollection, facets: [...recipesCollection.facets, ...recipeFacets([recipe])] };
 
   return (
     <>
       {chips.length > 0 && (
         <ul className="flex flex-wrap gap-2">
           {chips.map((chip, index) => (
-            <li key={index} className="min-w-0"><Badge variant="secondary" className="break-all">{chip}</Badge></li>
+            <li key={index} className="min-w-0">
+              <Badge variant="secondary" className="break-all">
+                <NameLink config={listed} id={recipe.id} from={chip.from} value={chip.value}>{chip.text}</NameLink>
+              </Badge>
+            </li>
           ))}
         </ul>
       )}

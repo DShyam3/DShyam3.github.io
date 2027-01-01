@@ -35,6 +35,8 @@ interface CardDetailDialogProps {
   link?: string;
   children: ReactNode;
   badge?: string;
+  /** The badge as the details draw it, if not as its text. */
+  badgeContent?: ReactNode;
   /**
    * Opens the edit form. The pencil over a card is a small target that only
    * appears on hover, and once a card opens a dialog that is where you are when
@@ -57,6 +59,7 @@ export function CardDetailDialog({
   link: rawLink,
   children,
   badge,
+  badgeContent,
   imageIsContent,
   onImagePress,
   downloadName,
@@ -154,7 +157,7 @@ export function CardDetailDialog({
                 ) : null}
                 {badge ? (
                   <span className="text-xs font-medium inline-flex min-h-5 items-center px-2 rounded bg-secondary text-muted-foreground">
-                    {badge}
+                    {badgeContent ?? badge}
                   </span>
                 ) : null}
               </div>
@@ -194,6 +197,7 @@ export function CardDetailDialog({
     open,
     instanceId,
     badge,
+    badgeContent,
     title,
     subtitle,
     imageUrl,

@@ -5,7 +5,7 @@ import { supabaseTableQuery, useSupabaseTable, type TableReadOptions } from '@/h
 import type { CollectionConfig, CollectionRow, OwnerDetails } from './types';
 import { pictureFields, removeUnusedFiles } from './stored-files';
 import { matchesWords } from './record-search';
-import { ALL, countFilters, filtersIn, filtersOut, nextFilters, searchFilters } from './facets';
+import { ALL, applyFacets, countFilters, filtersIn, filtersOut, nextFilters, searchFilters } from './facets';
 import { groupRows } from './group-rows';
 
 
@@ -69,32 +69,13 @@ export function useCollection<T extends CollectionRow>(config: CollectionConfig<
     [config.facets, filters, navigate, search, setSearch],
   );
 
-  /**
-   * Applies every facet except one. Used both for the visible list (excluding
-   * nothing) and for the option counts, where a facet's own selection must be
-   * ignored or every unselected option would read zero.
-   */
-  const applyFacets = useCallback(
-    (items: T[], exceptKey?: string, activeFilters = applied) =>
-      config.facets.reduce((acc, facet) => {
-        const value = activeFilters[facet.key];
-        if (facet.key === exceptKey || facet.hiddenWhen?.(activeFilters) || !value || value === ALL) return acc;
-        if (facet.match) {
-          return acc.filter((item) => facet.match!(item, value));
-        }
-        // String comparison so boolean columns (is_wishlist) work as facets.
-        return acc.filter((item) => String(item[facet.field]) === value);
-      }, items),
-    [config.facets, applied],
-  );
-
   const searched = useMemo(() => {
     const fields = config.searchFields;
     if (!fields?.length || !search.trim()) return data;
     return data.filter((item) => matchesWords(item, fields, search));
   }, [data, search, config.searchFields]);
 
-  const faceted = useMemo(() => applyFacets(searched), [searched, applyFacets]);
+  const faceted = useMemo(() => applyFacets(config.facets, searched, applied), [config.facets, searched, applied]);
 
   const sortOption = config.sortOptions?.find((o) => o.key === sortKey);
 
@@ -128,14 +109,14 @@ export function useCollection<T extends CollectionRow>(config: CollectionConfig<
       const candidateFilters = endsSearch
         ? nextFilters(config.facets, filters, facetKey, optionKey)
         : countFilters(config.facets, applied, facetKey, optionKey);
-      const pool = applyFacets(endsSearch ? data : searched, facetKey, candidateFilters);
+      const pool = applyFacets(config.facets, endsSearch ? data : searched, candidateFilters, facetKey);
       if (optionKey === ALL) return pool.length;
       if (facet.match) {
         return pool.filter((item) => facet.match!(item, optionKey)).length;
       }
       return pool.filter((item) => String(item[facet.field]) === optionKey).length;
     },
-    [config.facets, data, search, searched, applyFacets, filters, applied],
+    [config.facets, data, search, searched, filters, applied],
   );
 
   const picturesOf = (id: string) => {

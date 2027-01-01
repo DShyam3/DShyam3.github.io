@@ -87,12 +87,13 @@ function Detail<T extends CollectionRow>({ record, config, onUpdate, onRemove, o
           }, 50);
         }}
         title={title}
-        subtitle={card.subtitle?.(record)}
+        subtitle={config.detailSubtitle ? config.detailSubtitle(record) : card.subtitle?.(record)}
         imageUrl={card.image?.(record)}
         picture={config.detailPicture?.(record, Boolean(onUpdate))}
         cleanImage={Boolean(card.cleanImage)}
         link={safeHref(card.href?.(record))}
         badge={card.badge?.(record)}
+        badgeContent={config.detailBadge?.(record)}
         imageIsContent={card.imageIsContent}
         onImagePress={onImagePress}
         imageIsLogo={card.imageFit === 'logo'}
