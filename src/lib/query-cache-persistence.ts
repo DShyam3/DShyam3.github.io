@@ -12,7 +12,7 @@ const STORE_NAME = 'queries';
 const LEGACY_STORE = 'snapshots';
 
 /** Bump whenever a persisted query's row shape changes incompatibly. */
-export const PUBLIC_CACHE_VERSION = 1;
+export const PUBLIC_CACHE_VERSION = 2;
 
 /** Discard a persisted query older than 24 hours, unless it is kept for offline use below. */
 export const MAX_PERSISTED_AGE_MS = 24 * 60 * 60 * 1000;

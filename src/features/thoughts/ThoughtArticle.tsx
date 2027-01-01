@@ -29,7 +29,7 @@ export function ThoughtArticle({ thought, category, onUpdate }: {
 
   return (
     <div className="mx-auto max-w-prose space-y-4 text-base">
-      <header className="space-y-2">
+      <header className="space-y-4">
         <RecordHeading>{thought.title}</RecordHeading>
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           {state !== 'published' && <Badge variant="secondary">{state === 'draft' ? 'Draft' : 'Scheduled'}</Badge>}

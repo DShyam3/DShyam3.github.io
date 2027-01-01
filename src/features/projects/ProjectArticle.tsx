@@ -7,8 +7,8 @@ import { safeHref } from '@/lib/safe-url';
 import { ProjectPictures } from './ProjectPictures';
 import type { ProjectRow } from './projects';
 
-/** A section's name beside its words, once there is room for two columns. */
-const SECTION = 'border-t border-border/50 pt-4 sm:grid sm:grid-cols-4 sm:gap-4 sm:space-y-0 sm:[&>div]:col-span-3';
+/** A section's name, as a heading, beside its words once there is room for two columns. */
+const SECTION = 'space-y-2 [&>h4]:text-base [&>h4]:font-bold [&>h4]:leading-7 [&>h4]:text-foreground border-t border-border/50 pt-4 sm:grid sm:grid-cols-4 sm:gap-4 sm:space-y-0 sm:[&>div]:col-span-3';
 
 /** A project on its own page. Every part past the title and summary appears only if there is something in it. */
 export function ProjectArticle({ project, status, skills, canEdit }: {

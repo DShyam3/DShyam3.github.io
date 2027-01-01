@@ -50,7 +50,7 @@ export function EdcShowcase({ items, allItems, config, isAdmin, loading }: EdcSh
     : selectedItems.length ? 'No EDC items match your filters.' : 'No everyday carry selected yet.';
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <KitRow allItems={allItems} isAdmin={isAdmin} />
       {groups.size === 0 ? (
         <div className="py-12 text-center text-muted-foreground">
