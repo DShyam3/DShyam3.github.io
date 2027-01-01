@@ -2,6 +2,9 @@
 
 Updated 2027-01-01 · `codex/loading-and-feature-audit` · HEAD `eee354bb` · [Site plan](PLAN.md) · [All apps](../README.md) · [Audit](../FEATURE_AUDIT.md) · [Roadmap](../ROADMAP.md)
 
+## In progress
+Started 2027-01-01 17:30 UTC from `05456520`, approved by the owner; publishing needs a new yes. Five features at once: TRA-F26 passport (lead, `claude/elegant-mccarthy-x2jil7`), WAT-F21, FIN-F47, PHO-F1 and SIT-F29 (one `builder` each, local branches `claude/p-watchlist`, `p-finance`, `p-photos`, `p-lists`, not pushed until merged). No database or server change. Next: merge the four into the lead's branch, one `reviewer` over all, full checks, pictures for the owner.
+
 ## Search everything
 SIT-F2 is live since 2027-01-01, `main` at `f2aa4700`; [Pages run](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53171947866) passed. No database or server change. With it went a Travel fix: with a city open, Back changed the address and the page stayed. The review's seven points are fixed and were not reviewed again. Tried in Chromium at iPhone size with invented rows; not signed in, not on a real phone. Next: TRA-F26, the Travel passport. Saved planner places are not searched.
 
