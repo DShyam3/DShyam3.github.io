@@ -26,7 +26,6 @@ import { MetricTile } from '@/features/watchlist/components/metric-tile';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { WatchlistNav } from '@/features/watchlist/components/WatchlistNav';
 import { SegmentedControl } from '@/components/shared/SegmentedControl';
-import { PersonFilmographyDialog } from '@/features/watchlist/components/PersonFilmographyDialog';
 import { PlatformLogo, hasPlatformLogo } from '@/features/watchlist/components/PlatformLogo';
 import { SectionFailure } from '@/features/watchlist/components/SectionFailure';
 import { DecadesChartCard } from '@/features/watchlist/components/facts/DecadesChartCard';
@@ -40,6 +39,7 @@ import {
 import { fetchWatchlistCreditsIndex } from '@/features/watchlist/cool-facts-query';
 import { useWatchlist } from '@/features/watchlist/useWatchlist';
 import { useChoice } from '@/hooks/useChoice';
+import { personLink } from '@/features/watchlist/useTitleInAddress';
 import { tabAddress } from '@/lib/last-address';
 import { cn } from '@/lib/utils';
 
@@ -70,7 +70,6 @@ function formatRuntimeHoursMinutes(totalMinutes: number): string {
 /** Cool facts: most-watched cast, directors, creators, genres, and watch time. */
 export default function WatchlistFacts() {
   const { watchlist, loading: libraryLoading } = useWatchlist();
-  const [selectedPerson, setSelectedPerson] = useState<string | null>(null);
   const [peopleTab, setPeopleTab] = useChoice('people', PEOPLE_TABS.map((tab) => tab.key), 'all');
   const [personQuery, setPersonQuery] = useState('');
 
@@ -134,7 +133,12 @@ export default function WatchlistFacts() {
   );
 
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const { pathname } = location;
+  const openPerson = (name: string) => {
+    const { to, state } = personLink(location, name);
+    navigate(to, { state, preventScrollReset: true });
+  };
   const handleDiaryTab = (next: DiarySubTab) => {
     if (next === 'stats') return;
     // The Diary as it was left, on the half just asked for.
@@ -257,6 +261,7 @@ export default function WatchlistFacts() {
                   {facts.mostWatchedShow ? (
                     <RecordCard
                       label="Most binged series"
+                      item={{ id: facts.mostWatchedShow.id, category: 'TV Shows' }}
                       icon={Trophy}
                       title={facts.mostWatchedShow.title}
                       imageUrl={facts.mostWatchedShow.imageUrl}
@@ -272,6 +277,7 @@ export default function WatchlistFacts() {
                   {facts.longestWatchedMovie ? (
                     <RecordCard
                       label="Longest film watched"
+                      item={{ id: facts.longestWatchedMovie.id, category: 'Movies' }}
                       icon={Film}
                       title={facts.longestWatchedMovie.title}
                       imageUrl={facts.longestWatchedMovie.imageUrl}
@@ -363,7 +369,7 @@ export default function WatchlistFacts() {
                     icon={Users}
                     people={filteredCast}
                     expandedByDefault={peopleTab === 'cast' || normalizedPersonQuery.length > 0}
-                    onSelectPerson={setSelectedPerson}
+                    onSelectPerson={openPerson}
                   />
                 )}
                 {(peopleTab === 'all' || peopleTab === 'directors') && (
@@ -372,7 +378,7 @@ export default function WatchlistFacts() {
                     icon={Clapperboard}
                     people={filteredDirectors}
                     expandedByDefault={peopleTab === 'directors' || normalizedPersonQuery.length > 0}
-                    onSelectPerson={setSelectedPerson}
+                    onSelectPerson={openPerson}
                   />
                 )}
                 {(peopleTab === 'all' || peopleTab === 'creators') && (
@@ -381,7 +387,7 @@ export default function WatchlistFacts() {
                     icon={Tv}
                     people={filteredCreators}
                     expandedByDefault={peopleTab === 'creators' || normalizedPersonQuery.length > 0}
-                    onSelectPerson={setSelectedPerson}
+                    onSelectPerson={openPerson}
                   />
                 )}
               </div>
@@ -453,14 +459,6 @@ export default function WatchlistFacts() {
             </section>
           </>
         )}
-
-        <PersonFilmographyDialog
-          name={selectedPerson}
-          open={selectedPerson !== null}
-          onOpenChange={(open) => {
-            if (!open) setSelectedPerson(null);
-          }}
-        />
       </div>
     </AppShell>
   );

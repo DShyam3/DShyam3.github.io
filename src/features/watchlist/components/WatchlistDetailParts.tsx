@@ -1,11 +1,11 @@
 import { Fragment, useLayoutEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { ChevronDown, Clock } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatMoneyCompact, languageAndCountryLabel } from '@/features/watchlist/detail-facts';
 import { formatRuntime } from '@/features/watchlist/watchlist-utils';
-import { PersonFilmographyDialog } from '@/features/watchlist/components/PersonFilmographyDialog';
+import { personLink } from '@/features/watchlist/useTitleInAddress';
 import type { WatchlistItem } from '@/features/watchlist/useWatchlist';
 
 /**
@@ -128,13 +128,22 @@ export function DetailSynopsis({ text, loading }: { text?: string; loading: bool
   );
 }
 
+/** A coarse pointer gets 44px. */
+const TAP = 'rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:items-center';
+
+function PersonName({ name, className }: { name: string; className: string }) {
+  return (
+    <Link {...personLink(useLocation(), name)} preventScrollReset className={cn(TAP, className)}>
+      {name}
+    </Link>
+  );
+}
+
 function ClickableNameList({
   names,
-  onSelect,
   max = 3,
 }: {
   names: string[];
-  onSelect: (name: string) => void;
   max?: number;
 }) {
   const shown = names.slice(0, max);
@@ -153,13 +162,7 @@ function ClickableNameList({
         return (
           <Fragment key={name}>
             {separator}
-            <button
-              type="button"
-              onClick={() => onSelect(name)}
-              className="underline decoration-border underline-offset-4 hover:decoration-foreground transition-colors text-left"
-            >
-              {name}
-            </button>
+            <PersonName name={name} className="underline decoration-border underline-offset-4 hover:decoration-foreground transition-colors text-left" />
           </Fragment>
         );
       })}
@@ -204,7 +207,6 @@ export function CreditsList({
   layout?: 'inline' | 'column';
   className?: string;
 }) {
-  const [selectedPerson, setSelectedPerson] = useState<string | null>(null);
   const hasLeads = !!leads?.length;
   const hasCast = !!cast?.length;
   if (!hasLeads && !hasCast) return null;
@@ -220,13 +222,7 @@ export function CreditsList({
               <ul className={NAME_ROW}>
                 {leads.slice(0, 3).map((name) => (
                   <li key={name} className="min-w-0">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedPerson(name)}
-                      className="max-w-full cursor-pointer break-words text-left leading-snug text-foreground underline decoration-border/70 underline-offset-4 transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      {name}
-                    </button>
+                    <PersonName name={name} className="inline-block max-w-full break-words leading-snug text-foreground underline decoration-border/70 underline-offset-4 transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:decoration-foreground" />
                   </li>
                 ))}
               </ul>
@@ -242,13 +238,7 @@ export function CreditsList({
                     swapping in must not add a line. */}
                 {cast.slice(0, 3).map((name) => (
                   <li key={name} className="min-w-0">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedPerson(name)}
-                      className="max-w-full cursor-pointer break-words text-left leading-snug text-foreground underline decoration-border/70 underline-offset-4 transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      {name}
-                    </button>
+                    <PersonName name={name} className="inline-block max-w-full break-words leading-snug text-foreground underline decoration-border/70 underline-offset-4 transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:decoration-foreground" />
                   </li>
                 ))}
               </ul>
@@ -261,7 +251,7 @@ export function CreditsList({
             <>
               <dt className="text-muted-foreground">{kind === 'tv' ? 'Created by' : 'Directed by'}</dt>
               <dd className="text-foreground">
-                <ClickableNameList names={leads} onSelect={setSelectedPerson} />
+                <ClickableNameList names={leads} />
               </dd>
             </>
           ) : null}
@@ -269,19 +259,12 @@ export function CreditsList({
             <>
               <dt className="text-muted-foreground">Starring</dt>
               <dd className="text-foreground">
-                <ClickableNameList names={cast} onSelect={setSelectedPerson} />
+                <ClickableNameList names={cast} />
               </dd>
             </>
           ) : null}
         </dl>
       )}
-      <PersonFilmographyDialog
-        name={selectedPerson}
-        open={selectedPerson !== null}
-        onOpenChange={(open) => {
-          if (!open) setSelectedPerson(null);
-        }}
-      />
     </>
   );
 }
@@ -298,6 +281,8 @@ export function TitleFactsStrip({
   originalLanguage,
   originCountry,
   collectionName,
+  franchiseKey,
+  onLeave,
   studios,
   budget,
   revenue,
@@ -313,6 +298,9 @@ export function TitleFactsStrip({
   originalLanguage?: string | null;
   originCountry?: readonly string[] | null;
   collectionName?: string | null;
+  franchiseKey?: string | null;
+  /** Called when a link leaves this title. */
+  onLeave?: () => void;
   studios?: readonly string[];
   budget?: number | null;
   revenue?: number | null;
@@ -324,7 +312,7 @@ export function TitleFactsStrip({
   buyProviders?: readonly string[];
   extendedCast?: readonly { name: string; character: string | null }[];
 }) {
-  const [selectedPerson, setSelectedPerson] = useState<string | null>(null);
+  const location = useLocation();
   const [castOpen, setCastOpen] = useState(false);
 
   const originLabel = languageAndCountryLabel(originalLanguage, originCountry);
@@ -383,8 +371,9 @@ export function TitleFactsStrip({
             <dt className="font-mono text-[10px] text-muted-foreground">Collection</dt>
             <dd className="truncate">
               <Link
-                to="/watchlist/franchises"
-                className="text-foreground underline decoration-border underline-offset-4 transition-colors hover:decoration-foreground"
+                to={franchiseKey ? `/watchlist/franchises?franchise=${encodeURIComponent(franchiseKey)}` : '/watchlist/franchises'}
+                onClick={onLeave}
+                className={cn(TAP, 'text-foreground underline decoration-border underline-offset-4 transition-colors hover:decoration-foreground')}
               >
                 {collectionName}
               </Link>
@@ -395,7 +384,7 @@ export function TitleFactsStrip({
           <div className="min-w-0">
             <dt className="font-mono text-[10px] text-muted-foreground">Written by</dt>
             <dd className="text-foreground">
-              <ClickableNameList names={[...writers]} onSelect={setSelectedPerson} />
+              <ClickableNameList names={[...writers]} />
             </dd>
           </div>
         ) : null}
@@ -403,7 +392,7 @@ export function TitleFactsStrip({
           <div className="min-w-0">
             <dt className="font-mono text-[10px] text-muted-foreground">Music</dt>
             <dd className="text-foreground">
-              <ClickableNameList names={[...composers]} onSelect={setSelectedPerson} max={2} />
+              <ClickableNameList names={[...composers]} max={2} />
             </dd>
           </div>
         ) : null}
@@ -430,13 +419,13 @@ export function TitleFactsStrip({
             <ul className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
               {extendedCast.map((member) => (
                 <li key={`${member.name}-${member.character ?? ''}`} className="flex min-w-0 items-baseline justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedPerson(member.name)}
-                    className="truncate text-left font-medium text-foreground underline decoration-border/70 underline-offset-4 transition-colors hover:decoration-foreground"
+                  <Link
+                    {...personLink(location, member.name)}
+                    preventScrollReset
+                    className={cn(TAP, 'truncate text-left font-medium text-foreground underline decoration-border/70 underline-offset-4 transition-colors hover:decoration-foreground')}
                   >
                     {member.name}
-                  </button>
+                  </Link>
                   {member.character ? (
                     <span className="truncate text-[11px] text-muted-foreground">{member.character}</span>
                   ) : null}
@@ -447,13 +436,6 @@ export function TitleFactsStrip({
         </div>
       ) : null}
 
-      <PersonFilmographyDialog
-        name={selectedPerson}
-        open={selectedPerson !== null}
-        onOpenChange={(open) => {
-          if (!open) setSelectedPerson(null);
-        }}
-      />
     </div>
   );
 }

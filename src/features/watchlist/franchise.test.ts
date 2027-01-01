@@ -8,6 +8,8 @@ import {
   customFranchisesFromLibrary,
   entryState,
   filmUniversesFromMembers,
+  findFranchiseCard,
+  franchiseKeyOf,
   hasWatchGap,
   compareLastTouched,
   lastTouched,
@@ -780,5 +782,34 @@ describe('multiPartFilmSeries', () => {
   });
   it('leaves a collection wholly inside a universe to that universe', () => {
     expect(series(['movie:1', 'movie:90'])).toEqual([[300, 2, 2]]);
+  });
+});
+
+describe('findFranchiseCard', () => {
+  const cards = [
+    { cardKey: 'order:1', name: 'Example Saga', section: 'a', collectionId: 5 },
+    { cardKey: 'universe:Q1', name: 'Sample Universe', section: 'b', memberKeys: ['movie:70'] },
+    { cardKey: 'collection:6', name: 'Demo Collection', section: 'b', collectionId: 6 },
+  ];
+  const films = (id: number) => (id === 7 ? ['movie:70'] : []);
+
+  it('finds a card by collection or by name', () => {
+    expect(findFranchiseCard('collection:6', cards, films)?.cardKey).toBe('collection:6');
+    expect(findFranchiseCard('example saga', cards, films)?.cardKey).toBe('order:1');
+  });
+
+  it('finds the universe that holds a collection with no card', () => {
+    expect(findFranchiseCard('collection:7', cards, films)?.cardKey).toBe('universe:Q1');
+  });
+
+  it('answers nothing for an unknown key', () => {
+    expect(findFranchiseCard('collection:99', cards, films)).toBeNull();
+    expect(findFranchiseCard('Nothing', cards, films)).toBeNull();
+  });
+
+  it('keys a title by its collection, else its franchise name', () => {
+    expect(franchiseKeyOf({ collection_id: 6, collection_name: 'Demo Collection', franchise: 'Example Saga' })).toBe('collection:6');
+    expect(franchiseKeyOf({ franchise: 'Example Saga' })).toBe('Example Saga');
+    expect(franchiseKeyOf({})).toBeNull();
   });
 });

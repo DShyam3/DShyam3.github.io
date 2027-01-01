@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { closeAddressTitle, parseTitleSlug, previewSlug, titleSlug } from './useTitleInAddress';
+import { closeAddressTitle, parseTitleSlug, personLink, previewSlug, titleLink, titleSlug } from './useTitleInAddress';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -25,5 +25,20 @@ describe('Watchlist title addresses', () => {
     expect(navigate).not.toHaveBeenCalled();
     closeAddressTitle('movie-75', navigate);
     expect(navigate).toHaveBeenCalledWith(-1);
+  });
+});
+
+describe('links to a title and a person', () => {
+  const here = { search: '?tab=stats&name=Ann+Example&person=7', state: { watchlistPersonEntry: true } };
+
+  it('opens a title without the person, who stays on the Back step', () => {
+    expect(titleLink(here, 'tv-1')).toEqual({ to: { search: '?tab=stats&title=tv-1' }, state: { watchlistTitleEntry: true } });
+  });
+
+  it('opens a person over the title, keeping how it was opened', () => {
+    expect(personLink({ search: '?title=tv-1', state: { watchlistTitleEntry: true } }, 'Cy Example')).toEqual({
+      to: { search: '?title=tv-1&name=Cy+Example' },
+      state: { watchlistTitleEntry: true, watchlistPersonEntry: true },
+    });
   });
 });
