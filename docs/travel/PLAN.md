@@ -81,7 +81,7 @@ App folder: `src/features/travel/`.
 - **Wardrobe and Inventory:** outfits and kits fill the packing list.
 - **Photos:** a photo tagged with a city or trip shows in its journal, uploaded once.
 - **Finance (private):** what a trip cost, from tagged payments (FIN-F18).
-- **For taste:** Flighty, Polarsteps, Apple Maps Guides, Wanderlog, Airported (a passport of flights taken), Bounded (a map
+- **For taste:** Been (the owner, 2027-01-01), Flighty, Polarsteps, Apple Maps Guides, Wanderlog, Airported (a passport of flights taken), Bounded (a map
   shaded by days spent).
 
 ## Where it lives

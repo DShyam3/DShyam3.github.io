@@ -2,8 +2,8 @@
 
 Updated 2027-01-01 · `codex/loading-and-feature-audit` · HEAD `eee354bb` · [Site plan](PLAN.md) · [All apps](../README.md) · [Audit](../FEATURE_AUDIT.md) · [Roadmap](../ROADMAP.md)
 
-## Thoughts and Travel, waiting
-Built on `claude/voyagers-chart`, **not pushed**: a page, drafts and formatting for Thoughts, and city visits suggested from flights. Thoughts needs its database change on hosted first. See [Thoughts](../thoughts/STATE.md) and [Travel](../travel/STATE.md). 5,479 tests, lint, types, build and the page checker at both text sizes pass.
+## Thoughts and Travel
+Live since 2027-01-01, `main` at `a32576a9`; [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53217198484) passed: a page, drafts and formatting for Thoughts, and city visits suggested from flights. Hosted migration `20270102090000` was applied first and read back. The reviewer (Opus) found eight points; seven are fixed and not reviewed again, the eighth is THO-F15. Opened live as a visitor only. See [Thoughts](../thoughts/STATE.md) and [Travel](../travel/STATE.md).
 
 ## Five features
 Live: `main` at `a12a2d7c`, [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53185702114) passed. The passport (TRA-F26), everything named opens in Watchlist (WAT-F21), the pay graph (FIN-F47), full-screen photos (PHO-F1) and names that filter in the lists (SIT-F29). No database or server change. The reviewer (Opus) found seven points in the first four, then six in the lists and those fixes; all are fixed, the last six not reviewed again. Pressed in Chromium at phone size with invented rows, signed in. Not tried: a real iPhone (sharing a passport page, swiping photos, the edge swipe back), a screen reader.
