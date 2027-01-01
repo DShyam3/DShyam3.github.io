@@ -305,3 +305,9 @@ Reason: one tap must not publish words the owner wrote.
 Decision: a flight that matches one already saved from another source is left unticked, with the reason shown. It is neither merged nor dropped. Ticking it saves it as a new row.
 
 Reason: sources name the same flight differently, so a guess must stay the owner's to overrule.
+
+### The passport counts journeys, not countries — 2027-01-01
+
+Every completed journey gets one sticker, for the place it arrived. Its shape, colour and lean come from a number made from the journey itself, so nothing is stored and it never changes. The pages are an ordinary sideways scroll that comes to rest on a page: the phone does the turning, which stays smooth under the finger, and the tilt is added only where the browser can tie it to the scroll.
+
+The shared picture leaves private journeys out until the owner switches them on, as a picture once sent cannot be taken back.

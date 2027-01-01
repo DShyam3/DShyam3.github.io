@@ -79,7 +79,7 @@ See [all proposed connections](site/PLAN.md#how-things-join-up). A relationship 
 
 ### Important work that can stand alone
 
-- **Travel** should confirm overnight visits from flights (TRA-F2) before deriving country totals or rolling limits. **Photos** can use the existing display copy for PHO-F1 without waiting for a trip link.
+- **Travel** should confirm overnight visits from flights (TRA-F2) before deriving country totals or rolling limits.
 - **Finance** has its debt comparison built (FIN-F5), so FIN-F6 comes next. Test debt scenarios separately from validating new price sources. **Watchlist** needs the WAT-F3 event history decision before expanding imports and time-of-day statistics.
 - **Projects** can add PRO-F1 case studies on its own. **Thoughts** should review THO-F1, F2 and F3 together so direct addresses, visibility and rendering agree.
 - **Discover** can pair WAT-F24 and WAT-F25. Use the same match evidence for ranking and explanations. Preserve the new refill behaviour, 90-day skips and existing exclusions. Test with spare matches before requesting more pages.

@@ -96,7 +96,6 @@ Recipes' are the owner's choice. The rest are suggestions, not agreed.
 | App | The one idea | Learn from |
 |---|---|---|
 | Books | A shelf of real spines (BOO-F10) | Stripe Press, Verso |
-| Travel | A passport of stickers (TRA-F26) | Airported |
 | Watchlist | A wall of posters, and a ticket stub for each film seen | Letterboxd, Mubi |
 | Recipes | A map with a pin for each dish where it is from, and a wall of cookbooks (both built; the map's next step is REC-F12) | the owner's ideas; Mela and printed cookbooks for the card |
 | Inventory | A product catalogue: each thing cut out on plain ground with its specification | Teenage Engineering, Braun catalogues |

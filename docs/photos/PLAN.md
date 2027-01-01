@@ -7,7 +7,7 @@ App folder: `src/features/photos/`.
 
 ## Next, in order
 
-1. **PHO-F1**, full-screen viewing.
+1. **PHO-F2**, the camera's details under the photo.
 
 ## Bugs
 
@@ -19,7 +19,6 @@ A photo is up to three files, `gallery/`, `previews/` and `display/`; deleting i
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
-| PHO-F1 | P1 | M | Full screen with arrow keys, Escape and swipe | nothing; the 2048px copy is there to use |
 | PHO-F2 | P2 | S | Camera, lens, aperture, shutter, ISO and date under the photo, read in the browser on upload | nothing; place never shown unless typed. Camera and date are kept privately in `photo_camera_details`; lens, aperture, shutter and ISO are not kept |
 | PHO-F3 | P2 | M | Albums | a table |
 | PHO-F4 | P2 | S | Sort by date, several uploads at once | nothing |

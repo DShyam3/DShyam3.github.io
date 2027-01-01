@@ -6,7 +6,7 @@ Search covers all four. There is no filter.
 
 A card shows the picture alone. Opening it shows a
 mid-size copy of the photograph, its longest side 2048px, with its caption, place, photographer and description,
-and a button to download it. A picture that moves opens as its original.
+and a button to download it. Pressing the picture shows it full screen; a swipe, the arrow keys or the buttons move through the photos in the order the page shows them, and swiping down or Escape goes back to the details. A picture that moves opens as its original.
 
 Only the signed-in owner can add, edit or delete a photo. A photo is uploaded, up
 to 50 MB, as JPEG, PNG, WebP, GIF or HEIC. The wall shows a smaller copy. The
