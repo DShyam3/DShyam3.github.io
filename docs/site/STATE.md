@@ -3,6 +3,12 @@
 Updated 2026-12-31 · `codex/loading-and-feature-audit` · HEAD `838edb63`.
 [Site plan](PLAN.md) · [All apps](../README.md) · [Audit](../FEATURE_AUDIT.md) · [Roadmap](../ROADMAP.md)
 
+## In progress
+Batch of 2027-01-01, on `claude/elegant-mccarthy-x2jil7`; nothing published, migration `20270101120000` not applied. The owner asked for all of it; publishing needs a new yes.
+Committed, not reviewed or seen in a browser: FIN-F32, INV-F14, SIT-F32 (a trip), WAT-F19, sums for FIN-F5 and FIN-F55, tables for REC-F6, F8, F10.
+Being built, uncommitted: FIN-F5/F55 pages; REC-F6, F8, F9 (`recipes/map/`); REC-F10 (`recipes/wall/`); FIN-F52.
+Next: place `RecipeBooks` on the opened recipe, try each at phone size, `reviewer`, all checks, move the finished rows to FEATURES, then ask.
+
 ## Hosted backfill follow-up
 WAT-F27, NEW-F12 and DEV-F12 are committed in `140e38dd`. Hosted migration `20261231090000` is verified. `watchlist-cron-sync` v65 and `news-sync` v14 are active with JWT verification enabled.
 The first overnight snapshot recorded all 16 measures and OMDb reservations matched logged calls before these worker updates. Streaming remains paused with no recorded calls since the pause.

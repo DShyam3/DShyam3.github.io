@@ -80,6 +80,7 @@ Anything about the whole site, or that two apps share. An idea for one app goes 
 | SIT-C4 | S | `README.md` lists 6 of the 11 server functions |
 | SIT-C5 | S | Run `test:sql`, `check:layout` and the check that hosted matches the schema files in CI; all three are run by hand |
 | SIT-C9 | M | Is there too much of our own? List each control built here beside what the browser or an installed part already gives, and drop what earns nothing |
+| SIT-C10 | M | **The database's sorting rules were updated by a Postgres upgrade and its text indexes were not rebuilt**, so it logs a warning thousands of times a day. Rebuild them, then mark the new version as in use. A wrong order could hide a row from a search or let a duplicate in; none has been seen | owner approves: it holds up writes for a moment. After a backup |
 | SIT-C6 | S | The function files load `supabase-js` 2.39.8, which matches a low-severity notice (GHSA-8r88-6cj9-9fh5). No function calls the part concerned; raise it at the next deploy of all eleven |
 
 ## Owner's own steps, outside the code
@@ -88,6 +89,7 @@ Anything about the whole site, or that two apps share. An idea for one app goes 
 - Supabase's Postgres minor upgrade, from the dashboard. Not offered on 2026-12-21; look again from January
   2027, take a copy first, then link and rebuild the local stack (`supabase/README.md`).
 - Delete the `VITE_TMDB_BASE_URL` secret in GitHub Actions; nothing reads it.
+- On the laptop, run `npm run db:reset` in the local copy once. Its timetable calls the live site every hour and is refused; `supabase/seed.sql` now takes that timetable out.
 - When to move to the fresh GitHub project.
 - Whether to leave GitHub Pages for a managed host, below.
 
