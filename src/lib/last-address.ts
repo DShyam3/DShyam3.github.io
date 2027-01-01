@@ -18,7 +18,7 @@ const VIEW_KEYS = new Set([
   // Watchlist
   'shelf', 'platform', 'language', 'show', 'progress', 'tab', 'month', 'day', 'year', 'people', 'calendar', 'time', 'series',
   // Travel
-  'trip', 'plan', 'wishlist', 'country', 'map', 'memberships', 'routes', 'route-period', 'route-mode', 'capitals', 'airports', 'ports',
+  'trip', 'plan', 'wishlist', 'country', 'map', 'memberships', 'routes', 'route-period', 'route-mode', 'capitals', 'airports', 'ports', 'page',
   // Recipes. A tag is a word somebody typed, so it is left out
   'book', 'cooked',
   // News, Thoughts and Dev
@@ -36,8 +36,8 @@ export const viewOf = (pathname: string, search: string): string => {
   return view && `?${view}`;
 };
 
-/** An open title or record, and a search, stand over the page as it was. Anything else that is not kept is a link asking for something. */
-const OVER = new Set(['title', 'open', 'q', 'in']);
+/** An open title, person or record, and a search, stand over the page as it was. Anything else that is not kept is a link asking for something. */
+const OVER = new Set(['title', 'person', 'name', 'open', 'q', 'in']);
 
 /** A link that asks for more than a view: a shop's payments, a goal, a dialog. */
 export const asksForMore = (pathname: string, search: string): boolean =>
