@@ -1,14 +1,14 @@
 # Watchlist state
-Updated 2027-01-01 · `codex/loading-and-feature-audit` · HEAD `eee354bb` · [Plan](PLAN.md)
+Updated 2027-01-01 · `main` at `85c513f4` · [Plan](PLAN.md)
 
-WAT-F28 is checked locally. The approved release needs migration `20270101123000` and the updated Watchlist worker. Verify repairs on the next scheduled run in Dev. Earlier losses cannot be reconstructed.
+WAT-F28, WAT-B13 and WAT-B14 are live since 2027-01-01, `main` at `85c513f4`, [Pages run](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53139188449) passed. `watchlist-cron-sync` v67 and `tmdb-proxy` v37 are deployed from that commit; migration `20270101123000` was applied first. A removed title asked through the live proxy answered 404 and was recorded as ok.
 
-WAT-B13 and WAT-B14 are fixed on `claude/elegant-mccarthy-x2jil7`, not deployed. They need `watchlist-cron-sync`, `tmdb-proxy` and the site. Then check the next 06:00 UTC run: no TMDB `HTTP 404` errors, and the refused OMDb episode gets `imdb_checked_at`. That worker also carries WAT-F28, so migration `20270101123000` must stay applied first.
+Not yet seen: the next 06:00 UTC run. Check for no TMDB `HTTP 404` errors, `imdb_checked_at` set on the refused OMDb episode, and episode rating repairs in Dev. Earlier losses cannot be reconstructed. The outage guard added after review was not reviewed again.
 
 WAT-F27 holds ambiguous episode IDs across seasons. No historical ratings corrected. The [main release](../site/STATE.md#hosted-backfill-follow-up) including `140e38dd` passed Pages. Signed-in Dev matched the hosted title totals.
 
 ## Hosted backfills
-`watchlist-cron-sync` v66 is active with JWT verification enabled. It groups due IMDb lookups and records direct episode checks. WAT-F15 remains open for unavailable scores.
+`watchlist-cron-sync` v66 (now v67) has JWT verification enabled. It groups due IMDb lookups and records direct episode checks. WAT-F15 remains open for unavailable scores.
 See [Dev](../dev/STATE.md#hosted-backfills) for the verified migration and daily snapshot. No manual jobs ran. The first overnight snapshot recorded all 16 measures and OMDb reservations matched logged calls before the worker update. Watchlist v66 ran on 2027-01-01. Forecasts and real phones remain unverified. No Streaming calls recorded since the guard.
 The push to `main` containing `c6eb4bdb` passed [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/52854782557). The public bundle returned HTTP 200 and includes Backfills and polling.
 

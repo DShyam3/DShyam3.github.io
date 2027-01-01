@@ -4,7 +4,7 @@ Updated 2027-01-01 · `codex/loading-and-feature-audit` · HEAD `eee354bb` · [S
 
 ## Episode ratings
 
-WAT-F28 and DEV-F13 are checked locally. Release approved. Only migration `20270101123000` appeared in the dry run. Publish the site, apply the migration and deploy Watchlist. Verify the next scheduled run and the signed-in Dev audit. No manual sync or hosted repairs yet.
+WAT-F28 and DEV-F13 are live at `85c513f4` with the two Watchlist bug fixes. What is still to see is in [Watchlist](../watchlist/STATE.md).
 
 ## Prior release
 
