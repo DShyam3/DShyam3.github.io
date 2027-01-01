@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { useBackfill } from './useDevHealth';
 import { formatRelativeTime } from '@/lib/format-date';
 import { Fold } from './Fold';
+import { EpisodeRatingAudit } from './EpisodeRatingAudit';
 import { isRunning, formatCount, percent, type coverageRows, type Snapshot } from './backfill';
 
 const groups = [
@@ -49,6 +51,7 @@ type Props = {
 };
 
 export function BackfillPanel({ query, metrics, now, stalled }: Props) {
+  const [episodesOpen, setEpisodesOpen] = useState(false);
   const work = query.data?.work;
   const paused = metrics.get('streaming')?.budget === null;
   const running = groups.flatMap(group => {
@@ -103,7 +106,9 @@ export function BackfillPanel({ query, metrics, now, stalled }: Props) {
                     const { row, points, estimate, budget } = entry;
                     const { total, filled, checked, retry, refresh } = row;
                     return (
-                      <details key={id} className="group/metric text-xs tabular-nums">
+                      <details key={id} className="group/metric text-xs tabular-nums"
+                        open={id === 'episodes' ? episodesOpen : undefined}
+                        onToggle={id === 'episodes' ? event => setEpisodesOpen(event.currentTarget.open) : undefined}>
                         <summary className="min-h-11 cursor-pointer list-none space-y-2 rounded py-3 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
                           <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                             <span className="text-sm font-medium">{name}</span>
@@ -118,7 +123,7 @@ export function BackfillPanel({ query, metrics, now, stalled }: Props) {
                             {checked != null && total > 0 && <span>{formatCount(total - checked)} outstanding</span>}
                           </span>
                           {total > filled && <span className={estimate.stalled ? 'block text-destructive' : 'block text-muted-foreground'}>{estimate.label}</span>}
-                          {id === 'episodes' && !!work?.episode_shared && <span className="block">Direct checks on hold for {formatCount(work.episode_shared)} episodes sharing an IMDb ID.</span>}
+                          {id === 'episodes' && !!work?.episode_shared && <span className="block">First checks on hold for {formatCount(work.episode_shared)} episodes sharing an IMDb ID.</span>}
                         </summary>
                         <div className="space-y-2 pb-4 leading-relaxed text-muted-foreground">
                           {work && id === 'episodes' && <p>First checks · {formatCount(work.episode_ids)} distinct episode IDs · {formatCount(work.episode_seasons)} seasons with missing IDs</p>}
@@ -133,6 +138,7 @@ export function BackfillPanel({ query, metrics, now, stalled }: Props) {
                             </p>
                           )}
                           <Trend points={points} />
+                          {id === 'episodes' && episodesOpen && <EpisodeRatingAudit finishedAt={run?.finished_at} />}
                         </div>
                       </details>
                     );

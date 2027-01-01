@@ -1,6 +1,6 @@
 import { startBackfill, type BackfillRun } from '../_shared/backfill.ts'
 import {
-  episodeRating, omdbAllowance, omdbEpisodePatch, omdbPatch, omdbQueue, omdbResponse,
+  episodeScorePatch, omdbAllowance, omdbEpisodePatch, omdbPatch, omdbQueue, omdbResponse,
   streamingBatch, streamingUsage, titleIdentityPatch,
 } from './request-budget.ts'
 import { cinemaFacts, inProduction, type CinemaSource, type CinemaFacts } from '../_shared/cinema-facts.ts'
@@ -1894,6 +1894,7 @@ serve(async (req) => {
         `[Sync ${runLabel}] OMDb: asked ${omdbStats.asked}, updated ${omdbStats.updated}, not found ${omdbStats.notFound}, stopped by limit ${omdbStats.stoppedByLimit ? 'yes' : 'no'}.`,
       )
 
+      const conflictedSeasons = new Set<number>()
       const claims = new Map(shows.map(show => [show, episodeIdClaims(show.seasons ?? [])]))
       if (
         !omdbStats.stoppedByLimit &&
@@ -1930,10 +1931,14 @@ serve(async (req) => {
               .flatMap((season) => {
                 const joined = !inPart(seriesParts(show.tmdb_id ?? 0, show.joined_shows ?? [])[0], season.season_number)
                 const imdbId = joined ? season.joined?.imdbId : show.imdb_id!
-                return imdbId ? [{ imdbId, title: show.title, season, claim: claims.get(show)!, omdbSeason: season.joined?.seasonNumber ?? season.season_number }] : []
+                const claim = claims.get(show)!
+                const repair = season.episodes.some(ep => ep.imdb_id && !claim(ep))
+                return imdbId ? [{ imdbId, title: show.title, season, claim, repair, omdbSeason: season.joined?.seasonNumber ?? season.season_number }] : []
               })
           })
           .sort((a, b) => {
+            // First checks still lead. Use due refreshes to repair shared IDs before routine updates.
+            if (a.season.scores_checked_at && b.season.scores_checked_at && a.repair !== b.repair) return a.repair ? -1 : 1
             const aTime = a.season.scores_checked_at ? Date.parse(a.season.scores_checked_at) : -Infinity
             const bTime = b.season.scores_checked_at ? Date.parse(b.season.scores_checked_at) : -Infinity
             return aTime === bTime ? 0 : aTime < bTime ? -1 : 1
@@ -2001,73 +2006,29 @@ serve(async (req) => {
               }
               consecutiveErrors = 0
               const checkedAt = new Date().toISOString()
-              const epsToUpdate = outcome.kind === 'episodes'
-                ? (() => {
-                  const matched = matchOmdbSeasonEpisodes(entry.season.episodes, outcome.episodes, entry.claim)
-                  return entry.season.episodes.flatMap((localEp) => {
-                    const omdbEp = matched.get(localEp.episode_number)
-                    if (!omdbEp) return []
-                    const ratingChanged = omdbEp.imdb_rating !== null && omdbEp.imdb_rating !== (localEp.imdb_rating ?? null)
-                    const idChanged = omdbEp.imdb_id !== null && omdbEp.imdb_id !== (localEp.imdb_id ?? null)
-                    if (!ratingChanged && !idChanged) return []
-                    const nextImdbId = omdbEp.imdb_id ?? localEp.imdb_id ?? null
-                    const nextImdbRating = episodeRating(localEp, omdbEp)
-                    if (idChanged) localEp.imdb_checked_at = null
-                    localEp.imdb_id = nextImdbId
-                    localEp.imdb_rating = nextImdbRating
-                    return [{
-                      episode_number: localEp.episode_number,
-                      imdb_id: nextImdbId,
-                      imdb_rating: nextImdbRating,
-                    }]
-                  })
-                })()
-                : []
-
-              const rpcRes = await supabaseAdmin.rpc('set_season_omdb_scores', {
+              const matched = outcome.kind === 'episodes'
+                ? matchOmdbSeasonEpisodes(entry.season.episodes, outcome.episodes, entry.claim)
+                : null
+              const changes = entry.season.episodes.flatMap(ep => {
+                const answer = matched?.get(ep.episode_number)
+                const patch = answer && episodeScorePatch(ep, answer)
+                return patch ? [{ ep, patch }] : []
+              })
+              const { error } = await supabaseAdmin.rpc('set_season_omdb_scores', {
                 p_season_id: entry.season.id,
                 p_checked_at: checkedAt,
-                p_episodes: epsToUpdate,
+                p_episodes: changes.map(({ patch }) => patch),
               })
-              if (isMissingRpcError(rpcRes.error)) {
-                let writeFailed = false
-                if (epsToUpdate.length > 0) {
-                  const updateResults = await Promise.all(
-                    epsToUpdate.map((ep) =>
-                      supabaseAdmin
-                        .from('tv_show_episodes')
-                        .update({ imdb_id: ep.imdb_id, imdb_rating: ep.imdb_rating })
-                        .eq('season_id', entry.season.id)
-                        .eq('episode_number', ep.episode_number),
-                    ),
-                  )
-                  const failedUpdate = updateResults.find((r) => r.error)
-                  if (failedUpdate?.error) {
-                    console.warn(
-                      `[Sync ${runLabel}] OMDb episode score write failed for "${entry.title}" S${entry.season.season_number}:`,
-                      failedUpdate.error.message,
-                    )
-                    writeFailed = true
-                  }
-                }
-                if (writeFailed) continue
-                const { error: seasonStampError } = await supabaseAdmin
-                  .from('tv_show_seasons')
-                  .update({ scores_checked_at: checkedAt })
-                  .eq('id', entry.season.id)
-                if (seasonStampError) {
-                  console.warn(
-                    `[Sync ${runLabel}] OMDb season stamp failed for "${entry.title}" S${entry.season.season_number}:`,
-                    seasonStampError.message,
-                  )
-                  continue
-                }
-              } else if (rpcRes.error) {
-                console.warn(
-                  `[Sync ${runLabel}] OMDb season score RPC failed for "${entry.title}" S${entry.season.season_number}:`,
-                  rpcRes.error.message,
-                )
+              if (error) {
+                conflictedSeasons.add(entry.season.id)
+                console.warn(`[Sync ${runLabel}] OMDb season score update rejected`, error.code)
                 continue
+              }
+              // The direct pass must only see committed IDs and their matching scores.
+              for (const { ep, patch } of changes) {
+                if (patch.imdb_id !== ep.imdb_id) ep.imdb_checked_at = null
+                ep.imdb_id = patch.imdb_id
+                ep.imdb_rating = patch.imdb_rating
               }
 
               if (outcome.kind === 'not-found') omdbSeasonStats.notFound++
@@ -2098,7 +2059,7 @@ serve(async (req) => {
             const seasons = show.seasons ?? []
             const claim = claims.get(show)!
             return seasons
-              .filter((season) => season.season_number > 0)
+              .filter((season) => season.season_number > 0 && !conflictedSeasons.has(season.id))
               .flatMap((season) =>
                 season.episodes
                   .filter(

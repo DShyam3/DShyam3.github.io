@@ -72,12 +72,20 @@ export function titleIdentityPatch(previous: string | undefined, next: unknown) 
   }
 }
 
-export function episodeRating(
-  previous: { imdb_id: string | null; imdb_rating: number | null },
+export function episodeScorePatch(
+  previous: { episode_number: number; imdb_id: string | null; imdb_rating: number | null },
   next: { imdb_id: string | null; imdb_rating: number | null },
 ) {
-  if (previous.imdb_id && next.imdb_id && previous.imdb_id !== next.imdb_id) return next.imdb_rating
-  return next.imdb_rating ?? previous.imdb_rating
+  const imdb_id = next.imdb_id ?? previous.imdb_id
+  const replaced = previous.imdb_id && imdb_id !== previous.imdb_id
+  const imdb_rating = replaced ? next.imdb_rating : next.imdb_rating ?? previous.imdb_rating
+  if (imdb_id === previous.imdb_id && imdb_rating === previous.imdb_rating) return null
+  return {
+    episode_number: previous.episode_number,
+    previous_id: previous.imdb_id,
+    previous_rating: previous.imdb_rating,
+    imdb_id, imdb_rating,
+  }
 }
 
 // A missing score must not erase a previous result or another provider's update.

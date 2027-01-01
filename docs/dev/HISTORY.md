@@ -43,3 +43,7 @@ A catalogue can return no match for a valid request. Counting that as unfinished
 ### Raise the Streaming Availability ceiling — 2026-12-31
 
 Raising the monthly cap from 900 to 990 makes 90 more requests available for backfills while leaving ten for reporting gaps or other clients. Other clients can use up that margin. The change leaves the billing confirmation requirement and OMDb’s daily cap in place.
+
+### Separate shared episode IDs from missing scores — 2027-01-01
+
+A rated episode can share an ID, and even an unaired sibling can hold up a first check. The owner can inspect shared IDs and direct checks without scores separately. Daily totals cannot explain individual changes, so the expanded row reads the private change history on demand. Recoveries count within additions only when a prior loss was recorded.

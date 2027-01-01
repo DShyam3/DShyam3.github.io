@@ -146,6 +146,15 @@ const RPC = {
     { key: 'recorded:streaming_availability', window_start: monthStart, count: 791 },
     { key: 'provider:streaming_availability', window_start: midnight, count: 799 },
   ],
+  get_episode_rating_audit: {
+    groups: 12, episodes: 26, shows: 7, unavailable: 36, added: 1, recovered: 1, changed: 0, cleared: 1, rematched: 1,
+    recent: [
+      { show_title: LONG.replaceAll(' ', '').repeat(4), season_number: 100, episode_number: 1203, changed_at: ago(1),
+        old_imdb_id: 'tt1000000', new_imdb_id: 'tt1000001', old_rating: null, new_rating: 9.2 },
+      { show_title: LONG, season_number: 2, episode_number: 3, changed_at: ago(2),
+        old_imdb_id: 'tt1000002', new_imdb_id: null, old_rating: 7.8, new_rating: null },
+    ],
+  },
   get_backfill_progress: {
     work: { books: 100, books_ready: 97, title_refresh: 135, streaming: 50, episode_ids: 40, episode_shared: 8, episode_seasons: 4 },
     runs: [

@@ -445,6 +445,45 @@ export type Database = {
         }
         Relationships: []
       }
+      episode_rating_history: {
+        Row: {
+          changed_at: string
+          episode_id: number
+          id: number
+          new_imdb_id: string | null
+          new_rating: number | null
+          old_imdb_id: string | null
+          old_rating: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          changed_at?: string
+          episode_id: number
+          id?: never
+          new_imdb_id?: string | null
+          new_rating?: number | null
+          old_imdb_id?: string | null
+          old_rating?: number | null
+        }
+        Update: {
+          changed_at?: string
+          episode_id?: number
+          id?: never
+          new_imdb_id?: string | null
+          new_rating?: number | null
+          old_imdb_id?: string | null
+          old_rating?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "episode_rating_history_episode_id_fkey"
+            columns: ["episode_id"]
+            isOneToOne: false
+            referencedRelation: "tv_show_episodes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       favourites: {
         Row: {
           category: string | null
@@ -4715,6 +4754,10 @@ export type Database = {
       }
       get_backfill_progress: {
         Args: { p_live_only?: boolean }
+        Returns: Json
+      }
+      get_episode_rating_audit: {
+        Args: Record<PropertyKey, never>
         Returns: Json
       }
       get_scheduled_jobs: {

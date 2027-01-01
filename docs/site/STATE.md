@@ -1,29 +1,30 @@
 # Site state
 
-Updated 2027-01-01 · `claude/elegant-mccarthy-x2jil7` at `f94cca34` · [Site plan](PLAN.md) · [All apps](../README.md) · [Audit](../FEATURE_AUDIT.md) · [Roadmap](../ROADMAP.md)
+Updated 2027-01-01 · `codex/loading-and-feature-audit` · HEAD `eee354bb` · [Site plan](PLAN.md) · [All apps](../README.md) · [Audit](../FEATURE_AUDIT.md) · [Roadmap](../ROADMAP.md)
 
-## Waiting to be published
+## Episode ratings
 
-Batch of 2027-01-01 on `claude/elegant-mccarthy-x2jil7` at `f94cca34`. **Built and tested locally, not published.** Migration `20270101120000` (recipes) is **not applied** to hosted. Two reviews are done and their findings fixed. Most of it was pressed in Chromium at iPhone size with invented rows; not signed in, not on a real phone.
+WAT-F28 and DEV-F13 are checked locally. Release approved. Only migration `20270101123000` appeared in the dry run. Publish the site, apply the migration and deploy Watchlist. Verify the next scheduled run and the signed-in Dev audit. No manual sync or hosted repairs yet.
 
-Touched apps: Finance (FIN-F5, F55, F32, F52 built), Inventory (INV-F14), Recipes (REC-F6, F8, F9 and F10 built; REC-F11 folded into REC-F12), Watchlist (WAT-F19), News (NEW-F10), Thoughts (THO-F13), Travel (TRA-F28), Articles (ART-F8), Projects (PRO-F8), Photos (PHO-F7 all but the camera and date), Inspiration (INS-F6), Links (LIN-F10), and the site (SIT-F27 built across apps; SIT-F32 kept, reworded).
+## Prior release
 
-Next: the owner's yes. Then the migration on hosted, recorded at its own version, then push `main`. The order matters: the site reads the new recipe columns. Nothing here has been published or applied.
+The January batch including WAT-F19 reached `main` at `eee354bb`. [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53133255683) passed and hosted Recipes migration `20270101120000` is verified. Signed-in and real-phone checks remain open.
 
 ## Hosted backfill follow-up
-
-WAT-F27, NEW-F12 and DEV-F12 are committed in `140e38dd`. Hosted migration `20261231090000` is verified. `watchlist-cron-sync` v65 and `news-sync` v14 are active with JWT verification on.
-The first overnight snapshot recorded all 16 measures, and OMDb reservations matched logged calls. Streaming stays paused with no recorded calls since the pause.
-The push to `main` with `140e38dd` passed [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/52935257115); the public bundle returned HTTP 200. Signed-in Dev matched hosted records. Five scheduled News v14 runs included one partial refresh; the latest refreshed every source. The first scheduled Watchlist v65 run is pending. Forecasts and real phones remain unverified.
+WAT-F27, NEW-F12 and DEV-F12 are committed in `140e38dd`. Hosted migration `20261231090000` is verified. `watchlist-cron-sync` v66 and `news-sync` v14 are active with JWT verification enabled.
+The first overnight snapshot recorded all 16 measures and OMDb reservations matched logged calls before these worker updates. Streaming remains paused with no recorded calls since the pause.
+The push to `main` including `140e38dd` passed [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/52935257115). The public bundle returned HTTP 200. Signed-in Dev matched hosted records for distinct work, quota status and title totals. Five scheduled News v14 runs included one partial refresh. The latest refreshed every source. Watchlist v66 ran on 2027-01-01. No manual sync or historical episode repairs. Forecasts and real phones remain unverified.
 
 ## Hosted backfills
-
-DEV-F6, DEV-F8 and DEV-F11 have a [verified hosted migration and five active functions](../dev/STATE.md#hosted-backfills). All 16 measures matched the signed-in desktop dashboard in the prior release. The push to `main` with `c6eb4bdb` passed [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/52854782557), and the public bundle returned HTTP 200.
+DEV-F6, DEV-F8 and DEV-F11 have a [verified hosted migration and five active functions](../dev/STATE.md#hosted-backfills).
+All 16 measures matched the signed-in desktop dashboard in the prior release.
+The push to `main` containing `c6eb4bdb` passed [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/52854782557). The public bundle returned HTTP 200 and includes Backfills and polling.
 
 ## Hosted API guards
-
-Hosted migration `20261229193000` is applied with RLS enabled. It activated `watchlist-cron-sync` v63 (now v65) and `tmdb-proxy` v36, with JWT settings preserved.
-**Keep Streaming paused.** A read-only check confirmed all three Watchlist jobs are active and Streaming has no budget row or claims. Verify the RapidAPI subscription, billing period and balance before enabling it, with owner approval. The [Streaming cap migration](../../supabase/migrations/20261231140000_streaming_quota.sql) raises the monthly limit to 990; OMDb stays at 900 per UTC day. Confirm deployment and the pause before any [activation](../dev/API_BUDGETS.md#activation-after-approval).
+The prior release at `f1570213` included `26b948fe`. The [Pages build and deployment](https://github.com/DShyam3/DShyam3.github.io/actions/runs/52746632552) passed.
+Hosted migration `20261229193000` is applied with RLS enabled. That release activated `watchlist-cron-sync` v63 (now v66) and `tmdb-proxy` v36 with JWT settings preserved.
+**Keep Streaming paused.** A read-only database check confirmed all three Watchlist jobs are active and Streaming has no budget row or claims. Verify the current UTC billing start, next reset and fresh subscription-wide usage. Get separate owner approval before [activation](../dev/API_BUDGETS.md#activation-after-approval), then reconcile provider readings.
+The `main` push at `9524bcaa` passed [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/52978497008). The public Dev bundle returned HTTP 200 with both caps. Hosted [migration `20261231140000`](../../supabase/migrations/20261231140000_streaming_quota.sql) is verified. Streaming allows 990 per billing month and OMDb 900 per UTC day.
 
 ## Finance queue
 
@@ -34,14 +35,10 @@ The [Pages release](https://github.com/DShyam3/DShyam3.github.io/actions/runs/52
 - [Watchlist](../watchlist/STATE.md) WAT-B12 and WAT-F23 are in this revision; signed-in checks remain unconfirmed. WAT-F24 and WAT-F25 cover ranking and reasons.
 
 ## Checks
-
 | Date | Scope | Result |
 |---|---|---|
-| 2027-01-01 | Batch `f94cca34`, docs close-out | `npm run lint`: 0 errors, 0 warnings. `npm run typecheck`: passed. `npx vitest run`: 334 files, 5,389 tests passed. Build passed. Impeccable: 0, 3 advisories. `check:layout` on all 13 changed apps: 0 faults. `typecheck:functions` not run: no function changed. |
-| 2026-12-31 | Local backfills | Lint 0/0, both typechecks, build, 5,285 app tests and 277 Edge tests passed. PostgreSQL 17 migration replay and contract passed in isolation. |
-| 2026-12-31 | Local Dev review | Mock Chrome passed five widths at both text sizes, quota states and two light polls. Impeccable: 0 source issues, 3 advisories. Ship-check 91/100, beta, 0 blockers. Semgrep skipped. |
-| 2026-12-29 | WAT-F26 | 100 local Chrome sessions and 60 separate experimental sessions completed. 27 temporary simulations and 9 mock checks passed. |
-| 2026-12-29 | Snapshot priority | Lint 0/0, both typechecks, build and 5,272 tests passed. |
+| 2027-01-01 | Episode ratings | Lint 0/0, both typechecks, build, 5,391 app tests and 278 Edge tests passed. Isolated PostgreSQL 17 upgrade, fresh schema and concurrent claims passed. Graphify and Floorplan refreshed. |
+| 2027-01-01 | Episode audit | Mock Chrome passed five widths at both text sizes, including empty history and errors. Impeccable found 0 source issues, 3 advisories and the four existing signed-out findings. Ship-check scored 91/100, beta, 0 blockers. Semgrep skipped. |
 
 ## Still unverified
 

@@ -56,6 +56,13 @@ Open the streaming and aired episode rows for distinct IDs awaiting a first chec
 The episode row also counts seasons with missing IDs and episodes on hold because
 they share an ID. The episode forecast waits for those matches to be resolved.
 
+Open **IMDb · aired episodes** in Backfills to see how many IDs are shared
+within a show and how many aired episodes and shows that affects. This includes
+rated episodes. First checks on hold and direct checks without a score appear
+separately. The last 24 hours show additions, changes, clearances and rematches.
+Additions include scores recovered after a recorded loss. **Latest episode
+changes** shows up to 20 changes with the old and new IDs, scores and UTC times.
+
 Open a measure for daily history, outstanding checks, retries and refreshes where
 known. A missing field can already have a completed check. Where no check history
 exists, the page says so. After at least eight consecutive daily readings, the
