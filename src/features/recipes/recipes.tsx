@@ -3,7 +3,7 @@ import { uploadPhoto } from '@/lib/storage';
 import { parseLinkUrl } from '@/collections/link-icons';
 import { fetchRecipe } from './recipe-import';
 import { ScaledRecipe } from './ScaledRecipe';
-import { recipeFormErrors } from './recipe-facts';
+import { cleanCookedOn, cleanTags, countryName, recipeFormErrors } from './recipe-facts';
 import type { CollectionConfig, CollectionRow } from '@/collections/types';
 
 export interface RecipeRow extends CollectionRow {
@@ -18,6 +18,11 @@ export interface RecipeRow extends CollectionRow {
   servings: number | null;
   prep_minutes: number | null;
   cook_minutes: number | null;
+  style: string | null;
+  cooked_on: string[] | null;
+  tags: string[] | null;
+  place_country: string | null;
+  place_name: string | null;
   created_at: string;
 }
 
@@ -34,18 +39,31 @@ export interface RecipeRow extends CollectionRow {
 const CATEGORIES = [
   { key: 'main', label: 'Main' },
   { key: 'breakfast', label: 'Breakfast' },
+  { key: 'lunch', label: 'Lunch' },
+  { key: 'sides', label: 'Sides' },
+  { key: 'snacks', label: 'Snacks' },
   { key: 'desserts', label: 'Desserts' },
+  { key: 'drinks', label: 'Drinks' },
+  { key: 'sauces', label: 'Sauces' },
 ];
+
+// Every two-letter code the browser has a name for, once: old codes and groupings are left out.
+const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+const COUNTRIES = LETTERS.flatMap((first) => LETTERS.map((second) => first + second))
+  .filter((code) => countryName(code) !== code && !['EU', 'EZ', 'QO', 'UN', 'XA', 'XB', 'ZZ'].includes(code)
+    && new Intl.Locale(`und-${code}`).toString() === `und-${code}`)
+  .map((code) => ({ key: code, label: countryName(code) }))
+  .sort((a, b) => a.label.localeCompare(b.label));
 
 export const recipesCollection: CollectionConfig<RecipeRow> = {
   table: 'recipes',
-  columns: 'id, title, category, description, image_url, link, is_personal, ingredients, instructions, servings, prep_minutes, cook_minutes, created_at',
+  columns: 'id, title, category, description, image_url, link, is_personal, ingredients, instructions, servings, prep_minutes, cook_minutes, style, cooked_on, tags, place_country, place_name, created_at',
   path: '/recipes',
   title: 'Recipes',
   subtitle: 'My dishes',
   noun: { singular: 'Recipe', plural: 'Recipes' },
 
-  searchFields: ['title', 'description'],
+  searchFields: ['title', 'description', 'style', 'tags', 'place_name'],
 
   facets: [{ key: 'category', field: 'category', options: CATEGORIES }],
 
@@ -96,7 +114,21 @@ export const recipesCollection: CollectionConfig<RecipeRow> = {
       placeholder: 'One ingredient per line',
     },
     { name: 'instructions', label: 'Instructions', type: 'textarea', rows: 4 },
+    { name: 'style', label: 'Style', type: 'text', advanced: true },
+    { name: 'cooked_on', label: 'Cooked on', type: 'text', placeholder: 'oven, hob', advanced: true, clean: cleanCookedOn },
+    { name: 'tags', label: 'Tags', type: 'text', placeholder: 'quick, vegetarian', advanced: true, clean: cleanTags },
+    {
+      name: 'place_country',
+      label: 'Country',
+      type: 'select',
+      options: [{ key: 'none', label: 'Not known' }, ...COUNTRIES],
+      emptyOption: 'none',
+      placeholder: 'Not known',
+      advanced: true,
+    },
+    { name: 'place_name', label: 'Region or city', type: 'text', advanced: true },
   ],
+  advancedLabel: 'More',
 
   validate: recipeFormErrors,
 

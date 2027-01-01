@@ -145,6 +145,13 @@ const repeatRow = (date: string) => (item: DayExpected): ComingRow =>
 const paymentRow = ({ id, date, amount }: Paid): ComingRow =>
   ({ key: id, date: date.slice(0, 10), thing: keyOf('payment', id), amount: Math.abs(amount), look: amount < 0 ? 'pay' : 'paid' });
 
+/** What stays on show of what is to come: every late one, and those on the next date. The rest may be folded. */
+export function dueNext(coming: readonly ComingRow[]): Record<'next' | 'later', ComingRow[]> {
+  const date = coming.find(row => row.look !== 'late')?.date;
+  const shows = (row: ComingRow) => row.look === 'late' || row.date === date;
+  return { next: coming.filter(shows), later: coming.filter(row => !shows(row)) };
+}
+
 /**
  * A month in short lists: what is still to come, then the pay, bills and subscriptions that have been, soonest first,
  * and the largest payments that are none of those. A month that is over has nothing to come. No payment is in two lists.

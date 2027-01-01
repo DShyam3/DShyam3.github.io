@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DayBill, DayExpected, MoneyDay } from '@/lib/finance/money-calendar';
 import { shopId } from '../spending/activity-model';
 import type { ThingKey } from '../links/things';
-import { bubblePath, bubblePlace, cellOf, dayRows, dayWords, logoOf, monthLists, monthTotal, PAY, shadeDays, stackOf } from './calendar-model';
+import { bubblePath, bubblePlace, cellOf, dayRows, dayWords, dueNext, logoOf, monthLists, monthTotal, PAY, shadeDays, stackOf } from './calendar-model';
 
 const TODAY = '2026-12-22';
 const day = (date: string, over: Partial<MoneyDay> = {}): MoneyDay =>
@@ -52,6 +52,16 @@ describe('monthTotal', () => {
     const missed = [...past, day('2026-11-28', { bills: [bill('gas', 40, 'late')] })];
     expect(monthTotal(missed, '2026-11', TODAY, 'bills').amount).toBe(900);
     expect(monthTotal(days, '2026-12', TODAY, undefined, new Set(['tv'])).words).toBe('still to pay in December, £12.99 of it to cards');
+  });
+});
+
+describe('dueNext', () => {
+  const row = (date: string, look: 'late' | 'due') => ({ key: `${date}${look}`, date, thing: null, amount: 1, look });
+
+  it('never folds a late one, and shows only the next date of the rest', () => {
+    const { next, later } = dueNext([row('2026-12-01', 'late'), row('2026-12-24', 'due'), row('2026-12-24', 'due'), row('2026-12-30', 'due'), row('2026-12-31', 'late')]);
+    expect(next.map(r => r.date.slice(8))).toEqual(['01', '24', '24', '31']);
+    expect(later.map(r => r.date.slice(8))).toEqual(['30']);
   });
 });
 

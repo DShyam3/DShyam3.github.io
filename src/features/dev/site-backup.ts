@@ -41,6 +41,7 @@ export const KEYS: Record<string, string[]> = {
   link_checks: ['link_id'],
   news_sync_status: ['source'],
   photo_camera_details: ['image_url'],
+  recipe_book_entries: ['recipe_id', 'recipe_book_id'],
   site_content: ['key'],
   travel_import_declined: ['owner_id', 'source_key'],
   uk_bank_holidays: ['region', 'date'],

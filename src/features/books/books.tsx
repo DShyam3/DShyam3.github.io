@@ -9,6 +9,7 @@ import { BookVerdict } from './BookVerdict';
 import { bookFormErrors, READING_FIELDS } from './book-form';
 import { toIsbn13 } from './isbn';
 import { OpenedBook } from './OpenedBook';
+import { RecipesFromBook } from '@/features/recipes/wall/RecipeBooks';
 import { uploadPhoto } from '@/lib/storage';
 import type { CollectionConfig, CollectionRow } from '@/collections/types';
 
@@ -144,6 +145,7 @@ export const booksCollection: CollectionConfig<BookRow> = {
     <>
       <BookProgress book={book} onUpdate={onUpdate} />
       <BookVerdict book={book} onUpdate={onUpdate} />
+      <RecipesFromBook bookId={book.id} />
       {book.cover_url?.startsWith('https://covers.openlibrary.org/') && <p className="text-xs text-muted-foreground">Cover from <a href="https://openlibrary.org" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">Open Library</a></p>}
       <p className="text-sm text-muted-foreground empty:hidden">{[book.genre, book.page_count && book.category !== 'reading' && `${book.page_count} pages`].filter(Boolean).join(' · ')}</p>
       {book.description && <p className="whitespace-pre-wrap text-sm">{book.description}</p>}
