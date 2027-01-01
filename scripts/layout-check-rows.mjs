@@ -48,6 +48,11 @@ const shows = times(8, show);
 const episodes = shows.flatMap(row => row.tv_show_seasons.flatMap(({ tv_show_episodes, ...season }) =>
   tv_show_episodes.map(episode => ({ ...episode, season_id: season.id, tv_show_seasons: { ...season, tv_shows: row } }))));
 
+// Five of one film, so the title folds them; one season and one whole series of a show.
+const rewatches = [...[20, 200, 400, 600, 800].map(ago => ({ movie_id: 100, ago })), { tv_show_id: 1, season_number: 1, ago: 3 }, { tv_show_id: 1, season_number: null, ago: 300 }]
+  .map(({ movie_id = null, tv_show_id = null, season_number = null, ago }, i) => ({ id: i + 1, movie_id, tv_show_id, season_number, watched_on: day(ago), created_at: NOW.toISOString(),
+    movies: movie_id ? { title: title(0), poster: null, runtime: 110 } : null, tv_shows: tv_show_id ? { title: title(0), poster: null } : null }));
+
 const money = () => ({ id: uuid(), ...stamp(), is_default: false, profile_id: PROFILE, emoji: null });
 const account = (name, type, balance) => ({ ...money(), name, type, balance, issuer: 'Example Bank', color: null, credit_limit: type === 'credit' ? 3000 : null, interest_rate: type === 'savings' ? 4.1 : null, annual_fee: 0, account_number_last4: '1234', sort_code: null, closed_on: null, opened_on: '2020-01-01', use_case: null });
 const accounts = [account('Everyday Current', 'checking', 1234.5), account('Rainy Day Savings', 'savings', 8200), account('Travel Card', 'credit', -412.33), { ...account('Stocks ISA', 'investment', 15400), issuer: 'Trading 212' }];
@@ -117,6 +122,7 @@ const ROWS = {
   belief_revisions: beliefs.slice(0, 2).flatMap(({ id }) => times(2, i => ({ id: uuid(), belief_id: id, author: 'Ann Example', quote: `An earlier invented wording ${LONG}.`, why: 'An invented earlier reason.', certainty: 'exploring', worded_at: i ? null : NOW.toISOString(), replaced_at: NOW.toISOString(), retired_at: null, change_note: i ? null : 'An invented conversation.' }))),
   movies: times(12, film), tv_shows: shows, tv_show_episodes: episodes,
   tv_show_seasons: shows.flatMap(row => row.tv_show_seasons.map(season => ({ ...season, tv_shows: row }))),
+  watchlist_rewatches: rewatches,
   inventory_items: inventory,
   recipes, recipe_books: recipeBooks,
   recipe_book_entries: recipes.slice(0, 5).map(({ id }, i) => ({ recipe_id: id, recipe_book_id: recipeBooks[i % 2].id, created_at: NOW.toISOString() })),

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { CalendarDays, List } from '@/components/ui/icons';
 import { AppShell } from '@/components/layout/AppShell';
 import { Button } from '@/components/ui/button';
@@ -18,6 +19,9 @@ import { useChoice } from '@/hooks/useChoice';
 import { tabAddress } from '@/lib/last-address';
 import { buildDiary, type DiaryRow } from '@/features/watchlist/diary';
 import { diaryQueryOptions } from '@/features/watchlist/diary-query';
+import { addRewatches } from '@/features/watchlist/rewatch';
+import { moveRewatch, rewatchesQuery } from '@/features/watchlist/rewatch-query';
+import { calendarDateKey } from '@/features/watchlist/calendar';
 import { useWatchlist } from '@/features/watchlist/useWatchlist';
 import { buildYearReview, yearsWithData, type RatedThing } from '@/features/watchlist/year-review';
 
@@ -57,13 +61,18 @@ export default function WatchlistDiary() {
     [data, isAdmin],
   );
 
+  const rewatches = useQuery({ ...rewatchesQuery, enabled: isAdmin });
+  const again = useMemo(() => (isAdmin ? rewatches.data ?? [] : []), [rewatches.data, isAdmin]);
   const undated = data?.undated ?? 0;
-  const diary = useMemo(() => ({ ...buildDiary(records), undated }), [records, undated]);
+  const diary = useMemo(() => addRewatches({ ...buildDiary(records), undated }, again), [records, undated, again]);
   const filteredDiary = useMemo(
     () => (selectedDay ? { ...diary, days: diary.days.filter((entry) => entry.day === selectedDay) } : diary),
     [diary, selectedDay],
   );
-  const years = useMemo(() => yearsWithData(records), [records]);
+  const years = useMemo(
+    () => [...new Set([...yearsWithData(records), ...again.map((r) => Number(r.watchedOn.slice(0, 4)))])].sort((a, b) => b - a),
+    [records, again],
+  );
   const [pickedYear, setPickedYear] = useChoice<string>('year', years.map(String), '');
   const year = pickedYear ? Number(pickedYear) : years[0];
 
@@ -100,6 +109,9 @@ export default function WatchlistDiary() {
     [records, ratings, year, undated],
   );
 
+  // The year's totals are of first watches, so rewatches are only counted here.
+  const rewatchedInYear = again.filter((r) => r.watchedOn.startsWith(`${year}-`)).length;
+
   const releaseDateFor = useMemo(() => {
     const movieReleases = new Map<string, string>();
     const episodeReleases = new Map<number, string>();
@@ -125,6 +137,13 @@ export default function WatchlistDiary() {
   }, [watchlist]);
 
   const setDate = async (row: DiaryRow, watchedAt: string | null) => {
+    if (row.rewatch) {
+      // Never watched_at: the first watch stays as it was.
+      if (watchedAt === null) return;
+      if (await moveRewatch(row.rewatch.id, calendarDateKey(new Date(watchedAt))) === 'already') toast('Already logged');
+      await queryClient.invalidateQueries({ queryKey: rewatchesQuery.queryKey });
+      return;
+    }
     try {
       for (const kind of ['episode', 'movie'] as const) {
         const ids = row.records.filter((record) => record.kind === kind).map((record) => record.id);
@@ -192,6 +211,7 @@ export default function WatchlistDiary() {
           </div>
         )}
         {isError && <SectionFailure>Could not load the diary</SectionFailure>}
+        {rewatches.isError && <SectionFailure>Could not load rewatches</SectionFailure>}
 
         {data && tab === 'diary' && (
           diaryMode === 'calendar' ? (
@@ -266,6 +286,7 @@ export default function WatchlistDiary() {
                   </SelectContent>
                 </Select>
               </label>
+              {rewatchedInYear > 0 && <p className="text-sm text-muted-foreground">{rewatchedInYear} {rewatchedInYear === 1 ? 'rewatch' : 'rewatches'}, not in the totals below</p>}
               <YearReviewView review={review} />
             </div>
           ) : (

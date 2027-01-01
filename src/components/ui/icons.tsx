@@ -110,6 +110,7 @@ import {
   Redo as PxRedo,
   Refresh as PxRefresh,
   Reload as PxReload,
+  Repeat as PxRepeat,
   Rss as PxRss,
   Save as PxSave,
   Script as PxScript,
@@ -227,6 +228,7 @@ export const EyeOff = icon('EyeOff', PxEyeOff);
 export const RefreshCw = icon('RefreshCw', PxRefresh);
 export const RefreshCcw = icon('RefreshCcw', PxRefresh);
 export const RotateCcw = icon('RotateCcw', PxReload);
+export const Repeat = icon('Repeat', PxRepeat);
 export const RotateCw = icon('RotateCw', PxRedo);
 export const BookOpen = icon('BookOpen', PxBookOpen);
 export const ExternalLink = icon('ExternalLink', PxExternalLink);

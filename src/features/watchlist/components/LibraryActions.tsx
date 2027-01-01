@@ -1,17 +1,21 @@
-import { useMemo, useState } from 'react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useMemo, useRef, useState } from 'react';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { CalendarDays } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuth } from '@/contexts/AuthContext';
 import { useWatchlist, type WatchlistItem } from '../useWatchlist';
 import { visibleLibraryFor, type LibraryState } from '../library-state';
-import { describeWatchedAt } from '../watched-when';
+import { describeWatchedAt, todayLocal } from '../watched-when';
+import { newestFirst, rewatchChoices, type Rewatch } from '../rewatch';
+import { deleteRewatch, logRewatch, rewatchesQuery, useOnline } from '../rewatch-query';
 import { filmUniversesFromMembers, recognisedFranchise, tvFranchisesFromLinks, type UniverseLibraryFilm } from '../franchise';
 import { useTMDB } from '../useTMDB';
 import { tvSeedIdsOf } from '../wikidata-cache-query';
 import { WatchedWhenMenu } from './WatchedWhenMenu';
 import { FranchisePicker } from './FranchisePicker';
+import { RewatchDates, WatchedAgainMenu } from './Rewatches';
 
 interface LibraryActionsProps {
   item: WatchlistItem;
@@ -35,6 +39,7 @@ export function LibraryActions({
     editAdditionalFranchise,
     setSeriesStatus,
     partShow,
+    isEpisodeWatched,
   } = useWatchlist();
   const { getTvSpinoffs, getFilmUniverses } = useTMDB();
   const [saving, setSaving] = useState(false);
@@ -104,6 +109,19 @@ export function LibraryActions({
   const mainFranchiseOptions = [...new Set([...franchiseOptions, ...groupNames.map((name) => name.trim())])]
     .sort((a, b) => a.localeCompare(b));
 
+  const client = useQueryClient();
+  const online = useOnline();
+  const againButton = useRef<HTMLButtonElement>(null);
+  const allRewatches = useQuery({ ...rewatchesQuery, enabled: isAdmin && (isFilm || isShow) }).data;
+  const rewatches = useMemo(
+    () => (isAdmin ? newestFirst((allRewatches ?? []).filter((r) => r.titleId === item.id && r.kind === (isShow ? 'show' : 'movie'))) : []),
+    [allRewatches, isAdmin, item.id, isShow],
+  );
+  const againChoices = isShow
+    ? rewatchChoices(item.seasons ?? [], (season, episode) => isEpisodeWatched(item.id, season, episode), todayLocal())
+    : undefined;
+  const canRewatch = isAdmin && (isShow ? againChoices!.length > 0 : isFilm && Boolean(item.watched));
+
   if (!isAdmin && !onSchedule) return null;
 
   const taken = [ownFranchise, recognised?.name, ...(item.additional_franchises ?? [])].filter((name): name is string => Boolean(name));
@@ -132,6 +150,27 @@ export function LibraryActions({
     } finally {
       setSaving(false);
     }
+  };
+
+  const reread = () => client.invalidateQueries({ queryKey: rewatchesQuery.queryKey });
+
+  const watchedAgain = async (watchedOn: string, seasonNumber: number | null) => {
+    const outcome = await logRewatch({ kind: isShow ? 'show' : 'movie', titleId: item.id, seasonNumber, watchedOn });
+    if (outcome === 'already') toast('Already logged');
+    await reread();
+  };
+
+  const removeRewatch = async (rewatch: Rewatch) => {
+    await deleteRewatch(rewatch.id);
+    await reread();
+    againButton.current?.focus();
+    toast('Rewatch removed', {
+      duration: 10_000,
+      action: {
+        label: 'Undo',
+        onClick: () => void logRewatch(rewatch).then(reread, () => toast.error('Could not put it back')),
+      },
+    });
   };
 
   return (
@@ -173,6 +212,15 @@ export function LibraryActions({
             </WatchedWhenMenu>
           )
         ) : null}
+
+        {canRewatch && (
+          <WatchedAgainMenu
+            buttonRef={againButton}
+            choices={againChoices}
+            disabled={!online}
+            onPick={(watchedOn, season) => void save(() => watchedAgain(watchedOn, season))}
+          />
+        )}
 
         {isAdmin ? (
           <>
@@ -292,8 +340,13 @@ export function LibraryActions({
         </div>
       )}
 
-      {isAdmin && item.category === 'Movies' && item.watched && (
-        <p className="text-xs text-muted-foreground">{describeWatchedAt(item.watched_at, true)}</p>
+      {isAdmin && (
+        <RewatchDates
+          first={isFilm && item.watched ? describeWatchedAt(item.watched_at, true) : undefined}
+          rewatches={rewatches}
+          disabled={!online || saving}
+          onRemove={(rewatch) => void save(() => removeRewatch(rewatch))}
+        />
       )}
       {failed && <p role="alert" className="text-xs text-destructive">Could not save this change. Please try again.</p>}
     </section>
