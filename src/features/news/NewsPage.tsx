@@ -39,6 +39,14 @@ import { oldestSync } from './sync-status';
 import { useNewsData, type HeadlineRow, type NewsSourceRow } from './useNewsData';
 
 const NEW_MODEL_DAYS = 30;
+/** A remembered source can sit past the edge of the phone's row. */
+const intoView = (button: HTMLElement | null) => {
+  const row = button?.parentElement;
+  if (!button || !row) return;
+  const [at, edge] = [button.getBoundingClientRect(), row.getBoundingClientRect()];
+  if (at.right > edge.right || at.left < edge.left) row.scrollLeft += at.left - edge.left - 16;
+};
+
 const PAGE = { models: 6, headlines: 5, leaderboard: 15 } as const;
 
 /** Hover tints only where a fine pointer can hover, so a tap never leaves one stuck. */
@@ -307,6 +315,7 @@ function Headlines({ items, sources, syncedAt, loading, failed }: {
                 return (
                   <button
                     key={src.id}
+                    ref={active ? intoView : undefined}
                     type="button"
                     aria-pressed={active}
                     onClick={() => { setSourceFilter(src.id); setShown(PAGE.headlines); }}

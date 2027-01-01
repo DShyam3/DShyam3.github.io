@@ -17,6 +17,8 @@ interface FilterBarProps<T extends CollectionRow> {
   search: string;
   setSearch: (value: string) => void;
   sortControl?: ReactNode;
+  /** The list is in another order than the one it starts in. */
+  sorted?: boolean;
 }
 
 /** Collection controls use the same compact rows as the watchlist library. */
@@ -28,6 +30,7 @@ export function FilterBar<T extends CollectionRow>({
   search,
   setSearch,
   sortControl,
+  sorted = false,
 }: FilterBarProps<T>) {
   const isMobile = useIsMobile();
   const showSearch = Boolean(config.searchFields?.length);
@@ -47,7 +50,8 @@ export function FilterBar<T extends CollectionRow>({
   const choice = folded && primaryFacet && !ignored(primaryFacet)
     ? primaryFacet.options.find((option) => option.key === filters[primaryFacet.key])?.label
     : undefined;
-  const filtersLabel = `${choice ?? 'Filters'}${activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}`;
+  const activeCount = activeFilterCount + (folded && sortControl && sorted ? 1 : 0);
+  const filtersLabel = `${choice ?? 'Filters'}${activeCount > 0 ? ` (${activeCount})` : ''}`;
 
   const facetSelect = (facet: FacetDef<T>, primary = false) => {
     const all = { key: ALL, label: 'All' };

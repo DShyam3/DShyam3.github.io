@@ -754,6 +754,7 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
                                     selectedStopKey={selectedRoute?.type === 'stop' ? selectedRoute.key : null}
                                     onRouteHover={setHoveredRoute}
                                     onRouteClick={handleRouteClick}
+                                    filtered={showRoutes && (routePeriodValue !== 'all' || routeMode !== 'all')}
                                     legs={pickFrom ? [] : activeRouteData.chronological}
                                     onReplayStart={() => {
                                         setSelectedRoute(null);

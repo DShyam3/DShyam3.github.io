@@ -159,6 +159,9 @@ function CollectionPageView<T extends CollectionRow>({
   const narrowed =
     Boolean(search.trim()) || Object.values(filters).some((value) => value && value !== ALL);
   const pinnedCards = narrowed ? null : (config.pinnedCards?.() ?? null);
+  const holding = loading || search.trim() ? undefined
+    : config.facets.find((facet) => facet.heldBack && filters[facet.key] === facet.defaultValue);
+  const heldBack = holding?.heldBack ? countFor(holding.key, holding.heldBack) : 0;
   const noun = count === 1 ? config.noun.singular : config.noun.plural;
 
   const customViewContent = config.customView?.({
@@ -235,6 +238,7 @@ function CollectionPageView<T extends CollectionRow>({
             countFor={countFor}
             search={search}
             setSearch={setSearch}
+            sorted={sortKey !== sortOptions[0]?.key}
             sortControl={showSortToggle && !customViewContent ? (
               <Select value={sortKey} onValueChange={setSortKey}>
                 <SelectTrigger aria-label={`Sort ${config.noun.plural.toLowerCase()}`} className="h-11 w-[168px] max-w-full shrink-0">
@@ -328,6 +332,11 @@ function CollectionPageView<T extends CollectionRow>({
           {hasMore && (
             <Button variant="outline" className="mx-auto mt-4 flex min-h-11" onClick={showAll}>
               Show all · {count}
+            </Button>
+          )}
+          {holding && heldBack > 0 && (
+            <Button variant="ghost" className="mx-auto mt-4 flex min-h-11 text-muted-foreground" onClick={() => setFilter(holding.key, ALL)}>
+              Show {heldBack} {holding.heldBack}
             </Button>
           )}
         </div>

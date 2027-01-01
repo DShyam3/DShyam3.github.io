@@ -29,7 +29,8 @@ function PlanRow({ name, plan, today, pcps }: { name: string; plan: StrategyPlan
   const [open, setOpen] = useState(false);
   const { saving } = plan;
   // A PCP stops at its final payment, so a plan holding one never says "Clear".
-  const clear = [...plan.cleared, ...plan.neverClears].some(d => pcps.has(d.id)) ? 'Down to final payment' : 'Clear';
+  const debts = [...plan.cleared, ...plan.neverClears];
+  const clear = debts.every(d => pcps.has(d.id)) ? 'Down to final payment' : debts.some(d => pcps.has(d.id)) ? 'All done' : 'Clear';
   return (
     <OpenRow
       open={open}

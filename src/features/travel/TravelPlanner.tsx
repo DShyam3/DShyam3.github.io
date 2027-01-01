@@ -58,6 +58,8 @@ export function SpotDialog({ editing, plan, trips, close, pick }: {
   function valid() {
     if (form.link_url && !link) return fail(0, 'Use an HTTPS Apple Maps or Google Maps link.');
     if (coords.trim() && !point) return fail(1, 'Use latitude, longitude within ±90° and ±180°.');
+    const day = form.planned_date;
+    if (day && trip && ((trip.start_date && day < trip.start_date) || (trip.end_date && day > trip.end_date))) return fail(2, 'Pick a day within the trip.');
     return true;
   }
   const answers = stepAnswers(form, coords, trip?.title, form.planned_date ? formatDayMonth(form.planned_date, { withYear: true }) : undefined);

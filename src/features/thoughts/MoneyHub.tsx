@@ -322,6 +322,9 @@ export function MoneyHub() {
       return { label: 'Enter a salary', focus: mode === 'offers' ? `money-hub-offer-${noGross.id}` : 'money-hub-salary', open: [] };
     }
     const noPay = ordered.find(city => city.result.monthlyTakeHome === null);
+    if (noPay?.result.invalid && !ownNet[noPay.id] && noPay.jurisdiction.payroll === 'calculated') {
+      return { label: 'Check the payroll settings', focus: isUk(noPay.jurisdiction) ? 'money-hub-pension-percent' : 'money-hub-de-health', open: ['payroll'] };
+    }
     if (noPay) return { label: `Enter net pay in ${noPay.name}`, focus: `money-hub-net-${noPay.id}`, open: [] };
     const noCosts = ordered.filter(city => city.result.missingCosts.length > 0);
     if (noCosts.length === 0) return null;

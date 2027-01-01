@@ -61,11 +61,13 @@ const JourneyDetails = memo(function JourneyDetails({ leg, index, count }: { leg
 interface JourneyMapProps extends DotMatrixGlobeProps {
     children: ReactNode;
     legs: JourneyLeg[];
+    /** A route filter is on, so the tools that show it start open. */
+    filtered: boolean;
     onReplayStart: () => void;
 }
 
 // Keep the animation clock local to the map so a frame never rerenders the country list.
-export function JourneyMap({ children, legs, onReplayStart, ...map }: JourneyMapProps) {
+export function JourneyMap({ children, legs, filtered, onReplayStart, ...map }: JourneyMapProps) {
     const [cursor, setCursor] = useState<ReplayCursor | null>(null);
     const [follow, setFollow] = useState(true);
     const [speed, setSpeed] = useState(1);
@@ -73,7 +75,9 @@ export function JourneyMap({ children, legs, onReplayStart, ...map }: JourneyMap
     const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
     // Matches the phone breakpoint in TravelPage.css.
     const phone = useMediaQuery('(max-width: 639px)');
-    const [tools, setTools] = useState(false);
+    // Until it is pressed it follows the filter, which is only known once the trips have loaded.
+    const [pressed, setPressed] = useState<boolean | null>(null);
+    const tools = pressed ?? filtered;
     const folded = phone && !tools;
     const durations = useMemo(() => legs.map(leg => replayDuration(leg.distanceKm)), [legs]);
     const leg = cursor && legs[cursor.legIndex];
@@ -158,7 +162,7 @@ export function JourneyMap({ children, legs, onReplayStart, ...map }: JourneyMap
                     {children}
                     {phone && (
                         <Button type="button" variant={tools ? 'secondary' : 'outline'} size="icon" className="travel-tools-toggle h-11 w-11"
-                            aria-label="Map tools" aria-expanded={tools} onClick={() => setTools(open => !open)}>
+                            aria-label="Map tools" aria-expanded={tools} onClick={() => setPressed(!tools)}>
                             <SlidersHorizontal aria-hidden="true" />
                         </Button>
                     )}

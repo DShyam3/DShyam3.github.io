@@ -342,14 +342,14 @@ function Lists({ rows: { coming, been, largest }, month, today, bills }: { rows:
                 {fold('coming', 'Later', later.length, <Rows rows={later} today={today} />)}
                 {fold('been', beenTitle, been.length, (
                   <>
-                    {billsPath && <Link to={billsPath} className={LINK}>Bills →</Link>}
+                    {billsPath && <Link to={billsPath} className={cn(LINK, 'my-0')}>Bills →</Link>}
                     <Rows rows={been} today={today} />
                   </>
                 ))}
                 {fold('largest', 'Biggest purchases', purchases.length, (
                   <>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      {all && <Link to={`${all}&kind=out&sort=largest`} className={LINK}>Every payment →</Link>}
+                      {all && <Link to={`${all}&kind=out&sort=largest`} className={cn(LINK, 'my-0')}>Every payment →</Link>}
                       {largest.length > Number(TOPS[0]) && (
                         <Select value={top} onValueChange={chooseTop}>
                           <SelectTrigger aria-label="How many to show" className="!min-h-11 w-auto shrink-0 gap-1 rounded-full border-transparent bg-transparent px-2 tabular-nums text-muted-foreground"><SelectValue /></SelectTrigger>

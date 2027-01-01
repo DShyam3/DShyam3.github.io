@@ -62,7 +62,7 @@ export function TravelJournalWorkspace({ journal, isAdmin, cities = [], onSelect
   const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
   const hero = Boolean(photoPath && photoPath !== failedPhoto && (photo.loading || photo.url));
   const availableCities = useMemo(() => [...new Map([...cities, ...visits, ...memories].map(city => [city.city_key, { country_code: city.country_code, city_key: city.city_key, city_name: city.city_name }])).values()], [cities, visits, memories]);
-  const searchable = trips.length > HANDFUL;
+  const searchable = trips.length > HANDFUL || itinerary.filter(item => !item.trip_id).length > HANDFUL;
   const needle = searchable ? query.trim().toLocaleLowerCase() : '';
   const matches = (...values: (string | null)[]) => values.some(value => value?.toLocaleLowerCase().includes(needle));
   const related = new Set<string>();

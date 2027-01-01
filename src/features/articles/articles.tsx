@@ -51,6 +51,7 @@ export const articlesCollection: CollectionConfig<ArticleRow> = {
       // Finished ones wait behind the filter; a search still finds them.
       options: [{ key: 'open', label: 'Not finished' }, ...STATUSES],
       defaultValue: 'open',
+      heldBack: 'finished',
       ignoredWhileSearching: true,
       match: (article, option) => (option === 'open' ? article.status !== 'finished' : article.status === option),
     },
