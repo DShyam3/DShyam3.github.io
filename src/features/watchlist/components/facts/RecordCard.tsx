@@ -1,5 +1,7 @@
 import { Trophy } from '@/components/ui/icons';
 import { Card, CardContent } from '@/components/ui/card';
+import { TitleLink } from '@/features/watchlist/components/TitleLink';
+import type { TitleRef } from '@/features/watchlist/title-ref';
 import { cn } from '@/lib/utils';
 
 export const EYEBROW = 'font-mono text-xs font-medium text-muted-foreground';
@@ -7,6 +9,7 @@ export const EYEBROW = 'font-mono text-xs font-medium text-muted-foreground';
 /** One superlative, poster first, figure loud. */
 export function RecordCard({
   label,
+  item,
   icon: Icon,
   title,
   imageUrl,
@@ -15,6 +18,7 @@ export function RecordCard({
   detail,
 }: {
   label: string;
+  item: TitleRef;
   icon: typeof Trophy;
   title: string;
   imageUrl?: string;
@@ -50,7 +54,7 @@ export function RecordCard({
             {label}
           </p>
           <p className="text-lg font-semibold leading-snug text-foreground [overflow-wrap:anywhere]">
-            {title}
+            <TitleLink item={item}>{title}</TitleLink>
           </p>
           <p className="flex flex-wrap items-baseline gap-x-2">
             <span className="font-matrix text-4xl font-black leading-none tabular-nums text-primary">{figure}</span>

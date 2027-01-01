@@ -7,7 +7,7 @@ export const focusOpensKeyboard = (): boolean => window.matchMedia?.('(pointer: 
  * Shared sheets and dialogs not yet closed, content element to opener. An
  * entry outlives its content by a tick, until the close handler runs.
  */
-const openers = new Map<Element, HTMLElement>();
+const openers = new Map<Element, HTMLElement | SVGElement>();
 
 /**
  * A sheet that hands off to a dialog, as an account's card does to the one that edits it, has
@@ -16,7 +16,7 @@ const openers = new Map<Element, HTMLElement>();
  * sheet's own opener. Only for a dialog opened in the same update: one that
  * mounts a task later (lazy, after an await) finds the entry gone.
  */
-function handedOff(): HTMLElement | null {
+function handedOff(): HTMLElement | SVGElement | null {
   for (const [content, opener] of openers) if (!content.isConnected && opener.isConnected) return opener;
   return null;
 }
@@ -25,7 +25,7 @@ function handedOff(): HTMLElement | null {
  * A menu item unmounts with its menu, so a dialog opened from one returns
  * focus to the button that opened the menu (Radix labels the menu by it).
  */
-function lasting(element: HTMLElement): HTMLElement {
+function lasting(element: HTMLElement | SVGElement): HTMLElement | SVGElement {
   const menu = element.closest<HTMLElement>('[role="menu"]');
   const triggerId = menu?.getAttribute('aria-labelledby');
   const trigger = triggerId ? document.getElementById(triggerId) : null;
@@ -59,7 +59,7 @@ function headingNear(element: Element | null): () => HTMLElement | null {
  * keyboard, so they have no trigger; nor does a controlled `Sheet`.
  */
 export function useReturnFocus() {
-  const openerRef = useRef<HTMLElement | null>(null);
+  const openerRef = useRef<HTMLElement | SVGElement | null>(null);
   const ifGoneRef = useRef<(() => HTMLElement | null) | null>(null);
 
   // Stable across renders: the methods only touch refs, and a caller may
@@ -72,9 +72,9 @@ export function useReturnFocus() {
      * `ifGone` is where focus goes on close when the opener has left the
      * page, as a delete or reset button does once it has done its work.
      */
-    remember: (fallback?: () => HTMLElement | null, ifGone?: () => HTMLElement | null) => {
+    remember: (fallback?: () => HTMLElement | SVGElement | null, ifGone?: () => HTMLElement | null) => {
       const active = document.activeElement;
-      openerRef.current = active instanceof HTMLElement && active !== document.body
+      openerRef.current = (active instanceof HTMLElement || active instanceof SVGElement) && active !== document.body
         ? lasting(active)
         : fallback?.() ?? null;
       ifGoneRef.current = ifGone ?? null;

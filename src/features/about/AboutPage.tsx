@@ -293,7 +293,7 @@ const Index = () => {
               className="home-hero-card ambient-card relative"
               data-palette="sage"
             >
-              <AsciiArt name="ship" className="pointer-events-none absolute right-6 top-1/2 hidden -translate-y-1/2 lg:block" />
+              <AsciiArt name="ship" className="home-hero-ship" />
               <div className="home-eyebrow-row">
                 <span className="home-status-dot" aria-hidden="true" />
                 <span className="home-eyebrow-text">{SITE.eyebrow}</span>

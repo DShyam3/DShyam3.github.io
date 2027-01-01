@@ -10,6 +10,7 @@ import { countryName, flightsToPublish } from './journal-flights';
 import {
   availableModes,
   availablePeriods,
+  filterTransportItems,
   isTransportKind,
   periodLabel,
   TRANSPORT_LABELS,
@@ -17,6 +18,7 @@ import {
   type TravelPeriod,
 } from './travel-routes';
 import { buildTravelWrapped, type TravelWrappedSummary } from './travel-wrapped';
+import { PassportCover } from './TravelPassport';
 import { TravelWrappedDeck } from './TravelWrappedDeck';
 
 interface TravelWrappedViewProps {
@@ -26,6 +28,7 @@ interface TravelWrappedViewProps {
   isAdmin: boolean;
   busy?: boolean;
   onOpenImport?: () => void;
+  onOpenPassport: () => void;
   onPublishFlights: (flights: TravelItinerary[]) => Promise<{ published: string[]; complete: boolean }>;
   onUnpublishFlights: (ids?: string[]) => Promise<void>;
 }
@@ -58,6 +61,7 @@ export function TravelWrappedView({
   isAdmin,
   busy,
   onOpenImport,
+  onOpenPassport,
   onPublishFlights,
   onUnpublishFlights,
 }: TravelWrappedViewProps) {
@@ -99,6 +103,7 @@ export function TravelWrappedView({
       });
     } catch (failure) { sayFailed(failure); }
   };
+  const taken = useMemo(() => filterTransportItems(itinerary).length, [itinerary]);
   const { longestLeg, shortestLeg, delays, extremes } = summary;
   const flightsOnly = summary.modeCounts.flight === summary.totalLegs;
 
@@ -126,6 +131,8 @@ export function TravelWrappedView({
 
   return (
     <div className="min-w-0 space-y-4 lg:space-y-6 pb-6 tabular-nums [container-type:inline-size] [overflow-wrap:anywhere]">
+      <PassportCover stickers={taken} onOpen={onOpenPassport} />
+
       {/* Toolbar: Period switcher, optional Mode filter, Play Wrapped, and owner publish toggle */}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="flex flex-wrap items-center gap-2">

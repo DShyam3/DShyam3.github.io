@@ -343,7 +343,7 @@ function CollectionPageView<T extends CollectionRow>({
       )}
       {/* A private list opens its own, so far: nothing links to one. */}
       {!config.adminOnly && (
-        <OpenRecord config={config} rows={all} ready={!loading && !error} onUpdate={canEdit ? updateItem : undefined} onRemove={isAdmin ? removeItem : undefined} />
+        <OpenRecord config={config} rows={all} shown={items} ready={!loading && !error} onUpdate={canEdit ? updateItem : undefined} onRemove={isAdmin ? removeItem : undefined} />
       )}
       {!loading && all.length > 0 && config.footer?.(all, canEdit)}
     </AppShell>

@@ -67,6 +67,7 @@ export function FranchiseCard({
 
   return (
     <Card
+      data-franchise={name}
       className={cn(
         'surface-card relative min-w-0 overflow-hidden transition-colors',
         open && 'border-primary/45 lg:col-span-2',

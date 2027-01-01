@@ -117,6 +117,28 @@
   min-width: 0;
 }
 
+/* The ship has a berth of its own, so it never sails over the words or out of the card. */
+.home-hero-card .home-hero-ship {
+  display: none;
+}
+
+@container (min-width: 52rem) {
+  .home-hero-card {
+    min-height: 18rem;
+    padding-right: 26rem;
+  }
+
+  .home-hero-card .home-hero-ship {
+    display: block;
+    position: absolute;
+    top: 50%;
+    right: 1.5rem;
+    transform: translateY(-50%);
+    font-size: 0.4375rem;
+    pointer-events: none;
+  }
+}
+
 .home-eyebrow-row {
   display: flex;
   align-items: center;

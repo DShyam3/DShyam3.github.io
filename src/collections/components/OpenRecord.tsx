@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Pencil } from '@/components/ui/icons';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -16,6 +16,8 @@ interface OpenRecordProps<T extends CollectionRow> {
   config: CollectionConfig<T>;
   /** Every row, whatever the filters hide: a link may name any of them. */
   rows: T[];
+  /** The rows on the page, in its order. */
+  shown: T[];
   /** The rows are here, rather than on their way or refused. */
   ready: boolean;
   onUpdate?: (id: string, updates: Partial<T>) => unknown;
@@ -23,7 +25,7 @@ interface OpenRecordProps<T extends CollectionRow> {
 }
 
 /** The record the address names, opened over the page. Drawn once by the page, so a link opens a record no card shows. */
-export function OpenRecord<T extends CollectionRow>({ config, rows, ready, onUpdate, onRemove }: OpenRecordProps<T>) {
+export function OpenRecord<T extends CollectionRow>({ config, rows, shown: onPage, ready, onUpdate, onRemove }: OpenRecordProps<T>) {
   const navigate = useNavigate();
   const id = recordIn(useLocation().search);
   const record = id ? rows.find((row) => row.id === id) : undefined;
@@ -31,6 +33,9 @@ export function OpenRecord<T extends CollectionRow>({ config, rows, ready, onUpd
   const queryClient = useQueryClient();
   const shown = useRef<string | null>(null);
   const noun = config.noun.singular.toLowerCase();
+  // Held here, not in the record below: it stays up while the record changes under it.
+  const [viewing, setViewing] = useState(false);
+  if (viewing && !record) setViewing(false);
 
   useEffect(() => {
     if (record) shown.current = record.id;
@@ -51,10 +56,17 @@ export function OpenRecord<T extends CollectionRow>({ config, rows, ready, onUpd
     return () => { left = true; };
   }, [record, missing, id, noun, navigate, queryClient, config]);
 
-  return record ? <Detail key={record.id} record={record} config={config} onUpdate={onUpdate} onRemove={onRemove} /> : null;
+  if (!record) return null;
+  const view = config.card.imageIsContent ? config.viewPicture : undefined;
+  return (
+    <>
+      <Detail key={record.id} record={record} config={config} onUpdate={onUpdate} onRemove={onRemove} onImagePress={view && (() => setViewing(true))} />
+      {viewing && view?.(record, onPage, Boolean(onUpdate), () => setViewing(false))}
+    </>
+  );
 }
 
-function Detail<T extends CollectionRow>({ record, config, onUpdate, onRemove }: Omit<OpenRecordProps<T>, 'rows' | 'ready'> & { record: T }) {
+function Detail<T extends CollectionRow>({ record, config, onUpdate, onRemove, onImagePress }: Pick<OpenRecordProps<T>, 'config' | 'onUpdate' | 'onRemove'> & { record: T; onImagePress?: () => void }) {
   const navigate = useNavigate();
   const { card } = config;
   const title = card.title(record);
@@ -75,13 +87,15 @@ function Detail<T extends CollectionRow>({ record, config, onUpdate, onRemove }:
           }, 50);
         }}
         title={title}
-        subtitle={card.subtitle?.(record)}
+        subtitle={config.detailSubtitle ? config.detailSubtitle(record) : card.subtitle?.(record)}
         imageUrl={card.image?.(record)}
         picture={config.detailPicture?.(record, Boolean(onUpdate))}
         cleanImage={Boolean(card.cleanImage)}
         link={safeHref(card.href?.(record))}
         badge={card.badge?.(record)}
+        badgeContent={config.detailBadge?.(record)}
         imageIsContent={card.imageIsContent}
+        onImagePress={onImagePress}
         imageIsLogo={card.imageFit === 'logo'}
         canEdit={Boolean(onUpdate)}
         downloadName={title}

@@ -17,7 +17,7 @@ Anything about the whole site, or that two apps share. An idea for one app goes 
 | Layout and navigation: sidebar, header, ⌘K, phone and tablet | `src/components/layout/`, `src/apps/` | SIT-F3, SIT-F4, SIT-F8, SIT-F19 |
 | Movement and touch | `src/theme/motion.css`, `src/lib/motion/` | SIT-F18 |
 | Lists and forms | `src/collections/` | SIT-F5 to SIT-F7, SIT-F12, SIT-F22, SIT-F25 |
-| Search and links between apps | `src/collections/record-search.ts` | SIT-F9, SIT-F13, SIT-F29 |
+| Search and links between apps | `src/collections/record-search.ts` | SIT-F9, SIT-F13 |
 | Sign-in, privacy, safety | `SECURITY.md`, `security/` | SIT-F11, SIT-C6 |
 | Tests and checks | *Checks before shipping* in `AGENTS.md`, `.github/workflows/`, `scripts/layout-check.mjs` | SIT-F15, SIT-F23, SIT-C5, and *Not checked* below |
 | Housekeeping: scripts, README | `scripts/`, `README.md` | SIT-C3, SIT-C4, SIT-C8 |
@@ -59,7 +59,6 @@ Anything about the whole site, or that two apps share. An idea for one app goes 
 | SIT-F26 | P2 | L | **A look of its own for each app**, one strong idea each on the shared base: see *A look for each app* | after the improvement review; the owner picks which, one app at a time |
 | SIT-F33 | P2 | M | **Hierarchy, the 8-point grid and the type scale on what is already built**, one app at a time, to the rules added to `DESIGN_SYSTEM.md` on 2026-12-27. A test then stops new sizes off the scale, as the spacing test does for the 4px step | done app by app. Files changed in the batch of 2027-01-01 are to follow it; no test checks that yet. About 53 sizes in square brackets of 10 and 11px, and 44 of 20 and 30px, to look at |
 | SIT-F32 | P3 | S | **The big picture on an opened trip**, in Travel, with its title on a strip of solid paper. Wait for the owner's opinion before a second app gets one | the owner's opinion |
-| SIT-F29 | P2 | S | **What a card names, filters.** Author, genre, brand, category, skill and status in an opened record open that app's list with only those. Done once in `src/collections/` | the filters exist in the address already; a photo's place does not |
 | SIT-F23 | P2 | S | **The pretend account, for every app.** A local copy of the database already has one, with an invented Finance profile (`npm run dev:test`, `supabase/README.md`). Add invented rows for the other apps | never on the live database. SIT-F15 uses it to add, change and delete |
 | SIT-F24 | P3 | M | A nightly job that uses a model's free tier for small jobs, such as sorting links. Confirmed by the owner, 2026-12-26 | a key. A short list of allowed fields from public rows, with no person's name: free tiers may keep what they are sent. The site works the same without it |
 | SIT-F13 | P3 | L | Search by meaning | last, and only if plain search measurably fails; see below |
@@ -96,7 +95,6 @@ Recipes' are the owner's choice. The rest are suggestions, not agreed.
 | App | The one idea | Learn from |
 |---|---|---|
 | Books | A shelf of real spines (BOO-F10) | Stripe Press, Verso |
-| Travel | A passport of stickers (TRA-F26) | Airported |
 | Watchlist | A wall of posters, and a ticket stub for each film seen | Letterboxd, Mubi |
 | Recipes | A map with a pin for each dish where it is from, and a wall of cookbooks (both built; the map's next step is REC-F12) | the owner's ideas; Mela and printed cookbooks for the card |
 | Inventory | A product catalogue: each thing cut out on plain ground with its specification | Teenage Engineering, Braun catalogues |

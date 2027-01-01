@@ -5,6 +5,7 @@ import { LinkCheckStatus } from './LinkCheckStatus';
 import { buildHighDpiFaviconUrl, parseLinkUrl, resolveLinkIcon } from '@/collections/link-icons';
 import { iconForAddress } from './link-icon-field';
 import { fetchLinkMetadata } from './link-metadata';
+import { NameLink } from '@/collections/components/NameLink';
 import type { CollectionConfig, CollectionRow } from '@/collections/types';
 
 export interface LinkRow extends CollectionRow {
@@ -126,6 +127,10 @@ export const linksCollection: CollectionConfig<LinkRow> = {
 
   // No URL row: the dialog title is already a link out, so repeating the
   // address underneath was noise.
+  detailSubtitle: (link) => (
+    <NameLink config={linksCollection} id={link.id} from="category" value={link.category}>{labelFor(link.category)}</NameLink>
+  ),
+
   renderDetail: (link) =>
     link.description ? (
       <DetailSection label="Description">

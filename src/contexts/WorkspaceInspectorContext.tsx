@@ -84,7 +84,7 @@ interface WorkspaceInspectorContextValue {
    * opened it. The sheet returns focus here when it has no better opener,
    * because a sheet that opens on a resize opens with focus wherever it was.
    */
-  selectionOpener: () => HTMLElement | null;
+  selectionOpener: () => HTMLElement | SVGElement | null;
   commandOpen: boolean;
   setCommandOpen: (open: boolean) => void;
 }
@@ -102,9 +102,9 @@ const DockedDetailOpenContext = createContext(false);
 const RIGHT_RAIL_QUERY = '(min-width: 768px)';
 
 /** The element that has focus, unless that is nothing in particular. */
-const focusedElement = (): HTMLElement | null => {
+const focusedElement = (): HTMLElement | SVGElement | null => {
   const active = typeof document === 'undefined' ? null : document.activeElement;
-  return active instanceof HTMLElement && active !== document.body ? active : null;
+  return (active instanceof HTMLElement || active instanceof SVGElement) && active !== document.body ? active : null;
 };
 
 export function WorkspaceInspectorProvider({ children }: { children: ReactNode }) {
@@ -127,7 +127,7 @@ export function WorkspaceInspectorProvider({ children }: { children: ReactNode }
   // see the other's claim.
   const dockedRef = useRef<DockedInspectorDetail | null>(null);
   const ownerRef = useRef<string | null>(null);
-  const openerRef = useRef<HTMLElement | null>(null);
+  const openerRef = useRef<HTMLElement | SVGElement | null>(null);
   // Called where a selection is made, never where one is only updated.
   const recordOpener = useCallback(() => {
     openerRef.current = focusedElement();

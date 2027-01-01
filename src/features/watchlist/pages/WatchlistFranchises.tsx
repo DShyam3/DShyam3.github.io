@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { keepPreviousData, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
 import { ChevronsDownUp, ChevronsUpDown } from '@/components/ui/icons';
 import { collectionPartsQuery } from '@/features/watchlist/collection-parts-query';
 import { createCallPacer } from '@/features/watchlist/call-pacer';
@@ -34,6 +35,7 @@ import {
   collectionsFromLibrary,
   customFranchisesFromLibrary,
   filmUniversesFromMembers,
+  findFranchiseCard,
   libraryLookup,
   multiPartFilmSeries,
   tvFranchisesFromLinks,
@@ -172,9 +174,11 @@ export default function WatchlistFranchises() {
     }
     return [...filtered].sort((a, b) => b.films.length - a.films.length || a.name.localeCompare(b.name));
   }, [openCollections, normalizedQuery, sortBy]);
+  const asked = useSearchParams()[0].get('franchise');
+  // A collection a link asks for is loaded even past the first batch.
   const activeCollections = useMemo(
-    () => searchedCollections.slice(0, collectionLimit),
-    [searchedCollections, collectionLimit],
+    () => searchedCollections.filter((c, index) => index < collectionLimit || asked === `collection:${c.collectionId}`),
+    [searchedCollections, collectionLimit, asked],
   );
   const parts = useQuery({ ...collectionPartsQuery, retry: false, enabled: !libraryLoading && openCollections.length > 0 });
   const partsReady = parts.data !== undefined || (parts.isError && !parts.isFetching);
@@ -419,6 +423,32 @@ export default function WatchlistFranchises() {
   );
 
   const showCategory = (cat: Exclude<FranchiseCategory, 'all'>) => categoryFilter === 'all' || categoryFilter === cat;
+
+  // `?franchise=` opens its card and scrolls to it, once every source that could hold it has answered.
+  const settled = !loading && !collectionsChecking && !filmUniversesQuery.isLoading && !tvSpinoffsQuery.isLoading
+    && (openCollections.length === 0 || partsReady);
+  const target = asked && settled
+    ? findFranchiseCard(asked, [
+        ...filteredOrders.map(({ order, view }) => ({ cardKey: `order:${order.id}`, name: order.name, section: 'orders-heading', collectionId: order.tmdbCollectionId, memberKeys: view.entries.map((e) => e.key) })),
+        ...filteredCustomFranchises.map((g) => ({ cardKey: `custom:${g.name}`, name: g.name, section: 'custom-franchises-heading' })),
+        ...filteredFilmUniverses.map(({ universe }) => ({ cardKey: `universe:${universe.id}`, name: universe.name, section: 'series-heading', memberKeys: universe.memberKeys })),
+        ...filteredTvFranchises.map(({ franchise }) => ({ cardKey: `tv:${franchise.key}`, name: franchise.name, section: 'tv-spinoffs-heading' })),
+        ...filteredCollections.map(({ collection }) => ({ cardKey: `collection:${collection.collectionId}`, name: collection.name, section: 'series-heading', collectionId: collection.collectionId })),
+      ], (id) => collections.find((c) => c.collectionId === id)?.films.map((f) => `movie:${f.tmdbId}`) ?? [])
+    : null;
+  const answered = useRef('');
+  useEffect(() => {
+    if (!asked) answered.current = '';
+    if (!asked || !target || answered.current === asked) return;
+    answered.current = asked;
+    setOpenCards((prev) => new Set(prev).add(target.cardKey));
+    // After the card has opened and taken its full width.
+    const frame = requestAnimationFrame(() => document
+      .querySelector(`[aria-labelledby="${target.section}"] [data-franchise="${CSS.escape(target.name)}"]`)
+      ?.scrollIntoView({ block: 'start' }));
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each franchise asked for: a search that hides the card and brings it back does not move the page.
+  }, [asked, target?.cardKey]);
   // Every film collection and shared universe in the library counts, loaded or not.
   const filmSeriesCount = openFilmUniverses.length + openCollections.length;
   const totalCount =

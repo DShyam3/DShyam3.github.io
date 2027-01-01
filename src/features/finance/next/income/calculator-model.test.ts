@@ -8,7 +8,8 @@ import {
   KEPT_PARTS,
   keptBands,
   keptChanges,
-  keptSteps,
+  payAxisMax,
+  payPoints,
   penceOfPound,
   poundSplit,
   raiseOf,
@@ -147,24 +148,6 @@ describe('watchNotes', () => {
   });
 });
 
-describe('keptSteps', () => {
-  it('starts at the salary and reads each step against the engine', () => {
-    const rows = keptSteps(at(60_000, plain));
-    expect(rows).toHaveLength(12);
-    expect(rows[0]).toEqual({ from: 60_000, to: 70_000, kept: 5800, parts: { pension: 0, tax: 4000, ni: 200, loan: 0, charge: 0 } });
-    expect(rows.find(r => r.from === 100_000)?.kept).toBe(3800);
-    expect(rows[0]!.kept).toBe(Math.round(raiseOf(at(60_000, plain), 10_000).kept));
-  });
-  it('starts at nought with no salary or a NaN one', () => {
-    for (const income of [0, NaN, -5]) expect(keptSteps(at(income, plain))[0]).toMatchObject({ from: 0, to: 10_000, kept: 10_000 });
-  });
-  it('makes every step add up to the pound', () => {
-    for (const over of [{}, plain, { region: 'scotland' as const }, { kind: 'self-employed' as const }, { ...plain, undergradPlan: 'plan2' as const, postgradLoan: true, children: 3 }]) {
-      for (const s of keptSteps(at(47_350, over))) expect(s.kept + KEPT_PARTS.reduce((n, k) => n + s.parts[k], 0)).toBe(10_000);
-    }
-  });
-});
-
 describe('keptBands', () => {
   const tiles = (bands: ReturnType<typeof keptBands>, max: number) => {
     expect(bands[0]!.from).toBe(0);
@@ -247,13 +230,12 @@ describe('pension as its own part', () => {
     expect(stops?.parts).toContainEqual({ part: 'pension', from: 4, to: 0 });
   });
 
-  it('agrees with the next-pound sentence and the raise card', () => {
+  it('agrees with the next-pound sentence', () => {
     const input = at(30_000);
     const band = keptBands(input, 160_000).find(b => b.from <= 30_000 && 30_000 < b.to);
     const split = poundSplit(input);
     expect(band?.pence).toBe(split.yours);
     expect(band?.parts.pension).toBe(split.pension);
-    expect(keptSteps(input, 1000, 1)[0]?.kept).toBe(Math.round(raiseOf(input, 1000).kept));
   });
 });
 
@@ -264,5 +246,40 @@ describe('changeAfterEdit', () => {
     expect(changeAfterEdit('noLoan', { undergradPlan: 'plan2' })).toBeNull();
     expect(changeAfterEdit('pension10', { children: 2 })).toBe('pension10');
     expect(changeAfterEdit(null, { pensionShare: 0.15 })).toBeNull();
+  });
+});
+
+describe('payPoints', () => {
+  const cases: [string, UkTaxInput][] = [
+    ['relief at source', at(42_345)],
+    ['net pay', at(42_345, { pensionMethod: 'net-pay' })],
+    ['salary sacrifice', at(42_345, { pensionMethod: 'salary-sacrifice' })],
+    ['self-employed', at(42_345, { kind: 'self-employed' })],
+    ['two student loans', at(42_345, { undergradPlan: 'plan2', postgradLoan: true })],
+    ['fixed pension', at(42_345, { pensionShare: 0, pensionContribution: 3_000 })],
+    ['no pay', at(0)],
+    ['pay over £200k', at(260_000)],
+    ['marriage allowance', at(30_000, { marriageAllowance: true })],
+    ['children', at(70_000, { children: 2 })],
+  ];
+
+  it.each(cases)('adds up to the pay at every point: %s', (_, input) => {
+    const { points, max } = payPoints(input);
+    for (const p of points) expect(p.takeHome + p.pension + p.loan + p.ni + p.tax).toBeCloseTo(p.pay + p.childBenefit, 2);
+    expect(points[0]!.pay).toBe(0);
+    expect(points[points.length - 1]!.pay).toBe(max);
+    expect(points.find(p => p.pay === input.income)?.takeHome).toBe(calculateUkTax(input).takeHome);
+    for (const band of keptBands(input, max)) expect(points.map(p => p.pay)).toContain(band.from);
+    expect(points.length).toBeLessThan(100);
+  });
+
+  it('draws both sides of a cliff', () => {
+    const points = payPoints(at(30_000, { ...plain, marriageAllowance: true })).points;
+    const drop = points.findIndex((p, i) => i > 0 && p.takeHome < points[i - 1]!.takeHome);
+    expect(points[drop]!.pay - points[drop - 1]!.pay).toBe(1);
+  });
+
+  it('ends the axis at a round figure above the pay', () => {
+    expect([0, 30_000, 60_000, 190_000, 260_000].map(payAxisMax)).toEqual([60_000, 60_000, 100_000, 200_000, 300_000]);
   });
 });

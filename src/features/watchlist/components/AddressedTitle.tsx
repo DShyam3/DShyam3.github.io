@@ -1,11 +1,13 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { visibleLibraryFor } from '../library-state';
 import { useWatchlist } from '../useWatchlist';
 import { useSchedule } from '../useSchedule';
-import { closeAddressTitle, hasLocalTitleInspector, parseTitleSlug } from '../useTitleInAddress';
+import { closeAddressTitle, closePerson, hasLocalTitleInspector, parseTitleSlug } from '../useTitleInAddress';
+import { useDockedDetailOpen } from '@/contexts/WorkspaceInspectorContext';
+import { PersonFilmographyDialog } from './PersonFilmographyDialog';
 import { WatchlistDetailDialog } from './WatchlistDetailDialog';
 import { SmartScheduleDialog, scheduleReleaseDate } from './SmartScheduleDialog';
 import { tmdbIdsOf } from '../title-ref';
@@ -15,7 +17,34 @@ import { useAddToLibrary } from './franchise/useAddToLibrary';
 export function AddressedTitle() {
   const { search } = useLocation();
   const slug = new URLSearchParams(search).get('title');
-  return slug && !hasLocalTitleInspector(slug) ? <ResolvedTitle key={slug} slug={slug} /> : null;
+  return <>
+    {slug && !hasLocalTitleInspector(slug) ? <ResolvedTitle key={slug} slug={slug} /> : null}
+    <AddressedPerson />
+  </>;
+}
+
+/** The person `?name=` and `?person=<tmdb id>` ask for. */
+function AddressedPerson() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { loading } = useWatchlist();
+  const titleShown = useDockedDetailOpen();
+  const params = new URLSearchParams(location.search);
+  const name = params.get('name')?.slice(0, 100);
+  const id = /^[1-9]\d{0,9}$/.test(params.get('person') ?? '') ? Number(params.get('person')) : undefined;
+  // Mounted a tick after an open title's detail, so the person is the dialog on top.
+  const waiting = loading || (params.has('title') && !titleShown);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (!name) setReady(false);
+    if (!name || waiting) return;
+    const timer = setTimeout(() => setReady(true));
+    return () => clearTimeout(timer);
+  }, [name, waiting]);
+  if (!name || !ready) return null;
+  return <PersonFilmographyDialog name={name} id={id} open onOpenChange={(open) => {
+    if (!open) closePerson(location, navigate);
+  }} />;
 }
 
 function ResolvedTitle({ slug }: { slug: string }) {

@@ -1,4 +1,5 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarClock, ChevronDown, Film, Loader2, Plus, Tv, User } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
@@ -21,10 +22,15 @@ import {
 } from '@/features/watchlist/person-credits-query';
 import type { TmdbPersonCredit } from '@/features/watchlist/person-credits';
 import { useWatchlist } from '@/features/watchlist/useWatchlist';
+import { putInAddress } from '@/hooks/useChoice';
+import { TitleLink } from '@/features/watchlist/components/TitleLink';
+import { previewSlug, titleLink } from '@/features/watchlist/useTitleInAddress';
 import { useAddToLibrary } from '@/features/watchlist/components/franchise/useAddToLibrary';
 
 interface PersonFilmographyDialogProps {
   name: string | null;
+  /** The TMDB id, once the address has one. */
+  id?: number;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
@@ -103,9 +109,12 @@ function MediaSplit<T>({
 
 export function PersonFilmographyDialog({
   name,
+  id,
   open,
   onOpenChange,
 }: PersonFilmographyDialogProps) {
+  const location = useLocation();
+  const navigate = useNavigate();
   const { watchlist } = useWatchlist();
   const { isAdmin } = useAuth();
   const { addToLibrary, isAdding } = useAddToLibrary();
@@ -119,10 +128,15 @@ export function PersonFilmographyDialog({
 
   const tmdbQuery = useQuery({
     queryKey: ['tmdb-person-filmography', name],
-    queryFn: () => fetchTmdbPersonFilmography(name ?? ''),
+    queryFn: () => fetchTmdbPersonFilmography(name ?? '', id),
     enabled: open && !!name,
     staleTime: 30 * 60_000,
   });
+
+  const foundId = tmdbQuery.data?.person.id;
+  useEffect(() => {
+    if (open && foundId && !id) putInAddress(navigate, { person: String(foundId) });
+  }, [open, foundId, id, navigate]);
 
   const { shelfGroups, upcomingNotInLibrary, otherNotInLibrary } = useMemo(() => {
     const libraryMatches = libraryQuery.data ?? [];
@@ -142,30 +156,35 @@ export function PersonFilmographyDialog({
         key={credit.key}
         className="flex items-center gap-3 rounded-xl border border-border/50 bg-background/60 p-2"
       >
-        {credit.posterUrl ? (
-          <img
-            src={credit.posterUrl}
-            alt={credit.title}
-            className="h-14 w-10 rounded-md object-cover shrink-0 bg-muted"
-          />
-        ) : (
-          <div className="h-14 w-10 rounded-md bg-muted flex items-center justify-center shrink-0">
-            {credit.mediaType === 'tv' ? <Tv className="h-4 w-4 text-muted-foreground" /> : <Film className="h-4 w-4 text-muted-foreground" />}
+        <Link
+          {...titleLink(location, previewSlug(credit.mediaType, credit.tmdbId))}
+          className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {credit.posterUrl ? (
+            <img
+              src={credit.posterUrl}
+              alt={credit.title}
+              className="h-14 w-10 rounded-md object-cover shrink-0 bg-muted"
+            />
+          ) : (
+            <div className="h-14 w-10 rounded-md bg-muted flex items-center justify-center shrink-0">
+              {credit.mediaType === 'tv' ? <Tv className="h-4 w-4 text-muted-foreground" /> : <Film className="h-4 w-4 text-muted-foreground" />}
+            </div>
+          )}
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-medium truncate">{credit.title}</p>
+            <p className="text-xs text-muted-foreground truncate">
+              {credit.year ?? 'TBA'} · {credit.mediaType === 'tv' ? 'Series' : 'Film'}
+              {credit.roles.length > 0 ? ` · ${credit.roles.slice(0, 2).join(', ')}` : ''}
+            </p>
+            {credit.upcoming ? (
+              <span className="mt-1 inline-flex min-h-5 items-center gap-1 rounded-full bg-secondary px-2 text-[11px] font-medium text-foreground">
+                <CalendarClock className="h-3 w-3" />
+                Upcoming ({credit.releaseDate})
+              </span>
+            ) : null}
           </div>
-        )}
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium truncate">{credit.title}</p>
-          <p className="text-xs text-muted-foreground truncate">
-            {credit.year ?? 'TBA'} · {credit.mediaType === 'tv' ? 'Series' : 'Film'}
-            {credit.roles.length > 0 ? ` · ${credit.roles.slice(0, 2).join(', ')}` : ''}
-          </p>
-          {credit.upcoming ? (
-            <span className="mt-1 inline-flex min-h-5 items-center gap-1 rounded-full bg-secondary px-2 text-[11px] font-medium text-foreground">
-              <CalendarClock className="h-3 w-3" />
-              Upcoming ({credit.releaseDate})
-            </span>
-          ) : null}
-        </div>
+        </Link>
         {isAdmin ? (
           <Button
             type="button"
@@ -247,7 +266,7 @@ export function PersonFilmographyDialog({
                           return (
                             <div
                               key={`${item.category}:${item.id}`}
-                              className="flex items-center gap-3 rounded-xl border border-border/60 bg-card p-2"
+                              className="relative flex items-center gap-3 rounded-xl border border-border/60 bg-card p-2"
                             >
                               {item.image_url ? (
                                 <img
@@ -261,7 +280,7 @@ export function PersonFilmographyDialog({
                                 </div>
                               )}
                               <div className="min-w-0 flex-1">
-                                <p className="text-sm font-medium truncate">{item.title}</p>
+                                <p className="text-sm font-medium [overflow-wrap:anywhere]"><TitleLink item={item}>{item.title}</TitleLink></p>
                                 <p className="text-xs text-muted-foreground">
                                   {item.year ?? 'TBA'} · {isTv ? 'Series' : 'Film'}
                                 </p>

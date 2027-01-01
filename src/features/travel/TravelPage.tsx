@@ -37,6 +37,7 @@ import { TravelBackupDialog } from './TravelBackupDialog';
 import { searchPlaces } from './place-search';
 import { CountryFlagsDialog } from './CountryFlagsDialog';
 import { TravelItineraryDetail } from './TravelItineraryDetail';
+import { TravelPassport } from './TravelPassport';
 import { TravelWrappedView } from './TravelWrappedView';
 import { countryFlightRows, countryFlightSummary, useAirportCountries } from './journal-flights';
 import {
@@ -71,7 +72,7 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
     const { isAdmin } = useAuth();
     const { selectTarget, resetTarget, setDockedDetail } = useWorkspaceInspector();
     const journal = useTravelJournal();
-    const [section, setSection] = useChoice<'places' | 'wrapped' | 'trips' | 'planner'>('view', owner ? ['wrapped', 'trips', 'planner'] : ['wrapped', 'trips'], 'places');
+    const [section, setSection] = useChoice<'places' | 'wrapped' | 'passport' | 'trips' | 'planner'>('view', owner ? ['wrapped', 'passport', 'trips', 'planner'] : ['wrapped', 'passport', 'trips'], 'places');
     const [editing, edit] = useState<EditingSpot | null>(null);
     const [pickFrom, setPickFrom] = useState<'planner' | 'places' | null>(null);
     const [previewTrip, setPreviewTrip] = useState(false);
@@ -97,7 +98,7 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
     const needWorldPorts = portsLayer === 'on';
     const [hoveredRoute, setHoveredRoute] = useState<RouteHit | null>(null);
     const [selectedRoute, setSelectedRoute] = useState<RouteHit | null>(null);
-    const airportCoords = useAirportCoords(showRoutes || section === 'wrapped' || needWorldAirports);
+    const airportCoords = useAirportCoords(showRoutes || section === 'wrapped' || section === 'passport' || needWorldAirports);
     const worldPorts = useWorldPorts(needWorldPorts);
     const [allCountries, setAllCountries] = useState<CachedCountryItem[]>(() => cachedAllCountries ?? []);
     const routePeriods = useMemo(() => availablePeriods(journal.data.itinerary), [journal.data.itinerary]);
@@ -550,7 +551,7 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
                             <button aria-pressed={section === 'places'} onClick={() => changeSection('places')}>
                                 <MapIcon aria-hidden="true" />Places
                             </button>
-                            <button aria-pressed={section === 'wrapped'} onClick={() => changeSection('wrapped')}>
+                            <button aria-pressed={section === 'wrapped' || section === 'passport'} onClick={() => changeSection('wrapped')}>
                                 <ChartColumn aria-hidden="true" />Wrapped
                             </button>
                             <button aria-pressed={section === 'trips'} onClick={() => changeSection('trips')}>
@@ -591,12 +592,15 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
                                 setMappedId(spot.id);
                                 setFocusTrigger(value => value + 1);
                             }} />
-                    ) : section === 'wrapped' ? (
+                    ) : section === 'passport' && completedTransportCount > 0 ? (
+                        <TravelPassport itinerary={journal.data.itinerary} trips={journal.data.trips} airports={airportCoords} onSelectItem={selectItem} />
+                    ) : section === 'wrapped' || section === 'passport' ? (
                         <TravelWrappedView
                             itinerary={journal.data.itinerary}
                             trips={journal.data.trips}
                             airports={airportCoords}
                             isAdmin={isAdmin}
+                            onOpenPassport={() => navigate('/travel?view=passport')}
                             busy={journal.busy}
                             onOpenImport={() => setImportOpen(true)}
                             onPublishFlights={journal.publishFlights}

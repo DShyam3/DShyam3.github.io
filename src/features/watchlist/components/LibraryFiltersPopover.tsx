@@ -154,7 +154,8 @@ export function LibraryFiltersPopover({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Genres</SelectItem>
-            {ALL_GENRES.filter((g) => getGenreCount(g) > 0).map((g) => (
+            {/* A title's genre link can name one outside the usual list. */}
+            {[...new Set([...ALL_GENRES, ...(selectedGenre ? [selectedGenre] : [])])].filter((g) => getGenreCount(g) > 0 || g === selectedGenre).map((g) => (
               <SelectItem key={g} value={g}>
                 <div className="flex items-center justify-between gap-4 w-full">
                   <span>{g}</span>

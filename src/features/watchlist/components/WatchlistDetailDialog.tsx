@@ -1,9 +1,12 @@
-import { useState, useEffect, useId, useRef, useMemo, useCallback } from 'react';
+import { useState, useEffect, useId, useRef, useMemo, useCallback, type MouseEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { Trash2, Calendar, RefreshCcw, Heart, Star } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
 import { useWatchlist, type WatchlistItem, type Season } from '@/features/watchlist/useWatchlist';
-import { libraryShelf } from '@/features/watchlist/library-state';
+import { MORE_SHELVES, libraryShelf } from '@/features/watchlist/library-state';
+import { libraryHref } from '@/features/watchlist/watchlist-shelves';
+import { franchiseKeyOf } from '@/features/watchlist/franchise';
 import { SeasonEpisodeList } from './SeasonEpisodeList';
 import { TrailerButton } from './TrailerButton';
 import { LibraryActions } from './LibraryActions';
@@ -38,6 +41,7 @@ import { titleSlug, useTitleInAddress } from '../useTitleInAddress';
 const HERO_ACTION =
   "relative inline-flex h-6 cursor-pointer items-center gap-1 rounded text-white transition-opacity [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:cursor-default disabled:opacity-60 [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:-inset-y-3 [@media(pointer:coarse)]:before:inset-x-0 [@media(pointer:coarse)]:before:content-['']";
 const HERO_SCORE = `${HERO_ACTION} font-mono text-sm font-semibold tabular-nums`;
+const HERO_LINK = 'underline decoration-white/40 underline-offset-4';
 
 interface WatchlistDetailDialogProps {
   fromAddress?: boolean;
@@ -344,6 +348,38 @@ export function WatchlistDetailDialog({
       return;
     }
 
+    // After the link has moved the address, so closing takes no Back step of its own.
+    const leave = (event: MouseEvent) => {
+      // Opened in a tab of its own, so this one stays.
+      if (!event.metaKey && !event.ctrlKey && !event.shiftKey) queueMicrotask(() => onOpenChange(false));
+    };
+    // The set-aside shelves are the owner's: nothing there for a visitor.
+    const shelfOpens = isAdmin || !(MORE_SHELVES as readonly string[]).includes(shelf);
+    const statusAndShelf = (
+      <>
+        {status ? (
+          <span className="inline-flex items-center gap-1 font-medium text-white/85">
+            <span>{status}</span>
+            {isUpcomingStatus(status) && upcomingReleaseDate ? (
+              <span className="inline-flex items-center gap-1 font-mono text-[10px] opacity-85">
+                · <Calendar className="h-2.5 w-2.5" aria-hidden="true" />
+                {upcomingReleaseDate.toLocaleDateString('en-GB', {
+                  day: 'numeric',
+                  month: 'short',
+                  year: 'numeric',
+                })}
+              </span>
+            ) : null}
+          </span>
+        ) : null}
+        {shelf.toLowerCase() !== status?.toLowerCase() ? (
+          <span className="text-white/70">
+            {shelf}
+          </span>
+        ) : null}
+      </>
+    );
+
     const dock = wasOpenRef.current ? updateDockedDetail : claimDockedDetail;
     const scoreLinks = ratingLinks(item);
     wasOpenRef.current = true;
@@ -494,7 +530,18 @@ export function WatchlistDetailDialog({
                 </h2>
 
                 {item.genres && item.genres.length > 0 ? (
-                  <p className="truncate text-[11px] text-white/75">{item.genres.join(' · ')}</p>
+                  <p className="flex flex-wrap gap-x-3 text-[11px] text-white/75">
+                    {item.genres.map((genre) => shelfOpens ? (
+                      <Link
+                        key={genre}
+                        to={libraryHref(shelf, genre)}
+                        onClick={leave}
+                        className={cn(HERO_LINK, 'inline-flex items-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11')}
+                      >
+                        {genre}
+                      </Link>
+                    ) : <span key={genre}>{genre}</span>)}
+                  </p>
                 ) : null}
                 {facts?.tagline ? (
                   <p className="truncate text-[11px] italic text-white/70" title={facts.tagline}>
@@ -596,26 +643,11 @@ export function WatchlistDetailDialog({
                     </span>
                   ) : null}
 
-                  {status ? (
-                    <span className="inline-flex items-center gap-1 font-medium text-white/85">
-                      <span>{status}</span>
-                      {isUpcomingStatus(status) && upcomingReleaseDate ? (
-                        <span className="inline-flex items-center gap-1 font-mono text-[10px] opacity-85">
-                          · <Calendar className="h-2.5 w-2.5" aria-hidden="true" />
-                          {upcomingReleaseDate.toLocaleDateString('en-GB', {
-                            day: 'numeric',
-                            month: 'short',
-                            year: 'numeric',
-                          })}
-                        </span>
-                      ) : null}
-                    </span>
-                  ) : null}
-                  {shelf && shelf.toLowerCase() !== status?.toLowerCase() ? (
-                    <span className="text-white/70">
-                      {shelf}
-                    </span>
-                  ) : null}
+                  {shelfOpens ? (
+                    <Link to={libraryHref(shelf)} onClick={leave} className={cn(HERO_ACTION, HERO_LINK, 'h-auto min-h-6 flex-wrap gap-x-4')}>
+                      {statusAndShelf}
+                    </Link>
+                  ) : statusAndShelf}
                 </div>
               </div>
             </div>
@@ -678,6 +710,8 @@ export function WatchlistDetailDialog({
             originalLanguage={item.original_language}
             originCountry={item.origin_country}
             collectionName={item.collection_name ?? item.franchise}
+            franchiseKey={franchiseKeyOf(item)}
+            onLeave={leave}
             cinemaDate={facts?.uk_cinema_date}
             digitalDate={facts?.uk_digital_date}
             studios={facts?.studios}

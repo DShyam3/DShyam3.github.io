@@ -162,6 +162,15 @@ export function withLibraryView(params: URLSearchParams, view: LibraryView): URL
   return next;
 }
 
+/** A link to one shelf, with a genre on if given. Finished has its own page. */
+export function libraryHref(shelf: Shelf, genre: string | null = null): string {
+  const view = { ...libraryViewFromParams(new URLSearchParams(), 'all'), shelf, genre };
+  const params = withLibraryView(new URLSearchParams(), view);
+  if (shelf !== 'Finished') return `/watchlist/library?${params}`;
+  params.delete('shelf');
+  return `/watchlist/finished?${params}`;
+}
+
 export const ALL_GENRES = [
   'Action',
   'Adventure',

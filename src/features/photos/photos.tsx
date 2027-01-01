@@ -2,6 +2,8 @@ import { MapPin, Image as ImageIcon } from '@/components/ui/icons';
 import { DetailSection } from '@/components/cards/CardDetailDialog';
 import { uploadPhoto } from '@/lib/storage';
 import { saveCameraDetails } from './camera-details';
+import { PhotoViewer } from './PhotoViewer';
+import { NameLink } from '@/collections/components/NameLink';
 import type { CollectionConfig, CollectionRow } from '@/collections/types';
 
 export interface PhotoRow extends CollectionRow {
@@ -94,6 +96,10 @@ export const photosCollection: CollectionConfig<PhotoRow> = {
     return url;
   },
 
+  viewPicture: (photo, shown, canEdit, onClose) => (
+    <PhotoViewer photo={photo} shown={shown} canEdit={canEdit} onClose={onClose} />
+  ),
+
   renderDetail: (photo) => (
     <>
       {photo.description && (
@@ -105,7 +111,7 @@ export const photosCollection: CollectionConfig<PhotoRow> = {
         <DetailSection label="Location">
           <p className="flex items-center gap-2">
             <MapPin className="h-3.5 w-3.5" />
-            {photo.location}
+            <NameLink config={photosCollection} id={photo.id} from="location" value={photo.location} />
           </p>
         </DetailSection>
       )}

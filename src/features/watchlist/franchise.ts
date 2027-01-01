@@ -587,6 +587,38 @@ export function recognisedFranchise(
   return collection ? { name: collection, source: 'collection' } : null;
 }
 
+/** What `?franchise=` carries for a title: its TMDB collection, else the franchise name it shows. */
+export function franchiseKeyOf(item: Pick<WatchlistItem, 'collection_id' | 'collection_name' | 'franchise'>): string | null {
+  if (item.collection_name != null && item.collection_id != null) return `collection:${item.collection_id}`;
+  return item.collection_name ?? item.franchise ?? null;
+}
+
+export interface FranchiseCardRef {
+  cardKey: string;
+  name: string;
+  /** The heading id of the section that draws it. */
+  section: string;
+  collectionId?: number | null;
+  /** `movie:<id>` of the films on it. */
+  memberKeys?: readonly string[];
+}
+
+/**
+ * The card a `?franchise=` key asks for, from cards listed in order of preference. A collection with no card
+ * of its own is found by its films, on a universe or a saved order. Null for a key nothing answers to.
+ */
+export function findFranchiseCard<T extends FranchiseCardRef>(key: string, cards: readonly T[], filmsOf: (collectionId: number) => readonly string[]): T | null {
+  const id = Number(/^collection:([1-9]\d*)$/.exec(key)?.[1]);
+  if (id) {
+    const films = new Set(filmsOf(id));
+    return cards.find((card) => card.collectionId === id)
+      ?? cards.find((card) => card.memberKeys?.some((member) => films.has(member)))
+      ?? null;
+  }
+  const name = key.trim().toLowerCase();
+  return cards.find((card) => card.name.trim().toLowerCase() === name) ?? null;
+}
+
 export interface CustomFranchiseGroup {
   name: string;
   view: OrderView;
