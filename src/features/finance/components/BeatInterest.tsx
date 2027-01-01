@@ -2,11 +2,11 @@ import { InfoTip } from '@/components/ui/info-tip';
 import type { Debt } from '@/features/finance/finance-types';
 import { cn } from '@/lib/utils';
 import { assumptionsFor, rateDeal, studentLoanPay, toISODate } from '@/lib/finance';
-import { extraGrossFor, loanInterestTest, studentLoanInterestTest } from '@/lib/finance/beat-interest';
+import { extraGrossFor, loanDeductionsOn, loanInterestTest, salaryForLoanPay, studentLoanInterestTest } from '@/lib/finance/beat-interest';
 import { calculateUkTax } from '@/lib/finance/uk-tax-calculator';
 import { useFinanceData } from '../FinanceDataContext';
 import { ukTaxInputFromSettings } from '../finance-calcs';
-import { planOf } from '../next/loan/loan-model';
+import { planOf, repayingLoans } from '../next/loan/loan-model';
 import type { Assumptions } from '../next/loan/useAssumptions';
 import type { MyLoan } from '../next/loan/useMyLoan';
 import { CARD } from '../next/ui';
@@ -23,14 +23,24 @@ const Pair = ({ label, value }: { label: string; value: string }) => (
 
 /** Whether one debt's payment covers its interest, and the pay rise that would if not. */
 export function DebtBeatInterest({ debt }: { debt: Debt }) {
-  const { settings } = useFinanceData();
-  const { rate } = rateDeal(debt, toISODate(new Date()));
+  const { settings, debts } = useFinanceData();
+  const { repaymentThreshold } = useStudentLoanRules();
+  const today = toISODate(new Date());
+  const { rate } = rateDeal(debt, today);
   const test = rate > 0 ? loanInterestTest({ balance: debt.balance, ratePercent: rate, payment: debt.minPayment }) : null;
   if (!test) return null;
 
   const gross = settings.grossSalary;
+  // The loans recorded say what comes out of pay; with none recorded, the pay settings do.
+  const studentLoans = debts.filter(isStudentLoanDebt);
+  const taxInput = {
+    ...ukTaxInputFromSettings(settings),
+    ...(studentLoans.length > 0 && loanDeductionsOn(
+      repayingLoans(studentLoans.filter(loan => loan.balance > 0), settings.studentLoanPlan, today), today, repaymentThreshold,
+    )),
+  };
   const extraPay = test.shortfall > 0 && gross > 0
-    ? extraGrossFor(test.shortfall, gross, income => calculateUkTax({ ...ukTaxInputFromSettings(settings), income }).takeHome)
+    ? extraGrossFor(test.shortfall, gross, income => calculateUkTax({ ...taxInput, income }).takeHome)
     : null;
 
   return (
@@ -76,6 +86,10 @@ export function StudentBeatInterest({ loan, mine, guesses }: { loan: Debt; mine:
     salaryNow: pay,
   });
   if (!test || 'reason' in test) return null;
+  // Shown before salary sacrifice, as Income shows it.
+  const salary = salaryForLoanPay(test.salary, settings.pensionType, settings.personalPensionPercent);
+  if (salary === null) return null;
+  const gross = settings.grossSalary || 0;
 
   return (
     <section aria-label="Beating the interest" className={cn(CARD, 'flex min-w-0 flex-col gap-2 p-4 sm:p-6')}>
@@ -86,17 +100,16 @@ export function StudentBeatInterest({ loan, mine, guesses }: { loan: Debt; mine:
       )}
       <div className="flex items-start justify-between gap-2">
         <dl className="m-0 flex min-w-0 flex-wrap gap-x-8 gap-y-2">
-          <Pair label="Pay that matches the interest" value={`${formatWholeGBP(test.salary)} a year`} />
-          {pay > 0 && <Pair label="Your pay" value={`${formatWholeGBP(pay)} a year`} />}
+          <Pair label="Salary that matches the interest" value={`${formatWholeGBP(salary)} a year`} />
+          {gross > 0 && <Pair label="Your salary" value={`${formatWholeGBP(gross)} a year`} />}
         </dl>
         <InfoTip title="Beating the interest" align="end">
-          <p>The pay at which a year of repayments equals a year of interest, on today's balance and rate.</p>
-          {pay !== settings.grossSalary && <p>Pay here is after salary sacrifice, which is what the loan is taken on.</p>}
+          <p>The salary at which a year of repayments equals a year of interest, on today's balance and rate.</p>
         </InfoTip>
       </div>
-      {pay > 0 && (
+      {gross > 0 && (
         <p className="m-0 break-words text-sm text-muted-foreground">
-          {test.payGap > 0 ? `${formatWholeGBP(test.payGap)} to go` : 'You are past it'}
+          {test.payGap > 0 ? `${formatWholeGBP(Math.ceil(salary - gross))} to go` : 'You are past it'}
         </p>
       )}
     </section>

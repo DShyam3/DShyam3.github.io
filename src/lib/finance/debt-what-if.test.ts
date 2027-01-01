@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { payoffPlans, type PayoffDebt } from './debt-what-if';
+import { clearedYearOf, projectDebtBalance } from './debt';
+import { paymentMonth, payoffPlans, type PayoffDebt } from './debt-what-if';
 
 const today = new Date(2027, 0, 15);
 const debt = (id: string, over: Partial<PayoffDebt> = {}): PayoffDebt => ({
@@ -34,7 +35,7 @@ describe('payoffPlans', () => {
     const r = payoffPlans([debt('big'), debt('small', { balance: 300 })], 50, today);
     expect(order(r.today)).toEqual([['small', 3], ['big', 10]]);
     expect(order(r.smallestBalance!)).toEqual([['small', 2], ['big', 6]]);
-    expect(r.smallestBalance!.saving).toEqual({ months: 4, interest: 0 });
+    expect(r.smallestBalance!.saving).toEqual({ months: 1, interest: 0 });
   });
 
   it('passes a clearing month left over on within the same month', () => {
@@ -69,6 +70,47 @@ describe('payoffPlans', () => {
     expect(alone.highestRate!.months).toBe(6);
     const both = payoffPlans([pcp, debt('card', { balance: 9000 })], 500, today);
     expect(order(both.smallestBalance!)).toEqual([['pcp', 6], ['card', 14]]);
+  });
+
+  it('goes on charging a PCP its final payment until the deal ends', () => {
+    const pcp = debt('pcp', { balance: 15000, interestRate: 8, minPayment: 300, floor: 8000 });
+    const r = payoffPlans([pcp], 200, today).highestRate!;
+    expect(r.saving!.interest).toBeGreaterThan(360);
+    expect(r.saving!.interest).toBeLessThan(375);
+  });
+
+  it('rolls only what a PCP floor does not need to the next debt', () => {
+    // 21 in month 1, then 12 a month on the 1200 floor: 88 of the PCP's 100 goes on, so the card is 1 short in month 3.
+    const pcp = debt('pcp', { balance: 2100, floor: 1200, interestRate: 12, minPayment: 100 });
+    const r = payoffPlans([pcp, debt('card', { balance: 2356 })], 900, today);
+    const ends = r.today.cleared.find(c => c.id === 'pcp')!.month;
+    expect(order(r.smallestBalance!)).toEqual([['pcp', 1], ['card', 4]]);
+    expect(r.smallestBalance!.totalInterest).toBe(21 + 12 * (ends - 1));
+  });
+
+  it('has no total for a PCP whose deal has no end in today’s plan', () => {
+    const pcp = debt('pcp', { balance: 10000, floor: 4000, interestRate: 24, minPayment: 50 });
+    const r = payoffPlans([pcp], 1000, today).highestRate!;
+    expect(r.months).toBeGreaterThan(0);
+    expect(r).toMatchObject({ totalInterest: null, saving: null });
+  });
+
+  it('counts only what the extra does, not what rolling payments over does', () => {
+    const debts = [debt('a', { balance: 3000, minPayment: 300 }), debt('b', { balance: 15000, interestRate: 9, minPayment: 250 })];
+    const r = payoffPlans(debts, 1, today).highestRate!;
+    expect(r.saving!.interest).toBeGreaterThan(0);
+    expect(r.saving!.interest).toBeLessThan(100);
+  });
+
+  it('dates the last payment as the balance projection does', () => {
+    const on = new Date(2027, 0, 1);
+    const r = payoffPlans([debt('a', { balance: 1200 })], 0, on);
+    expect(paymentMonth(r.today.months!, on)).toBe('2028-01-01');
+    const points = projectDebtBalance(
+      { balance: 1200, interestRate: 0, minPayment: 100 },
+      { grossSalary: 0, repaymentRate: 0, threshold: 0, currentYear: 2027, today: on },
+    );
+    expect(clearedYearOf(points, 0, on)).toBe(2028);
   });
 
   it('reports a debt whose payment is under the interest as never clearing', () => {

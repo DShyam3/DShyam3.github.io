@@ -42,11 +42,8 @@ export const inspirationsCollection: CollectionConfig<InspirationRow> = {
     aspect: '1 / 1',
     fallbackIcon: User,
     title: (person) => person.name,
-    subtitle: (person) => labelFor(person.category),
     image: (person) => person.image_url ?? undefined,
     href: (person) => person.link ?? undefined,
-    excerpt: (person) => person.why_i_like ?? undefined,
-    badge: (person) => labelFor(person.category),
   },
 
   // Image fields take a pasted URL or an upload; uploads go to the photos
@@ -64,6 +61,7 @@ export const inspirationsCollection: CollectionConfig<InspirationRow> = {
 
   renderDetail: (person) => (
     <>
+      <p className="text-sm text-muted-foreground">{labelFor(person.category)}</p>
       {person.why_i_like && (
         <DetailSection label="What I Take From Them">
           <p className="whitespace-pre-wrap">{person.why_i_like}</p>

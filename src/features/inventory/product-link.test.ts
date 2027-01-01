@@ -23,6 +23,12 @@ describe('productName', () => {
     expect(productName('Example Lamp', 'example.com')).toBe('Example Lamp');
   });
 
+  it('leaves a price out, as everyone can read the name', () => {
+    expect(productName('Desk Lamp - £49.99 | Example Shop', 'example.com')).toBe('Desk Lamp');
+    expect(productName('£49.99 - Desk Lamp - Matte Black', 'example.com')).toBe('Desk Lamp - Matte Black');
+    expect(productName('£49.99', 'example.com')).toBe('');
+  });
+
   it('finds no name on a refusal page or a title that is only the shop', () => {
     for (const title of ['Access Denied', 'Just a moment...', 'Robot or human?', 'Attention Required! | Cloudflare', 'Example.com']) {
       expect(productName(title, 'www.example.com')).toBe('');

@@ -513,6 +513,7 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
     if (values.price?.trim() && priceOf(values.price) == null) {
       errors.price = 'Enter a price in pounds, such as 1,299.00';
     }
+    if (priceLeftIn(values.name ?? '')) errors.name = 'Everyone can read the name. Put the price under Price';
     // Everyone can read these two, so a price in one has to be where it can be taken out.
     for (const field of ['specs', 'description']) {
       const left = priceLeftIn(values[field] ?? '');

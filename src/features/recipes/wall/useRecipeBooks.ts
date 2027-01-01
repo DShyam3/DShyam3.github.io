@@ -12,16 +12,17 @@ export function useRecipeBooks() {
   const client = useQueryClient();
   const books = useQuery({
     queryKey: BOOKS,
-    // One try more, then the wall goes without: the site can be published before the tables are.
+    // One try more, then the wall says so.
     retry: 1,
     queryFn: async () => {
-      const read = await selectAllPages<RecipeBook>(
-        (from, to) => supabase.from('recipe_books').select('id, name, color, book_id', { count: 'exact' })
+      const read = await selectAllPages<RecipeBook & { books: { title: string } | null }>(
+        (from, to) => supabase.from('recipe_books').select('id, name, color, book_id, books(title)', { count: 'exact' })
           .order('created_at').order('id').range(from, to),
         (row) => row.id,
       );
       if (read.error) throw read.error;
-      return read.data;
+      // A real book is called what Books calls it now, not what it was called when it was added.
+      return read.data.map(({ books: record, ...book }): RecipeBook => ({ ...book, name: record?.title ?? book.name }));
     },
   });
   const entries = useQuery({
@@ -59,6 +60,8 @@ export function useRecipeBooks() {
     loading: books.isLoading || entries.isLoading,
     /** False when either table could not be read, so nothing is offered for changing. */
     ready: !!books.data && !!entries.data,
+    failed: (books.isError && !books.data) || (entries.isError && !entries.data),
+    retry: () => Promise.all([books.refetch(), entries.refetch()]),
     /** Tried again with the same id, a book that did land is not added twice. */
     add: (book: RecipeBook) => write(supabase.from('recipe_books').upsert(book, { onConflict: 'id', ignoreDuplicates: true }), "Couldn't add the book"),
     // `single` fails a change that reached no row.

@@ -1,10 +1,9 @@
-import { useMemo, useState } from 'react';
-import { ArrowUpRight } from 'lucide-react';
+import { useEffect, useMemo } from 'react';
+import { useLocation } from 'react-router-dom';
+import { ArrowUpRight, SlidersHorizontal } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
-import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
-import { CategoryBar } from '@/components/ui/bar-list';
 import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
+import { ResponsivePopover } from '@/components/ui/responsive-popover';
 import { PillSwitch } from '@/components/shared/PillSwitch';
 import { useAuth } from '@/contexts/AuthContext';
 import { useChoice, useShown } from '@/hooks/useChoice';
@@ -30,150 +29,20 @@ import {
   type BenchmarkId,
 } from './ai-catalogue';
 import { ScoreVsPriceChart, TopModelsChart } from './BenchmarkVisuals';
-import { fitModel, parseMachine, type InventoryDevice, type Verdict } from './local-fit';
-import { Empty, LicenceChip, LoadFailed, LoadingRows, NewsSection, ShowMore } from './NewsParts';
+import { askedShow, isOpen, toggleFold, type Fold } from './folds';
+import { Empty, LicenceChip, LoadFailed, LoadingRows, NewsSection, NoteFailed, ShowMore, type SectionFold } from './NewsParts';
 import { FOLLOWED } from './follow';
 import { FollowSite } from './FollowSite';
 import { RunItYourself } from './RunItYourself';
 import { SaveHeadline } from './SaveHeadline';
-import { oldestSync, type OldestSync } from './sync-status';
+import { oldestSync } from './sync-status';
 import { useNewsData, type HeadlineRow, type NewsSourceRow } from './useNewsData';
 
 const NEW_MODEL_DAYS = 30;
-const PAGE = { models: 6, headlines: 7, leaderboard: 15 } as const;
-const RUNNABLE = new Set<Verdict>(['great', 'usable', 'fits']);
+const PAGE = { models: 6, headlines: 5, leaderboard: 15 } as const;
 
 /** Hover tints only where a fine pointer can hover, so a tap never leaves one stuck. */
 const HOVER_CARD = '[@media(hover:hover)_and_(pointer:fine)]:hover:bg-secondary/50';
-
-function OverviewStrip({
-  topText,
-  recentModels,
-  allModels,
-  devices,
-  synced,
-  failed,
-  loading,
-}: {
-  topText: ArenaScoreRow | null;
-  recentModels: readonly AiModelRow[];
-  allModels: readonly AiModelRow[];
-  devices: readonly InventoryDevice[];
-  synced: OldestSync | null;
-  failed: { scores: boolean; models: boolean; devices: boolean };
-  loading: boolean;
-}) {
-  const openRecent = useMemo(() => recentModels.filter((m) => m.is_open_weight).length, [recentModels]);
-  const closedRecent = recentModels.length - openRecent;
-
-  const localStats = useMemo(() => {
-    const machines = devices.map(parseMachine).filter((m): m is NonNullable<typeof m> => m !== null);
-    if (machines.length === 0) return null;
-    const seen = new Set<string>();
-    let runnable = 0;
-    for (const model of allModels) {
-      if (!model.is_open_weight) continue;
-      const { totalB, activeB } = modelSize(model);
-      if (totalB === null) continue;
-      const key = model.hugging_face_id?.toLowerCase() ?? modelKey(model.name);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      if (machines.some((machine) => RUNNABLE.has(fitModel(machine, totalB, activeB).verdict))) {
-        runnable += 1;
-      }
-    }
-    return { runnable, machineCount: machines.length };
-  }, [allModels, devices]);
-
-  if (loading) {
-    return (
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3 lg:gap-6" aria-hidden="true">
-        <Skeleton className="h-32 rounded-2xl" />
-        <Skeleton className="h-32 rounded-2xl" />
-        <Skeleton className="h-32 rounded-2xl" />
-      </div>
-    );
-  }
-
-  return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-3 lg:gap-6">
-      <section
-        aria-label="Top ranked model"
-        data-palette="peach"
-        className="ambient-card flex flex-col justify-between gap-4 rounded-2xl p-4 sm:p-6"
-      >
-        <div className="flex items-baseline justify-between gap-2">
-          <DotMatrixText text="TOP TEXT MODEL" size="xs" />
-          {topText && (
-            <span className="shrink-0 font-mono text-2xl font-bold tabular-nums text-foreground">
-              {formatBenchmarkScore(topText.rating, 'text')}
-            </span>
-          )}
-        </div>
-        {topText ? (
-          <div className="space-y-1">
-            <p className="truncate text-base font-semibold leading-snug text-foreground">{topText.model_name}</p>
-            <p className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-              <span className="capitalize">{topText.organization ?? 'LMArena Text'}</span>
-              <span className="font-mono">{arenaIsOpen(topText) ? 'Open' : 'Closed'}</span>
-            </p>
-          </div>
-        ) : (
-          <p className="text-sm text-muted-foreground">{failed.scores ? 'Could not load the scores.' : 'No rankings yet.'}</p>
-        )}
-      </section>
-
-      <section
-        aria-label="New models this month"
-        className="flex flex-col justify-between gap-4 rounded-2xl bg-card shadow-card p-4 sm:p-6"
-      >
-        <div className="flex items-baseline justify-between gap-2">
-          <DotMatrixText text={`NEW IN ${NEW_MODEL_DAYS}D`} size="xs" />
-          <span className="font-mono text-2xl font-bold tabular-nums text-foreground">
-            {failed.models ? '—' : recentModels.length}
-          </span>
-        </div>
-        <CategoryBar
-          ariaLabel={`${openRecent} open weight and ${closedRecent} closed models added in the last ${NEW_MODEL_DAYS} days`}
-          segments={[
-            { label: 'Open', value: openRecent, color: 'hsl(var(--positive))' },
-            { label: 'Closed', value: closedRecent, color: 'hsl(var(--peach))' },
-          ]}
-          valueFormatter={(v) => String(v)}
-        />
-      </section>
-
-      <section
-        aria-label="Local hardware readiness"
-        className="flex flex-col justify-between gap-4 rounded-2xl bg-card shadow-card p-4 sm:p-6"
-      >
-        <div className="flex items-baseline justify-between gap-2">
-          <DotMatrixText text="LOCAL READY" size="xs" />
-          <span className="font-mono text-2xl font-bold tabular-nums text-foreground">
-            {failed.models ? '—' : localStats ? localStats.runnable : allModels.filter((m) => m.is_open_weight).length}
-          </span>
-        </div>
-        <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs text-muted-foreground">
-          <span>
-            {localStats
-              ? `Open models fit on ${localStats.machineCount} ${localStats.machineCount === 1 ? 'machine' : 'machines'}`
-              : failed.devices ? 'Open models tracked. Could not load Inventory' : 'Open models tracked'}
-          </span>
-          {synced && (
-            <span className={cn('font-mono tabular-nums', synced.staleLabel && 'text-foreground')}>
-              {!synced.syncedAt ? `${synced.staleLabel} never synced` : (
-                <>
-                  {synced.staleLabel ? `${synced.staleLabel} last synced` : 'Synced'}{' '}
-                  <time dateTime={synced.syncedAt}>{formatRelativeTime(synced.syncedAt)}</time>
-                </>
-              )}
-            </span>
-          )}
-        </div>
-      </section>
-    </div>
-  );
-}
 
 type LicenceFilter = 'all' | 'open' | 'closed';
 const LICENCE_FILTERS = [
@@ -196,17 +65,27 @@ const BENCHMARK_OPTIONS = [
   { key: 'eci', label: 'ECI' },
 ] as const;
 
-function Leaderboard({ benchmarks, models, pending, failed }: {
+function Leaderboard({ benchmarks, models, pending, failed, fold }: {
   benchmarks: Record<BenchmarkId, readonly ArenaScoreRow[]>;
   models: readonly AiModelRow[];
   pending: Record<BenchmarkId, boolean>;
   failed: Record<BenchmarkId, boolean>;
+  fold: SectionFold;
 }) {
+  // A board with no scores is no choice; one still loading or failed stays, so its state can be read.
+  const boards = BENCHMARK_OPTIONS.filter(({ key }) => pending[key] || failed[key] || benchmarks[key].length > 0);
+  const boardIds = boards.map((option) => option.key);
   const [mode, setMode] = useChoice<LeaderboardMode>('scores', LEADERBOARD_MODES.map((option) => option.key), 'bars');
-  const [benchmark, setBenchmark] = useChoice<BenchmarkId>('benchmark', BENCHMARK_OPTIONS.map((option) => option.key), 'text');
+  const [benchmark, setBenchmark] = useChoice<BenchmarkId>('benchmark', boardIds, boardIds[0] ?? 'text');
   const [filter, setFilter] = useChoice<LicenceFilter>('licence', LICENCE_FILTERS.map((option) => option.key), 'all');
   const [shown, setShown] = useShown('ranked', PAGE.leaderboard);
   const priced = useMemo(() => catalogueByKey(models), [models]);
+  const leaderBoard = boardIds[0] ?? 'text';
+  const leader = useMemo(
+    () => Array.from(bestArenaByKey(benchmarks[leaderBoard]).values()).sort((a, b) => b.rating - a.rating)[0],
+    [benchmarks, leaderBoard],
+  );
+  const filtersSet = Number(mode !== 'bars') + Number(filter !== 'all');
 
   const filteredActive = useMemo(
     () => benchmarks[benchmark].filter((row) => filter === 'all' || (filter === 'open') === arenaIsOpen(row)),
@@ -233,26 +112,44 @@ function Leaderboard({ benchmarks, models, pending, failed }: {
           </p>
         </div>
       }
+      fold={fold}
+      note={leader ? `${leader.model_name} · ${formatBenchmarkScore(leader.rating, leaderBoard)}`
+        : pending[leaderBoard] ? undefined
+        : failed[leaderBoard] ? <NoteFailed what="the scores" /> : 'No rankings yet'}
       actions={
-        <div className="flex flex-wrap items-center gap-2">
-          <PillSwitch
-            label="Chart view"
-            options={LEADERBOARD_MODES}
-            value={mode}
-            onChange={(value) => { setMode(value); setShown(PAGE.leaderboard); }}
-          />
-          <PillSwitch
-            label="Benchmark"
-            options={BENCHMARK_OPTIONS}
-            value={benchmark}
-            onChange={(value) => { setBenchmark(value); setShown(PAGE.leaderboard); }}
-          />
-          <PillSwitch
-            label="Licence"
-            options={LICENCE_FILTERS}
-            value={filter}
-            onChange={(value) => { setFilter(value); setShown(PAGE.leaderboard); }}
-          />
+        <div className="flex items-center justify-between gap-2">
+          {boards.length > 1 ? (
+            <PillSwitch
+              label="Benchmark"
+              options={boards}
+              value={benchmark}
+              onChange={(value) => { setBenchmark(value); setShown(PAGE.leaderboard); }}
+              className="min-w-0 [&_button]:px-1 sm:[&_button]:px-4"
+            />
+          ) : <span />}
+          <ResponsivePopover
+            title="Filters"
+            trigger={
+              <Button variant="outline" className="min-w-11 shrink-0 px-3" aria-label={filtersSet ? `Filters, ${filtersSet} set` : 'Filters'}>
+                <SlidersHorizontal aria-hidden="true" />
+                <span className="hidden sm:inline">Filters</span>
+                {filtersSet > 0 && <span className="font-mono tabular-nums">{filtersSet}</span>}
+              </Button>
+            }
+          >
+            <PillSwitch
+              label="Chart view"
+              options={LEADERBOARD_MODES}
+              value={mode}
+              onChange={(value) => { setMode(value); setShown(PAGE.leaderboard); }}
+            />
+            <PillSwitch
+              label="Licence"
+              options={LICENCE_FILTERS}
+              value={filter}
+              onChange={(value) => { setFilter(value); setShown(PAGE.leaderboard); }}
+            />
+          </ResponsivePopover>
         </div>
       }
     >
@@ -274,7 +171,7 @@ function Leaderboard({ benchmarks, models, pending, failed }: {
                   <th scope="col" className="py-2 pr-3 font-medium">#</th>
                   <th scope="col" className="py-2 pr-3 font-medium">Model</th>
                   <th scope="col" className="py-2 pr-3 font-medium">Licence</th>
-                  {BENCHMARK_IDS.map((id) => {
+                  {boardIds.map((id) => {
                     const active = benchmark === id;
                     return (
                       <th
@@ -314,7 +211,7 @@ function Leaderboard({ benchmarks, models, pending, failed }: {
                         {row.organization && <span className="text-xs capitalize text-muted-foreground">{row.organization}</span>}
                       </td>
                       <td className="py-2 pr-3"><LicenceChip kind={kind} licence={row.isOpen ? row.license : null} /></td>
-                      {BENCHMARK_IDS.map((id) => {
+                      {boardIds.map((id) => {
                         const score = row.scores[id];
                         return (
                           <td
@@ -346,9 +243,11 @@ function Leaderboard({ benchmarks, models, pending, failed }: {
   );
 }
 
-function Headlines({ items, sources, loading, failed }: {
+function Headlines({ items, sources, syncedAt, loading, failed }: {
   items: readonly HeadlineRow[];
   sources: readonly NewsSourceRow[];
+  /** Said quietly while every source is on schedule; a late one is named above the page. */
+  syncedAt: string | null;
   loading: boolean;
   failed: boolean;
 }) {
@@ -383,18 +282,19 @@ function Headlines({ items, sources, loading, failed }: {
       id="news-headlines"
       title="HEADLINES"
       info={sources.length ? <p>Checked every hour across {sources.map((s) => s.name).join(', ')}.</p> : undefined}
+      caption={syncedAt && <>Synced <time dateTime={syncedAt}>{formatRelativeTime(syncedAt)}</time></>}
       actions={isAdmin && <FollowSite sources={sources} />}
     >
       {loading ? <LoadingRows rows={5} /> : items.length === 0 ? (failed ? <LoadFailed what="the headlines" /> : <Empty>No headlines yet.</Empty>) : (
         <div className="space-y-4">
           {topSources.length > 1 && (
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Filter headlines by source">
+            <div className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" role="group" aria-label="Filter headlines by source">
               <button
                 type="button"
                 aria-pressed={sourceFilter === 'all'}
                 onClick={() => { setSourceFilter('all'); setShown(PAGE.headlines); }}
                 className={cn(
-                  'inline-flex min-h-8 items-center rounded-full border px-3 text-xs font-medium transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:min-h-11',
+                  'inline-flex min-h-8 shrink-0 items-center rounded-full border px-3 text-xs font-medium transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:min-h-11',
                   sourceFilter === 'all'
                     ? 'border-primary bg-primary text-primary-foreground'
                     : 'border-border/70 bg-card text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground',
@@ -411,7 +311,7 @@ function Headlines({ items, sources, loading, failed }: {
                     aria-pressed={active}
                     onClick={() => { setSourceFilter(src.id); setShown(PAGE.headlines); }}
                     className={cn(
-                      'inline-flex min-h-8 items-center rounded-full border px-3 text-xs font-medium transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:min-h-11',
+                      'inline-flex min-h-8 shrink-0 items-center rounded-full border px-3 text-xs font-medium transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:min-h-11',
                       active
                         ? 'border-primary bg-primary text-primary-foreground'
                         : 'border-border/70 bg-card text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground',
@@ -434,10 +334,10 @@ function Headlines({ items, sources, loading, failed }: {
                   </span>
                   <span className="flex items-center gap-1 font-mono tabular-nums">
                     {lead.published_at && <time dateTime={lead.published_at}>{formatRelativeTime(lead.published_at)}</time>}
-                    {href && <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+                    {href && <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />}
                   </span>
                 </div>
-                <p className="break-words text-base font-semibold leading-snug text-foreground">{lead.title}</p>
+                <p className="break-words text-lg font-semibold leading-snug text-foreground sm:text-2xl">{lead.title}</p>
                 {lead.summary && (
                   <p className="line-clamp-2 break-words text-xs leading-relaxed text-muted-foreground">{lead.summary}</p>
                 )}
@@ -476,7 +376,7 @@ function Headlines({ items, sources, loading, failed }: {
                       <span className="truncate">{sourceName.get(item.source_id) ?? item.source_id}</span>
                       <span className="flex shrink-0 items-center gap-1 font-mono tabular-nums">
                         {item.published_at && <time dateTime={item.published_at}>{formatRelativeTime(item.published_at)}</time>}
-                        {href && <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+                        {href && <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />}
                       </span>
                     </span>
                   </div>
@@ -512,18 +412,22 @@ function Headlines({ items, sources, loading, failed }: {
   );
 }
 
-function NewModels({ recent, arenaByKey, loading, failed }: {
+function NewModels({ recent, arenaByKey, loading, failed, fold }: {
   recent: readonly AiModelRow[];
   arenaByKey: Map<string, ArenaScoreRow>;
   loading: boolean;
   failed: boolean;
+  fold: SectionFold;
 }) {
   const [shown, setShown] = useShown('catalogue', PAGE.models);
+  const thisWeek = recent.filter((model) => Date.parse(model.listed_at ?? '') >= Date.now() - 7 * 86_400_000).length;
 
   return (
     <NewsSection
       id="news-new-models"
       title="NEW RELEASES"
+      fold={fold}
+      note={loading ? undefined : failed && recent.length === 0 ? <NoteFailed what="the models" /> : thisWeek ? `${thisWeek} this week` : 'None this week'}
       info={<p>Models added to OpenRouter in the last {NEW_MODEL_DAYS} days, with price per million tokens (input / output).</p>}
     >
       {loading ? <LoadingRows rows={5} /> : recent.length === 0 ? (failed ? <LoadFailed what="the models" /> : <Empty>No new models in the last {NEW_MODEL_DAYS} days.</Empty>) : (
@@ -586,17 +490,21 @@ export default function NewsPage() {
   const modelRows = useMemo(() => models.data ?? [], [models.data]);
   const arenaByKey = useMemo(() => bestArenaByKey(benchmarks.text), [benchmarks.text]);
 
-  const topText = useMemo(() => {
-    const sorted = Array.from(arenaByKey.values()).sort((a, b) => b.rating - a.rating);
-    return sorted[0] ?? null;
-  }, [arenaByKey]);
-
   const recentModels = useMemo(() => {
     const since = Date.now() - NEW_MODEL_DAYS * 86_400_000;
     return modelRows.filter((m) => m.listed_at && Date.parse(m.listed_at) >= since);
   }, [modelRows]);
 
   const synced = useMemo(() => oldestSync(syncStatus.data ?? [], sources.data ?? []), [syncStatus.data, sources.data]);
+
+  const [shown, setShown] = useChoice<string>('show', /^[a-z,]+$/, '');
+  const { hash } = useLocation();
+  // A link or an old address that reaches into a folded part opens it.
+  useEffect(() => {
+    const next = askedShow(window.location.search, hash);
+    if (next) setShown(next);
+  }, [hash, setShown]);
+  const foldOf = (key: Fold): SectionFold => ({ open: isOpen(shown, key), onToggle: () => setShown(toggleFold(shown, key)) });
 
   // A failed refresh still has the rows from last time; only a read with none is missing.
   const noModels = models.isError && !models.data;
@@ -612,34 +520,33 @@ export default function NewsPage() {
           </div>
         )}
 
-        <OverviewStrip
-          topText={topText}
-          recentModels={recentModels}
-          allModels={modelRows}
-          devices={inventory.data ?? []}
-          synced={synced}
-          failed={{ scores: benchmarksFailed.text, models: noModels, devices: noDevices }}
-          loading={models.isPending || benchmarksPending.text || inventory.isPending}
+        {synced?.staleLabel && (
+          <p role="status" className="rounded-lg bg-muted/30 px-4 py-3 text-sm text-foreground">
+            {synced.staleLabel}{' '}
+            {synced.syncedAt ? <>last synced <time dateTime={synced.syncedAt}>{formatRelativeTime(synced.syncedAt)}</time></> : 'never synced'}
+          </p>
+        )}
+
+        <Headlines
+          items={headlines}
+          sources={sources.data ?? []}
+          syncedAt={synced && !synced.staleLabel ? synced.syncedAt : null}
+          loading={headlinesPending}
+          failed={headlinesFailed}
         />
 
-        <Leaderboard benchmarks={benchmarks} models={modelRows} pending={benchmarksPending} failed={benchmarksFailed} />
-
-        <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12">
-          <div className="min-w-0 lg:col-span-7">
-            <Headlines items={headlines} sources={sources.data ?? []} loading={headlinesPending} failed={headlinesFailed} />
-          </div>
-          <div className="min-w-0 lg:col-span-5">
-            <NewModels recent={recentModels} arenaByKey={arenaByKey} loading={models.isPending} failed={models.isError} />
-          </div>
+        <div className="space-y-4">
+          <Leaderboard benchmarks={benchmarks} models={modelRows} pending={benchmarksPending} failed={benchmarksFailed} fold={foldOf('leaderboard')} />
+          <NewModels recent={recentModels} arenaByKey={arenaByKey} loading={models.isPending} failed={models.isError} fold={foldOf('releases')} />
+          <RunItYourself
+            models={modelRows}
+            arenaByKey={arenaByKey}
+            devices={inventory.data ?? []}
+            loading={models.isPending || inventory.isPending}
+            failed={{ models: noModels, devices: noDevices }}
+            fold={foldOf('run')}
+          />
         </div>
-
-        <RunItYourself
-          models={modelRows}
-          arenaByKey={arenaByKey}
-          devices={inventory.data ?? []}
-          loading={models.isPending || inventory.isPending}
-          failed={{ models: noModels, devices: noDevices }}
-        />
       </div>
     </AppShell>
   );

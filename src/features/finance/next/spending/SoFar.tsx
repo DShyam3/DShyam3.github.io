@@ -14,11 +14,11 @@ import { axisMoney, moneyTicks } from '../income/overview-model';
 import { ThingName } from '../links/pieces';
 import { categoryKey } from '../links/things';
 import { dayLabel, signedGBP } from '../today/today-model';
-import { CARD, Seg } from '../ui';
+import { CARD, LineFace, OpenRow, Seg } from '../ui';
 import { SEG_BOX } from '@/components/shared/segments';
 
-/** This month as it goes: the pace of spending against the usual one, and which categories moved. */
-export function SoFar({ today }: { today: string }) {
+/** This month as it goes, folded to a line: the pace of spending against the usual one, and which categories moved. */
+export function SoFar({ today, open, onToggle }: { today: string; open: boolean; onToggle: () => void }) {
   const { mockTransactions, spendingLedger, payslips, settings, budgetCategories, budgets } = useFinanceData();
   const everydayLedger = useEverydayLedger();
   const { spendingBudget } = useFinanceTotals();
@@ -55,31 +55,39 @@ export function SoFar({ today }: { today: string }) {
   const usual = pacing.deltaVsHistorical !== null;
   const delta = pacing.deltaVsHistorical ?? pacing.deltaVsBudget;
 
+  const since = pacing.cycleMode === 'payday' ? 'since payday' : 'this month';
+  const against = delta !== null && Math.abs(delta) >= 0.5 && `, ${formatWholeGBP(Math.abs(delta))} ${delta < 0 ? 'under' : 'over'} your ${usual ? 'usual pace' : 'budget pace'}`;
+
   return (
-    <div className="grid grid-cols-1 items-start gap-4 sm:gap-6 [@container(min-width:60rem)]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-      <section aria-label="Spending pace" className={cn(CARD, 'flex min-w-0 flex-col gap-4 p-4 sm:p-6')}>
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <h2 className="text-base font-bold">
-            {formatWholeGBP(pacing.actualToDate)} spent {!usual && delta !== null && 'from your budget '}{pacing.cycleMode === 'payday' ? 'since payday' : 'this month'}
-            {delta !== null && Math.abs(delta) >= 0.5 && <span className="font-normal text-muted-foreground">, {formatWholeGBP(Math.abs(delta))} {delta < 0 ? 'under' : 'over'} your {usual ? 'usual pace' : 'budget pace'}</span>}
-          </h2>
-          {payDay !== null && (
-            <div role="group" aria-label="Chart period" className={cn(SEG_BOX, 'shrink-0')}>
-              <Seg on={mode === 'payday'} onClick={() => setMode('payday')}>Pay cycle</Seg>
-              <Seg on={mode === 'calendar'} onClick={() => setMode('calendar')}>Month</Seg>
+    <section aria-label="What changed" className={cn(CARD, 'min-w-0 px-4 py-1 sm:px-6')}>
+      <ul>
+        <OpenRow
+          plain
+          open={open}
+          onToggle={onToggle}
+          face={<LineFace name="What changed" note={`${!usual && delta !== null ? 'From your budget ' : ''}${since}${against || ''}`} figure={`${formatWholeGBP(pacing.actualToDate)} spent`} />}
+        >
+          <div className="grid grid-cols-1 items-start gap-4 lg:gap-6 [@container(min-width:60rem)]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <div className="flex min-w-0 flex-col gap-4">
+              {payDay !== null && (
+                <div role="group" aria-label="Chart period" className={cn(SEG_BOX, 'self-start')}>
+                  <Seg on={mode === 'payday'} onClick={() => setMode('payday')}>Pay cycle</Seg>
+                  <Seg on={mode === 'calendar'} onClick={() => setMode('calendar')}>Month</Seg>
+                </div>
+              )}
+              <SpendChart
+                days={pacing.series.map(p => ({ actual: p.actual, pace: usual ? p.historicalPace : p.budgetPace }))}
+                start={pacing.cycleStart}
+                todayIndex={pacing.currentDayIndex - 1}
+                paceName={usual ? 'usual pace' : 'budget pace'}
+                biggest={biggest && { name: canonicalMerchantName(biggest.merchant || biggest.name), amount: biggest.amount, date: biggest.date.slice(0, 10) }}
+              />
             </div>
-          )}
-        </div>
-        <SpendChart
-          days={pacing.series.map(p => ({ actual: p.actual, pace: usual ? p.historicalPace : p.budgetPace }))}
-          start={pacing.cycleStart}
-          todayIndex={pacing.currentDayIndex - 1}
-          paceName={usual ? 'usual pace' : 'budget pace'}
-          biggest={biggest && { name: canonicalMerchantName(biggest.merchant || biggest.name), amount: biggest.amount, date: biggest.date.slice(0, 10) }}
-        />
-      </section>
-      <WhatChanged today={today} />
-    </div>
+            <WhatChanged today={today} />
+          </div>
+        </OpenRow>
+      </ul>
+    </section>
   );
 }
 
@@ -92,8 +100,7 @@ function WhatChanged({ today }: { today: string }) {
   const { top, rest } = topSpendingChanges(summary, 4);
   const rows = rest ? [...top, rest] : top;
   return (
-    <section aria-label="What changed" className={cn(CARD, 'flex min-w-0 flex-col gap-2 p-4 sm:p-6')}>
-      <h2 className="text-base font-bold">What changed</h2>
+    <div className="min-w-0 border-t border-border pt-4 [@container(min-width:60rem)]:border-t-0 [@container(min-width:60rem)]:pt-0">
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">Nothing spent this month or last yet.</p>
       ) : !summary.hasComparison ? (
@@ -116,7 +123,7 @@ function WhatChanged({ today }: { today: string }) {
           </tfoot>
         </table>
       )}
-    </section>
+    </div>
   );
 }
 

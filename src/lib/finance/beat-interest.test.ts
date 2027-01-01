@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
   extraGrossFor,
+  loanDeductionsOn,
+  salaryForLoanPay,
   loanInterestTest,
   salaryBeatingInterest,
   studentLoanInterestTest,
   type StudentLoanBeatInput,
 } from './beat-interest';
 import type { StudentLoanPlanKey } from './debt';
+import { studentLoanPay } from './student-loan-ledger';
+import type { RepayingLoan } from './student-loan-share';
+import { calculateUkTax } from './uk-tax-calculator';
 import {
   STUDENT_LOAN_DEFAULT_ASSUMPTIONS,
   studentLoanInterestRate,
@@ -132,5 +137,49 @@ describe('studentLoanInterestTest', () => {
   it('has nothing to show for a cleared loan or an unknown salary', () => {
     expect(studentLoanInterestTest({ ...loan({ balance: 0 }), salaryNow: 30000 })).toBeNull();
     expect(studentLoanInterestTest({ ...loan(), salaryNow: Number.NaN })).toBeNull();
+  });
+});
+
+describe('loanDeductionsOn', () => {
+  const held = (plan: StudentLoanPlanKey, over: Partial<RepayingLoan> = {}): RepayingLoan =>
+    ({ id: plan, plan, balance: 1000, from: '2020-04-06', until: '2050-04-01', ...over });
+  const threshold = (plan: StudentLoanPlanKey) => (plan === 'plan2' ? 29000 : 26000);
+  const on = (loans: RepayingLoan[]) => loanDeductionsOn(loans, '2027-01-01', threshold);
+
+  it('takes both an undergraduate and a postgraduate loan', () => {
+    expect(on([held('plan2'), held('postgrad')])).toEqual({ undergradPlan: 'plan2', postgradLoan: true });
+  });
+
+  it('takes the lowest threshold of two undergraduate plans', () => {
+    expect(on([held('plan2'), held('plan1')])).toEqual({ undergradPlan: 'plan1', postgradLoan: false });
+  });
+
+  it('leaves out loans not begun or ended, and has none for none', () => {
+    const none = { undergradPlan: 'none', postgradLoan: false };
+    expect(on([held('plan5', { from: '2027-04-06' }), held('postgrad', { until: '2027-01-01' })])).toEqual(none);
+    expect(on([])).toEqual(none);
+  });
+
+  it('needs the larger pay rise when both are repaid', () => {
+    const rise = (loans: RepayingLoan[]) => extraGrossFor(100, 35000, income => calculateUkTax({
+      income, kind: 'employed', region: 'rUK', benefitsInKind: 0, pensionContribution: 0, pensionShare: 0.05, pensionMethod: 'net-pay',
+      ...on(loans), children: 0, childcareSupport: 0, marriageAllowance: false,
+    }).takeHome)!;
+    expect(rise([held('plan2'), held('postgrad')])).toBeGreaterThan(2250);
+    expect(rise([held('plan2'), held('postgrad')])).toBeLessThan(2280);
+  });
+});
+
+describe('salaryForLoanPay', () => {
+  it.each([[28334, 5], [31000, 7], [45600, 5], [1, 99], [0, 10]])('is the least salary whose loan pay reaches %s at %s%%', (pay, percent) => {
+    const salary = salaryForLoanPay(pay, 'salary_sacrifice', percent)!;
+    expect(studentLoanPay(salary, 'salary_sacrifice', percent)).toBeGreaterThanOrEqual(pay);
+    if (salary > 0) expect(studentLoanPay(salary - 1, 'salary_sacrifice', percent)).toBeLessThan(pay);
+  });
+
+  it('is the pay itself without salary sacrifice, and null when all is sacrificed', () => {
+    expect(salaryForLoanPay(28334, 'net_pay', 5)).toBe(28334);
+    expect(salaryForLoanPay(28334, 'salary_sacrifice', 5)).toBe(29826);
+    expect(salaryForLoanPay(28334, 'salary_sacrifice', 100)).toBeNull();
   });
 });

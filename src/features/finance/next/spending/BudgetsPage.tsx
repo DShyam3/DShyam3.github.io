@@ -274,7 +274,7 @@ export default function BudgetsPage() {
           <section aria-label={inYear ? year : monthName(month, month)} className={cn(CARD, 'flex min-w-0 flex-col gap-2 p-4 sm:p-6')}>
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
               <h2 className="text-base font-bold">{inYear
-                ? <TitleLink to={`${pathForTab('cash-flow')}?range=${year}`} opens="the year in review">{year}</TitleLink>
+                ? <TitleLink to={`${pathForTab('cash-flow')}?range=${year}&show=review`} opens="the year in review">{year}</TitleLink>
                 : <TitleLink onOpen={() => openThing(keyOf('month', month))}>{monthName(month, month)}</TitleLink>}</h2>
               {!unknown && (
                 <div role="group" aria-label="Show" className={SEG_BOX}>

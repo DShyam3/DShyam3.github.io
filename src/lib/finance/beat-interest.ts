@@ -4,6 +4,9 @@
  */
 
 import type { StudentLoanPlanKey } from './debt';
+import { studentLoanPay, type StudentLoanPensionType } from './student-loan-ledger';
+import type { RepayingLoan } from './student-loan-share';
+import type { UkTaxInput, UkUndergradPlan } from './uk-tax-core';
 import {
   pence,
   studentLoanInterestRate,
@@ -64,6 +67,37 @@ export const extraGrossFor = (
     return high;
   }
   return null;
+};
+
+/**
+ * The loan deductions on pay today, from loans still owed: repayment begun and not
+ * ended. Payroll takes one undergraduate deduction, over the lowest threshold.
+ */
+export const loanDeductionsOn = (
+  owed: readonly RepayingLoan[],
+  today: string,
+  thresholdOf: (plan: StudentLoanPlanKey) => number,
+): Pick<UkTaxInput, 'undergradPlan' | 'postgradLoan'> => {
+  const repaying = owed.filter(loan => loan.from <= today && today < loan.until).map(loan => loan.plan);
+  const [lowest] = repaying
+    .filter((plan): plan is Exclude<UkUndergradPlan, 'none'> => plan !== 'postgrad')
+    .sort((a, b) => thresholdOf(a) - thresholdOf(b));
+  return { undergradPlan: lowest ?? 'none', postgradLoan: repaying.includes('postgrad') };
+};
+
+/**
+ * The salary before any sacrifice, in whole pounds, whose loan pay reaches `pay`:
+ * `studentLoanPay` the other way round. Null when all of it is sacrificed.
+ */
+export const salaryForLoanPay = (
+  pay: number,
+  pensionType: StudentLoanPensionType,
+  personalPensionPercent: number,
+): number | null => {
+  // What `studentLoanPay` keeps of £100, so its own rules decide what is sacrificed.
+  const kept = studentLoanPay(100, pensionType, personalPensionPercent) / 100;
+  if (!Number.isFinite(pay) || kept <= 0) return null;
+  return Math.ceil(pay / kept - 1e-6);
 };
 
 export interface StudentLoanBeatInput {

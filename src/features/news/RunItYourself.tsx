@@ -23,7 +23,7 @@ import {
   type Machine,
   type Verdict,
 } from './local-fit';
-import { Empty, LicenceChip, LoadFailed, LoadingRows, NewsSection, ShowMore } from './NewsParts';
+import { Empty, LicenceChip, LoadFailed, LoadingRows, NewsSection, NoteFailed, ShowMore, type SectionFold } from './NewsParts';
 
 const PAGE = 10;
 
@@ -172,12 +172,13 @@ const DISPLAY_MODES = [
   { key: 'table', label: 'Table' },
 ] as const;
 
-export function RunItYourself({ models, arenaByKey, devices, loading, failed }: {
+export function RunItYourself({ models, arenaByKey, devices, loading, failed, fold }: {
   models: readonly AiModelRow[];
   arenaByKey: Map<string, ArenaScoreRow>;
   devices: readonly InventoryDevice[];
   loading: boolean;
   failed: { models: boolean; devices: boolean };
+  fold: SectionFold;
 }) {
   const [scope, setScope] = useChoice<Scope>('models', ['all'], 'mine');
   const [display, setDisplay] = useChoice<DisplayMode>('sizes', ['table'], 'visual');
@@ -244,6 +245,12 @@ export function RunItYourself({ models, arenaByKey, devices, loading, failed }: 
     <NewsSection
       id="news-run-it-yourself"
       title="RUN IT YOURSELF"
+      fold={fold}
+      note={loading ? undefined
+        : failed.devices ? <NoteFailed what="Inventory" />
+        : failed.models ? <NoteFailed what="the models" />
+        : machines.length ? machines.map((machine) => machine.name).join(', ')
+        : 'No computer yet'}
       info={
         <div className="space-y-2">
           <p>

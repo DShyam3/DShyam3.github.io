@@ -171,6 +171,8 @@ interface DotMatrixGlobeProps {
     onRouteClick?: (hit: RouteHit) => void;
     /** A map with no travel on it: no visited legend and no "find me". */
     plain?: boolean;
+    /** Only the zoom buttons are shown under the map. */
+    foldTools?: boolean;
 }
 
 export function DotMatrixGlobe({
@@ -195,6 +197,7 @@ export function DotMatrixGlobe({
     onRouteHover,
     onRouteClick,
     plain = false,
+    foldTools = false,
 }: DotMatrixGlobeProps) {
     const pinFrame = useRef<PinHit[]>([]);
     const pinLat = focusPin?.lat;
@@ -2109,7 +2112,7 @@ export function DotMatrixGlobe({
             )}
             </div>
             {activeTier && <>
-                <div className="atlas-controls" role="group" aria-label="Map controls">
+                <div className="atlas-controls" role="group" aria-label="Map controls" data-folded={foldTools || undefined}>
                     <DropdownMenu modal={false}>
                         <DropdownMenuTrigger aria-label={`Map appearance: ${MAP_SURFACES[look]}`}>
                             <span aria-hidden="true" className={`dot-matrix-surface-chip dot-matrix-surface-chip--${look}`} />

@@ -80,6 +80,16 @@ export function parsePlaces(notes: string, saved: SpotDraft[]) {
   return { rows, duplicates, skipped };
 }
 
+/** The one line each step of "Save a place" folds to, in step order. */
+export function stepAnswers(draft: SpotDraft, coords: string, trip?: string, day?: string): [string, string, string] {
+  const point = coordinatePair(coords);
+  return [
+    [draft.name.trim() || 'No name yet', draft.city.trim(), categories[draft.category as keyof typeof categories], draft.link_url && 'Link'].filter(Boolean).join(' · '),
+    point ? `Pinned ${point.lat}, ${point.lon}` : coords.trim() ? 'Check the coordinates' : 'No pin, list only',
+    [trip ?? 'No trip yet', day, draft.visited && 'Visited'].filter(Boolean).join(' · '),
+  ];
+}
+
 export function planDays<T extends Pick<SpotDraft, 'planned_date'>>(spots: T[], items: TravelItinerary[]) {
   const days = new Map<string, { spots: T[]; items: TravelItinerary[] }>();
   function day(date: string | null) {

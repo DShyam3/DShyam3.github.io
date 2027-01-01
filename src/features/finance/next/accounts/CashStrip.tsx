@@ -2,7 +2,6 @@ import { useNavigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { useFinanceData } from '../../FinanceDataContext';
 import { pathForTab } from '../../surfaces';
-import { goTo } from '../plan/bits';
 import { FIGURE, Label, Leading, Press } from '../ui';
 import { pounds, wholeCash } from './accounts-model';
 
@@ -11,8 +10,8 @@ export function CashStrip({ className }: { className?: string }) {
   const { bankAccounts } = useFinanceData();
   const { cash, owed, net } = wholeCash(bankAccounts);
   const navigate = useNavigate();
-  // Folded, it is not on the page: the hash opens it.
-  const toCredit = () => (document.getElementById('your-credit') ? goTo('your-credit') : navigate({ search: window.location.search, hash: 'your-credit' }, { replace: true }));
+  // The hash opens it where it is folded, and scrolls to it.
+  const toCredit = () => navigate({ search: window.location.search, hash: 'your-credit' }, { replace: true });
   // Cash is the accounts listed under it. What is owed on cards is in Your credit, further down, and what is left is what the forecast starts from.
   const credit = bankAccounts.some(a => a.type === 'credit' && !a.closedOn) ? { onOpen: toCredit } : {};
   const parts = [['', '', 'Cash', cash, false, {}], ['−', 'less', 'Owed', owed, owed > 0, credit], ['=', 'leaves', 'Net cash', net, net < 0, { to: pathForTab('forecast') }]] as const;

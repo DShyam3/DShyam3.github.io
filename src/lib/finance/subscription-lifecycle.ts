@@ -36,6 +36,10 @@ export interface SubscriptionLifecycle {
   status: SubscriptionStatus;
   firstPaidDate: string;
   lastPaidDate: string;
+  /** Every day it was paid, oldest first. */
+  paidDates: string[];
+  /** This many days with no payment and it has stopped. */
+  staleAfterDays: number;
   tenureMonths: number;
   paymentCount: number;
   currentAmount: number;
@@ -218,6 +222,8 @@ function lifecycleOf(txs: readonly SubscriptionInputTransaction[], todayDay: num
     status,
     firstPaidDate: first.date,
     lastPaidDate: last.date,
+    paidDates: rows.map(r => r.date),
+    staleAfterDays: spec.staleAfterDays,
     tenureMonths,
     paymentCount: rows.length,
     currentAmount,

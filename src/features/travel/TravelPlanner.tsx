@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
-import { Bookmark, CalendarDays, Check, ExternalLink, Luggage, MapPin, Plus, Trash2 } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { Bookmark, CalendarDays, Check, ChevronDown, ExternalLink, Luggage, MapPin, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -8,7 +9,7 @@ import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { formatDayMonth } from '@/lib/format-date';
 import { TravelJournalEditor, type JournalEdit } from './TravelJournalEditor';
 import { ItineraryRows } from './TravelItineraryList';
-import { categories, coordinatePair, mapLink, parsePlaces, planDays, spotKey, type SpotDraft } from './plan';
+import { categories, coordinatePair, mapLink, parsePlaces, planDays, spotKey, stepAnswers, type SpotDraft } from './plan';
 import type { TravelItinerary, TravelTrip } from './journal-types';
 import type { JournalController } from './useTravelJournal';
 import { usePackingInventory, type Spot, type TravelPlan } from './useTravelPlan';
@@ -16,7 +17,9 @@ import { usePackingInventory, type Spot, type TravelPlan } from './useTravelPlan
 const field = 'block h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-ring';
 const linkStyle = 'inline-flex min-h-11 items-center gap-1 text-sm underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring';
 const saveError = 'Change not saved. Check your connection and refresh the list before retrying.';
-export type EditingSpot = { row?: Spot; draft: SpotDraft };
+/** `step` is the one to open on: 0 the place, 1 its pin, 2 its trip. */
+export type EditingSpot = { row?: Spot; draft: SpotDraft; step?: number };
+const stepTitles = ['Place', 'Pin', 'Trip'];
 export function blankSpot(tripId?: string): EditingSpot {
   return { draft: { name: '', city: '', category: 'place', link_url: null, lat: null, lon: null, trip_id: tripId || null, planned_date: null, visited: false } };
 }
@@ -30,6 +33,14 @@ export function SpotDialog({ editing, plan, trips, close, pick }: {
   const [error, setError] = useState('');
   const { change } = plan;
   const { askDelete, deleteDialog } = useDeleteConfirm();
+  // A saved place has every step answered, so all start folded.
+  const [step, setStep] = useState(editing.step ?? (row ? null : 0));
+  const [reached, setReached] = useState(row ? 2 : editing.step ?? 0);
+  const fields = useRef<HTMLDivElement>(null);
+  function go(next: number) {
+    flushSync(() => { setError(''); setStep(next); setReached(Math.max(reached, next)); });
+    fields.current?.querySelector<HTMLElement>('input, select')?.focus();
+  }
   const trip = trips.find(t => t.id === form.trip_id);
   const link = form.link_url ? mapLink(form.link_url) : null;
   const point = coordinatePair(coords);
@@ -38,11 +49,18 @@ export function SpotDialog({ editing, plan, trips, close, pick }: {
     name: form.name.trim(), city: form.city.trim(), category: form.category, link_url: link?.href ?? null,
     lat: point?.lat ?? null, lon: point?.lon ?? null, trip_id: form.trip_id, planned_date: form.planned_date, visited: form.visited,
   });
+  /** Opens the step that holds the mistake. */
+  function fail(at: number, message: string) {
+    go(at);
+    setError(message);
+    return false;
+  }
   function valid() {
-    if (form.link_url && !link) { setError('Use an HTTPS Apple Maps or Google Maps link.'); return false; }
-    if (coords.trim() && !point) { setError('Use latitude, longitude within ±90° and ±180°.'); return false; }
+    if (form.link_url && !link) return fail(0, 'Use an HTTPS Apple Maps or Google Maps link.');
+    if (coords.trim() && !point) return fail(1, 'Use latitude, longitude within ±90° and ±180°.');
     return true;
   }
+  const answers = stepAnswers(form, coords, trip?.title, form.planned_date ? formatDayMonth(form.planned_date, { withYear: true }) : undefined);
   return <Dialog open onOpenChange={open => { if (!open && !change.isPending) close(); }}>
     <DialogContent>
       <DialogTitle>{row ? 'Edit place' : 'Save a place'}</DialogTitle>
@@ -51,43 +69,63 @@ export function SpotDialog({ editing, plan, trips, close, pick }: {
         event.preventDefault();
         if (!valid()) return;
         const data = details();
-        if (!data.name) { setError('Give this place a name.'); return; }
+        if (!data.name) { fail(0, 'Give this place a name.'); return; }
         if (plan.spots.some(s => s.id !== row?.id && spotKey(s) === spotKey(data))) { setError('This place is already saved.'); return; }
         change.mutate(row ? { spot: row, patch: data } : { spots: [data] }, { onSuccess: close, onError: () => setError(saveError) });
       }}>
-        <label className="block">Apple Maps or Google Maps link
-          <Input type="url" maxLength={2048} placeholder="Paste a shared link" value={form.link_url ?? ''} onChange={e => {
-            const url = e.target.value.trim();
-            const map = mapLink(url);
-            setForm({ ...form, link_url: url || null, name: form.name || map?.name || '', category: map?.guide ? 'guide' : form.category });
-            if (map?.point) setCoords(map.point.lat + ', ' + map.point.lon);
-            else if (link?.point && point?.lat === link.point.lat && point.lon === link.point.lon) setCoords('');
-          }} />
-        </label>
-        <label className="block">Place name<Input required maxLength={200} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></label>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <label>City or region<Input maxLength={200} value={form.city} onChange={e => setForm({ ...form, city: e.target.value })} /></label>
-          <label>Category<select className={field} value={form.category} onChange={e => setForm({ ...form, category: e.target.value })}>
-            {Object.entries(categories).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-          </select></label>
-        </div>
-        <div>
-          <label className="block">Coordinates<Input placeholder="Latitude, longitude" value={coords} onChange={e => setCoords(e.target.value)} /></label>
-          <div className="flex flex-wrap items-center gap-x-4">
-            <Button type="button" size="sm" variant="outline" disabled={change.isPending} onClick={() => { if (valid()) pick({ row, draft: details() }); }}><MapPin aria-hidden="true" />Pick on atlas</Button>
-            {search && <><a className={linkStyle} rel="noreferrer" target="_blank" href={'https://maps.apple.com/?q=' + search}>Apple Maps</a>
-              <a className={linkStyle} rel="noreferrer" target="_blank" href={'https://www.google.com/maps/search/?api=1&query=' + search}>Google Maps</a></>}
-          </div>
-          {!point && <p className="text-xs text-muted-foreground">Without coordinates this stays on your list until you place a pin.</p>}
-        </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <label className="min-w-0">Trip<select className={field} value={form.trip_id ?? ''} onChange={e => setForm({ ...form, trip_id: e.target.value || null, planned_date: null })}>
-            <option value="">No trip yet</option>
-            {trips.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
-          </select></label>
-          <label className="min-w-0">Day<Input type="date" disabled={!trip} min={trip?.start_date ?? undefined} max={trip?.end_date ?? undefined} value={form.planned_date ?? ''} onChange={e => setForm({ ...form, planned_date: e.target.value || null })} /></label>
-        </div>
-        <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={form.visited} onChange={e => setForm({ ...form, visited: e.target.checked })} />Already visited</label>
+        {stepTitles.map((title, index) => index > reached ? null : index !== step
+          ? <button key={title} type="button" aria-expanded={false} onClick={() => go(index)}
+            className="flex min-h-11 w-full min-w-0 items-center gap-3 rounded-md border-b border-border text-left focus-visible:ring-2 focus-visible:ring-ring">
+            <span className="shrink-0 text-muted-foreground">{title}</span>
+            <span className="min-w-0 flex-1 truncate">{answers[index]}</span>
+            <ChevronDown size={16} aria-hidden="true" className="shrink-0 text-muted-foreground" />
+          </button>
+          : <div key={title} ref={fields} role="group" aria-label={title} className="space-y-4">
+            <h3 className="text-base font-bold">{title}</h3>
+            {index === 0 && <>
+              <label className="block">Apple Maps or Google Maps link
+                <Input type="url" maxLength={2048} placeholder="Paste a shared link" value={form.link_url ?? ''} onChange={e => {
+                  const url = e.target.value.trim();
+                  const map = mapLink(url);
+                  setForm({ ...form, link_url: url || null, name: form.name || map?.name || '', category: map?.guide ? 'guide' : form.category });
+                  if (map?.point) setCoords(map.point.lat + ', ' + map.point.lon);
+                  else if (link?.point && point?.lat === link.point.lat && point.lon === link.point.lon) setCoords('');
+                }} />
+              </label>
+              <label className="block">Place name<Input required maxLength={200} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></label>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <label>City or region<Input maxLength={200} value={form.city} onChange={e => setForm({ ...form, city: e.target.value })} /></label>
+                <label>Category<select className={field} value={form.category} onChange={e => setForm({ ...form, category: e.target.value })}>
+                  {Object.entries(categories).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+                </select></label>
+              </div>
+            </>}
+            {index === 1 && <>
+              <div>
+                <label className="block">Coordinates<Input placeholder="Latitude, longitude" value={coords} onChange={e => setCoords(e.target.value)} /></label>
+                <div className="flex flex-wrap items-center gap-x-4">
+                  <Button type="button" size="sm" variant="outline" disabled={change.isPending} onClick={() => { if (valid()) pick({ row, draft: details(), step: 1 }); }}><MapPin aria-hidden="true" />Pick on atlas</Button>
+                  {search && <><a className={linkStyle} rel="noreferrer" target="_blank" href={'https://maps.apple.com/?q=' + search}>Apple Maps</a>
+                    <a className={linkStyle} rel="noreferrer" target="_blank" href={'https://www.google.com/maps/search/?api=1&query=' + search}>Google Maps</a></>}
+                </div>
+                {!point && <p className="text-xs text-muted-foreground">Without coordinates this stays on your list until you place a pin.</p>}
+              </div>
+            </>}
+            {index === 2 && <>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <label className="min-w-0">Trip<select className={field} value={form.trip_id ?? ''} onChange={e => setForm({ ...form, trip_id: e.target.value || null, planned_date: null })}>
+                  <option value="">No trip yet</option>
+                  {trips.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
+                </select></label>
+                <label className="min-w-0">Day<Input type="date" disabled={!trip} min={trip?.start_date ?? undefined} max={trip?.end_date ?? undefined} value={form.planned_date ?? ''} onChange={e => setForm({ ...form, planned_date: e.target.value || null })} /></label>
+              </div>
+              <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={form.visited} onChange={e => setForm({ ...form, visited: e.target.checked })} />Already visited</label>
+            </>}
+            {index < 2 && <Button type="button" variant="secondary" className="min-h-11 w-full" onClick={() => {
+              if (index === 0 && !form.name.trim()) fail(0, 'Give this place a name.');
+              else if (valid()) go(index + 1);
+            }}>Next: {stepTitles[index + 1].toLowerCase()}</Button>}
+          </div>)}
         {plan.query.isError && <p role="alert">Could not check saved places. <Button type="button" onClick={() => void plan.query.refetch()}>Retry</Button></p>}
         {error && <p role="alert" className="text-destructive">{error}</p>}
         <div className="flex flex-wrap justify-end gap-2">
@@ -198,7 +236,7 @@ export function TravelPlanner({ plan, journal, trips, tripId, chooseTrip, edit, 
         </span>
       </button>
       {href && <a className={linkStyle + ' w-11 justify-center'} href={href} rel="noreferrer" target="_blank" aria-label={'Open map link for ' + spot.name}><ExternalLink size={16} aria-hidden="true" /></a>}
-      <Button variant="outline" size="sm" className="min-h-11" onClick={() => spot.lat !== null ? locate(spot) : edit({ row: spot, draft: spot })}>
+      <Button variant="outline" size="sm" className="min-h-11" onClick={() => spot.lat !== null ? locate(spot) : edit({ row: spot, draft: spot, step: 1 })}>
         <MapPin aria-hidden="true" />{spot.lat === null ? 'Pin' : 'Map'}
       </Button>
     </li>;
@@ -207,7 +245,7 @@ export function TravelPlanner({ plan, journal, trips, tripId, chooseTrip, edit, 
     <div className="flex flex-wrap items-center gap-2">
       <div className="min-w-0 flex-1 basis-52">
         <div className="readout-label">Private planner</div>
-        <h2 className="text-xl font-bold">{trip?.title ?? 'Saved places'}</h2>
+        <h2 className="text-2xl font-bold">{trip?.title ?? 'Saved places'}</h2>
       </div>
       <select aria-label="Choose a trip to plan" className={field + ' sm:max-w-64'} value={trip?.id ?? ''} onChange={e => chooseTrip(e.target.value)}>
         <option value="">All saved places</option>
@@ -230,7 +268,7 @@ export function TravelPlanner({ plan, journal, trips, tripId, chooseTrip, edit, 
           <h3 className="font-bold">Day by day</h3>
           <select className={field} aria-label="Add a saved place to this trip" value="" onChange={e => {
             const row = spots.find(s => s.id === e.target.value);
-            if (row) edit({ row, draft: { ...row, trip_id: trip.id } });
+            if (row) edit({ row, draft: { ...row, trip_id: trip.id }, step: 2 });
           }}>
             <option value="">Schedule a saved place…</option>
             {spots.filter(s => !s.trip_id).map(s => <option key={s.id} value={s.id}>{[s.name, s.city].filter(Boolean).join(' · ')}</option>)}

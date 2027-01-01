@@ -78,10 +78,11 @@ export function EditBookDialog({ book, trigger, onSave }: {
 
 const FROM = [{ key: 'books', label: 'From Books' }, { key: 'own', label: 'My own' }] as const;
 
-export function AddBookDialog({ trigger, books, onAdd }: {
+export function AddBookDialog({ trigger, books, state, onAdd }: {
   trigger: ReactElement;
   /** Books records not on the wall yet. */
   books: BookRow[];
+  state: 'loading' | 'failed' | 'ready';
   onAdd: (book: RecipeBook) => Promise<boolean>;
 }) {
   const [open, setOpen] = useState(false);
@@ -126,7 +127,7 @@ export function AddBookDialog({ trigger, books, onAdd }: {
                 </li>
               ))}
             </ul>
-            {!found.length && <p className="text-sm text-muted-foreground">No books to add.</p>}
+            {!found.length && <p className="text-sm text-muted-foreground">{state === 'loading' ? 'Loading your books…' : state === 'failed' ? 'Could not load your books.' : 'No books to add.'}</p>}
           </>
         )}
       </DialogContent>

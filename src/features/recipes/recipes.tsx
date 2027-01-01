@@ -3,7 +3,7 @@ import { uploadPhoto } from '@/lib/storage';
 import { parseLinkUrl } from '@/collections/link-icons';
 import { fetchRecipe } from './recipe-import';
 import { ScaledRecipe } from './ScaledRecipe';
-import { cleanCookedOn, cleanTags, countryName, recipeFormErrors } from './recipe-facts';
+import { cleanCookedOn, cleanTags, countryName, duration, recipeFormErrors } from './recipe-facts';
 import type { CollectionConfig, CollectionRow } from '@/collections/types';
 
 export interface RecipeRow extends CollectionRow {
@@ -69,16 +69,17 @@ export const recipesCollection: CollectionConfig<RecipeRow> = {
 
   card: {
     variant: 'media',
-    // Food photography, square.
     // Food photography reads better with more room than a square gives.
     aspect: '4 / 5',
     fallbackIcon: ChefHat,
     title: (recipe) => recipe.title,
-    subtitle: (recipe) => (recipe.is_personal ? 'My Recipe' : 'Reference Recipe'),
+    // Preparation and cooking together; nothing when neither is known.
+    subtitle: (recipe) => {
+      const minutes = (recipe.prep_minutes ?? 0) + (recipe.cook_minutes ?? 0);
+      return minutes ? duration(minutes) : undefined;
+    },
     image: (recipe) => recipe.image_url ?? undefined,
     href: (recipe) => recipe.link ?? undefined,
-    excerpt: (recipe) => recipe.description ?? undefined,
-    badge: (recipe) => (recipe.is_personal ? 'Personal' : 'Reference'),
   },
 
   // Image fields take a pasted URL or an upload; uploads go to the photos
@@ -150,5 +151,11 @@ export const recipesCollection: CollectionConfig<RecipeRow> = {
   },
 
   // onUpdate is there for the owner alone.
-  renderDetail: (recipe, onUpdate) => <ScaledRecipe key={`${recipe.id}:${recipe.servings}`} recipe={recipe} owner={!!onUpdate} />,
+  renderDetail: (recipe, onUpdate) => (
+    <>
+      {/* The owner's own is the usual case and goes unsaid. */}
+      {recipe.is_personal === false && <p className="text-sm text-muted-foreground">Reference recipe</p>}
+      <ScaledRecipe key={`${recipe.id}:${recipe.servings}`} recipe={recipe} owner={!!onUpdate} />
+    </>
+  ),
 };

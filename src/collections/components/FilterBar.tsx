@@ -2,8 +2,10 @@ import type { ReactNode } from 'react';
 import { Filter, Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { ResponsivePopover } from '@/components/ui/responsive-popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { cn } from '@/lib/utils';
 import { ALL } from '../facets';
 import type { CollectionConfig, CollectionRow, FacetDef } from '../types';
 
@@ -27,6 +29,7 @@ export function FilterBar<T extends CollectionRow>({
   setSearch,
   sortControl,
 }: FilterBarProps<T>) {
+  const isMobile = useIsMobile();
   const showSearch = Boolean(config.searchFields?.length);
   const ignored = (facet: FacetDef<T>) => Boolean(search.trim()) && facet.ignoredWhileSearching;
   // The first control stays, as the way back to one option; the rest have nothing to say during a search.
@@ -38,6 +41,13 @@ export function FilterBar<T extends CollectionRow>({
   ).length;
 
   if (!primaryFacet && !showSearch && !sortControl) return null;
+
+  // A phone has one row: with more than one control, they all go into Filters.
+  const folded = isMobile && (extraFacets.length > 0 || Boolean(sortControl));
+  const choice = folded && primaryFacet && !ignored(primaryFacet)
+    ? primaryFacet.options.find((option) => option.key === filters[primaryFacet.key])?.label
+    : undefined;
+  const filtersLabel = `${choice ?? 'Filters'}${activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}`;
 
   const facetSelect = (facet: FacetDef<T>, primary = false) => {
     const all = { key: ALL, label: 'All' };
@@ -51,10 +61,10 @@ export function FilterBar<T extends CollectionRow>({
     const label = facet.label ?? facet.key.replace(/[_-]/g, ' ').replace(/^./, (letter) => letter.toUpperCase());
 
     return (
-      <div key={facet.key} className={primary ? 'w-[210px] max-w-full shrink-0' : 'space-y-2'}>
+      <div key={facet.key} className={primary ? 'min-w-0 flex-[3] sm:w-[210px] sm:max-w-full sm:flex-none' : 'space-y-2'}>
         {!primary && <p className="text-sm font-medium">{label}</p>}
         <Select value={ignored(facet) ? '' : filters[facet.key] ?? ALL} onValueChange={(value) => setFilter(facet.key, value)}>
-          <SelectTrigger aria-label={`${label} filter`} className="h-11 w-full text-sm">
+          <SelectTrigger aria-label={`${label} filter`} className="min-h-11 w-full text-sm leading-tight">
             <SelectValue placeholder="All" />
           </SelectTrigger>
           <SelectContent>
@@ -71,9 +81,9 @@ export function FilterBar<T extends CollectionRow>({
 
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
-      {primaryFacet && facetSelect(primaryFacet, true)}
+      {!folded && primaryFacet && facetSelect(primaryFacet, true)}
       {showSearch && (
-        <div className="relative min-w-[150px] flex-1">
+        <div className="relative min-w-0 flex-[2] sm:min-w-[150px] sm:flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             aria-label={`Search ${config.noun.plural.toLowerCase()}`}
@@ -81,7 +91,7 @@ export function FilterBar<T extends CollectionRow>({
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             autoComplete={config.adminOnly ? 'off' : undefined}
-            className="h-11 w-full pl-9 pr-10"
+            className={cn('h-11 w-full pl-9', search ? 'pr-10' : 'pr-3')}
           />
           {search && (
             <Button
@@ -98,20 +108,27 @@ export function FilterBar<T extends CollectionRow>({
           )}
         </div>
       )}
-      {extraFacets.length > 0 && (
+      {(extraFacets.length > 0 || folded) && (
         <ResponsivePopover
           trigger={
-            <Button variant="outline" className="h-11 gap-2">
-              <Filter className="h-4 w-4" />Filters{activeFilterCount > 0 && ` (${activeFilterCount})`}
+            <Button
+              variant="outline"
+              className="min-h-11 max-w-[60%] gap-2 whitespace-normal text-left leading-tight sm:max-w-none"
+              aria-label={choice ? `${filtersLabel}, filters` : undefined}
+            >
+              <Filter className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 [overflow-wrap:anywhere]">{filtersLabel}</span>
             </Button>
           }
           title={`Filter ${config.noun.plural.toLowerCase()}`}
           label={`${config.noun.plural} filters`}
         >
+          {folded && primaryFacet && facetSelect(primaryFacet)}
           {extraFacets.map((facet) => facetSelect(facet))}
+          {folded && sortControl}
         </ResponsivePopover>
       )}
-      {sortControl}
+      {!folded && sortControl}
     </div>
   );
 }

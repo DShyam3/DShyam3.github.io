@@ -29,8 +29,8 @@ export default function CookbookWall({ items, allItems, loading, filters, isAdmi
   const navigate = useNavigate();
   const location = useLocation();
   const asked = new URLSearchParams(location.search).get(KEY);
-  const { books, entries, loading: sorting, ready, add, update, remove, put, takeOut } = useRecipeBooks();
-  const { data: records = [] } = useQuery(collectionQuery<BookRow>(booksCollection));
+  const { books, entries, loading: sorting, ready, failed, retry, add, update, remove, put, takeOut } = useRecipeBooks();
+  const { data: records = [], isPending: reading, isError: unread } = useQuery(collectionQuery<BookRow>(booksCollection));
   const { askDelete, deleteDialog } = useDeleteConfirm();
 
   const recordOf = new Map(records.map((record) => [record.id, record]));
@@ -77,6 +77,16 @@ export default function CookbookWall({ items, allItems, loading, filters, isAdmi
     return <div className="py-4"><Skeleton className="h-80 rounded-2xl" /></div>;
   }
 
+  // Not every recipe as a loose page: that would say the sorting was lost.
+  if (failed) {
+    return (
+      <div role="alert" className="space-y-4 py-12 text-center">
+        <p className="text-muted-foreground">Could not load your cookbooks.</p>
+        <Button variant="outline" className="min-h-11" onClick={() => void retry()}>Retry</Button>
+      </div>
+    );
+  }
+
   if (!open) {
     const taken = new Set(books.map((book) => book.book_id));
     return (
@@ -85,6 +95,7 @@ export default function CookbookWall({ items, allItems, loading, filters, isAdmi
           <div className="flex justify-end">
             <AddBookDialog
               books={records.filter((record) => !taken.has(record.id))}
+              state={reading ? 'loading' : unread && !records.length ? 'failed' : 'ready'}
               onAdd={add}
               trigger={<Button variant="outline" className="min-h-11"><Plus />Add a book</Button>}
             />

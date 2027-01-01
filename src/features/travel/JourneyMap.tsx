@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ArrowRight, Crosshair, Pause, Play, SkipBack, SkipForward, Square } from 'lucide-react';
+import { ArrowRight, Crosshair, Pause, Play, SkipBack, SkipForward, SlidersHorizontal, Square } from 'lucide-react';
 import { DotMatrixGlobe, type DotMatrixGlobeProps } from '@/features/travel/globe/DotMatrixGlobe';
 import type { MapReplayLeg } from '@/features/travel/globe/routeOverlay';
 import { Button } from '@/components/ui/button';
@@ -71,6 +71,10 @@ export function JourneyMap({ children, legs, onReplayStart, ...map }: JourneyMap
     const [speed, setSpeed] = useState(1);
     const cancelFollow = useCallback(() => setFollow(false), []);
     const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
+    // Matches the phone breakpoint in TravelPage.css.
+    const phone = useMediaQuery('(max-width: 639px)');
+    const [tools, setTools] = useState(false);
+    const folded = phone && !tools;
     const durations = useMemo(() => legs.map(leg => replayDuration(leg.distanceKm)), [legs]);
     const leg = cursor && legs[cursor.legIndex];
     const index = cursor?.legIndex ?? 0;
@@ -150,8 +154,14 @@ export function JourneyMap({ children, legs, onReplayStart, ...map }: JourneyMap
                     </div>
                 </div>
             ) : (
-                <div className="travel-atlas-header">
+                <div className="travel-atlas-header" data-folded={folded || undefined}>
                     {children}
+                    {phone && (
+                        <Button type="button" variant={tools ? 'secondary' : 'outline'} size="icon" className="travel-tools-toggle h-11 w-11"
+                            aria-label="Map tools" aria-expanded={tools} onClick={() => setTools(open => !open)}>
+                            <SlidersHorizontal aria-hidden="true" />
+                        </Button>
+                    )}
                     {!!legs.length && (
                         <Button type="button" ref={trigger} size="sm" aria-label="Replay journeys in chronological order"
                             className="text-xs [@media(pointer:coarse)]:min-h-11"
@@ -166,7 +176,7 @@ export function JourneyMap({ children, legs, onReplayStart, ...map }: JourneyMap
                 </div>
             )}
             <div className="relative flex min-h-0 flex-1 flex-col">
-                <DotMatrixGlobe {...map} routeReplay={replay} onReplayFollowCancel={cancelFollow} />
+                <DotMatrixGlobe {...map} foldTools={folded} routeReplay={replay} onReplayFollowCancel={cancelFollow} />
             </div>
         </>
     );

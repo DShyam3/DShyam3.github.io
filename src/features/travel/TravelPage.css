@@ -35,6 +35,8 @@
   border-bottom: 1px solid hsl(var(--border) / 0.7);
 }
 
+.travel-atlas-header[data-folded] > :not(.travel-dot-tooltip, .travel-tools-toggle) { display: none; }
+
 .travel-views {
   flex-wrap: wrap;
   gap: 0.25rem;
@@ -97,14 +99,14 @@
 }
 
 .travel-progress > * + * { border-left: 1px solid hsl(var(--border) / 0.55); }
-.travel-progress strong { font-size: clamp(1.25rem, 2vw, 1.75rem); color: hsl(var(--foreground)); line-height: 1.15; }
+.travel-progress strong { font-size: 1.5rem; color: hsl(var(--foreground)); line-height: 1.15; }
 .travel-progress button:last-child strong { color: hsl(var(--primary)); }
 .travel-progress button span { display: flex; align-items: center; gap: 0.25rem; }
 .travel-breakdown { padding: 0.75rem 1rem; border-bottom: 1px solid hsl(var(--border)); }
 .travel-search { position: relative; padding: 0.75rem; }
 .travel-search svg { position: absolute; left: 1.5rem; top: 50%; transform: translateY(-50%); pointer-events: none; color: hsl(var(--muted-foreground)); }
-.travel-search input { padding-left: 2.25rem; min-height: 2.75rem; font-size: 0.8125rem; }
-.travel-matches p, .travel-sidebar-empty { font-size: 0.8125rem; padding: 0.75rem 1rem; color: hsl(var(--muted-foreground)); }
+.travel-search input { padding-left: 2.25rem; min-height: 2.75rem; font-size: 0.875rem; }
+.travel-matches p, .travel-sidebar-empty { font-size: 0.875rem; padding: 0.75rem 1rem; color: hsl(var(--muted-foreground)); }
 
 .travel-continent-toggle {
   display: grid;
@@ -118,7 +120,7 @@
 }
 
 .travel-continent-toggle[aria-expanded="true"] { background: hsl(var(--secondary) / 0.65); }
-.travel-continent-name { font-size: 0.9375rem; font-weight: 700; }
+.travel-continent-name { font-size: 1rem; font-weight: 700; }
 .travel-continent-stats, .travel-city-col, .travel-sidebar small {
   color: hsl(var(--muted-foreground));
   font-size: 0.75rem;
@@ -173,7 +175,7 @@
 .travel-world-flags, .travel-more {
   border-top: 1px solid hsl(var(--border) / 0.7);
   color: hsl(var(--primary));
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   font-weight: 700;
 }
 .travel-more { justify-content: center; }
@@ -198,7 +200,7 @@
 }
 .travel-sidebar .city-panel-header { display: flex; gap: 0.75rem; align-items: center; padding: 1rem 0.75rem 1rem 0.25rem; border-bottom: 1px solid hsl(var(--border) / 0.55); }
 .city-panel-country-name { font-size: 1.125rem; line-height: 1.35; font-weight: 700; }
-.travel-country-facts { padding: 0.75rem 1rem; font-size: 0.8125rem; }
+.travel-country-facts { padding: 0.75rem 1rem; font-size: 0.875rem; }
 .travel-country-facts div { display: flex; justify-content: space-between; gap: 0.75rem; }
 .travel-country-facts div + div { margin-top: 0.5rem; }
 .travel-country-facts dt { color: hsl(var(--muted-foreground)); }
@@ -210,7 +212,7 @@
   gap: 0.5rem;
   padding: 0.75rem 1rem;
   background: hsl(var(--secondary) / 0.65);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   font-weight: 700;
 }
 .city-panel-label span { color: hsl(var(--muted-foreground)); }
@@ -283,7 +285,7 @@
   min-width: 2.75rem;
   justify-content: center;
   padding: 0 0.5rem;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   color: hsl(var(--foreground));
 }
 
@@ -298,7 +300,7 @@
 
 .travel-tooltip-label {
   font-weight: 700;
-  font-size: 0.9375rem;
+  font-size: 1rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

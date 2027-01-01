@@ -1,6 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
 import { parseLinkUrl } from '@/collections/link-icons';
 import type { FormValues } from '@/collections/types';
+import { priceLeftIn } from './private-details';
 
 // Titles a shop's bot check or error page gives, matched whole so a product's name is not caught.
 const REFUSAL =
@@ -35,7 +36,12 @@ export function productName(title: string, hostname: string): string {
   if (domain > 0) parts = parts.slice(0, domain - 1);
   while (parts.length && isShop(parts[0])) parts = parts.slice(2);
   while (parts.length && isShop(parts[parts.length - 1])) parts = parts.slice(0, -2);
-  return parts.length && !REFUSAL.test(parts[0].trim()) ? parts.join('').trim() : '';
+  // Everyone can read a name, and prices are private.
+  const kept: string[] = [];
+  parts.forEach((part, i) => {
+    if (i % 2 === 0 && !priceLeftIn(part)) kept.push(kept.length ? parts[i - 1] : '', part);
+  });
+  return kept.length && !REFUSAL.test(kept[1].trim()) ? kept.join('').trim() : '';
 }
 
 const https = (value: unknown): value is string => typeof value === 'string' && /^https:\/\//i.test(value);

@@ -38,6 +38,8 @@ interface FaceProps {
   /** A cleaned copy kept whole: the tile becomes a plate in its backdrop colour. */
   plate?: { className: string; style: CSSProperties };
   excerpt?: string;
+  /** The picture alone: no text beneath it. */
+  bare?: boolean;
   badge?: string;
   /** Right-aligned beside the title, e.g. a price. */
   meta?: string;
@@ -53,6 +55,9 @@ const IMAGE_FIT_CLASS: Record<ImageFit, string> = {
   contain: 'object-contain p-4',
   logo: 'object-contain p-6 no-outline',
 };
+
+// On a phone or a touch screen, edit and delete are in the opened record only.
+const NOT_ON_TOUCH = 'max-sm:hidden [@media(pointer:coarse)]:hidden';
 
 /**
  * Props that make a clickable card reachable without a mouse.
@@ -85,13 +90,13 @@ function openableProps(title: string, onOpen: () => void) {
 /**
  * A 3:4 image with a fixed text block beneath it.
  *
- * The text block reserves room for two lines of title, one of subtitle and two
- * of excerpt whether or not they are all used, so every card is exactly the
- * same height. Without that, a two-line title made one card taller than its
+ * The text block reserves room for two lines of title, and for one of subtitle
+ * and two of excerpt where the collection has them, whether or not this card
+ * uses them, so every card in it is exactly the same height. Without that, a two-line title made one card taller than its
  * neighbours and the wall lost its rhythm.
  */
 function MediaFace({
-  Fallback, imageFit, aspect, title, subtitle, image: preview, original, imagePending, cutoutClass, plate, excerpt, badge, meta, actions,
+  Fallback, imageFit, aspect, title, subtitle, image: preview, original, imagePending, cutoutClass, plate, excerpt, bare, badge, meta, actions,
   onOpen, canEdit,
 }: FaceProps) {
   // Stored image URLs go stale -- a cover moves, a shop takes a product photo
@@ -151,12 +156,10 @@ function MediaFace({
           // No title: it is on the next line, and a wide tile is too short to hold it as well.
           <div className={cn('missing-art w-full h-full flex flex-col items-center justify-center gap-2 px-3 text-center', badge ? 'pt-8 pb-2' : 'py-3')}>
             <Fallback className="h-9 w-9 text-primary" aria-hidden="true" />
-            {brokenImage ? (
+            {brokenImage && (
               <span className="text-xs font-medium text-destructive">
                 Image no longer loads. Edit to replace it.
               </span>
-            ) : (
-              <span className="text-xs text-muted-foreground">No artwork available</span>
             )}
           </div>
         )}
@@ -170,42 +173,52 @@ function MediaFace({
         )}
       </div>
 
-      <div className="card-body p-3 flex flex-col gap-1 flex-1">
-        {/* The title gets the line to itself. It used to share one with the
-            price, which is `whitespace-nowrap shrink-0` and so took what it
-            needed first -- on a narrow card that left the title ~40px and
-            "Hades Wireless Gaming Headset" rendered as "Ha:". Letting the
-            price wrap under the title instead only moved the problem: it
-            landed at a different height on every card, according to how many
-            lines the title above it ran to, and the wall stopped lining up.
-            It sits with the brand instead, on a row that is always there. */}
-        <h3 className="card-title text-sm font-medium line-clamp-2 min-h-[2.5rem]">
-          {title}
-        </h3>
-        <div className="card-meta flex items-baseline justify-between gap-2 min-h-[1rem]">
-          <p className="text-xs text-muted-foreground line-clamp-1 min-w-0">
-            {subtitle ?? '\u00a0'}
-          </p>
-          {meta && (
-            <span className="text-sm font-medium text-foreground/90 whitespace-nowrap shrink-0 tabular-nums">
-              {meta}
-            </span>
-          )}
-        </div>
-        <p className="card-sub text-xs text-muted-foreground line-clamp-2 min-h-[2rem]">
-          {excerpt ?? '\u00a0'}
-        </p>
+      {(!bare || actions) && (
+      <div className={cn('card-body p-3 flex flex-col gap-1 flex-1', bare && NOT_ON_TOUCH)}>
+        {!bare && (
+          <>
+            {/* The title gets the line to itself. It used to share one with the
+                price, which is `whitespace-nowrap shrink-0` and so took what it
+                needed first -- on a narrow card that left the title ~40px and
+                "Hades Wireless Gaming Headset" rendered as "Ha:". Letting the
+                price wrap under the title instead only moved the problem: it
+                landed at a different height on every card, according to how many
+                lines the title above it ran to, and the wall stopped lining up.
+                It sits with the brand instead, on its own row. */}
+            <h3 className="card-title text-sm font-medium line-clamp-2 min-h-[2.5rem]">
+              {title}
+            </h3>
+            {(subtitle !== undefined || meta) && (
+              <div className="card-meta flex items-baseline justify-between gap-2 min-h-[1rem]">
+                <p className="text-xs text-muted-foreground line-clamp-1 min-w-0">
+                  {subtitle || '\u00a0'}
+                </p>
+                {meta && (
+                  <span className="text-sm font-medium text-foreground/90 whitespace-nowrap shrink-0 tabular-nums">
+                    {meta}
+                  </span>
+                )}
+              </div>
+            )}
+            {excerpt !== undefined && (
+              <p className="card-sub text-xs text-muted-foreground line-clamp-2 min-h-[2rem]">
+                {excerpt || '\u00a0'}
+              </p>
+            )}
+          </>
+        )}
         {/* Below the text rather than over the artwork, where they covered
             the badge and the missing-art caption on a narrow card. */}
         {actions && (
           <div
-            className="card-actions mt-auto flex justify-end gap-1"
+            className={cn('card-actions mt-auto flex justify-end gap-1', NOT_ON_TOUCH)}
             onClick={(e) => e.stopPropagation()}
           >
             {actions}
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }
@@ -228,7 +241,7 @@ function TextFace({ title, subtitle, badge, actions, onOpen }: FaceProps) {
       <p className="text-base font-serif leading-relaxed whitespace-pre-wrap break-words flex-1">"{title}"</p>
       {subtitle && <p className="text-sm text-muted-foreground mt-4">— {subtitle}</p>}
       <div
-        className="flex items-center justify-end gap-1 mt-4"
+        className={cn('flex items-center justify-end gap-1 mt-4', NOT_ON_TOUCH)}
         onClick={(e) => e.stopPropagation()}
       >
         {actions}
@@ -268,12 +281,13 @@ export function EntityCard<T extends CollectionRow>({
 
   const { card } = config;
   const title = card.title(item);
-  const subtitle = card.subtitle?.(item);
+  // Empty rather than absent where the collection has the row, to keep cards level.
+  const subtitle = card.subtitle && (card.subtitle(item) ?? '');
   const source = card.image?.(item);
   const clean = Boolean(card.cleanImage);
   const shown = useShownImage(source, clean);
   const image = card.imageIsContent && shown.image ? photoPreviewUrl(shown.image.src) : shown.image?.src;
-  const excerpt = card.excerpt?.(item);
+  const excerpt = card.excerpt && (card.excerpt(item) ?? '');
   const badge = card.badge?.(item);
   const meta = card.meta?.(item);
   const dimmed = card.dimmed?.(item) ?? false;
@@ -323,6 +337,7 @@ export function EntityCard<T extends CollectionRow>({
           cutoutClass={shown.image ? shownImageClass(shown.image, card.imageFit === 'logo') : undefined}
           plate={plateProps(shown.image)}
           excerpt={excerpt}
+          bare={card.imageIsContent}
           badge={badge}
           meta={meta}
           actions={onUpdate || onRemove ? actions : null}

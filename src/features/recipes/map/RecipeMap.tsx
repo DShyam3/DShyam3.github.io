@@ -7,7 +7,7 @@ import type { CollectionViewContext } from '@/collections/types';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAtlasLabels } from '@/features/travel/globe/atlasLabels';
-import { hexAtPoint, loadHexTier } from '@/features/travel/globe/hexMapData';
+import { countriesNear, loadHexTier } from '@/features/travel/globe/hexMapData';
 import { safeImageSrc } from '@/lib/safe-url';
 import { countryName, duration } from '../recipe-facts';
 import type { RecipeRow } from '../recipes';
@@ -45,16 +45,18 @@ export default function RecipeMap({ items, allItems, loading, isAdmin }: Collect
   const [openPin, setOpenPin] = useState<string | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const close = useRef<HTMLButtonElement>(null);
+  const map = useRef<HTMLDivElement>(null);
+  const closePin = () => {
+    setOpenPin(null);
+    map.current?.focus({ preventScroll: true });
+  };
 
   const places = useMemo(() => {
     const found = new Map<string, { place: RecipePlace; recipes: RecipeRow[] }>();
     if (!labels || tier.isPending) return found;
-    const countryAt = (lat: number, lon: number) => {
-      const cell = tier.data && hexAtPoint(lat, lon, tier.data, 1);
-      return cell ? tier.data?.cellCodes.get(cell) : undefined;
-    };
+    const countriesAt = (lat: number, lon: number) => (tier.data ? countriesNear(lat, lon, tier.data) : []);
     for (const recipe of items) {
-      const place = recipePlace(recipe, labels, countryAt);
+      const place = recipePlace(recipe, labels, countriesAt);
       if (!place) continue;
       const at = found.get(place.id);
       if (at) at.recipes.push(recipe);
@@ -118,7 +120,7 @@ export default function RecipeMap({ items, allItems, loading, isAdmin }: Collect
           ))}
         </div>
       )}
-      <div className="relative h-[60svh] lg:h-[32rem]">
+      <div ref={map} tabIndex={-1} role="group" aria-label="Map of recipes" className="relative h-[60svh] outline-none lg:h-[32rem]">
         <Suspense fallback={<Skeleton className="h-full rounded-2xl" />}>
           <DotMatrixGlobe
             plain
@@ -133,12 +135,12 @@ export default function RecipeMap({ items, allItems, loading, isAdmin }: Collect
           <div
             role="dialog"
             aria-label={`Recipes from ${heading}`}
-            onKeyDown={(event) => event.key === 'Escape' && setOpenPin(null)}
+            onKeyDown={(event) => event.key === 'Escape' && closePin()}
             className="absolute inset-x-2 top-2 flex max-h-[calc(100%-16px)] flex-col rounded-2xl border border-border bg-popover/95 p-4 text-popover-foreground shadow-xl backdrop-blur-xl sm:left-auto sm:w-80 [@media(prefers-reduced-transparency:reduce)]:bg-popover [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none"
           >
             <div className="flex items-center justify-between gap-2">
               <h3 className="min-w-0 break-words text-base font-semibold">{heading}</h3>
-              <Button ref={close} variant="ghost" size="icon" className="h-11 w-11 shrink-0" aria-label="Close" onClick={() => setOpenPin(null)}>
+              <Button ref={close} variant="ghost" size="icon" className="h-11 w-11 shrink-0" aria-label="Close" onClick={closePin}>
                 <X aria-hidden="true" />
               </Button>
             </div>

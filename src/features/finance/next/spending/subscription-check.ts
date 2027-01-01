@@ -1,3 +1,4 @@
+import { epochDay } from '@/lib/finance/dates';
 import type { SubscriptionLifecycle } from '@/lib/finance/subscription-lifecycle';
 
 /** The monthly check-up. Answers are kept as keys in the dismissed-suggestions store. */
@@ -17,6 +18,10 @@ export interface Cancelling {
   chargedOn: string | null;
 }
 
+/** A mark is over once payments stopped for too long after it: what is paid since is a new subscription. */
+const restarted = ({ paidDates, staleAfterDays }: SubscriptionLifecycle, markedOn: string): boolean =>
+  paidDates.some((date, i) => i > 0 && date > markedOn && epochDay(date)! - epochDay(paidDates[i - 1]!)! > staleAfterDays);
+
 export function subscriptionCheck(
   subscriptions: readonly SubscriptionLifecycle[],
   stored: ReadonlySet<string>,
@@ -33,7 +38,7 @@ export function subscriptionCheck(
     const own = new Set([sub.id, ...sub.paymentIds]);
     const cancels = marks.flatMap(key => {
       const [, date, id] = CANCEL.exec(key) ?? [];
-      return date && id && own.has(id) ? [{ key, date }] : [];
+      return date && id && own.has(id) && !restarted(sub, date) ? [{ key, date }] : [];
     });
     if (cancels.length > 0) {
       const markedOn = cancels.map(c => c.date).sort().at(-1)!;

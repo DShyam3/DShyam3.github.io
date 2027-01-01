@@ -1,6 +1,7 @@
-import { useId, useState } from 'react';
+import { useId, useState, type KeyboardEvent } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { useToast } from '@/hooks/use-toast';
 import { HOW_OFTEN } from '@/lib/finance/recurring-detection';
 import type { SubscriptionPriceRise } from '@/lib/finance/subscription-audit';
 import type { SubscriptionLifecycle } from '@/lib/finance/subscription-lifecycle';
@@ -10,6 +11,9 @@ import { MerchantAvatar } from '../../components/MerchantAvatar';
 import { useFinanceData } from '../../FinanceDataContext';
 import { LINK } from '../ui';
 import { cancelKey, keepKey, subscriptionCheck } from './subscription-check';
+
+/** A held Enter presses again and again, and would answer the next one unseen. */
+const once = (event: KeyboardEvent) => { if (event.repeat) event.preventDefault(); };
 
 interface SubscriptionCheckProps {
   subscriptions: readonly SubscriptionLifecycle[];
@@ -24,6 +28,7 @@ export function SubscriptionCheck({ subscriptions, rises, today, formatGBP, head
   const { dismissedSuggestions, hiddenSuggestionsFailed, dismissSuggestion, restoreSuggestion } = useFinanceData();
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const { toast } = useToast();
   const panel = useId();
 
   if (hiddenSuggestionsFailed) return null;
@@ -38,6 +43,12 @@ export function SubscriptionCheck({ subscriptions, rises, today, formatGBP, head
     if (controlGoes) toHeading();
     await write();
     setSaving(false);
+  };
+  const keep = async ({ id, canonicalName }: SubscriptionLifecycle) => {
+    const key = keepKey(today, id);
+    if (await dismissSuggestion(key)) {
+      toast({ title: `${canonicalName} kept`, action: { label: 'Undo', onClick: () => void restoreSuggestion(key, 'Keep undone') } });
+    }
   };
   const money = (amount: number) => <span className="whitespace-nowrap tabular-nums">{formatGBP(amount)}</span>;
 
@@ -60,9 +71,9 @@ export function SubscriptionCheck({ subscriptions, rises, today, formatGBP, head
                   {rise && <span className="text-xs text-muted-foreground"><b className="whitespace-nowrap tabular-nums text-destructive">+{formatGBP(rise.delta)}</b> in {formatMonthYear(rise.lastChangedOn)}</span>}
                 </div>
               </div>
-              <div className="flex gap-2">
+              <div className="flex gap-2" onKeyDown={once}>
                 <Button type="button" variant="outline" className="h-11 flex-1 bg-card aria-disabled:opacity-50 sm:flex-none" aria-disabled={saving} aria-label={`Keep ${current.canonicalName}`}
-                  onClick={() => void save(() => dismissSuggestion(keepKey(today, current.id)), due.length === 1)}>Keep</Button>
+                  onClick={() => void save(() => keep(current), due.length === 1)}>Keep</Button>
                 <Button type="button" variant="outline" className="h-11 flex-1 bg-card aria-disabled:opacity-50 sm:flex-none" aria-disabled={saving} aria-label={`Cancel ${current.canonicalName}`}
                   onClick={() => void save(() => dismissSuggestion(cancelKey(today, current.id)), due.length === 1)}>Cancel</Button>
               </div>
@@ -74,7 +85,7 @@ export function SubscriptionCheck({ subscriptions, rises, today, formatGBP, head
         <div className="flex min-w-0 flex-col gap-1">
           <h3 className="text-sm font-bold">Cancelling</h3>
           <p className="text-xs text-muted-foreground">Cancel it with them too. If they charge again, it shows here.</p>
-          <ul aria-label="Cancelling" className="text-sm">
+          <ul aria-label="Cancelling" className="text-sm" onKeyDown={once}>
             {cancelling.map(({ sub, keys, markedOn, chargedOn }) => (
               <li key={sub.id} className="flex items-center gap-3 border-t border-border py-2">
                 <MerchantAvatar merchant={sub.canonicalName} />

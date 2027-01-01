@@ -1,9 +1,10 @@
 import { useId, useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { AnimatedNumber } from '@/components/ui/animated-number';
 import { InfoTip } from '@/components/ui/info-tip';
 import { BreakdownMeter } from './breakdown-meter';
+import { Fold } from './Fold';
 import { Slider } from '@/components/ui/slider';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { SPRING_PILL } from '@/theme/motion';
@@ -84,6 +85,35 @@ const UNITS: { unit: YearTimeUnit; label: string }[] = [
   { unit: 'weeks', label: 'Weeks' },
 ];
 
+type SliderGroup = 'needs' | 'work' | 'free';
+const SLIDER_GROUPS = ['needs', 'work', 'free', 'none'] as const;
+const FOLD_CARD = 'rounded-2xl bg-card px-4 py-2 shadow-card sm:px-6';
+
+/** The sliders of each group, named as on the slider, for the line of a closed group. */
+const GROUP_INPUTS: Record<SliderGroup, Partial<Record<keyof YearHoursInput, string>>> = {
+  needs: {
+    sleepHoursPerDay: 'Sleep',
+    gettingReadyHoursPerDay: 'Personal care',
+    eatingHoursPerDay: 'Eating',
+    houseworkHoursPerDay: 'Housework',
+    caringHoursPerDay: 'Caring',
+  },
+  work: {
+    workingDaysPerWeek: 'Working days',
+    bankHolidays: 'Bank holidays',
+    leaveDays: 'Leave',
+    workingHoursPerDay: 'Time at work',
+    commuteDaysPerWeek: 'Commute days',
+    commuteHoursPerDay: 'Round trip',
+  },
+  free: {
+    exerciseDaysPerWeek: 'Exercise days',
+    exerciseMinutesPerDay: 'Exercise time',
+    learningHoursPerWeek: 'Learning',
+    friendsHoursPerWeek: 'Socialising',
+  },
+};
+
 /** The NHS minimum for adults aged 19 to 64: 150 minutes of moderate activity a week. */
 const NHS_WEEKLY_EXERCISE_MINUTES = 150;
 
@@ -154,7 +184,7 @@ function PillGroup<T extends string>({ label, options, isSelected, onSelect, cla
             aria-pressed={selected}
             onClick={() => onSelect(option.value)}
             className={cn(
-              't-press relative isolate px-3 py-1 rounded text-xs font-mono font-medium whitespace-nowrap transition-colors border',
+              't-press relative isolate px-3 py-1 [@media(pointer:coarse)]:min-h-11 rounded text-xs font-mono font-medium whitespace-nowrap transition-colors border',
               selected
                 ? 'text-primary border-transparent font-semibold'
                 : 'border-transparent text-muted-foreground hover:text-foreground',
@@ -230,6 +260,7 @@ export function YearInHours() {
   const sourcesPanelId = useId();
   const [input, setInput] = useState<YearHoursInput>(DHYAN_YEAR_HOURS_INPUT);
   const [unit, setUnit] = useChoice<YearTimeUnit>('unit', UNITS.map((option) => option.unit), 'hours');
+  const [openGroup, setOpenGroup] = useChoice('sliders', SLIDER_GROUPS, 'needs');
   const result = useMemo(() => yearHours(input), [input]);
   /** Hours as a figure in the chosen unit, unit named in full: "2,920 hours". */
   const inUnit = (hours: number) => `${amount(hoursIn(hours, unit))} ${unit}`;
@@ -252,18 +283,28 @@ export function YearInHours() {
   const slices = result.slices.map((slice) => ({ ...slice, ...SLICE_STYLE[slice.key] }));
   const drawnSlices = slices.filter((s) => s.hoursPerYear > 0);
   const total = yearTotal(result.totalHours);
-  const centreFigure = amount(hoursIn(result.totalHours, unit));
   const freeTimePerDay = yearTotal(result.freeTimeHours).hoursPerDay;
   /** Bars in the free-time list share one scale, wide enough for an overfilled year. */
   const freeTimeScale = Math.max(result.freeTimeHours, result.fittedAndStillFreeHours);
 
+  const presetMatched = PRESETS.some((preset) => matchesYearHoursInput(input, preset.input));
+  /** A closed group's hours, and any of its sliders moved off the year the page opens on. */
+  const groupProps = (key: SliderGroup, hours: string) => {
+    const open = openGroup === key;
+    const moved = open || presetMatched ? [] : (Object.keys(GROUP_INPUTS[key]) as (keyof YearHoursInput)[])
+      .filter((name) => input[name] !== DHYAN_YEAR_HOURS_INPUT[name])
+      .map((name) => GROUP_INPUTS[key][name]);
+    return {
+      open,
+      onOpenChange: (next: boolean) => setOpenGroup(next ? key : 'none'),
+      line: moved.length > 0 ? `${hours} · changed: ${moved.join(', ')}` : hours,
+      className: FOLD_CARD,
+    };
+  };
+  const ownNeedsHours = result.needsHours - work.hoursPerYear - byKey('commute').hoursPerYear;
+
   const tiles = [
     { label: 'Needs', hours: result.needsHours, caption: `${percent(yearTotal(result.needsHours).share)} of the year` },
-    {
-      label: 'Free time',
-      hours: result.freeTimeHours,
-      caption: `${percent(yearTotal(result.freeTimeHours).share)} of the year`,
-    },
     {
       label: 'Fitted in',
       hours: result.fittedHours,
@@ -311,12 +352,11 @@ export function YearInHours() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-border/50 pb-4">
         <div className="min-w-0">
           <h3 className="text-sm uppercase tracking-wider font-mono font-semibold text-foreground flex items-center gap-2">
-            <Clock className="h-4 w-4 text-primary shrink-0" /> A year in hours
+            <Clock aria-hidden="true" className="h-4 w-4 text-primary shrink-0" /> A year in hours
+            <InfoTip title="A year in hours">
+              <p>A year has {wholeHours(HOURS_IN_YEAR)} hours. The needs come first; what they leave is your free time. It opens on mine; move the sliders to see where yours go.</p>
+            </InfoTip>
           </h3>
-          <p className="text-xs text-muted-foreground font-mono mt-1">
-            A year has {wholeHours(HOURS_IN_YEAR)} hours. The needs come first; what they leave is your free time. It
-            opens on mine; move the sliders to see where yours go.
-          </p>
         </div>
         <PillGroup
           label="Start from"
@@ -333,102 +373,6 @@ export function YearInHours() {
         />
       </div>
 
-      <div className="space-y-2 text-xs font-mono text-muted-foreground">
-        <p>
-          <span className="font-semibold text-foreground">About the UK starting point: </span>
-          UK statistics and rounded assumptions, not personal targets. Adjust them to your routine.
-        </p>
-        <div className="rounded-lg bg-well p-3">
-          <button
-            type="button"
-            aria-expanded={sourcesOpen}
-            aria-controls={sourcesPanelId}
-            onClick={() => setSourcesOpen((prev) => !prev)}
-            className="flex w-full items-center justify-between gap-2 text-left font-medium text-foreground transition-colors hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            <span>Sources and assumptions</span>
-            <ChevronDown
-              aria-hidden="true"
-              className={cn(
-                'h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200',
-                sourcesOpen && 'rotate-180',
-              )}
-            />
-          </button>
-          <AnimatePresence initial={false}>
-            {sourcesOpen && (
-              <motion.div
-                id={sourcesPanelId}
-                initial={prefersReducedMotion ? { opacity: 1 } : { height: 0, opacity: 0 }}
-                animate={{ height: 'auto', opacity: 1 }}
-                exit={prefersReducedMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
-                transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
-                className="overflow-hidden"
-              >
-                <ul className="mt-4 space-y-2 list-disc pl-4 leading-relaxed [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-4 [&_a]:break-words">
-            <li>
-              <span className="font-semibold text-foreground">Sleep / time in bed:</span>{' '}
-              <a href="https://www.dreams.co.uk/sleep-matters-club/the-2026-uk-sleep-survey" target="_blank" rel="noopener noreferrer">Dreams, January 2026</a>{' '}
-              surveyed 2,000 UK adults: 6h 24m asleep and 7h 12m in bed. This is a commercial,
-              self-reported survey. The preset uses 7.5 hours in bed as a rounded planning assumption,
-              not a sleep target.
-            </li>
-            <li>
-              <span className="font-semibold text-foreground">Personal care and socialising:</span>{' '}
-              <a href="https://www.ons.gov.uk/peoplepopulationandcommunity/personalandhouseholdfinances/incomeandwealth/bulletins/timeuseintheuk/23septemberto1october2023" target="_blank" rel="noopener noreferrer">ONS, September 2023</a>{' '}
-              measured 53 minutes a day washing, dressing, using the bathroom and grooming,
-              rounded here to 1 hour. Socialising was 32 minutes a day, rounded to 4 hours a week;
-              this includes people generally, not just friends.
-            </li>
-            <li>
-              <span className="font-semibold text-foreground">Eating, housework and caring:</span>{' '}
-              the same ONS survey measured 1 hour 7 minutes a day eating, rounded to 1 hour, and, in its{' '}
-              <a href="https://www.ons.gov.uk/peoplepopulationandcommunity/personalandhouseholdfinances/incomeandwealth/datasets/timeuseintheuk" target="_blank" rel="noopener noreferrer">dataset</a>,
-              2 hours 24 minutes of unpaid household work: cooking, cleaning, laundry, shopping, pets,
-              repairs, errands and household admin, rounded to 2.5 hours. Both are averages over all adults.
-              The eating figure includes meals at work, which time at work already counts, so the starting
-              point counts its 30-minute lunch twice on working days, about 114 hours a year: lower Eating
-              if your lunch is at work.
-              Unpaid childcare averaged 24 minutes over all adults but 2 hours 13 minutes among those who
-              did any, so caring starts at zero: add your own.
-            </li>
-            <li>
-              <span className="font-semibold text-foreground">Commuting:</span>{' '}
-              <a href="https://www.gov.uk/government/statistics/transport-statistics-great-britain-2025/transport-statistics-great-britain-2024-domestic-travel" target="_blank" rel="noopener noreferrer">DfT, Great Britain 2024</a>{' '}
-              reports 28 minutes each way, rounded here to a 1-hour return journey. On-site (every
-              working day), hybrid (3) and remote (0) are example assumptions, not national averages.
-              Commute time excludes leave and bank holidays, pro-rated by the commute days in the working week.
-            </li>
-            <li>
-              <span className="font-semibold text-foreground">Exercise and learning:</span>{' '}
-              zero means no time allocated in the starting point, not a national average. The{' '}
-              <a href="https://www.nhs.uk/live-well/exercise/physical-activity-guidelines-for-adults-aged-19-to-64/" target="_blank" rel="noopener noreferrer">NHS</a>{' '}
-              asks adults aged 19 to 64 for at least 150 minutes of moderate activity a week, spread over
-              4 to 5 days or every day; the 5 × 30 minutes example meets it. The 3-day gym example is an
-              assumption. Its 1-hour duration is rounded from{' '}
-              <a href="https://www.puregym.com/blog/uk-fitness-report-gym-statistics/" target="_blank" rel="noopener noreferrer">PureGym’s 2025/26 report</a>{' '}
-              of 68 minutes per visit among its own members; it does not represent all exercise or all UK adults.
-              Add exercise travel separately to the time you allocate.
-            </li>
-            <li>
-              <span className="font-semibold text-foreground">Working year:</span>{' '}
-              time at work counts lunch and breaks, paid or not. The starting point’s 8 hours are 37.5
-              scheduled hours over five days plus a 30-minute unpaid lunch, both planning assumptions. The{' '}
-              <a href="https://www.tuc.org.uk/guidance/how-do-i-work-out-my-holiday-entitlement" target="_blank" rel="noopener noreferrer">TUC</a>{' '}
-              reports 25 days’ annual leave plus eight bank holidays for the average full-time worker
-              in Great Britain. The preset’s eight bank holidays match{' '}
-              <a href="https://www.gov.uk/bank-holidays" target="_blank" rel="noopener noreferrer">England and Wales in 2026</a>.
-              Leave excludes bank holidays. This is a fixed 365-day model of 52 whole weeks, so a
-              five-day week has 104 days off, whichever days they fall on; it is not a calendar calculation
-              for a selected year. Dhyan’s preset is the site owner’s own routine.
-            </li>
-          </ul>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-      </div>
-
       {result.overAllocatedHours > 0 && (
         <div className="bg-destructive/10 border border-destructive/20 text-destructive rounded-lg p-4 text-xs font-mono flex items-start gap-2">
           <AlertTriangle className="h-4 w-4 shrink-0" />
@@ -440,14 +384,106 @@ export function YearInHours() {
         </div>
       )}
 
+      <Card className="p-4 sm:p-6 space-y-4 [container-type:inline-size]">
+        <div className="flex flex-col items-center gap-4 lg:gap-6 [@container(min-width:36rem)]:flex-row">
+          <div className="w-full min-w-0 flex-1 space-y-2 font-mono">
+            <p className="text-sm text-muted-foreground">Free time a year</p>
+            <p className="break-words text-4xl font-bold tracking-tight tabular-nums">
+              <AnimatedNumber value={hoursIn(result.freeTimeHours, unit)} format={amountFormat(hoursIn(result.freeTimeHours, unit))} />{' '}
+              <span className="text-sm text-muted-foreground">{unit}</span>
+            </p>
+            <p className="text-xs text-muted-foreground tabular-nums">{percent(yearTotal(result.freeTimeHours).share)} of the year</p>
+          </div>
+          {/* Donut Chart */}
+          <div className="w-52 h-52 flex items-center justify-center relative shrink-0">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={drawnSlices}
+                  nameKey="label"
+                  cx="50%"
+                  cy="50%"
+                  innerRadius={70}
+                  outerRadius={88}
+                  paddingAngle={3}
+                  dataKey="hoursPerYear"
+                  stroke="hsl(var(--card))"
+                  strokeWidth={1.5}
+                >
+                  {drawnSlices.map((slice) => (
+                    <Cell key={slice.key} fill={slice.color} />
+                  ))}
+                </Pie>
+                <RechartsTooltip
+                  content={({ active, payload }) => {
+                    if (active && payload && payload.length) {
+                      const slice = payload[0].payload as (typeof slices)[number];
+                      return (
+                        <div className="bg-popover text-popover-foreground border border-border/40 rounded-lg p-3 shadow-md font-mono text-xs space-y-1 max-w-56">
+                          <div className="font-bold">{slice.label}</div>
+                          <div className="text-muted-foreground">
+                            <span className="text-foreground font-semibold tabular-nums">{inUnit(slice.hoursPerYear)}</span>{' '}
+                            ({percent(slice.share)})
+                          </div>
+                          {slice.members.length > 1 && (
+                            <div className="text-muted-foreground">
+                              {slice.members.map((key) => ACTIVITY[key].label).join(', ')}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    }
+                    return null;
+                  }}
+                />
+              </PieChart>
+            </ResponsiveContainer>
+            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none select-none">
+              <span
+                className="font-mono font-bold tracking-tight text-foreground tabular-nums text-lg"
+              >
+                <AnimatedNumber
+                  value={hoursIn(result.totalHours, unit)}
+                  format={amountFormat(hoursIn(result.totalHours, unit))}
+                />
+              </span>
+              <span className="text-xs text-muted-foreground font-mono font-semibold">
+                {unit} {result.overAllocatedHours > 0 ? 'entered' : 'in a year'}
+              </span>
+            </div>
+          </div>
+
+        </div>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          {tiles.map((tile) => {
+            const tileValue = hoursIn(tile.hours, unit);
+            return (
+              <div key={tile.label} className="bg-well rounded-lg p-3 space-y-1">
+                <span className="text-xs font-mono text-muted-foreground block">{tile.label}</span>
+                <span className="font-mono text-lg font-bold tracking-tight text-foreground block break-words tabular-nums">
+                  <AnimatedNumber value={tileValue} format={amountFormat(tileValue)} />{' '}
+                  <span className="text-sm font-semibold text-muted-foreground">{unit}</span>
+                </span>
+                <span className="text-xs font-mono text-muted-foreground tabular-nums">{tile.caption}</span>
+              </div>
+            );
+          })}
+        </div>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <span className="text-xs font-mono text-muted-foreground">Show in</span>
+          <PillGroup<YearTimeUnit>
+            label="Show figures in"
+            options={UNITS.map((u) => ({ value: u.unit, label: u.label }))}
+            isSelected={(value) => value === unit}
+            onSelect={setUnit}
+          />
+        </div>
+      </Card>
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6">
         {/* Left Column: Sliders */}
         <div className="lg:col-span-5 flex flex-col gap-4 lg:gap-6">
-          <Card>
-            <CardHeader className="pb-4">
-              <CardTitle className="text-xs font-mono uppercase tracking-wider font-semibold">Needs</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
+          <Fold title="Needs" {...groupProps('needs', inUnit(ownNeedsHours))}>
               <SliderRow
                 label="Sleep / time in bed"
                 emoji="😴"
@@ -502,19 +538,9 @@ export function YearInHours() {
                 step={0.25}
                 onChange={set('caringHoursPerDay')}
               />
-            </CardContent>
-          </Card>
+          </Fold>
 
-          <Card>
-            <CardHeader className="pb-4">
-              <div className="flex min-w-0 items-center gap-2">
-                <CardTitle className="text-xs font-mono uppercase tracking-wider font-semibold">Working year</CardTitle>
-                <InfoTip title="Working year">
-                  <p>A 365-day year of 52 whole weeks. Set the days you work, your holidays and your time at work.</p>
-                </InfoTip>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-4">
+          <Fold title="Working year" {...groupProps('work', inUnit(work.hoursPerYear + byKey('commute').hoursPerYear))}>
               <SliderRow
                 label="Working days a week"
                 hint="Any days of the week, weekends included"
@@ -561,9 +587,14 @@ export function YearInHours() {
                 step={0.5}
                 onChange={set('workingHoursPerDay')}
               />
-              <p className="text-xs font-mono text-muted-foreground tabular-nums">
-                {result.workDays} working days a year · {upToOnePlace(result.workingWeekHours)} hours a working week
-              </p>
+              <div className="flex items-center gap-2">
+                <p className="text-xs font-mono text-muted-foreground tabular-nums">
+                  {result.workDays} working days a year · {upToOnePlace(result.workingWeekHours)} hours a working week
+                </p>
+                <InfoTip title="Working year">
+                  <p>A 365-day year of 52 whole weeks. Set the days you work, your holidays and your time at work.</p>
+                </InfoTip>
+              </div>
 
               <div className="h-px bg-border/40" />
 
@@ -608,19 +639,12 @@ export function YearInHours() {
                   onChange={set('commuteHoursPerDay')}
                 />
               )}
-            </CardContent>
-          </Card>
+          </Fold>
 
-          <Card>
-            <CardHeader className="pb-4">
-              <CardTitle className="text-xs font-mono uppercase tracking-wider font-semibold">Free time</CardTitle>
-              <CardDescription className="text-xs font-mono text-muted-foreground tabular-nums">
-                {result.freeTimeHours > 0
-                  ? `${wholeHours(result.freeTimeHours)} hours a year, about ${upToOnePlace(freeTimePerDay)} a day.`
-                  : 'The needs fill the whole year.'}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
+          <Fold
+            title="Free time"
+            {...groupProps('free', result.freeTimeHours > 0 ? `${inUnit(result.fittedHours)} of ${inUnit(result.freeTimeHours)} filled` : 'none to fill')}
+          >
               <SliderRow
                 label="Exercise days"
                 emoji="🏃"
@@ -687,123 +711,31 @@ export function YearInHours() {
                 step={1}
                 onChange={set('friendsHoursPerWeek')}
               />
-            </CardContent>
-          </Card>
+          </Fold>
         </div>
 
         {/* Right Column: Visualization & Table */}
         <div className="lg:col-span-7 flex flex-col gap-4 lg:gap-6">
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <span className="text-xs font-mono text-muted-foreground">Show in</span>
-            <PillGroup<YearTimeUnit>
-              label="Show figures in"
-              options={UNITS.map((u) => ({ value: u.unit, label: u.label }))}
-              isSelected={(value) => value === unit}
-              onSelect={setUnit}
-            />
-          </div>
-          <Card className="p-4 sm:p-6 space-y-4 lg:space-y-6 [container-type:inline-size]">
-            <div className="flex flex-col items-center justify-around gap-4 lg:gap-6 [@container(min-width:36rem)]:flex-row">
-              {/* Donut Chart */}
-              <div className="w-52 h-52 flex items-center justify-center relative shrink-0">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={drawnSlices}
-                      nameKey="label"
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={70}
-                      outerRadius={88}
-                      paddingAngle={3}
-                      dataKey="hoursPerYear"
-                      stroke="hsl(var(--card))"
-                      strokeWidth={1.5}
-                    >
-                      {drawnSlices.map((slice) => (
-                        <Cell key={slice.key} fill={slice.color} />
-                      ))}
-                    </Pie>
-                    <RechartsTooltip
-                      content={({ active, payload }) => {
-                        if (active && payload && payload.length) {
-                          const slice = payload[0].payload as (typeof slices)[number];
-                          return (
-                            <div className="bg-popover text-popover-foreground border border-border/40 rounded-lg p-3 shadow-md font-mono text-xs space-y-1 max-w-56">
-                              <div className="font-bold">{slice.label}</div>
-                              <div className="text-muted-foreground">
-                                <span className="text-foreground font-semibold tabular-nums">{inUnit(slice.hoursPerYear)}</span>{' '}
-                                ({percent(slice.share)})
-                              </div>
-                              {slice.members.length > 1 && (
-                                <div className="text-muted-foreground">
-                                  {slice.members.map((key) => ACTIVITY[key].label).join(', ')}
-                                </div>
-                              )}
-                            </div>
-                          );
-                        }
-                        return null;
-                      }}
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
-                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none select-none">
-                  <span
-                    className={cn(
-                      'font-mono font-bold tracking-tight text-foreground tabular-nums',
-                      // 31,536,000 seconds would not fit the ring at full size.
-                      centreFigure.length > 7 ? 'text-lg' : 'text-2xl',
-                    )}
-                  >
-                    <AnimatedNumber
-                      value={hoursIn(result.totalHours, unit)}
-                      format={amountFormat(hoursIn(result.totalHours, unit))}
-                    />
-                  </span>
-                  <span className="text-xs text-muted-foreground font-mono font-semibold">
-                    {unit} {result.overAllocatedHours > 0 ? 'entered' : 'in a year'}
-                  </span>
-                </div>
-              </div>
+          <BreakdownMeter
+            title="Year breakdown"
+            totalLabel={inUnit(result.totalHours)}
+            capacity={result.totalHours}
+            segments={drawnSlices.map(slice => ({
+              id: slice.key,
+              label: slice.label,
+              value: slice.hoursPerYear,
+              formatted: inUnit(slice.hoursPerYear),
+              color: slice.color,
+              detail: percent(slice.share),
+            }))}
+          />
 
-              {/* Top Highlights */}
-              <div className="flex-1 w-full grid grid-cols-2 gap-4">
-                {tiles.map((tile) => {
-                  const tileValue = hoursIn(tile.hours, unit);
-                  return (
-                    <div key={tile.label} className="bg-well rounded-lg p-4 text-center space-y-1">
-                      <span className="text-xs font-mono text-muted-foreground block">{tile.label}</span>
-                      <span className="font-mono text-xl font-bold tracking-tight text-foreground block tabular-nums">
-                        <AnimatedNumber value={tileValue} format={amountFormat(tileValue)} />{' '}
-                        <span className="text-sm font-semibold text-muted-foreground">{unit}</span>
-                      </span>
-                      <span className="text-xs font-mono text-muted-foreground tabular-nums">{tile.caption}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            <BreakdownMeter
-              title="Year breakdown"
-              totalLabel={inUnit(result.totalHours)}
-              capacity={result.totalHours}
-              segments={drawnSlices.map(slice => ({
-                id: slice.key,
-                label: slice.label,
-                value: slice.hoursPerYear,
-                formatted: inUnit(slice.hoursPerYear),
-                color: slice.color,
-                detail: percent(slice.share),
-              }))}
-            />
-
+          <Card className="p-4 sm:p-6 space-y-4">
             {/* 24h Day Timeline Bar */}
-            <div className="border-t border-border/40 pt-4 space-y-4">
+            <div className="space-y-4">
               <div className="flex justify-between items-center text-xs font-mono font-semibold text-muted-foreground">
                 <span className="flex items-center gap-2 text-xs">
-                  <Clock className="h-3.5 w-3.5 text-primary" /> An average day
+                  <Clock className="h-4 w-4 text-primary" /> An average day
                 </span>
                 <span className="tabular-nums">{total.hoursPerDay.toFixed(1)} hrs accounted for</span>
               </div>
@@ -935,6 +867,102 @@ export function YearInHours() {
               )}
             </p>
           </Card>
+        </div>
+      </div>
+
+      <div className="space-y-2 text-xs font-mono text-muted-foreground">
+        <p>
+          <span className="font-semibold text-foreground">About the UK starting point: </span>
+          UK statistics and rounded assumptions, not personal targets. Adjust them to your routine.
+        </p>
+        <div className="rounded-lg bg-well p-3">
+          <button
+            type="button"
+            aria-expanded={sourcesOpen}
+            aria-controls={sourcesPanelId}
+            onClick={() => setSourcesOpen((prev) => !prev)}
+            className="flex min-h-11 w-full items-center justify-between gap-2 text-left font-medium text-foreground transition-colors hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <span>Sources and assumptions</span>
+            <ChevronDown
+              aria-hidden="true"
+              className={cn(
+                'h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200',
+                sourcesOpen && 'rotate-180',
+              )}
+            />
+          </button>
+          <AnimatePresence initial={false}>
+            {sourcesOpen && (
+              <motion.div
+                id={sourcesPanelId}
+                initial={prefersReducedMotion ? { opacity: 1 } : { height: 0, opacity: 0 }}
+                animate={{ height: 'auto', opacity: 1 }}
+                exit={prefersReducedMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
+                transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
+                className="overflow-hidden"
+              >
+                <ul className="mt-4 space-y-2 list-disc pl-4 leading-relaxed [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-4 [&_a]:break-words">
+            <li>
+              <span className="font-semibold text-foreground">Sleep / time in bed:</span>{' '}
+              <a href="https://www.dreams.co.uk/sleep-matters-club/the-2026-uk-sleep-survey" target="_blank" rel="noopener noreferrer">Dreams, January 2026</a>{' '}
+              surveyed 2,000 UK adults: 6h 24m asleep and 7h 12m in bed. This is a commercial,
+              self-reported survey. The preset uses 7.5 hours in bed as a rounded planning assumption,
+              not a sleep target.
+            </li>
+            <li>
+              <span className="font-semibold text-foreground">Personal care and socialising:</span>{' '}
+              <a href="https://www.ons.gov.uk/peoplepopulationandcommunity/personalandhouseholdfinances/incomeandwealth/bulletins/timeuseintheuk/23septemberto1october2023" target="_blank" rel="noopener noreferrer">ONS, September 2023</a>{' '}
+              measured 53 minutes a day washing, dressing, using the bathroom and grooming,
+              rounded here to 1 hour. Socialising was 32 minutes a day, rounded to 4 hours a week;
+              this includes people generally, not just friends.
+            </li>
+            <li>
+              <span className="font-semibold text-foreground">Eating, housework and caring:</span>{' '}
+              the same ONS survey measured 1 hour 7 minutes a day eating, rounded to 1 hour, and, in its{' '}
+              <a href="https://www.ons.gov.uk/peoplepopulationandcommunity/personalandhouseholdfinances/incomeandwealth/datasets/timeuseintheuk" target="_blank" rel="noopener noreferrer">dataset</a>,
+              2 hours 24 minutes of unpaid household work: cooking, cleaning, laundry, shopping, pets,
+              repairs, errands and household admin, rounded to 2.5 hours. Both are averages over all adults.
+              The eating figure includes meals at work, which time at work already counts, so the starting
+              point counts its 30-minute lunch twice on working days, about 114 hours a year: lower Eating
+              if your lunch is at work.
+              Unpaid childcare averaged 24 minutes over all adults but 2 hours 13 minutes among those who
+              did any, so caring starts at zero: add your own.
+            </li>
+            <li>
+              <span className="font-semibold text-foreground">Commuting:</span>{' '}
+              <a href="https://www.gov.uk/government/statistics/transport-statistics-great-britain-2025/transport-statistics-great-britain-2024-domestic-travel" target="_blank" rel="noopener noreferrer">DfT, Great Britain 2024</a>{' '}
+              reports 28 minutes each way, rounded here to a 1-hour return journey. On-site (every
+              working day), hybrid (3) and remote (0) are example assumptions, not national averages.
+              Commute time excludes leave and bank holidays, pro-rated by the commute days in the working week.
+            </li>
+            <li>
+              <span className="font-semibold text-foreground">Exercise and learning:</span>{' '}
+              zero means no time allocated in the starting point, not a national average. The{' '}
+              <a href="https://www.nhs.uk/live-well/exercise/physical-activity-guidelines-for-adults-aged-19-to-64/" target="_blank" rel="noopener noreferrer">NHS</a>{' '}
+              asks adults aged 19 to 64 for at least 150 minutes of moderate activity a week, spread over
+              4 to 5 days or every day; the 5 × 30 minutes example meets it. The 3-day gym example is an
+              assumption. Its 1-hour duration is rounded from{' '}
+              <a href="https://www.puregym.com/blog/uk-fitness-report-gym-statistics/" target="_blank" rel="noopener noreferrer">PureGym’s 2025/26 report</a>{' '}
+              of 68 minutes per visit among its own members; it does not represent all exercise or all UK adults.
+              Add exercise travel separately to the time you allocate.
+            </li>
+            <li>
+              <span className="font-semibold text-foreground">Working year:</span>{' '}
+              time at work counts lunch and breaks, paid or not. The starting point’s 8 hours are 37.5
+              scheduled hours over five days plus a 30-minute unpaid lunch, both planning assumptions. The{' '}
+              <a href="https://www.tuc.org.uk/guidance/how-do-i-work-out-my-holiday-entitlement" target="_blank" rel="noopener noreferrer">TUC</a>{' '}
+              reports 25 days’ annual leave plus eight bank holidays for the average full-time worker
+              in Great Britain. The preset’s eight bank holidays match{' '}
+              <a href="https://www.gov.uk/bank-holidays" target="_blank" rel="noopener noreferrer">England and Wales in 2026</a>.
+              Leave excludes bank holidays. This is a fixed 365-day model of 52 whole weeks, so a
+              five-day week has 104 days off, whichever days they fall on; it is not a calendar calculation
+              for a selected year. Dhyan’s preset is the site owner’s own routine.
+            </li>
+          </ul>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </div>
     </div>

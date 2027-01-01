@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { Plus } from 'lucide-react';
-import { useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { useToast } from '@/hooks/use-toast';
@@ -15,7 +14,7 @@ import { editedFields } from '../save-safety';
 import { useThings } from '../next/links/context';
 import { shopKey } from '../next/links/things';
 import { KINDS, MembershipSheet } from '../next/memberships/MembershipSheet';
-import { CARD, FIGURE, OpenRow } from '../next/ui';
+import { OpenRow } from '../next/ui';
 import { formatGBP, formatWholeGBP } from '../utils/calculations';
 import { MerchantAvatar } from './MerchantAvatar';
 
@@ -31,10 +30,6 @@ export default function MembershipsSection() {
   const { toast } = useToast();
   const { askDelete, deleteDialog } = useDeleteConfirm();
   const [open, setOpen] = useState<readonly string[]>([]);
-  const section = useRef<HTMLElement>(null);
-  const { hash } = useLocation();
-  // A renewal reminder on Today lands here.
-  useEffect(() => { if (hash === '#memberships') section.current?.scrollIntoView({ block: 'start' }); }, [hash]);
   const [saving, setSaving] = useState(false);
   const [sheet, setSheet] = useState<{ membership?: Membership; id: string; open: boolean; key: number }>({ id: '', open: false, key: 0 });
   const show = (membership?: Membership) => {
@@ -44,7 +39,7 @@ export default function MembershipsSection() {
   };
   // By its key: a save that ends late closes its own card, not one opened since.
   const close = (key: number) => setSheet(now => (now.key === key ? { ...now, open: false } : now));
-  const { total, free, rows } = membershipFees(memberships);
+  const { rows } = membershipFees(memberships);
 
   /** `builtAt` is the load `updated` was made from. */
   const save = async (updated: Membership[], done: string, builtAt: ReturnType<typeof currentLoadGenerations>, card?: number): Promise<void> => {
@@ -83,25 +78,12 @@ export default function MembershipsSection() {
 
   return (
     <section
-      ref={section}
       aria-labelledby="memberships"
-      className={cn(CARD, 'min-w-0 p-4 [container-type:inline-size] sm:p-6')}
+      className="min-w-0 [container-type:inline-size]"
       // One width for every fee, so the figures and the bars line up. The type is one width too.
       style={{ '--fee': `${Math.max(4, ...rows.map(r => pounds(r.membership.annualFee).length))}ch` } as CSSProperties}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 id="memberships" className="text-base font-semibold">Memberships</h3>
-          {rows.length > 0 ? (
-            <>
-              <p className="flex flex-wrap items-baseline gap-x-2">
-                <span className={cn(FIGURE, 'text-2xl')}>{pounds(total)}</span>
-                <span className="text-sm text-muted-foreground">a year</span>
-              </p>
-              <p className="text-xs text-muted-foreground">{rows.length} held, {free === rows.length ? 'all' : free || 'none'} free</p>
-            </>
-          ) : <p className="text-sm text-muted-foreground">None added yet</p>}
-        </div>
+      <div className="flex justify-end">
         <Button variant="outline" aria-label="Add membership" onClick={() => show()}><Plus aria-hidden="true" />Add</Button>
       </div>
       {rows.length > 0 && (

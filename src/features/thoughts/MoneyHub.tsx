@@ -26,6 +26,7 @@ import { MONEY_HUB_PAYROLL_SCOPES, type MoneyHubPayrollOptions } from '@/lib/fin
 import { DE_AVERAGE_HEALTH_ADDITIONAL_RATE } from '@/lib/finance/de-tax-calculator';
 import { UK_AUTO_ENROLMENT, type UkPensionBasis, type UkPensionMethod, type UkUndergradPlan } from '@/lib/finance/uk-tax-calculator';
 import { PillSwitch } from '@/components/shared/PillSwitch';
+import { Fold } from './Fold';
 
 type SalaryMode = 'converted' | 'local-number' | 'offers';
 
@@ -56,6 +57,8 @@ const UNDERGRAD_PLANS: readonly { id: UkUndergradPlan; label: string }[] = [
   { id: 'plan4', label: 'Plan 4' },
   { id: 'plan5', label: 'Plan 5' },
 ];
+
+const FOLD_CARD = 'rounded-2xl bg-card px-4 py-2 shadow-card sm:px-6';
 
 const DEFAULT_BASELINE: MoneyHubCityId = 'london';
 const DEFAULT_DESTINATION: MoneyHubCityId = 'berlin';
@@ -171,6 +174,12 @@ export function MoneyHub() {
   const [personalAllowance, setPersonalAllowance] = useState('');
   const [deAged23, setDeAged23] = useState(true);
   const [deHealthPercent, setDeHealthPercent] = useState('');
+
+  const [opened, setOpened] = useState<Record<string, boolean>>({});
+  const fold = (key: string) => ({
+    open: opened[key] ?? false,
+    onOpenChange: (open: boolean) => setOpened(previous => ({ ...previous, [key]: open })),
+  });
 
   const resetToDefaults = () => {
     setMode('converted');
@@ -296,6 +305,79 @@ export function MoneyHub() {
   const shownJurisdictions = [...new Map(shown.map(city => [city.jurisdiction.id, city.jurisdiction])).values()];
   const showsUkOptions = shown.some(city => isUk(city.jurisdiction) && city.jurisdiction.payroll === 'calculated' && !ownNet[city.id]);
   const showsDeOptions = shown.some(city => city.jurisdiction.id === 'DE' && !ownNet[city.id]);
+  // The answer is the surplus difference; until both surpluses are known, a take-home that is.
+  const answerDifference = compareMoneyHubCity(destinationShown.result, destinationShown.currency, baselineShown.result, baselineShown.currency, displayCurrency, fx);
+  const answerCity = [destinationShown, baselineShown].find(city => city.result.monthlyTakeHome !== null);
+
+  /** The first thing still missing from the comparison, and where it is typed. */
+  const nextStep = ((): { label: string; focus: string; open: string[] } | null => {
+    if (answerDifference !== null) return null;
+    if (needsFx && !fxReady) {
+      const missing = rateDate === '' || fx === null ? 'money-hub-rate-date' : `money-hub-rate-${missingRates[0]}`;
+      return { label: 'Add the exchange rate', focus: missing, open: ['currency'] };
+    }
+    const ordered = [destinationShown, baselineShown];
+    const noGross = ordered.find(city => !city.validGross);
+    if (noGross) {
+      return { label: 'Enter a salary', focus: mode === 'offers' ? `money-hub-offer-${noGross.id}` : 'money-hub-salary', open: [] };
+    }
+    const noPay = ordered.find(city => city.result.monthlyTakeHome === null);
+    if (noPay) return { label: `Enter net pay in ${noPay.name}`, focus: `money-hub-net-${noPay.id}`, open: [] };
+    const noCosts = ordered.filter(city => city.result.missingCosts.length > 0);
+    if (noCosts.length === 0) return null;
+    return {
+      label: 'Add monthly costs to compare',
+      focus: `money-hub-${noCosts[0].id}-${noCosts[0].result.missingCosts[0]}`,
+      open: noCosts.map(city => `costs-${city.id}`),
+    };
+  })();
+
+  const takeNextStep = () => {
+    if (!nextStep) return;
+    setOpened(previous => ({ ...previous, ...Object.fromEntries(nextStep.open.map(key => [key, true])) }));
+    // The box is only focusable once its fold has opened.
+    requestAnimationFrame(() => document.getElementById(nextStep.focus)?.focus());
+  };
+
+  const currencyLine = [
+    `Shown in ${displayCurrency}`,
+    mode === 'converted' && salaryCurrency !== 'GBP' ? `salary in ${salaryCurrency}` : null,
+    mode === 'converted' ? null : SALARY_MODES.find(option => option.key === mode)!.label,
+    ...rateCurrencies
+      .filter(currency => (rates[rateKey(currency)] ?? '') !== '')
+      .map(currency => `1 ${fxAnchor} = ${rates[rateKey(currency)]} ${currency}`),
+  ].filter(Boolean).join(' · ');
+
+  const ukChanges = !showsUkOptions ? [] : [
+    ...(Number(pensionPercent) === 0 ? [] : [
+      `${pensionPercent}% pension`,
+      pensionMethod === 'salary-sacrifice' ? null : PENSION_METHODS.find(method => method.id === pensionMethod)!.label,
+      pensionBasis === 'salary' ? null : 'qualifying earnings',
+    ]),
+    undergradPlan === 'none' ? null : UNDERGRAD_PLANS.find(plan => plan.id === undergradPlan)!.label,
+    postgradLoan ? 'postgraduate loan' : null,
+    personalAllowance.trim() === '' ? null : `allowance £${personalAllowance}`,
+  ];
+  const deChanges = !showsDeOptions ? [] : [
+    deAged23 ? null : 'under 23',
+    deHealthPercent.trim() === '' ? null : `health rate ${deHealthPercent}%`,
+  ];
+  const payrollLine = [...ukChanges, ...deChanges].filter(Boolean).join(' · ') || 'Usual settings';
+
+  const moves = shown.map(city => {
+    const inputs = emptyMoneyHubRelocation();
+    for (const item of MONEY_HUB_RELOCATION_ITEMS) inputs[item.id] = parseAmount(relocation[city.id]?.[item.id] ?? '');
+    const gain = city.id === baseline
+      ? null
+      : compareMoneyHubCity(city.result, city.currency, baselineShown.result, baselineShown.currency, city.currency, fx);
+    const entered = MONEY_HUB_RELOCATION_ITEMS.filter(item => inputs[item.id] !== null).length;
+    return { city, entered, result: calculateMoneyHubRelocation(inputs, city.result.monthlySurplus, gain) };
+  });
+  const movingLine = moves.map(({ city, entered, result }) => {
+    if (result.totalUpfrontCash !== null) return `${city.name} ${money(result.totalUpfrontCash, city.currency)}`;
+    return entered === 0 ? null : `${city.name} ${entered} of ${MONEY_HUB_RELOCATION_ITEMS.length} entered`;
+  }).filter(Boolean).join(' · ') || 'None entered';
+
   const countryCount = MONEY_HUB_COUNTRIES.length;
   const calculatedCountries = [...new Set(MONEY_HUB_JURISDICTIONS.filter(j => j.payroll === 'calculated').map(j => j.countryName))];
 
@@ -303,38 +385,22 @@ export function MoneyHub() {
     <div className="flex flex-col gap-8">
       <header className="space-y-2">
         <div className="flex min-w-0 items-center gap-2">
-          <h2 className="font-sans text-2xl font-bold">Money Hub</h2>
+          <h2 className="font-sans text-lg font-bold">Money Hub</h2>
           <InfoTip title="Money Hub">
-            <p>Compares take-home pay and living costs between {MONEY_HUB_CITIES.length} cities in {countryCount} countries.</p>
+            <p>How far a salary goes in another city: take-home pay and living costs between {MONEY_HUB_CITIES.length} cities in {countryCount} countries.</p>
             <p>Pay is calculated for {calculatedCountries.join(', ')}; elsewhere you enter the net pay. Costs and exchange rates are your own inputs, not market estimates.</p>
           </InfoTip>
         </div>
-        <p className="font-sans text-xl">How far a salary goes in another city</p>
       </header>
 
-      <section className="space-y-4 lg:space-y-6" aria-label="Comparison settings">
-        <PillSwitch label="Salary basis" options={SALARY_MODES} value={mode} onChange={setMode} />
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="ghost" onClick={resetToDefaults}>Reset to defaults</Button>
-        </div>
-
+      <section className="space-y-4" aria-label="Salary and cities">
         {mode !== 'offers' && (
-          <div className="grid grid-cols-1 max-w-xl gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="money-hub-salary">
-                {mode === 'converted' ? 'Annual gross salary' : 'Annual gross (same number in each local currency)'}
-              </Label>
-              <Input id="money-hub-salary" type="text" inputMode="decimal" value={salary} onChange={event => setSalary(event.target.value)} autoComplete="off" />
-            </div>
-            {mode === 'converted' && (
-              <CurrencyPicker id="money-hub-salary-currency" label="Salary currency" value={salaryCurrency} onChange={setSalaryCurrency} />
-            )}
+          <div className="max-w-xl space-y-2">
+            <Label htmlFor="money-hub-salary">
+              {mode === 'converted' ? `Annual gross salary (${salaryCurrency})` : 'Annual gross (same number in each local currency)'}
+            </Label>
+            <Input id="money-hub-salary" type="text" inputMode="decimal" value={salary} onChange={event => setSalary(event.target.value)} autoComplete="off" />
           </div>
-        )}
-        {mode === 'local-number' && (
-          <p className="text-xs text-muted-foreground">
-            Compares local pay scales, not purchasing power.
-          </p>
         )}
 
         <div className="grid grid-cols-1 max-w-xl gap-4 sm:grid-cols-2">
@@ -350,7 +416,50 @@ export function MoneyHub() {
           <CityPicker id="money-hub-destination" label="Compare with" value={destination} exclude={baseline} onChange={setDestination} />
         </div>
 
-        <div className="space-y-4 rounded-2xl bg-card p-4 sm:p-6 shadow-card">
+        {mode === 'offers' && (
+          <div className="grid grid-cols-1 max-w-xl gap-4 sm:grid-cols-2">
+            {shown.map(city => (
+              <div key={city.id} className="space-y-2">
+                <Label htmlFor={`money-hub-offer-${city.id}`}>Offer in {city.name} ({city.currency})</Label>
+                <Input id={`money-hub-offer-${city.id}`} type="text" inputMode="decimal" value={offers[city.id] ?? ''} onChange={event => { const next = event.target.value; setOffers(previous => ({ ...previous, [city.id]: next })); }} autoComplete="off" />
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <Card className="space-y-2 p-4 sm:p-6" aria-label="Answer" role="region">
+        {answerDifference !== null ? (
+          <>
+            <p className="text-sm text-muted-foreground">{destinationShown.name} against {baselineShown.name}, left over a month</p>
+            <p className={cn('break-words text-4xl font-bold tabular-nums', answerDifference < 0 && 'text-destructive')}>
+              {answerDifference > 0 && '+'}{money(answerDifference, displayCurrency)}
+            </p>
+          </>
+        ) : answerCity && (
+          <>
+            <p className="text-sm text-muted-foreground">Take-home a month in {answerCity.name}</p>
+            <p className="break-words text-4xl font-bold tabular-nums">{money(answerCity.result.monthlyTakeHome, answerCity.currency)}</p>
+          </>
+        )}
+        {nextStep && (
+          <Button variant="outline" className="h-auto min-h-11 max-w-full whitespace-normal" onClick={takeNextStep}>{nextStep.label}</Button>
+        )}
+      </Card>
+
+      <section className="space-y-4 lg:space-y-6" aria-label="Comparison settings">
+        <Fold title="Currency" line={currencyLine} {...fold('currency')} className={FOLD_CARD}>
+          <PillSwitch label="Salary basis" options={SALARY_MODES} value={mode} onChange={setMode} className="bg-muted shadow-none" />
+          {mode === 'local-number' && (
+            <p className="text-xs text-muted-foreground">
+              Compares local pay scales, not purchasing power.
+            </p>
+          )}
+          {mode === 'converted' && (
+            <div className="max-w-xs">
+              <CurrencyPicker id="money-hub-salary-currency" label="Salary currency" value={salaryCurrency} onChange={setSalaryCurrency} />
+            </div>
+          )}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <CurrencyPicker id="money-hub-display-currency" label="Comparison currency" value={displayCurrency} onChange={setDisplayCurrency} />
             {needsFx && (
@@ -394,82 +503,156 @@ export function MoneyHub() {
               </InfoTip>
             )}
           </div>
-          {needsFx && !fxReady && fxTouched && (
-            <p role="alert" className="text-sm text-destructive">
-              {fx === null ? 'Enter a valid date (YYYY-MM-DD) for these rates.' : `Enter a positive rate for ${missingRates.join(', ')}.`}
-            </p>
-          )}
-        </div>
-
-        {showsUkOptions && (
-          <details className="rounded-2xl bg-card p-4 sm:p-6 shadow-card">
-            <summary className="cursor-pointer text-sm font-medium">
-              UK payroll options (pension, student loan, tax code allowance)
-            </summary>
-            <p className="pt-3 text-xs text-muted-foreground">
-              Employee pension starts at 0%. Auto-enrolment&apos;s minimum is {UK_AUTO_ENROLMENT.minimumEmployeeShare * 100}% of qualifying earnings.
-            </p>
-            <div className="grid grid-cols-1 gap-4 pt-4 sm:grid-cols-2 lg:grid-cols-3">
-              <div className="space-y-2">
-                <Label htmlFor="money-hub-pension-percent">Employee pension (%)</Label>
-                <Input id="money-hub-pension-percent" type="text" inputMode="decimal" value={pensionPercent} onChange={event => setPensionPercent(event.target.value)} placeholder="0" autoComplete="off" />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="money-hub-pension-method">Pension method</Label>
-                <Select value={pensionMethod} onValueChange={(value: UkPensionMethod) => setPensionMethod(value)}>
-                  <SelectTrigger id="money-hub-pension-method"><SelectValue /></SelectTrigger>
-                  <SelectContent>{PENSION_METHODS.map(method => <SelectItem key={method.id} value={method.id}>{method.label}</SelectItem>)}</SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="money-hub-pension-basis">Pension earnings basis</Label>
-                <Select value={pensionBasis} onValueChange={(value: UkPensionBasis) => setPensionBasis(value)}>
-                  <SelectTrigger id="money-hub-pension-basis"><SelectValue /></SelectTrigger>
-                  <SelectContent>{PENSION_BASES.map(basis => <SelectItem key={basis.id} value={basis.id}>{basis.label}</SelectItem>)}</SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="money-hub-undergrad-plan">Undergraduate student loan</Label>
-                <Select value={undergradPlan} onValueChange={(value: UkUndergradPlan) => setUndergradPlan(value)}>
-                  <SelectTrigger id="money-hub-undergrad-plan"><SelectValue /></SelectTrigger>
-                  <SelectContent>{UNDERGRAD_PLANS.map(plan => <SelectItem key={plan.id} value={plan.id}>{plan.label}</SelectItem>)}</SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="money-hub-personal-allowance">Base personal allowance (£/yr)</Label>
-                <Input id="money-hub-personal-allowance" type="text" inputMode="decimal" value={personalAllowance} onChange={event => setPersonalAllowance(event.target.value)} placeholder="12570 (default)" autoComplete="off" />
-              </div>
-              <div className="flex items-center justify-between gap-3 sm:pt-6">
-                <Label htmlFor="money-hub-postgrad-loan">Postgraduate loan</Label>
-                <Switch id="money-hub-postgrad-loan" checked={postgradLoan} onCheckedChange={setPostgradLoan} />
-              </div>
-            </div>
-          </details>
+        </Fold>
+        {needsFx && !fxReady && fxTouched && (
+          <p role="alert" className="text-sm text-destructive">
+            {fx === null ? 'Enter a valid date (YYYY-MM-DD) for these rates.' : `Enter a positive rate for ${missingRates.join(', ')}.`}
+          </p>
         )}
 
-        {showsDeOptions && (
-          <details className="rounded-2xl bg-card p-4 sm:p-6 shadow-card">
-            <summary className="cursor-pointer text-sm font-medium">Germany payroll options (age, health fund)</summary>
-            <div className="grid grid-cols-1 gap-4 pt-4 sm:grid-cols-2">
-              <div className="flex items-center justify-between gap-3 sm:pt-6">
-                <Label htmlFor="money-hub-de-aged-23">Aged 23 or over (childless care surcharge)</Label>
-                <Switch id="money-hub-de-aged-23" checked={deAged23} onCheckedChange={setDeAged23} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="money-hub-de-health">Health fund additional rate (%)</Label>
-                <Input
-                  id="money-hub-de-health"
-                  type="text"
-                  inputMode="decimal"
-                  value={deHealthPercent}
-                  onChange={event => setDeHealthPercent(event.target.value)}
-                  placeholder={`${(DE_AVERAGE_HEALTH_ADDITIONAL_RATE * 100).toFixed(1)} (2026 average)`}
-                  autoComplete="off"
-                />
-              </div>
-            </div>
-          </details>
+        {(showsUkOptions || showsDeOptions) && (
+          <Fold title="Payroll" line={payrollLine} {...fold('payroll')} className={FOLD_CARD}>
+            {showsUkOptions && (
+              <>
+                <h3 className="text-sm font-bold">UK</h3>
+                <p className="text-xs text-muted-foreground">
+                  Employee pension starts at 0%. Auto-enrolment&apos;s minimum is {UK_AUTO_ENROLMENT.minimumEmployeeShare * 100}% of qualifying earnings.
+                </p>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="space-y-2">
+                    <Label htmlFor="money-hub-pension-percent">Employee pension (%)</Label>
+                    <Input id="money-hub-pension-percent" type="text" inputMode="decimal" value={pensionPercent} onChange={event => setPensionPercent(event.target.value)} placeholder="0" autoComplete="off" />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="money-hub-pension-method">Pension method</Label>
+                    <Select value={pensionMethod} onValueChange={(value: UkPensionMethod) => setPensionMethod(value)}>
+                      <SelectTrigger id="money-hub-pension-method"><SelectValue /></SelectTrigger>
+                      <SelectContent>{PENSION_METHODS.map(method => <SelectItem key={method.id} value={method.id}>{method.label}</SelectItem>)}</SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="money-hub-pension-basis">Pension earnings basis</Label>
+                    <Select value={pensionBasis} onValueChange={(value: UkPensionBasis) => setPensionBasis(value)}>
+                      <SelectTrigger id="money-hub-pension-basis"><SelectValue /></SelectTrigger>
+                      <SelectContent>{PENSION_BASES.map(basis => <SelectItem key={basis.id} value={basis.id}>{basis.label}</SelectItem>)}</SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="money-hub-undergrad-plan">Undergraduate student loan</Label>
+                    <Select value={undergradPlan} onValueChange={(value: UkUndergradPlan) => setUndergradPlan(value)}>
+                      <SelectTrigger id="money-hub-undergrad-plan"><SelectValue /></SelectTrigger>
+                      <SelectContent>{UNDERGRAD_PLANS.map(plan => <SelectItem key={plan.id} value={plan.id}>{plan.label}</SelectItem>)}</SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="money-hub-personal-allowance">Base personal allowance (£/yr)</Label>
+                    <Input id="money-hub-personal-allowance" type="text" inputMode="decimal" value={personalAllowance} onChange={event => setPersonalAllowance(event.target.value)} placeholder="12570 (default)" autoComplete="off" />
+                  </div>
+                  <div className="flex items-center justify-between gap-3 sm:pt-6">
+                    <Label htmlFor="money-hub-postgrad-loan">Postgraduate loan</Label>
+                    <Switch id="money-hub-postgrad-loan" checked={postgradLoan} onCheckedChange={setPostgradLoan} />
+                  </div>
+                </div>
+              </>
+            )}
+            {showsDeOptions && (
+              <>
+                <h3 className="text-sm font-bold">Germany</h3>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="flex items-center justify-between gap-3 sm:pt-6">
+                    <Label htmlFor="money-hub-de-aged-23">Aged 23 or over (childless care surcharge)</Label>
+                    <Switch id="money-hub-de-aged-23" checked={deAged23} onCheckedChange={setDeAged23} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="money-hub-de-health">Health fund additional rate (%)</Label>
+                    <Input
+                      id="money-hub-de-health"
+                      type="text"
+                      inputMode="decimal"
+                      value={deHealthPercent}
+                      onChange={event => setDeHealthPercent(event.target.value)}
+                      placeholder={`${(DE_AVERAGE_HEALTH_ADDITIONAL_RATE * 100).toFixed(1)} (2026 average)`}
+                      autoComplete="off"
+                    />
+                  </div>
+                </div>
+              </>
+            )}
+          </Fold>
         )}
+
+        <Fold title="Moving costs" line={movingLine} {...fold('moving')} className={FOLD_CARD}>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:gap-6">
+            {moves.map(({ city, result: relocationResult }) => {
+              const isBaseline = city.id === baseline;
+              return (
+                <div key={city.id} className="space-y-4">
+                  <h3 className="text-sm font-bold">{city.name} ({city.currency})</h3>
+                    {MONEY_HUB_RELOCATION_ITEMS.map(item => (
+                      <div key={item.id} className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <Label htmlFor={`money-hub-reloc-${city.id}-${item.id}`}>{item.label}</Label>
+                          <Badge variant="outline">{item.kind === 'deposit' ? 'Refundable deposit' : 'Consumed expense'}</Badge>
+                        </div>
+                        <Input
+                          id={`money-hub-reloc-${city.id}-${item.id}`}
+                          type="text"
+                          inputMode="decimal"
+                          value={relocation[city.id]?.[item.id] ?? ''}
+                          placeholder="0 if none"
+                          autoComplete="off"
+                          onChange={event => {
+                            const nextValue = event.target.value;
+                            setRelocation(previous => ({ ...previous, [city.id]: { ...previous[city.id], [item.id]: nextValue } }));
+                          }}
+                        />
+                      </div>
+                    ))}
+                    {(relocationResult.totalUpfrontCash !== null) && (
+                    <dl className="space-y-2 border-t border-border pt-4 text-sm">
+                      {relocationResult.depositsTiedUp !== null && (
+                        <div className="flex items-baseline justify-between gap-3">
+                          <dt className="text-muted-foreground">Refundable deposits tied up</dt>
+                          <dd className="tabular-nums">{money(relocationResult.depositsTiedUp, city.currency)}</dd>
+                        </div>
+                      )}
+                      {relocationResult.consumedExpenses !== null && (
+                        <div className="flex items-baseline justify-between gap-3">
+                          <dt className="text-muted-foreground">Consumed moving expenses</dt>
+                          <dd className="tabular-nums">{money(relocationResult.consumedExpenses, city.currency)}</dd>
+                        </div>
+                      )}
+                      {relocationResult.totalUpfrontCash !== null && (
+                        <div className="flex items-baseline justify-between gap-3">
+                          <dt className="text-muted-foreground">Total upfront cash needed</dt>
+                          <dd className="font-semibold tabular-nums">{money(relocationResult.totalUpfrontCash, city.currency)}</dd>
+                        </div>
+                      )}
+                      {relocationResult.monthsOfSurplusToRecoverConsumed !== null && (
+                        <div className="flex items-baseline justify-between gap-3">
+                          <dt className="text-muted-foreground">Months of surplus to recover consumed costs</dt>
+                          <dd className="tabular-nums">{formatMonths(relocationResult.monthsOfSurplusToRecoverConsumed)}</dd>
+                        </div>
+                      )}
+                      {!isBaseline && relocationResult.monthsOfGainToRecoverConsumed !== null && (
+                        <div className="flex items-baseline justify-between gap-3">
+                          <dt className="text-muted-foreground">Months of surplus gain vs {baselineShown.name} to recover consumed costs</dt>
+                          <dd className="tabular-nums">{formatMonths(relocationResult.monthsOfGainToRecoverConsumed)}</dd>
+                        </div>
+                      )}
+                    </dl>
+                    )}
+                </div>
+              );
+            })}
+          </div>
+        </Fold>
+        {moves.some(move => move.result.invalid) && (
+          <p role="alert" className="text-sm text-destructive">
+            Enter valid relocation amounts of zero or more.
+          </p>
+        )}
+        <Button variant="ghost" className="min-h-11" onClick={resetToDefaults}>Reset to defaults</Button>
       </section>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:gap-6">
@@ -482,32 +665,19 @@ export function MoneyHub() {
             ? null
             : convertMoneyHubAmount(baselineShown.result.monthlySurplus, baselineShown.currency, city.currency, fx);
           const housingSensitivity = calculateMoneyHubHousingSensitivity(city.result, city.budget, targetSurplusInCityCurrency);
-          const relocationInputs = emptyMoneyHubRelocation();
-          for (const item of MONEY_HUB_RELOCATION_ITEMS) {
-            relocationInputs[item.id] = parseAmount(relocation[city.id]?.[item.id] ?? '');
-          }
-          const surplusGainInCityCurrency = isBaseline
-            ? null
-            : compareMoneyHubCity(city.result, city.currency, baselineShown.result, baselineShown.currency, city.currency, fx);
-          const relocationResult = calculateMoneyHubRelocation(relocationInputs, city.result.monthlySurplus, surplusGainInCityCurrency);
           const manualInput = !city.calculated;
+          const costsEntered = MONEY_HUB_COSTS.filter(cost => city.budget[cost.id] !== null).length;
           return (
             <Card key={city.id}>
               <CardHeader>
-                <CardTitle className="text-xl">{city.name}</CardTitle>
+                <CardTitle className="text-lg">{city.name}</CardTitle>
                 <p className="text-xs text-muted-foreground">
                   {city.jurisdiction.name === city.jurisdiction.countryName ? city.jurisdiction.countryName : `${city.jurisdiction.name}, ${city.jurisdiction.countryName}`} · {city.currency}
                 </p>
                 <p className="text-xs text-muted-foreground">{isBaseline ? 'Baseline' : `Compared with ${baselineShown.name}`}</p>
               </CardHeader>
               <CardContent className="space-y-4">
-                {mode === 'offers' && (
-                  <div className="space-y-2">
-                    <Label htmlFor={`money-hub-offer-${city.id}`}>Annual gross offer ({city.currency})</Label>
-                    <Input id={`money-hub-offer-${city.id}`} type="text" inputMode="decimal" value={offers[city.id] ?? ''} onChange={event => { const next = event.target.value; setOffers(previous => ({ ...previous, [city.id]: next })); }} autoComplete="off" />
-                  </div>
-                )}
-                <p className="text-sm text-muted-foreground">Annual local gross: {money(city.gross, city.currency)}</p>
+                {city.gross !== null && Number.isFinite(city.gross) && <p className="text-sm text-muted-foreground">Annual local gross: {money(city.gross, city.currency)}</p>}
                 {city.jurisdiction.payroll === 'calculated' && (
                   <div className="flex items-center justify-between gap-3">
                     <Label htmlFor={`money-hub-own-net-${city.id}`} className="text-sm font-normal">Use my own net figure instead</Label>
@@ -547,7 +717,7 @@ export function MoneyHub() {
                 {city.gross !== null && !city.validGross && <p role="alert" className="text-sm text-destructive">Enter a valid annual gross amount of zero or more.</p>}
                 {city.result.invalid && <p role="alert" className="text-sm text-destructive">Enter valid amounts of zero or more, with percentages in range.</p>}
                 <dl className="space-y-4 text-sm">
-                  <div><dt className="text-muted-foreground">Monthly take-home {city.calculated ? '(calculated)' : '(your figure)'}</dt><dd className="text-xl font-bold tabular-nums">{money(city.result.monthlyTakeHome, city.currency)}</dd></div>
+                  {city.result.monthlyTakeHome !== null && <div><dt className="text-muted-foreground">Monthly take-home {city.calculated ? '(calculated)' : '(your figure)'}</dt><dd className="text-lg font-bold tabular-nums">{money(city.result.monthlyTakeHome, city.currency)}</dd></div>}
                   {city.result.monthlyDeductions && (
                     <div>
                       <dt className="text-muted-foreground">Monthly deductions</dt>
@@ -563,22 +733,24 @@ export function MoneyHub() {
                       </dd>
                     </div>
                   )}
-                  <div><dt className="text-muted-foreground">Monthly basket total</dt><dd className="tabular-nums">{money(city.result.monthlyCosts, city.currency)}</dd></div>
-                  <div><dt className="text-muted-foreground">Housing share of take-home</dt><dd className="tabular-nums">{formatPercent(city.result.housingShareOfTakeHome)}</dd></div>
-                  <div>
-                    <dt className="text-muted-foreground">Largest monthly cost</dt>
-                    <dd className="tabular-nums">
-                      {city.result.largestCost ? `${costLabel(city.result.largestCost.id, city.jurisdiction)} (${money(city.result.largestCost.amount, city.currency)})` : '—'}
-                    </dd>
-                  </div>
-                  <div><dt className="text-muted-foreground">Monthly surplus / deficit</dt><dd className={cn('text-xl font-bold tabular-nums', city.result.monthlySurplus !== null && city.result.monthlySurplus < 0 && 'text-destructive')}>{money(city.result.monthlySurplus, city.currency)}</dd></div>
-                  {city.currency !== displayCurrency && (
+                  {city.result.monthlyCosts !== null && <div><dt className="text-muted-foreground">Monthly basket total</dt><dd className="tabular-nums">{money(city.result.monthlyCosts, city.currency)}</dd></div>}
+                  {city.result.housingShareOfTakeHome !== null && <div><dt className="text-muted-foreground">Housing share of take-home</dt><dd className="tabular-nums">{formatPercent(city.result.housingShareOfTakeHome)}</dd></div>}
+                  {city.result.largestCost && (
+                    <div>
+                      <dt className="text-muted-foreground">Largest monthly cost</dt>
+                      <dd className="tabular-nums">
+                        {costLabel(city.result.largestCost.id, city.jurisdiction)} ({money(city.result.largestCost.amount, city.currency)})
+                      </dd>
+                    </div>
+                  )}
+                  {city.result.monthlySurplus !== null && <div><dt className="text-muted-foreground">Monthly surplus / deficit</dt><dd className={cn('text-lg font-bold tabular-nums', city.result.monthlySurplus < 0 && 'text-destructive')}>{money(city.result.monthlySurplus, city.currency)}</dd></div>}
+                  {city.currency !== displayCurrency && commonSurplus !== null && (
                     <div><dt className="text-muted-foreground">Monthly surplus in {displayCurrency}</dt><dd className="tabular-nums">{money(commonSurplus, displayCurrency)}</dd></div>
                   )}
                   {!isBaseline && (
                     <>
-                      <div><dt className="text-muted-foreground">Surplus difference vs {baselineShown.name} ({displayCurrency})</dt><dd className="tabular-nums">{money(difference, displayCurrency)}</dd></div>
-                      <div><dt className="text-muted-foreground">Gross needed to match {baselineShown.name}&apos;s surplus</dt><dd className="font-semibold tabular-nums">{formatEquivalentSalary(equivalent, city)}</dd></div>
+                      {difference !== null && <div><dt className="text-muted-foreground">Surplus difference vs {baselineShown.name} ({displayCurrency})</dt><dd className="tabular-nums">{money(difference, displayCurrency)}</dd></div>}
+                      {equivalent !== null && !['not-calculated', 'unsupported'].includes(equivalent.status) && <div><dt className="text-muted-foreground">Gross needed to match {baselineShown.name}&apos;s surplus</dt><dd className="font-semibold tabular-nums">{formatEquivalentSalary(equivalent, city)}</dd></div>}
                     </>
                   )}
                   {housingSensitivity && (
@@ -591,13 +763,11 @@ export function MoneyHub() {
                             : money(housingSensitivity.breakEvenHousing, city.currency)}
                         </dd>
                       </div>
-                      {!isBaseline && (
+                      {!isBaseline && targetSurplusInCityCurrency !== null && (
                         <div>
                           <dt className="text-muted-foreground">Housing to match {baselineShown.name}&apos;s surplus</dt>
                           <dd className="tabular-nums">
-                            {targetSurplusInCityCurrency === null
-                              ? '—'
-                              : housingSensitivity.housingToMatchBaselineSurplus === null
+                            {housingSensitivity.housingToMatchBaselineSurplus === null
                               ? 'Requires negative housing'
                               : money(housingSensitivity.housingToMatchBaselineSurplus, city.currency)}
                           </dd>
@@ -613,11 +783,10 @@ export function MoneyHub() {
                       : manualInput ? 'Enter a valid gross and its monthly net pay.' : 'Enter a valid gross salary.'}
                   </p>
                 )}
-                {city.result.missingCosts.length > 0 && <p className="text-xs text-muted-foreground">Complete every cost below; enter 0 where none applies.</p>}
+                {city.result.missingCosts.length > 0 && <p className="text-xs text-muted-foreground">Complete every monthly cost; enter 0 where none applies.</p>}
                 {housingSensitivity && (
-                  <details className="border-t border-border pt-4">
-                    <summary className="cursor-pointer text-sm font-medium">Housing sensitivity (-20% to +20%)</summary>
-                    <ul className="space-y-2 pt-3 text-xs">
+                  <Fold title="Housing sensitivity" line="-20% to +20%" {...fold(`housing-${city.id}`)} className="border-t border-border pt-2">
+                    <ul className="space-y-2 text-xs">
                       {housingSensitivity.points.map(point => (
                         <li key={point.delta} className="flex flex-wrap items-baseline justify-between gap-2">
                           <span className="font-medium">
@@ -629,11 +798,14 @@ export function MoneyHub() {
                         </li>
                       ))}
                     </ul>
-                  </details>
+                  </Fold>
                 )}
-                <details className="border-t border-border pt-4">
-                  <summary className="cursor-pointer text-sm font-medium">Edit monthly costs ({city.currency})</summary>
-                  <div className="space-y-4 pt-4">
+                <Fold
+                  title={`Monthly costs (${city.currency})`}
+                  line={city.result.monthlyCosts !== null ? money(city.result.monthlyCosts, city.currency) : costsEntered === 0 ? 'None entered' : `${costsEntered} of ${MONEY_HUB_COSTS.length} entered`}
+                  {...fold(`costs-${city.id}`)}
+                  className="border-t border-border pt-2"
+                >
                     {MONEY_HUB_COSTS.map(cost => {
                       const rawVal = costs[city.id]?.[cost.id] ?? '';
                       return (
@@ -655,62 +827,7 @@ export function MoneyHub() {
                         </div>
                       );
                     })}
-                  </div>
-                </details>
-                <details className="border-t border-border pt-4">
-                  <summary className="cursor-pointer text-sm font-medium">Upfront relocation costs &amp; deposits ({city.currency})</summary>
-                  <div className="space-y-4 pt-4">
-                    {MONEY_HUB_RELOCATION_ITEMS.map(item => (
-                      <div key={item.id} className="space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <Label htmlFor={`money-hub-reloc-${city.id}-${item.id}`}>{item.label}</Label>
-                          <Badge variant="outline">{item.kind === 'deposit' ? 'Refundable deposit' : 'Consumed expense'}</Badge>
-                        </div>
-                        <Input
-                          id={`money-hub-reloc-${city.id}-${item.id}`}
-                          type="text"
-                          inputMode="decimal"
-                          value={relocation[city.id]?.[item.id] ?? ''}
-                          placeholder="0 if none"
-                          autoComplete="off"
-                          onChange={event => {
-                            const nextValue = event.target.value;
-                            setRelocation(previous => ({ ...previous, [city.id]: { ...previous[city.id], [item.id]: nextValue } }));
-                          }}
-                        />
-                      </div>
-                    ))}
-                    {relocationResult.invalid && (
-                      <p role="alert" className="text-sm text-destructive">
-                        Enter valid relocation amounts of zero or more.
-                      </p>
-                    )}
-                    <dl className="space-y-2 border-t border-border pt-4 text-sm">
-                      <div className="flex items-baseline justify-between gap-3">
-                        <dt className="text-muted-foreground">Refundable deposits tied up</dt>
-                        <dd className="tabular-nums">{money(relocationResult.depositsTiedUp, city.currency)}</dd>
-                      </div>
-                      <div className="flex items-baseline justify-between gap-3">
-                        <dt className="text-muted-foreground">Consumed moving expenses</dt>
-                        <dd className="tabular-nums">{money(relocationResult.consumedExpenses, city.currency)}</dd>
-                      </div>
-                      <div className="flex items-baseline justify-between gap-3">
-                        <dt className="text-muted-foreground">Total upfront cash needed</dt>
-                        <dd className="font-semibold tabular-nums">{money(relocationResult.totalUpfrontCash, city.currency)}</dd>
-                      </div>
-                      <div className="flex items-baseline justify-between gap-3">
-                        <dt className="text-muted-foreground">Months of surplus to recover consumed costs</dt>
-                        <dd className="tabular-nums">{formatMonths(relocationResult.monthsOfSurplusToRecoverConsumed)}</dd>
-                      </div>
-                      {!isBaseline && (
-                        <div className="flex items-baseline justify-between gap-3">
-                          <dt className="text-muted-foreground">Months of surplus gain vs {baselineShown.name} to recover consumed costs</dt>
-                          <dd className="tabular-nums">{formatMonths(relocationResult.monthsOfGainToRecoverConsumed)}</dd>
-                        </div>
-                      )}
-                    </dl>
-                  </div>
-                </details>
+                </Fold>
               </CardContent>
             </Card>
           );
@@ -745,7 +862,7 @@ export function MoneyHub() {
           </InfoTip>
         </div>
         <details className="rounded-2xl bg-card p-4 sm:p-6 shadow-card">
-          <summary className="cursor-pointer font-medium">Coverage: {MONEY_HUB_CITIES.length} cities in {countryCount} countries</summary>
+          <summary className="min-h-11 cursor-pointer content-center font-medium">Coverage: {MONEY_HUB_CITIES.length} cities in {countryCount} countries</summary>
           <ul className="space-y-2 pt-4">
             {MONEY_HUB_JURISDICTIONS.map(jurisdiction => (
               <li key={jurisdiction.id} className="text-xs text-muted-foreground">
@@ -783,7 +900,7 @@ export function MoneyHub() {
                 {MONEY_HUB_PROVISION_KINDS.map(group => (
                   <Card key={group.id}>
                     <CardHeader>
-                      <CardTitle className="text-base">{group.label}</CardTitle>
+                      <CardTitle className="text-sm">{group.label}</CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-4 text-sm">
                       {provisions.filter(provision => provision.kind === group.id).map(provision => (

@@ -3,8 +3,7 @@ import { InfoTip } from '@/components/ui/info-tip';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { Debt } from '@/features/finance/finance-types';
-import { toISODate } from '@/lib/finance/dates';
-import { payoffPlans, type PayoffDebt, type StrategyPlan } from '@/lib/finance/debt-what-if';
+import { paymentMonth, payoffPlans, type PayoffDebt, type StrategyPlan } from '@/lib/finance/debt-what-if';
 import { formatMonthYear } from '@/lib/format-date';
 import { CARD, OpenRow } from '../next/ui';
 import { formatGBP } from '../utils/calculations';
@@ -21,16 +20,16 @@ const toPayoff = (d: Debt): PayoffDebt => ({
 
 const names = (list: { name: string }[]) => list.map(d => d.name).join(', ');
 
-/** `month` counts from 1, the payment in today's month. */
-const monthOf = (month: number, today: Date) =>
-  formatMonthYear(toISODate(new Date(today.getFullYear(), today.getMonth() + month - 1, 1)));
+const monthOf = (month: number, today: Date) => formatMonthYear(paymentMonth(month, today));
 
 const samePlan = (a: StrategyPlan, b: StrategyPlan) =>
   JSON.stringify([a.months, a.totalInterest, a.cleared]) === JSON.stringify([b.months, b.totalInterest, b.cleared]);
 
-function PlanRow({ name, plan, today }: { name: string; plan: StrategyPlan; today: Date }) {
+function PlanRow({ name, plan, today, pcps }: { name: string; plan: StrategyPlan; today: Date; pcps: Set<string> }) {
   const [open, setOpen] = useState(false);
   const { saving } = plan;
+  // A PCP stops at its final payment, so a plan holding one never says "Clear".
+  const clear = [...plan.cleared, ...plan.neverClears].some(d => pcps.has(d.id)) ? 'Down to final payment' : 'Clear';
   return (
     <OpenRow
       open={open}
@@ -39,7 +38,7 @@ function PlanRow({ name, plan, today }: { name: string; plan: StrategyPlan; toda
         <span className="flex min-w-0 flex-col gap-1">
           <span className="flex flex-wrap justify-between gap-x-3 text-sm font-medium">
             <span>{name}</span>
-            <span className="tabular-nums">{plan.months === null ? 'Not clearing' : `Clear ${monthOf(plan.months, today)}`}</span>
+            <span className="tabular-nums">{plan.months === null ? 'Not clearing' : `${clear} ${monthOf(plan.months, today)}`}</span>
           </span>
           {saving && (
             <span className="break-words text-xs tabular-nums text-muted-foreground">
@@ -52,7 +51,7 @@ function PlanRow({ name, plan, today }: { name: string; plan: StrategyPlan; toda
       {plan.cleared.length > 0 && (
         <ol aria-label="Order they clear" className="m-0 list-inside list-decimal space-y-2 p-0 text-sm">
           {plan.cleared.map(d => (
-            <li key={d.id} className="break-words">{d.name} <span className="text-muted-foreground">· {monthOf(d.month, today)}</span></li>
+            <li key={d.id} className="break-words">{d.name} <span className="text-muted-foreground">· {pcps.has(d.id) && 'down to its final payment · '}{monthOf(d.month, today)}</span></li>
           ))}
         </ol>
       )}
@@ -76,6 +75,7 @@ export function DebtWhatIf({ debts }: { debts: Debt[] }) {
     return ![balance, interestRate, minPayment, floor].every(Number.isFinite) || balance - floor < 0.005;
   });
   const single = owing.length - leftOut.length === 1;
+  const pcps = new Set(owing.filter(d => toPayoff(d).floor > 0).map(d => d.id));
 
   return (
     <ul className={`${CARD} m-0 list-none px-4 sm:px-6`}>
@@ -86,6 +86,7 @@ export function DebtWhatIf({ debts }: { debts: Debt[] }) {
               <Label htmlFor="debt-extra" className="text-xs text-muted-foreground">Extra a month (£)</Label>
               <InfoTip title="Paying extra">
                 <p>When a debt clears, its payment moves to the next one.</p>
+                <p>Saved compared with the same debts and order, with nothing extra.</p>
                 <p>Check your lender's early repayment charges.</p>
                 <p>A PCP's final payment is not included. Student loans are left out.</p>
               </InfoTip>
@@ -99,11 +100,11 @@ export function DebtWhatIf({ debts }: { debts: Debt[] }) {
           {highestRate && smallestBalance && (
             <ul className="m-0 list-none p-0">
               {single || samePlan(highestRate, smallestBalance) ? (
-                <PlanRow name="With the extra" plan={highestRate} today={today} />
+                <PlanRow name="With the extra" plan={highestRate} today={today} pcps={pcps} />
               ) : (
                 <>
-                  <PlanRow name="Highest rate first" plan={highestRate} today={today} />
-                  <PlanRow name="Smallest balance first" plan={smallestBalance} today={today} />
+                  <PlanRow name="Highest rate first" plan={highestRate} today={today} pcps={pcps} />
+                  <PlanRow name="Smallest balance first" plan={smallestBalance} today={today} pcps={pcps} />
                 </>
               )}
             </ul>

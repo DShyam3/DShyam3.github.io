@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { coordinatePair, mapLink, parsePlaces, planDays } from './plan';
+import { coordinatePair, mapLink, parsePlaces, planDays, stepAnswers } from './plan';
 
 it('keeps headings out, reviews guides without inventing a venue and skips repeated notes', () => {
   const first = parsePlaces('Europe\n• Paris – Cafe\nParis - Cafe\nParis — saved map: https://www.google.com/maps/d/u/0/viewer?mid=test&ll=48,2', []);
@@ -24,4 +24,11 @@ it('extracts only known map targets and leaves short links for manual pinning', 
 it('groups plans chronologically and keeps undated entries together at the end', () => {
   const rows = [null, '2026-11-02', '2026-11-01', '2026-11-02'].map(planned_date => ({ planned_date }));
   expect(planDays(rows, []).map(([date, day]) => [date, day.spots.length])).toEqual([['2026-11-01', 1], ['2026-11-02', 2], ['', 1]]);
+});
+
+it('says what each folded step holds', () => {
+  const draft = { name: 'Cafe', city: 'Paris', category: 'food', link_url: null, lat: null, lon: null, trip_id: null, planned_date: null, visited: false };
+  expect(stepAnswers(draft, '')).toEqual(['Cafe · Paris · Food & drink', 'No pin, list only', 'No trip yet']);
+  expect(stepAnswers({ ...draft, visited: true }, '1.5, -2', 'Spring', '4 May')).toMatchObject({ 1: 'Pinned 1.5, -2', 2: 'Spring · 4 May · Visited' });
+  expect(stepAnswers(draft, 'nonsense')[1]).toBe('Check the coordinates');
 });

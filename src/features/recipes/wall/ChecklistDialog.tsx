@@ -15,7 +15,7 @@ interface ChecklistDialogProps {
 /** A searchable list of ticks, each saved as it is made. */
 export function ChecklistDialog({ title, trigger, options, onChange, empty }: ChecklistDialogProps) {
   const [search, setSearch] = useState('');
-  const [saving, setSaving] = useState<string | null>(null);
+  const [saving, setSaving] = useState<ReadonlySet<string>>(new Set());
   const found = search.trim() ? options.filter((option) => matchesWords(option, ['label'], search)) : options;
   return (
     <Dialog onOpenChange={() => setSearch('')}>
@@ -29,12 +29,12 @@ export function ChecklistDialog({ title, trigger, options, onChange, empty }: Ch
               <label className="flex min-h-11 cursor-pointer items-center gap-4 text-sm">
                 <Checkbox
                   checked={option.checked}
-                  aria-busy={saving === option.id}
+                  aria-busy={saving.has(option.id)}
                   onCheckedChange={async (checked) => {
-                    if (saving) return;
-                    setSaving(option.id);
+                    if (saving.has(option.id)) return;
+                    setSaving((ids) => new Set(ids).add(option.id));
                     await onChange(option.id, checked === true);
-                    setSaving(null);
+                    setSaving((ids) => new Set([...ids].filter((id) => id !== option.id)));
                   }}
                 />
                 <span className="min-w-0 [overflow-wrap:anywhere]">{option.label}</span>

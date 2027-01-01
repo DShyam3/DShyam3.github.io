@@ -113,6 +113,9 @@
 
 .atlas-tools, .atlas-sources { margin-left: auto; }
 
+.atlas-controls[data-folded] { justify-content: center; }
+.atlas-controls[data-folded] > :not(.atlas-zoom) { display: none; }
+
 /* Live daylight and projection share a slot so switching views keeps the canvas still. */
 .atlas-controls .atlas-satellite-option {
     display: flex;
