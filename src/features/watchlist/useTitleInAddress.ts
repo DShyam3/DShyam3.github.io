@@ -17,6 +17,32 @@ export function parseTitleSlug(slug: string) {
   };
 }
 
+type Place = { search: string; state?: unknown };
+
+const addressWith = (search: string, set: Record<string, string>, drop: string[]) => {
+  const params = new URLSearchParams(search);
+  for (const key of drop) params.delete(key);
+  for (const [key, value] of Object.entries(set)) params.set(key, value);
+  return { search: `?${params}` };
+};
+
+/** Link props that open a title over this page. An open person stays behind, on the Back step. */
+export const titleLink = (here: Place, slug: string) => ({
+  to: addressWith(here.search, { title: slug }, ['person', 'name']),
+  state: { watchlistTitleEntry: true },
+});
+
+/** Link props that open a person over this page. The name goes with it until TMDB gives the id. */
+export const personLink = (here: Place, name: string) => ({
+  to: addressWith(here.search, { name }, ['person']),
+  state: { ...(here.state as object | null), watchlistPersonEntry: true },
+});
+
+export function closePerson(here: Place, navigate: NavigateFunction) {
+  if ((here.state as { watchlistPersonEntry?: boolean } | null)?.watchlistPersonEntry) navigate(-1);
+  else navigate(addressWith(here.search, {}, ['person', 'name']), { replace: true, preventScrollReset: true });
+}
+
 // A click keeps its contextual actions (for example a specific calendar plan).
 // Entering the URL without that opener uses the shared route's title inspector.
 let localInspector: { slug: string; instance: string } | null = null;
@@ -55,6 +81,8 @@ export function useTitleInAddress(slug: string, instance: string, open: boolean,
     }
     const pathname = window.location.pathname;
     const pop = () => {
+      // Back from a person opened over this title leaves the title open.
+      if (currentSlug() === slug) return;
       localInspector = null;
       handlers.current.onClose();
     };

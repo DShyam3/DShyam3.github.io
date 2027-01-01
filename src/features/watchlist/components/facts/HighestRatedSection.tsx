@@ -5,6 +5,7 @@ import { ImdbLogo, MetacriticLogo, RottenTomatoesLogo, TmdbLogo } from '@/featur
 import { SegmentedControl } from '@/components/shared/SegmentedControl';
 import { type CoolFactsRatingSource, type RatedHighlight } from '@/features/watchlist/cool-facts';
 import { useChoice } from '@/hooks/useChoice';
+import { TitleLink } from '@/features/watchlist/components/TitleLink';
 import { cn } from '@/lib/utils';
 
 const RATING_SOURCE_TABS: readonly { key: CoolFactsRatingSource; label: string }[] = [
@@ -90,7 +91,7 @@ export function HighestRatedSection({
           <li
             key={`${entry.category}:${entry.id}`}
             className={cn(
-              'flex w-44 shrink-0 snap-start flex-col gap-4 rounded-2xl border bg-card p-3 shadow-card sm:w-48 lg:w-52',
+              'relative flex w-44 shrink-0 snap-start flex-col gap-4 rounded-2xl border bg-card p-3 shadow-card sm:w-48 lg:w-52',
               idx === 0 ? 'border-primary/60' : 'border-transparent',
             )}
           >
@@ -113,7 +114,7 @@ export function HighestRatedSection({
             </div>
             <div className="min-w-0 flex-1 space-y-1">
               <p className="truncate font-serif text-sm font-semibold text-foreground" title={entry.title}>
-                {entry.title}
+                <TitleLink item={entry}>{entry.title}</TitleLink>
               </p>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs text-muted-foreground">

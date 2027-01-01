@@ -28,6 +28,7 @@ export interface LabelCount {
 }
 
 export interface LongestMovieHighlight {
+  id: string;
   title: string;
   minutes: number;
   year?: number;
@@ -35,6 +36,7 @@ export interface LongestMovieHighlight {
 }
 
 export interface MostWatchedShowHighlight {
+  id: string;
   title: string;
   episodes: number;
   minutes: number;
@@ -213,6 +215,7 @@ export function computeCoolFacts(
           (runtime === longestWatchedMovie.minutes && item.title.localeCompare(longestWatchedMovie.title) < 0)
         ) {
           longestWatchedMovie = {
+            id: item.id,
             title: item.title,
             minutes: runtime,
             year: item.year,
@@ -239,6 +242,7 @@ export function computeCoolFacts(
           item.title.localeCompare(mostWatchedShow.title) < 0)
       ) {
         mostWatchedShow = {
+          id: item.id,
           title: item.title,
           episodes: epStats.count,
           minutes: epStats.minutes,

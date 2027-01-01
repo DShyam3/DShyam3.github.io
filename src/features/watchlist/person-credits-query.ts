@@ -57,6 +57,7 @@ async function invokeTmdbProxy<T>(endpoint: string, params: Record<string, strin
  */
 export async function fetchTmdbPersonFilmography(
   name: string,
+  id?: number,
 ): Promise<TmdbPersonFilmography | null> {
   const trimmed = name.trim();
   if (!trimmed) return null;
@@ -71,22 +72,23 @@ export async function fetchTmdbPersonFilmography(
   }>('search/person', { query: trimmed, include_adult: 'false' });
 
   const results = search.results ?? [];
-  if (results.length === 0) return null;
-
   const lower = trimmed.toLowerCase();
-  const best = results.find((r) => r.name.trim().toLowerCase() === lower) ?? results[0];
+  // An id from the address wins over the name: two people can share one.
+  const best = id ? results.find((r) => r.id === id) : results.find((r) => r.name.trim().toLowerCase() === lower) ?? results[0];
+  const personId = id ?? best?.id;
+  if (!personId) return null;
 
   const credits = await invokeTmdbProxy<{
     cast?: RawTmdbCreditEntry[];
     crew?: RawTmdbCreditEntry[];
-  }>(`person/${best.id}/combined_credits`, { language: 'en-GB' });
+  }>(`person/${personId}/combined_credits`, { language: 'en-GB' });
 
   return {
     person: {
-      id: best.id,
-      name: best.name,
-      knownForDepartment: best.known_for_department,
-      profileUrl: best.profile_path ? `https://image.tmdb.org/t/p/w185${best.profile_path}` : undefined,
+      id: personId,
+      name: best?.name ?? trimmed,
+      knownForDepartment: best?.known_for_department,
+      profileUrl: best?.profile_path ? `https://image.tmdb.org/t/p/w185${best.profile_path}` : undefined,
     },
     credits: normalizeCombinedCredits(credits.cast ?? [], credits.crew ?? []),
   };

@@ -9,6 +9,7 @@ import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { AnimatedNumber } from '@/components/ui/animated-number';
 import { PlatformLogo, hasPlatformLogo } from '@/features/watchlist/components/PlatformLogo';
 import { PosterCarousel } from '@/features/watchlist/components/PosterCarousel';
+import { TitleLink } from '@/features/watchlist/components/TitleLink';
 import { cn } from '@/lib/utils';
 import { formatDayHeading, formatMinutes, formatTotal } from './format';
 
@@ -185,7 +186,7 @@ function RatedCard({ title, things }: { title: string; things: YearReview['topRa
           {things.map((t, idx) => (
             <li
               key={`${t.kind}:${t.titleId}:${t.seasonNumber ?? ''}`}
-              className="flex items-center gap-3 py-2 first:pt-0 last:pb-0"
+              className="relative flex min-h-11 items-center gap-3 py-2 first:pt-0 last:pb-0"
             >
               <span className="w-5 shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
                 #{idx + 1}
@@ -194,7 +195,9 @@ function RatedCard({ title, things }: { title: string; things: YearReview['topRa
                 <PosterThumb src={t.poster} alt="" kind={t.kind === 'movie' ? 'movie' : 'tv'} />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="truncate font-serif text-sm font-medium text-foreground">{t.title}</p>
+                <p className="truncate font-serif text-sm font-medium text-foreground">
+                  <TitleLink item={{ id: t.titleId, category: t.kind === 'movie' ? 'Movies' : 'TV Shows' }}>{t.title}</TitleLink>
+                </p>
                 {t.kind === 'season' && (
                   <p className="text-xs text-muted-foreground">Season {t.seasonNumber}</p>
                 )}
@@ -349,7 +352,7 @@ export function YearReviewView({ review }: { review: YearReview }) {
               <li
                 key={s.titleId}
                 className={cn(
-                  'flex w-44 shrink-0 snap-start flex-col gap-2 rounded-2xl border bg-card p-3 shadow-card sm:w-48 lg:w-52',
+                  'relative flex w-44 shrink-0 snap-start flex-col gap-2 rounded-2xl border bg-card p-3 shadow-card sm:w-48 lg:w-52',
                   idx === 0 ? 'border-primary/60' : 'border-transparent',
                 )}
               >
@@ -361,7 +364,7 @@ export function YearReviewView({ review }: { review: YearReview }) {
                 </div>
                 <div className="space-y-1">
                   <p className="truncate font-serif text-sm font-semibold text-foreground" title={s.title}>
-                    {s.title}
+                    <TitleLink item={{ id: s.titleId, category: 'TV Shows' }}>{s.title}</TitleLink>
                   </p>
                   <p className="text-xs tabular-nums text-muted-foreground">
                     {s.episodes} ep · {formatMinutes(s.minutes)}

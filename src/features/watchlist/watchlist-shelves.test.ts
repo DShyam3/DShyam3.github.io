@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/integrations/supabase/client', () => ({ supabase: {} }));
-import { libraryViewFromParams, namesLibraryView, withLibraryView, type LibraryView } from './watchlist-shelves';
+import { libraryHref, libraryViewFromParams, namesLibraryView, withLibraryView, type LibraryView } from './watchlist-shelves';
 
 const params = (search: string) => new URLSearchParams(search);
 
@@ -48,5 +48,19 @@ describe('library view in the address', () => {
   it('ignores what the page cannot show', () => {
     expect(libraryViewFromParams(params('shelf=nowhere&type=books&kind=Opera&sort=rating&genre=' + 'x'.repeat(81)), 'all'))
       .toMatchObject({ shelf: 'Watching', type: 'all', autoCategory: null, sort: 'alphabetical', genre: null });
+  });
+});
+
+describe('libraryHref', () => {
+  it('names one shelf with a genre on, which the page reads back', () => {
+    const href = libraryHref('To watch', 'Sci-Fi & Fantasy');
+    const [path, query] = href.split('?');
+    expect(path).toBe('/watchlist/library');
+    const view = libraryViewFromParams(new URLSearchParams(query), 'movie');
+    expect([view.shelf, view.type, view.genre]).toEqual(['To watch', 'all', 'Sci-Fi & Fantasy']);
+  });
+
+  it('sends Finished to its own page', () => {
+    expect(libraryHref('Finished', 'Drama')).toBe('/watchlist/finished?type=all&genre=Drama');
   });
 });
