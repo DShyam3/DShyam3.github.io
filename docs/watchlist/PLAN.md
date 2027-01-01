@@ -14,7 +14,10 @@ App folder: `src/features/watchlist/`.
 
 ## Bugs
 
-None is open.
+| ID | Pri | Size | What | Where |
+|---|---|---|---|---|
+| WAT-B13 | P3 | S | **Four "not found" answers every night count as errors in Dev.** Three are films Wikidata lists as related that TMDB no longer has; one is a saved show whose TMDB page is gone. "Not found" is an answer, not a failure: record it as one, and stop asking for the three. The show never updates until it is added again from search: say so on it | `lookupFetch` in `supabase/functions/_shared/wikidata-lookups.ts:72`, `fetchTMDB` in `watchlist-cron-sync/index.ts:385`. Needs both functions deployed |
+| WAT-B14 | P3 | S | **One episode's IMDb score is asked for every night and refused every night** since 2026-12-31. Find which, and wait longer after each refusal | the episode fallback in `watchlist-cron-sync/index.ts`, near line 1988 |
 
 ## Features
 
@@ -35,10 +38,9 @@ None is open.
 | WAT-F18 | P3 | M | How far into a title you are, from a Jellyfin server at home | the server first. No public way to read this from Netflix, Prime Video or Disney+ is known |
 | WAT-F13 | P3 | S | Say when a series has stalled | enough dated watches; see 8.B below |
 | WAT-F12 | P3 | M | Compare taste with a friend's exported file | optional |
-| WAT-F19 | P1 | M | **Show less at once.** **Today:** one thing to watch now, then only the sections that have something. Out now, Upcoming, Updates and the calendar each show a heading today when empty. The calendar folds to this week. **Library:** one row for the list and search, with type and sort inside Filters. **Diary:** "Edit date" moves inside the opened entry, and older weeks fold | the owner agrees; built with this app's look. The rule is *Show what is needed now* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction) |
 | WAT-F21 | P2 | M | **Everything named opens.** Genre, status, shelf and service on a title open the Library filtered to them; a title in Stats, Year in review or a person's list opens that title; a series name opens that franchise, not the list of all; a person gets an address, so Back returns to them | the rule *What stands for something opens it* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction). The Library filters and `?title=` exist; a person and a franchise need an address |
 | WAT-F24 | P2 | M | **Personalised trends.** Give timely, well-matched new releases and weekly trends a chance to rank higher. | Reuse the existing weekly and last-30-days feeds and the separate film and series scores. WAT-F6 can add availability where already known. Weekly popularity alone cannot show how fast a title is rising. |
-| WAT-F25 | P2 | S | **Explain a suggestion.** Show the strongest reason in the open title, including a matching favourite, genre or person when supported by the data. | Reuse the existing reason on each card and the scoring evidence from WAT-F24. Pair with WAT-F21 for opening a named title, person or genre and WAT-F19 for keeping detail off the grid. |
+| WAT-F25 | P2 | S | **Explain a suggestion.** Show the strongest reason in the open title, including a matching favourite, genre or person when supported by the data. | Reuse the existing reason on each card and the scoring evidence from WAT-F24. Pair with WAT-F21 for opening a named title, person or genre and the opened card for keeping detail off the grid. |
 | WAT-F26 | P2 | S | **Check signed-in Library loading.** Look for calendar retries and compare TV request timing with navigation before changing the packed view. | The [local comparison](../../performance/dev-loading-baseline.md#corrected-browser-comparison) found that a healthy calendar listing let TV, Travel and Inventory preload. A refused listing delayed all three. Keep retry scheduling in SIT-F31. Preserve counts, fallback and offline replay. |
 
 ## Cleanups

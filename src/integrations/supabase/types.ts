@@ -445,6 +445,45 @@ export type Database = {
         }
         Relationships: []
       }
+      episode_rating_history: {
+        Row: {
+          changed_at: string
+          episode_id: number
+          id: number
+          new_imdb_id: string | null
+          new_rating: number | null
+          old_imdb_id: string | null
+          old_rating: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          changed_at?: string
+          episode_id: number
+          id?: never
+          new_imdb_id?: string | null
+          new_rating?: number | null
+          old_imdb_id?: string | null
+          old_rating?: number | null
+        }
+        Update: {
+          changed_at?: string
+          episode_id?: number
+          id?: never
+          new_imdb_id?: string | null
+          new_rating?: number | null
+          old_imdb_id?: string | null
+          old_rating?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "episode_rating_history_episode_id_fkey"
+            columns: ["episode_id"]
+            isOneToOne: false
+            referencedRelation: "tv_show_episodes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       favourites: {
         Row: {
           category: string | null
@@ -3260,6 +3299,73 @@ export type Database = {
         }
         Relationships: []
       }
+      recipe_book_entries: {
+        Row: {
+          created_at: string
+          recipe_book_id: string
+          recipe_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          recipe_book_id: string
+          recipe_id: string
+        }
+        Update: {
+          created_at?: string
+          recipe_book_id?: string
+          recipe_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recipe_book_entries_recipe_book_id_fkey"
+            columns: ["recipe_book_id"]
+            isOneToOne: false
+            referencedRelation: "recipe_books"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recipe_book_entries_recipe_id_fkey"
+            columns: ["recipe_id"]
+            isOneToOne: false
+            referencedRelation: "recipes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      recipe_books: {
+        Row: {
+          book_id: string | null
+          color: string
+          created_at: string
+          id: string
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          book_id?: string | null
+          color?: string
+          created_at?: string
+          id?: string
+          name: string
+        }
+        Update: {
+          book_id?: string | null
+          color?: string
+          created_at?: string
+          id?: string
+          name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recipe_books_book_id_fkey"
+            columns: ["book_id"]
+            isOneToOne: true
+            referencedRelation: "books"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       recipe_cooks: {
         Row: {
           created_at: string
@@ -3300,6 +3406,7 @@ export type Database = {
         Row: {
           category: string
           cook_minutes: number | null
+          cooked_on: string[] | null
           created_at: string
           description: string | null
           id: string
@@ -3308,14 +3415,19 @@ export type Database = {
           instructions: string | null
           is_personal: boolean
           link: string | null
+          place_country: string | null
+          place_name: string | null
           prep_minutes: number | null
           servings: number | null
+          style: string | null
+          tags: string[] | null
           title: string
         }
         ComputedFields: never
         Insert: {
           category?: string
           cook_minutes?: number | null
+          cooked_on?: string[] | null
           created_at?: string
           description?: string | null
           id?: string
@@ -3324,13 +3436,18 @@ export type Database = {
           instructions?: string | null
           is_personal?: boolean
           link?: string | null
+          place_country?: string | null
+          place_name?: string | null
           prep_minutes?: number | null
           servings?: number | null
+          style?: string | null
+          tags?: string[] | null
           title: string
         }
         Update: {
           category?: string
           cook_minutes?: number | null
+          cooked_on?: string[] | null
           created_at?: string
           description?: string | null
           id?: string
@@ -3339,8 +3456,12 @@ export type Database = {
           instructions?: string | null
           is_personal?: boolean
           link?: string | null
+          place_country?: string | null
+          place_name?: string | null
           prep_minutes?: number | null
           servings?: number | null
+          style?: string | null
+          tags?: string[] | null
           title?: string
         }
         Relationships: []
@@ -4633,6 +4754,10 @@ export type Database = {
       }
       get_backfill_progress: {
         Args: { p_live_only?: boolean }
+        Returns: Json
+      }
+      get_episode_rating_audit: {
+        Args: Record<PropertyKey, never>
         Returns: Json
       }
       get_scheduled_jobs: {

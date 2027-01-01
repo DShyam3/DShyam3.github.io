@@ -22,6 +22,9 @@ const STATUSES = [
 
 const labelFor = (key: string) => STATUSES.find((s) => s.key === key)?.label ?? key;
 
+// What is being built now leads, then the finished, then the planned.
+const STATUS_ORDER = ['in-progress', 'done', 'planned'];
+
 /**
  * Skills are typed as one comma-separated line, because the generated form
  * has no list field. Blank entries and stray spaces are dropped.
@@ -45,13 +48,17 @@ export const projectsCollection: CollectionConfig<ProjectRow> = {
 
   facets: [{ key: 'status', field: 'status', options: STATUSES }],
 
+  // One order, so no sort control.
+  sortOptions: [
+    { key: 'building', label: 'Building first', compare: (a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) },
+  ],
+
   card: {
     variant: 'media',
     // Screenshots and photographs of the thing, wider than tall.
     aspect: '16 / 9',
     fallbackIcon: FolderGit2,
     title: (project) => project.title,
-    subtitle: (project) => skillList(project.skills).join(' · ') || undefined,
     image: (project) => project.image ?? undefined,
     // The detail dialog's title links out; the card itself opens the detail.
     href: (project) => project.url ?? undefined,
@@ -81,11 +88,21 @@ export const projectsCollection: CollectionConfig<ProjectRow> = {
     { name: 'image', label: 'Image', type: 'image' },
   ],
 
-  // Skills are already under the title, as the card's subtitle.
-  renderDetail: (project) =>
-    project.summary ? (
-      <DetailSection label="About">
-        <p className="whitespace-pre-wrap">{project.summary}</p>
-      </DetailSection>
-    ) : null,
+  renderDetail: (project) => {
+    const skills = skillList(project.skills).join(' · ');
+    return (
+      <>
+        {project.summary && (
+          <DetailSection label="About">
+            <p className="whitespace-pre-wrap">{project.summary}</p>
+          </DetailSection>
+        )}
+        {skills && (
+          <DetailSection label="Skills">
+            <p className="[overflow-wrap:anywhere]">{skills}</p>
+          </DetailSection>
+        )}
+      </>
+    );
+  },
 };

@@ -60,6 +60,8 @@ export interface FacetDef<T> {
   hiddenWhen?: (filters: Record<string, string>) => boolean;
   /** A search covers every option of this facet. Picking one then opens it and clears the search. */
   ignoredWhileSearching?: boolean;
+  /** The option the default leaves out: the list says how many it holds back, and shows them on a press. */
+  heldBack?: string;
   /** Custom matcher for option values that don't directly match the field value */
   match?: (item: T, optionKey: string) => boolean;
 }

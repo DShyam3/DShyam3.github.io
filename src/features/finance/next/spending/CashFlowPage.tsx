@@ -1,7 +1,8 @@
-import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useChoice } from '@/hooks/useChoice';
 import { formatGBP } from '@/features/finance/utils/calculations';
 import { cashFlowSankey, monthlyCashFlow, summariseCashFlow } from '@/lib/finance/cash-flow';
 import { toISODate } from '@/lib/finance/dates';
@@ -15,14 +16,14 @@ import { keyOf } from '../links/things';
 import { PageHead } from '../PageHead';
 import { goTo } from '../plan/bits';
 import { paymentMonths } from './activity-model';
-import { CARD, FigureStrip, Seg } from '../ui';
+import { CARD, FigureStrip, LineFace, OpenRow, Seg } from '../ui';
 import { SEG_BAR, SEG_BOX, SEG_ON } from '@/components/shared/segments';
 import {
   cashRange, changePercent, chartColumns, foldPayers, monthCauses, ownMoneyMoved, payerShares,
   spendBetween, spendRows, toCashRows, yearBefore, type RangeMode, type SpendRow,
 } from './cash-flow-model';
 import { InOutChart, type Side } from './InOutChart';
-import { SoFar, WhatChanged } from './SoFar';
+import { SoFar } from './SoFar';
 import { YearCard } from './YearCard';
 
 // Lazy because it carries recharts.
@@ -32,6 +33,8 @@ const CashFlowSankey = lazy(() => import('../../components/CashFlowSankey').then
 const [WENT, CAME_FROM] = ['cash-went', 'cash-came-from'];
 const WHOLE_MONTH = /^(19|20)\d{2}-(0[1-9]|1[0-2])$/;
 const MODES: readonly RangeMode[] = ['month', '3m', '12m', 'custom'];
+/** The parts folded to a line, by what the address calls them when open. */
+const FOLDS = /^[a-z,]+$/;
 
 /** A row of choices too long for a phone, which then scrolls. */
 const SCROLL = 'scrollbar-hide max-w-full overflow-x-auto [&>button]:shrink-0 [&>button]:whitespace-nowrap';
@@ -96,8 +99,14 @@ export default function CashFlowPage() {
   const year = Number.isInteger(askedYear) && askedYear > 1900 && askedYear <= thisYear ? askedYear : thisYear;
   // Kept here as they are typed: a half-typed year is no address, and one written back late would undo the next key.
   const [custom, setCustom] = useState(() => ({ start: params.get('from') ?? `${thisYear}-01`, end: params.get('to') ?? today.slice(0, 7) }));
+  const [shown, setShown] = useChoice<string>('show', FOLDS, '');
+  const open = shown.split(',').filter(Boolean);
+  const toggle = (key: string) => setShown((open.includes(key) ? open.filter(other => other !== key) : [...open, key]).join());
+  // An old bookmark of the year's review still opens it.
+  const oldReview = useLocation().pathname.endsWith('/year-review');
+  useEffect(() => { if (oldReview) setShown('review'); }, [oldReview, setShown]);
   const show = (range: string, { start, end } = custom) => setParams(
-    { range, ...(range === 'custom' && WHOLE_MONTH.test(start) && WHOLE_MONTH.test(end) && { from: start, to: end }) },
+    { range, ...(shown && { show: shown }), ...(range === 'custom' && WHOLE_MONTH.test(start) && WHOLE_MONTH.test(end) && { from: start, to: end }) },
     { replace: true, preventScrollReset: true },
   );
   const [view, setView] = useState<'table' | 'flow'>('table');
@@ -138,7 +147,8 @@ export default function CashFlowPage() {
   /** The one month there is to show, when a range has no more. */
   const begun = months.filter(m => !m.isFuture)[0]?.key;
   const causes = useMemo(() => (columns[0]?.month == null ? [] : monthCauses(months, rows)), [columns, months, rows]);
-  const payers = useMemo(() => foldPayers(payerShares(months, rows)), [months, rows]);
+  const everyPayer = useMemo(() => payerShares(months, rows), [months, rows]);
+  const payers = useMemo(() => foldPayers(everyPayer), [everyPayer]);
   const before = yearBefore(from, to);
   const earlier = useMemo(() => spendBetween(rows, before.from, before.to), [rows, before.from, before.to]);
   const spent = spendRows(summary.categories, summary.spend, summary.months, earlier);
@@ -153,6 +163,10 @@ export default function CashFlowPage() {
   const fromWords = from.slice(0, 4) === to.slice(0, 4) ? formatDateLong(from).slice(0, -5) : formatDateLong(from);
   const subtitle = from > to ? 'No dates in this range' : `${fromWords} to ${formatDateLong(to)}`;
   const span = { from, to };
+  const toCameFrom = () => {
+    if (!open.includes('from')) toggle('from');
+    requestAnimationFrame(() => goTo(CAME_FROM));
+  };
 
   return (
     <div className="flex min-w-0 flex-col gap-4 sm:gap-6 [container-type:inline-size]">
@@ -211,7 +225,7 @@ export default function CashFlowPage() {
             <FigureStrip
               label={drawn ? 'What the chart shows' : 'Totals'}
               figures={[
-                { label: 'In', value: formatGBP(summary.income), detail: `${formatGBP(summary.avgMonthlyIncome)} a month`, ...(drawn ? draws('in') : { onOpen: summary.income > 0 ? () => goTo(CAME_FROM) : undefined }) },
+                { label: 'In', value: formatGBP(summary.income), detail: `${formatGBP(summary.avgMonthlyIncome)} a month`, ...(drawn ? draws('in') : { onOpen: summary.income > 0 ? toCameFrom : undefined }) },
                 { label: 'Out', value: formatGBP(summary.spend), detail: `${formatGBP(summary.avgMonthlySpend)} a month`, ...(drawn ? draws('out') : { onOpen: () => goTo(WENT) }) },
                 {
                   label: 'Kept', value: formatGBP(summary.net), positive: summary.net >= 0,
@@ -282,13 +296,18 @@ export default function CashFlowPage() {
                   </table>
                 )}
               </section>
-              {to >= today && <SoFar today={today} />}
             </div>
 
-            <div className="flex min-w-0 flex-col gap-4 lg:gap-6">
-              {summary.income > 0 && (
-                <section aria-label="Where it came from" className={cn(CARD, 'flex min-w-0 flex-col gap-2 p-4 sm:p-6')}>
-                  <h2 id={CAME_FROM} tabIndex={-1} className="text-base font-bold outline-none">Where it came from</h2>
+            {(summary.income > 0 || mode === 'year') && (
+              <section aria-label="More" className={cn(CARD, 'min-w-0 px-4 py-1 sm:px-6')}>
+                <ul>
+                  {summary.income > 0 && (
+                    <OpenRow
+                      plain
+                      open={open.includes('from')}
+                      onToggle={() => toggle('from')}
+                      face={<LineFace id={CAME_FROM} name="Where it came from" note={`${everyPayer.length} ${everyPayer.length === 1 ? 'source' : 'sources'}`} />}
+                    >
                   <table className="w-full table-fixed text-sm tabular-nums">
                     <thead>
                       <tr className="text-right text-xs text-muted-foreground">
@@ -316,12 +335,15 @@ export default function CashFlowPage() {
                       </tr>
                     </tbody>
                   </table>
-                </section>
-              )}
-              {mode === 'year' && <YearCard year={year} months={months} today={today} />}
-              {to >= today && <WhatChanged today={today} />}
-            </div>
+                    </OpenRow>
+                  )}
+                  {mode === 'year' && <YearCard year={year} months={months} today={today} open={open.includes('review')} onToggle={() => toggle('review')} />}
+                </ul>
+              </section>
+            )}
           </div>
+
+          {to >= today && <SoFar today={today} open={open.includes('changed')} onToggle={() => toggle('changed')} />}
         </>
       )}
     </div>

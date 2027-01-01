@@ -25,7 +25,6 @@ None of its own found on 2026-12-25.
 | PRO-F5 | P2 | M | A dated log of progress | a table |
 | PRO-F7 | P3 | L | A viewer for what a project is made of: drawings, 3D models, point clouds | PRO-F1, and one real file of each |
 | PRO-F6 | P3 | M | Last commit and main language from GitHub | a nightly function |
-| PRO-F8 | P3 | S | **Show less at once.** First: what is being built now. Finished and planned ones follow, and skills and links open with the project | the owner agrees; built with this app's look. The rule is *Show what is needed now* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction) |
 
 ## Where it is going
 

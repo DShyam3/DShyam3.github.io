@@ -4,6 +4,7 @@ import { AnimatePresence } from 'framer-motion';
 import { Check } from '@/components/ui/icons';
 import { AnimatedNumber } from '@/components/ui/animated-number';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useChoice } from '@/hooks/useChoice';
 import { addMonths, epochDay, isoOfEpochDay } from '@/lib/finance/dates';
 import { monthWeeks } from '@/lib/finance/money-calendar';
 import { withoutSavings } from '@/lib/finance/savings-payments';
@@ -18,8 +19,8 @@ import { useThings } from '../links/context';
 import { PRESS, ThingFace, ThingName } from '../links/pieces';
 import { dayKey, keyOf, monthName, splitKey, type ThingKey } from '../links/things';
 import { dayLabel } from '../today/today-model';
-import { CARD, FIGURE, Leading, LINK, Press, TitleLink } from '../ui';
-import { cellOf, dayWords, isWeekend, logoOf, monthLists, monthTotal, PAY, shadeDays, stackOf, type ComingRow, type DayCell } from './calendar-model';
+import { CARD, FIGURE, Leading, LINK, OpenRow, Press, TitleLink } from '../ui';
+import { cellOf, dayWords, dueNext, isWeekend, logoOf, monthLists, monthTotal, PAY, shadeDays, stackOf, type ComingRow, type DayCell } from './calendar-model';
 import { CalendarFeed } from './CalendarFeed';
 import { DayBubble, Dim } from './DayBubble';
 import { DayFace, DayMarks, HeadButton, Key, MoneyRow, MonthHead, ROW_NOTE, SQUARE, STEP, Swatch, WeekDays } from './parts';
@@ -37,8 +38,8 @@ const LOOK: Record<NonNullable<DayCell['figure']>['look'], string> = {
 };
 
 /**
- * A month of money: what went each day, what is due, when pay comes and which days are off, with the month's bills,
- * pay and largest payments listed beside it. A pressed day opens as a bubble over the month.
+ * A month of money: what went each day, what is due, when pay comes and which days are off, with what is due next
+ * beside it, and the month's other bills, pay and largest payments folded to a line each (listed in full with `only`). A pressed day opens as a bubble over the month.
  * The day is in the address, so it can be linked to, and Back closes it.
  */
 export function MoneyCalendar({ today, only, unavailable }: {
@@ -293,7 +294,9 @@ export function MoneyCalendar({ today, only, unavailable }: {
 /** A list that scrolls by itself beside the month. */
 const SCROLLS = 'app-scroll min-w-0 [@container(min-width:56rem)]:-mx-2 [@container(min-width:56rem)]:overflow-y-auto [@container(min-width:56rem)]:px-2';
 
-/** The month's bills, pay and subscriptions, and the largest payments that are none of them. */
+const FOLDS = /^[a-z,]+$/;
+
+/** On Today, what is due next, and the rest of the month's bills, pay and largest payments a line each. Bills lists its bills in full. */
 function Lists({ rows: { coming, been, largest }, month, today, bills }: { rows: ReturnType<typeof monthLists>; month: string; today: string; bills: boolean }) {
   const { links } = useThings();
   const [top, setTop] = useState(storedTop);
@@ -301,51 +304,87 @@ function Lists({ rows: { coming, been, largest }, month, today, bills }: { rows:
     setTop(next);
     try { localStorage.setItem(TOP_KEY, next); } catch { /* Storage may be off: kept for this visit only. */ }
   };
+  const [shown, setShown] = useChoice<string>('show', FOLDS, '');
+  const open = shown.split(',').filter(Boolean);
+  const toggle = (key: string) => setShown((open.includes(key) ? open.filter(other => other !== key) : [...open, key]).join());
   const purchases = largest.slice(0, Number(top));
-  const long = purchases.length > Number(TOPS[0]);
   const over = month < today.slice(0, 7);
   const all = links().view(keyOf('month', month))?.page.to;
   // Bills shows this month and the ones ahead, so a month gone by has nothing to open there.
   const billsPath = bills && !over ? pathForTab('recurrings') : undefined;
   const nothing = coming.length + been.length + largest.length === 0;
+  const { next, later } = dueNext(coming);
+  const beenTitle = over ? 'Bills and pay' : 'Paid so far';
+  const fold = (key: string, title: string, count: number, children: ReactNode) => count > 0 && (
+    <OpenRow
+      open={open.includes(key)}
+      onToggle={() => toggle(key)}
+      face={<span className="flex items-baseline justify-between gap-3 text-sm"><span className="font-bold">{title}</span><span className="tabular-nums text-muted-foreground">{count}</span></span>}
+    >
+      {children}
+    </OpenRow>
+  );
   return (
     <div className="relative min-w-0 border-t border-border pt-4 [@container(min-width:56rem)]:border-l [@container(min-width:56rem)]:border-t-0">
-      {/* Beside the month it is as tall as the month, and long lists scroll, so the biggest purchases stay in sight: past five of them, in at least half. */}
-      <div className={cn('grid grid-cols-1 content-start gap-4 lg:gap-6 [@container(min-width:56rem)]:absolute [@container(min-width:56rem)]:inset-0 [@container(min-width:56rem)]:flex [@container(min-width:56rem)]:flex-col [@container(min-width:56rem)]:pl-8', largest.length > 0 && coming.length + been.length > 0 && '[@container(min-width:40rem)]:grid-cols-2')}>
+      {/* Beside the month it is as tall as the month, and an opened list scrolls. */}
+      <div className={cn(SCROLLS, 'flex flex-col gap-4 [@container(min-width:56rem)]:absolute [@container(min-width:56rem)]:inset-0 [@container(min-width:56rem)]:mx-0 [@container(min-width:56rem)]:pl-8')}>
         {nothing && <p className="text-sm text-muted-foreground">{over ? 'No bills or pay seen.' : 'Nothing left to pay or land.'}</p>}
-        {coming.length + been.length > 0 && (
-          <div className={cn(SCROLLS, 'flex flex-col gap-4')}>
-            <List title="Coming up" to={billsPath} opens="Bills" rows={coming} today={today} />
-            <List title={over ? 'Bills and pay' : 'Paid so far'} to={billsPath} opens="Bills" rows={been} today={today} />
-          </div>
-        )}
-        {purchases.length > 0 && (
-          <div className={cn(SCROLLS, long ? '[@container(min-width:56rem)]:min-h-[50%] [@container(min-width:56rem)]:shrink-[99]' : '[@container(min-width:56rem)]:shrink-0')}>
-            <List title="Biggest purchases" to={all && `${all}&kind=out&sort=largest`} opens="every payment, largest first" rows={purchases} today={today}>
-              {largest.length > Number(TOPS[0]) && (
-                <Select value={top} onValueChange={chooseTop}>
-                  <SelectTrigger aria-label="How many to show" className="-my-2 !min-h-11 w-auto shrink-0 gap-1 rounded-full border-transparent bg-transparent px-2 tabular-nums text-muted-foreground"><SelectValue /></SelectTrigger>
-                  <SelectContent>{TOPS.map(option => <SelectItem key={option} value={option}>{option}</SelectItem>)}</SelectContent>
-                </Select>
-              )}
-            </List>
-          </div>
+        {!bills ? (
+          <>
+            <List title="Coming up" rows={coming} today={today} />
+            <List title={beenTitle} rows={been} today={today} />
+          </>
+        ) : (
+          <>
+            <List title="Coming up" to={billsPath} opens="Bills" rows={next} today={today} />
+            {later.length + been.length + purchases.length > 0 && (
+              <ul className="shrink-0">
+                {fold('coming', 'Later', later.length, <Rows rows={later} today={today} />)}
+                {fold('been', beenTitle, been.length, (
+                  <>
+                    {billsPath && <Link to={billsPath} className={cn(LINK, 'my-0')}>Bills →</Link>}
+                    <Rows rows={been} today={today} />
+                  </>
+                ))}
+                {fold('largest', 'Biggest purchases', purchases.length, (
+                  <>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      {all && <Link to={`${all}&kind=out&sort=largest`} className={cn(LINK, 'my-0')}>Every payment →</Link>}
+                      {largest.length > Number(TOPS[0]) && (
+                        <Select value={top} onValueChange={chooseTop}>
+                          <SelectTrigger aria-label="How many to show" className="!min-h-11 w-auto shrink-0 gap-1 rounded-full border-transparent bg-transparent px-2 tabular-nums text-muted-foreground"><SelectValue /></SelectTrigger>
+                          <SelectContent>{TOPS.map(option => <SelectItem key={option} value={option}>{option}</SelectItem>)}</SelectContent>
+                        </Select>
+                      )}
+                    </div>
+                    <Rows rows={purchases} today={today} />
+                  </>
+                ))}
+              </ul>
+            )}
+          </>
         )}
       </div>
     </div>
   );
 }
 
-function List({ title, to, opens, rows, today, children }: { title: string; to?: string; opens?: string; rows: readonly ComingRow[]; today: string; children?: ReactNode }) {
+function Rows({ rows, today }: { rows: readonly ComingRow[]; today: string }) {
+  return (
+    <ul className="-mx-2">
+      {rows.map(row => (
+        <li key={row.key}><MoneyRow row={row} line={[row.date === today ? 'Today' : dayLabel(row.date), ROW_NOTE[row.look]].filter(Boolean).join(', ')} /></li>
+      ))}
+    </ul>
+  );
+}
+
+function List({ title, to, opens, rows, today }: { title: string; to?: string; opens?: string; rows: readonly ComingRow[]; today: string }) {
   if (rows.length === 0) return null;
   return (
-    <section aria-label={title} className="flex min-w-0 flex-col gap-2">
-      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-4"><h3 className="text-base font-bold"><TitleLink to={to} opens={opens}>{title}</TitleLink></h3>{children}</div>
-      <ul className="-mx-2">
-        {rows.map(row => (
-          <li key={row.key}><MoneyRow row={row} line={[row.date === today ? 'Today' : dayLabel(row.date), ROW_NOTE[row.look]].filter(Boolean).join(', ')} /></li>
-        ))}
-      </ul>
+    <section aria-label={title} className="flex min-w-0 shrink-0 flex-col gap-2">
+      <h3 className="text-base font-bold"><TitleLink to={to} opens={opens}>{title}</TitleLink></h3>
+      <Rows rows={rows} today={today} />
     </section>
   );
 }

@@ -178,6 +178,10 @@ interface DotMatrixGlobeProps {
     selectedStopKey?: string | null;
     onRouteHover?: (hit: RouteHit | null) => void;
     onRouteClick?: (hit: RouteHit) => void;
+    /** A map with no travel on it: no visited legend and no "find me". */
+    plain?: boolean;
+    /** Only the zoom buttons are shown under the map. */
+    foldTools?: boolean;
 }
 
 export function DotMatrixGlobe({
@@ -201,6 +205,8 @@ export function DotMatrixGlobe({
     selectedStopKey,
     onRouteHover,
     onRouteClick,
+    plain = false,
+    foldTools = false,
 }: DotMatrixGlobeProps) {
     const pinFrame = useRef<PinHit[]>([]);
     const pinLat = focusPin?.lat;
@@ -2096,7 +2102,7 @@ export function DotMatrixGlobe({
                     ref={canvasRef}
                     className="dot-matrix-map-canvas"
                     role="img"
-                    aria-label={`${MAP_SURFACES[look]} ${mode === '3d' ? 'globe' : 'map'} of visited places${daylight ? ' with live daylight' : ''}`}
+                    aria-label={`${MAP_SURFACES[look]} ${mode === '3d' ? 'globe' : 'map'}${plain ? '' : ' of visited places'}${daylight ? ' with live daylight' : ''}`}
                     style={{ width: '100%', height: '100%', cursor: 'grab' }}
                     onMouseDown={handleMouseDown}
                     onMouseUp={handleMouseUp}
@@ -2115,7 +2121,7 @@ export function DotMatrixGlobe({
             )}
             </div>
             {activeTier && <>
-                <div className="atlas-controls" role="group" aria-label="Map controls">
+                <div className="atlas-controls" role="group" aria-label="Map controls" data-folded={foldTools || undefined}>
                     <DropdownMenu modal={false}>
                         <DropdownMenuTrigger aria-label={`Map appearance: ${MAP_SURFACES[look]}`}>
                             <span aria-hidden="true" className={`dot-matrix-surface-chip dot-matrix-surface-chip--${look}`} />
@@ -2161,7 +2167,7 @@ export function DotMatrixGlobe({
                         </DropdownMenuContent>
                     </DropdownMenu>}
                     <div className="atlas-tools">
-                    <button
+                    {!plain && <button
                         type="button"
                         onClick={locateUser}
                         disabled={locating}
@@ -2171,7 +2177,7 @@ export function DotMatrixGlobe({
                         title={userLocation ? 'Refresh your current location' : locationDenied ? 'Location access was declined or unavailable' : 'Show your current location'}
                     >
                         <LocateFixed aria-hidden="true" className={`w-3.5 h-3.5 ${locating ? 'animate-pulse' : ''}`} />
-                    </button>
+                    </button>}
                     {/* Holds the globe still for two minutes: no idle spin, no easing
                         back level. Only over the globe, which is all that turns. */}
                     {mode === '3d' && (
@@ -2237,7 +2243,7 @@ export function DotMatrixGlobe({
                     </button>
                 </div>
                 <div className="atlas-footer">
-                    {legend}
+                    {!plain && legend}
                     {surfaceColorLegend(look)?.map(item => (
                         <span className="atlas-key" key={item.label}>
                             <i aria-hidden="true" className="dot-matrix-legend-swatch" style={{ background: item.color }} />

@@ -108,6 +108,9 @@ const beliefs = times(6, i => ({ id: uuid(), quote: i ? `An invented belief, num
 
 const EDC = ['Tech', 'Wardrobe'];
 const inventory = plainRows('inventory_items', 9).map((row, i) => ({ ...row, category: EDC[i % 2], is_edc: true, is_wishlist: false, gone_on: null, gone_reason: null }));
+const PLACES = [['IT', 'Naples'], ['IT', `Example valley ${LONG}`], ['JP', null], [null, null]];
+const recipes = plainRows('recipes').map((row, i) => ({ ...row, category: 'main', style: i % 2 ? null : 'Curry', cooked_on: i % 2 ? null : ['oven', 'hob'], tags: i % 3 ? null : ['quick', LONG], place_country: PLACES[i % 4][0], place_name: PLACES[i % 4][1] }));
+const recipeBooks = ['sage', 'sky', 'rose'].map((color, i) => ({ id: uuid(), name: `Example cookbook ${i ? i : LONG}`, color, book_id: null, created_at: NOW.toISOString() }));
 /** Every table the check answers for. One not named here gets `plainRows`, or none under Finance and settings. */
 const ROWS = {
   ...finance, ...travel, beliefs,
@@ -115,7 +118,9 @@ const ROWS = {
   movies: times(12, film), tv_shows: shows, tv_show_episodes: episodes,
   tv_show_seasons: shows.flatMap(row => row.tv_show_seasons.map(season => ({ ...season, tv_shows: row }))),
   inventory_items: inventory,
-  recipe_cooks: plainRows('recipes').flatMap(({ id }) => times(3, i => ({ id: uuid(), recipe_id: id, made_on: day(i * 30), rating: i ? 4 : null, next_time: i < 2 ? `An invented note ${LONG}.` : null, created_at: NOW.toISOString() }))),
+  recipes, recipe_books: recipeBooks,
+  recipe_book_entries: recipes.slice(0, 5).map(({ id }, i) => ({ recipe_id: id, recipe_book_id: recipeBooks[i % 2].id, created_at: NOW.toISOString() })),
+  recipe_cooks: recipes.flatMap(({ id }) => times(3, i => ({ id: uuid(), recipe_id: id, made_on: day(i * 30), rating: i ? 4 : null, next_time: i < 2 ? `An invented note ${LONG}.` : null, created_at: NOW.toISOString() }))),
   inventory_uses: times(12, i => ({ item_id: inventory[0].id, used_on: day(i), created_at: NOW.toISOString() })),
   articles: plainRows('articles').map((row, i) => ({ ...row, status: ['unread', 'reading', 'finished'][i % 3], finished_on: i % 3 === 2 ? day(i) : null })),
   inventory_private: inventory.map((row, i) => ({ item_id: row.id, price: 1299.99, purchased_on: day(400), warranty_ends_on: day(i < 3 ? -20 * i : -300), bought_from: `Example shop ${LONG}`, notes: `Example note ${LONG}`, specs: i % 2 ? null : 'CPU: Example chip (£100.00)\nRAM: 64GB', description: null })),
@@ -141,6 +146,15 @@ const RPC = {
     { key: 'recorded:streaming_availability', window_start: monthStart, count: 791 },
     { key: 'provider:streaming_availability', window_start: midnight, count: 799 },
   ],
+  get_episode_rating_audit: {
+    groups: 12, episodes: 26, shows: 7, unavailable: 36, added: 1, recovered: 1, changed: 0, cleared: 1, rematched: 1,
+    recent: [
+      { show_title: LONG.replaceAll(' ', '').repeat(4), season_number: 100, episode_number: 1203, changed_at: ago(1),
+        old_imdb_id: 'tt1000000', new_imdb_id: 'tt1000001', old_rating: null, new_rating: 9.2 },
+      { show_title: LONG, season_number: 2, episode_number: 3, changed_at: ago(2),
+        old_imdb_id: 'tt1000002', new_imdb_id: null, old_rating: 7.8, new_rating: null },
+    ],
+  },
   get_backfill_progress: {
     work: { books: 100, books_ready: 97, title_refresh: 135, streaming: 50, episode_ids: 40, episode_shared: 8, episode_seasons: 4 },
     runs: [

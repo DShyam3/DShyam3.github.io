@@ -25,7 +25,7 @@ The first link in each row opens the implemented feature list. The last link ope
 | [Watchlist](watchlist/FEATURES.md) | [Library query](../src/features/watchlist/library-query.ts) and [packed TV read](../src/features/watchlist/tv-library.ts) exist. Discover combines taste, weekly trends and new releases with 90-day skips. [Show more](../src/features/watchlist/useDiscovery.ts) reuses spare matches. | [WAT-F26, F5, F3](watchlist/PLAN.md) time the current path first. A pinned title can already be read. Setting it and keeping multiple watch dates are separate gaps. |
 | [Travel](travel/FEATURES.md) | Maps, trips, flights, packing from Inventory and a [journal archive](../src/features/travel/TravelBackupDialog.tsx) exist. The archive excludes saved places, packing lists and local photo locations. | [TRA-F2, F3](travel/PLAN.md) confirm suggested nights and extend archive coverage for places and packing. Keep device-only location data local. |
 | [Inventory](inventory/FEATURES.md) | Search spans categories. Items already have private prices, [warranty dates](../src/features/inventory/warranty.ts) and [cost per use](../src/features/inventory/cost-per-use.ts). | [INV-F6, F11, F12, F14](inventory/PLAN.md) build kits on item IDs, link purchases once and reuse existing URL metadata. Wardrobe can use the same items. |
-| [Recipes](recipes/FEATURES.md) | [Import](../src/features/recipes/recipe-import.ts), scaling, cooking steps, shopping lists, measures and [cook history](../src/features/recipes/MadeIt.tsx) exist. | [REC-F8–F10](recipes/PLAN.md) add explicit origin before the Travel map. Start the cookbook view from the Books shelf. Keep original ingredient lines. |
+| [Recipes](recipes/FEATURES.md) | [Import](../src/features/recipes/recipe-import.ts), scaling, cooking steps, shopping lists, measures and [cook history](../src/features/recipes/MadeIt.tsx) exist. | The map and cookbook wall are built; their next step is [REC-F12](recipes/PLAN.md). Keep original ingredient lines. |
 | [Books](books/FEATURES.md) | [Shelf](../src/features/books/BooksShelf.tsx), reading status, ratings, takeaways and cover copies exist. | [BOO-C3, C4, F14](books/PLAN.md) reconcile Home's current book, check list cover sources and fill only missing metadata. |
 | [Articles](articles/FEATURES.md) | Reading states, stars, shared URLs and [metadata](../src/features/articles/article-metadata.ts) exist. News can save into this list. | [ART-F3, F4, F6](articles/PLAN.md) reuse private page text with Links for word counts. Highlights and takeaways still belong to Articles. |
 | [Links](links/FEATURES.md) | [Metadata lookup](../src/features/links/link-metadata.ts), pictures and link health already serve saved URLs. | [LIN-F6, F7, F8](links/PLAN.md) share extraction with Articles and Inventory. Review duplicates before importing bookmarks. |
@@ -59,18 +59,18 @@ Each ID appears once in this table. A row shows where to review related work tog
 |---|---|---|
 | Browser loading and saves | DEV-F9 SIT-F31 FIN-F54 WAT-F26 | Establish a baseline once. Test each change independently. |
 | Dev health and jobs | DEV-F6 DEV-F8 DEV-F7 WAT-C4 | Use the existing job rows and service destinations. Verify concurrency before enabling overlapping runs. |
-| Page simplification | SIT-F26 SIT-F27 FIN-F52 FIN-C4 WAT-F19 ART-F8 INS-F6 LIN-F10 NEW-F10 PHO-F7 PRO-F8 REC-F11 THO-F13 TRA-F28 | Review the primary action in each app. Pair each change with its phone check. |
+| Page simplification | SIT-F26 FIN-C4 PHO-F7 | Review the primary action in each app. Pair each change with its phone check. |
 | Device and component checks | SIT-F15 SIT-F19 SIT-F23 SIT-C2 SIT-C9 FIN-F23 | Share invented data and layout checks. A public Finance demo needs its own isolation. |
 | Visual direction | SIT-F18 SIT-F20 ABO-F5 ABO-F7 | Review one sample first. Keep Home's portrait and tiles optional. |
 | Find and open records | SIT-F2 SIT-F3 SIT-F4 SIT-F29 NEW-F7 NEW-F11 PHO-F4 PRO-F4 TRA-F29 WAT-F21 | Reuse addresses and filters. Check private results, Back and direct entry. Multiple uploads remain Photos work. |
 | Access and publishing | SIT-F5 SIT-F11 BEL-C2 THO-F1 THO-F2 THO-F3 | Test guest, owner and draft visibility. Keep authentication changes separate from editing. |
-| Record links | SIT-F9 REC-F7 REC-F10 BEL-F4 FIN-F18 INV-F11 INS-F4 PHO-F5 PHO-F6 TRA-F14 THO-F6 | Try a cookbook first. Require permission on both ends of every link. |
+| Record links | SIT-F9 REC-F7 BEL-F4 FIN-F18 INV-F11 INS-F4 PHO-F5 PHO-F6 TRA-F14 THO-F6 | Try a cookbook first. Require permission on both ends of every link. |
 | Calendar and dates | SIT-F8 SIT-F22 ABO-F2 TRA-F6 TRA-F11 TRA-F25 WAT-F5 WAT-F10 IDE-1 IDE-7 IDE-4 | Read dates once per app. Preserve local days and private calendars. Decide if Today covers Life Admin. |
 | Recovery and offline use | TRA-F3 SIT-F30 SIT-F10 SIT-F16 SIT-F17 | Prove a round trip with invented data. Decide what may persist before private offline access. |
 | Files and previews | SIT-F7 SIT-F12 BOO-C4 PHO-F1 PHO-F2 PHO-F3 TRA-F9 TRA-F10 TRA-F13 TRA-F16 | Reuse display sizes and file checks. Verify references before deletion. Keep local originals distinct. |
-| URL capture and reading | INV-F14 LIN-F6 LIN-F7 LIN-F8 ART-F3 ART-F4 ART-F6 THO-F4 THO-F5 THO-F12 BOO-F6 | Share safe fetch and word counts. Preserve private text, attribution and source-specific notes. |
+| URL capture and reading | LIN-F6 LIN-F7 LIN-F8 ART-F3 ART-F4 ART-F6 THO-F4 THO-F5 THO-F12 BOO-F6 | Share safe fetch and word counts. Preserve private text, attribution and source-specific notes. |
 | Collections and ordering | SIT-F6 SIT-F25 LIN-F2 LIN-F3 LIN-F4 LIN-F5 LIN-F9 LIN-C1 INV-F5 | Reuse manual order and filters. Keep owner preferences separate from public votes. |
-| Recipes and place | REC-F6 REC-F8 REC-F9 | Optional tags are independent. The map consumes explicit origins. |
+| Recipes and place | REC-F12 | Pins and the country search are open. The map reads a recipe's country and typed place. |
 | Boards and projects | INS-F5 INS-F1 INS-F2 INS-F3 PRO-F1 PRO-F2 PRO-F3 PRO-F5 PRO-F6 PRO-F7 | Reuse galleries and links where useful. A project viewer has separate file needs. |
 | Books and imports | BOO-F4 BOO-F14 BOO-F5 BOO-F7 BOO-F9 BOO-F8 BOO-F11 BOO-C2 BOO-C3 | Agree on identity and reading state before adding new sources or annual counts. |
 | Kits and sport | INV-F6 INV-F7 INV-F10 INV-F12 INV-F15 INV-F13 TRA-F8 TRA-F24 IDE-2 IDE-3 | Keep one item per piece of kit. Only a workout's route belongs on the map. |
@@ -82,8 +82,8 @@ Each ID appears once in this table. A row shows where to review related work tog
 | News catalogue and feeds | NEW-F2 NEW-F3 NEW-F4 NEW-F5 NEW-F6 NEW-F8 NEW-F9 NEW-C3 NEW-C4 | Reuse stored scores. Separate changed values, price history and feed freshness. |
 | Finance files and sources | FIN-B5 FIN-F8 FIN-F31 FIN-F35 FIN-F36 FIN-F46 FIN-F38 INV-F9 | Use private files and explicit review. A page preload must never trigger a bank refresh. |
 | Payments and reconciliation | FIN-F9 FIN-F10 FIN-F19 FIN-F20 FIN-F29 FIN-F30 FIN-F39 FIN-F42 FIN-F43 | Keep payment identity across undo, splits and matching. Review the other parts of F20 separately. |
-| Budgets and cash flow | FIN-F11 FIN-F12 FIN-F16 FIN-F32 FIN-F33 FIN-F34 FIN-F37 | Reuse totals and dates. Keep reminders independent from budget transfers. |
-| Planning and goals | FIN-F5 FIN-F15 FIN-F17 FIN-F27 FIN-F28 FIN-F25 FIN-F40 FIN-F44 IDE-5 | Keep debt comparisons and personal goals distinct. Reuse recorded payments and milestones. |
+| Budgets and cash flow | FIN-F11 FIN-F12 FIN-F16 FIN-F33 FIN-F34 FIN-F37 | Reuse totals and dates. Keep reminders independent from budget transfers. |
+| Planning and goals | FIN-F15 FIN-F17 FIN-F27 FIN-F28 FIN-F25 FIN-F40 FIN-F44 IDE-5 | Keep debt comparisons and personal goals distinct. Reuse recorded payments and milestones. |
 | Prices and products | FIN-F6 FIN-F24 FIN-F51 | Preserve dated values and source. Decide product scope before a public catalogue. |
 | Pay, tax and pensions | FIN-F13 FIN-F14 FIN-F21 FIN-F22 FIN-F47 FIN-F48 FIN-F49 FIN-F41 FIN-C6 FIN-C7 FIN-C8 | Reuse year-specific rules and tests. Keep comparisons separate from payslip facts. |
 | Public calculators | THO-F7 THO-F8 THO-F9 THO-F10 THO-F11 THO-F14 THO-C1 THO-C2 THO-C3 | Share deterministic calculations where applicable. Earth through time is an independent project. |

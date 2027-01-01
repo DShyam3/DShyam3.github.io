@@ -26,6 +26,13 @@
 .book[data-cloth="4"] { --cloth: #6e4512; }
 .book[data-cloth="5"] { --cloth: #2f4a34; }
 
+/* A chosen colour, darkened so the spine's lettering reads on it in either theme. */
+.book[data-color="sage"] { --cloth: color-mix(in srgb, hsl(var(--sage)) 70%, black); }
+.book[data-color="sky"] { --cloth: color-mix(in srgb, hsl(var(--sky)) 70%, black); }
+.book[data-color="lavender"] { --cloth: color-mix(in srgb, hsl(var(--lavender)) 70%, black); }
+.book[data-color="peach"] { --cloth: color-mix(in srgb, hsl(var(--peach)) 70%, black); }
+.book[data-color="rose"] { --cloth: color-mix(in srgb, hsl(var(--rose)) 70%, black); }
+
 /* Book lettering, on the books alone. The page keeps the site's own faces. */
 .book { --book-face: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', serif; }
 .book[data-face="1"] { --book-face: Didot, 'Bodoni MT', 'Playfair Display', 'Times New Roman', serif; }

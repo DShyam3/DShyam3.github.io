@@ -130,7 +130,9 @@ dropdown. Search takes words in any order and across fields, as ⌘K does. Searc
 can add, edit and remove items; Inventory’s EDC view keeps its Edit EDC action. Emptying
 an optional field in the edit form removes its value. An empty list tells only the owner to add one.
 
-Media cards show the category badge on the artwork, truncating rather than overlaying text. Admin edit and delete buttons sit in a row beneath the card text, shown on hover or focus with a mouse and always on touch.
+Media cards show the category badge on the artwork, truncating rather than overlaying text. Admin edit and delete buttons are in the opened card on a phone or a touch screen. With a mouse they sit in a row beneath the card text, shown on hover or focus.
+
+A long list starts with twelve cards and a "Show all" button that shows the count. On a phone, the filters fold into one Filters button that names the choice in use. An empty section is left out.
 
 Search and filter controls wrap into available space. Cards keep readable widths
 as the number of columns changes.

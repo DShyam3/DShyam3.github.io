@@ -43,6 +43,8 @@ describe('detectSubscriptionLifecycles', () => {
     expect(sub.canonicalName).toBe('Spotify');
     expect(sub.status).toBe('active');
     expect(sub.accountIds).toEqual(['hsbc', 'amex']);
+    expect(sub.paidDates).toEqual(['2026-08-05', '2026-09-05', '2026-10-05', '2026-11-05', '2026-12-05']);
+    expect(sub.staleAfterDays).toBe(45);
     expect(sub.priceHistory).toHaveLength(1);
     expect(sub.priceHistory[0]!.from).toBe(9.99);
     expect(sub.priceHistory[0]!.to).toBe(11.99);

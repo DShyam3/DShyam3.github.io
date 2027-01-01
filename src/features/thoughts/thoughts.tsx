@@ -24,8 +24,6 @@ const CATEGORIES = [
   { key: 'reflection', label: 'Reflections' },
 ];
 
-const labelFor = (key: string) => CATEGORIES.find((c) => c.key === key)?.label ?? key;
-
 export const thoughtsCollection: CollectionConfig<ThoughtRow> = {
   table: 'thoughts',
   columns: 'id, title, category, excerpt, body, image_url, created_at',
@@ -44,10 +42,9 @@ export const thoughtsCollection: CollectionConfig<ThoughtRow> = {
     aspect: '16 / 9',
     fallbackIcon: PenLine,
     title: (thought) => thought.title,
-    subtitle: (thought) => labelFor(thought.category),
+    // The one line under the title; the category is what the filter above says.
+    subtitle: (thought) => thought.excerpt ?? undefined,
     image: (thought) => thought.image_url ?? undefined,
-    excerpt: (thought) => thought.excerpt ?? undefined,
-    badge: (thought) => labelFor(thought.category),
   },
 
   uploadFile: uploadPhoto,
@@ -76,11 +73,6 @@ export const thoughtsCollection: CollectionConfig<ThoughtRow> = {
 
   renderDetail: (thought) => (
     <>
-      {thought.excerpt && (
-        <DetailSection label="In short">
-          <p className="whitespace-pre-wrap">{thought.excerpt}</p>
-        </DetailSection>
-      )}
       {thought.body && (
         <DetailSection label="Thought">
           {/* Paragraphs are split on blank lines; the body is plain text, not

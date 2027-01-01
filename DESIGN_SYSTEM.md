@@ -104,6 +104,17 @@ UX". A name, a total, a chip or a section heading that has a page, a card or a l
 appears, and lands on that exact thing, not on the front page of its app. Back returns to the same place. In Finance
 use `useThings()`; elsewhere, the record's own address. A private thing is never named on a page a visitor can read.
 
+**Every view has one thing seen first.** The owner, 27 December 2026: "I want visual hierarchy". Three levels, and no more:
+
+1. **The answer**: one to a view. The largest figure, title or picture, with the most space round it.
+2. **What supports it**: smaller, in cards that look alike.
+3. **The detail**: 12 to 14px and quiet, or folded away.
+
+Set the levels apart by size first, then space, then weight, and colour last. Each level differs from the next in at least
+two of those: a heading one step bigger in the same weight and colour is not a level. Two things of the same size side by
+side say they matter equally, so use that only when they do. The test: blur the page or step back from the phone, and the
+answer should still be the first thing seen.
+
 **Keep the original fonts, on every page.** Doto and Space Mono are part of the
 site's identity, and a refresh must not swap either for a general sans-serif.
 
@@ -150,6 +161,35 @@ The chart rules below, the 4px grid, the 12px floor, the 4.5:1 text contrast and
 the 44px touch target all still apply.
 
 ## The design vocabulary
+
+### Layers
+
+What is above what, as the owner asked on 27 December 2026, said in paper: height is a bigger shadow, not a blur.
+
+| Layer | What | Surface |
+|---|---|---|
+| Ground | The page, a map, a picture | `bg-background` with the grain |
+| Content | Cards, lists, forms, figures | Solid `bg-card`, `shadow-card` |
+| Floating | Navigation, a toolbar, the one card over a map or a picture | Solid `bg-popover` or `bg-card`, a deeper shadow |
+| Over everything | Dialog, sheet, menu, message | Solid `bg-popover`, the deepest shadow, the page dimmed behind |
+
+**Open question for the owner.** That day's request was for layered *glass*. The map theme that followed is paper, and
+their words on it were "neon looking ... just AI slop", so nothing is frosted now. Ask before bringing glass back.
+
+### Full-bleed hero
+
+The owner's idea of 27 December 2026. Built on a trip's page only (`TripHero`). Show the owner that one before a second.
+
+A picture, map or colour field that runs to both edges of the screen, under the navigation, with the page's one answer on it.
+
+- **Only where the picture is the point**: a trip, a book, a film, a dish, one photo, or the front page. Not Finance, Dev,
+  a list or a form, where the answer is a figure and a hero pushes it down.
+- **At most half the height of a phone screen**, so what comes next can be seen without scrolling. One to a page.
+- On it: a title, one line and one action. Text keeps 4.5:1 over the brightest part of the picture, because the words
+  sit on a strip of solid paper under the picture's edge, never on a shadow or a fade.
+- The picture keeps its space while loading, comes in a phone size and a large size, and a missing one leaves an ordinary
+  title, not an empty band.
+- It keeps clear of the notch and the home bar, and does not move with scrolling when reduced motion is on.
 
 ### Bento layouts
 
@@ -342,6 +382,24 @@ Use the Tailwind `text-*` ladder documented in [src/theme/README.md](src/theme/R
 copy is generally 14px, fine print 12px, body copy 16px. Preserve existing
 display scaling instead of inventing tiny captions to make a card fit.
 
+**The type scale.** The owner asked for a solid one on 27 December 2026. Each size has one job:
+
+| Size | Class | Job |
+|---|---|---|
+| 12px | `text-xs` | Labels, dates, fine print. The smallest there is |
+| 14px | `text-sm` | Rows, second lines, buttons |
+| 16px | `text-base` | Reading, form boxes, a card's heading |
+| 18px | `text-lg` | A section's heading |
+| 24px | `text-2xl` | A figure in a card, a dialog's title |
+| 36px | `text-4xl` | The answer: one to a view |
+| 48px and up | `text-5xl` and up | A hero or the front page only |
+
+- No more than four sizes in one view. If a fifth seems needed, change weight, colour or space instead.
+- `text-xl` (20px) and `text-3xl` (30px) sit too close to their neighbours to read as a level. Existing ones may stay; new
+  work does not use them. No size in square brackets, such as `text-[11px]`.
+- Two weights in one card: regular and bold. Line height is the one that comes with the class.
+- Page titles in Doto keep the sizes `DotMatrixText` gives them.
+
 When a label is too long, wrap it or change the layout. Do not solve density by
 shrinking the whole interface or silently cutting off important information.
 
@@ -462,7 +520,12 @@ ratings in [RatingHeatmap.tsx](src/features/watchlist/components/RatingHeatmap.t
 Corners: `rounded-2xl` (22px) for a card, `rounded-xl` (16px) for a box inside one,
 pills for buttons and pickers.
 
-**Spacing sits on a 4px grid.** Padding, margin, gap, `space-*` and offsets are
+**Layout sits on an 8-point grid.** The owner, 27 December 2026. The space between things and inside boxes is 8, 16, 24, 32,
+48 or 64px, and the steps in the table above are it. More space means less related, so the gap round a group is always larger
+than any gap inside it. 4px is the half step, for the insides of small parts only: an icon and its word in a chip, the cells of a
+heatmap. 12px stays for the parts of one row and nothing else.
+
+**Nothing sits off the 4px half step.** Padding, margin, gap, `space-*` and offsets are
 multiples of 4px; a 1px hairline offsetting a border is the only exception.
 `src/theme/spacing-grid.test.ts` fails any new off-grid value and ratchets the
 legacy ones down (`src/theme/spacing-grid-baseline.json`).
@@ -936,6 +999,7 @@ piece of text), dashed lines, "ask AI" boxes, and figures made up to fill a tile
 
 ## Review checklist
 
+0. Name the one thing this view should show first, then look: is it? See *Every view has one thing seen first*.
 1. Check light and dark mode at phone, tablet and desktop widths, plus a short
    landscape viewport. Confirm the header, toolbar and footer stay visible while
    the main content scrolls.

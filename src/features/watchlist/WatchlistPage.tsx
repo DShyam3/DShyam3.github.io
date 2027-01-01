@@ -55,10 +55,8 @@ import { CardGrid } from '@/components/shared/CardGrid';
 import { useDockedDetailOpen } from '@/contexts/WorkspaceInspectorContext';
 import { countPlatformsOff, platformsOff } from '@/features/watchlist/subscriptions';
 import { TmdbSearchDialog } from '@/features/watchlist/components/TmdbSearchDialog';
-import { SegmentedControl } from '@/components/shared/SegmentedControl';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
-  LIBRARY_TYPE_OPTIONS,
   MORE_SHELVES,
   libraryShelf,
   type LibraryType,
@@ -529,7 +527,6 @@ const Watchlist = () => {
   );
 
   const toolbar = (
-    // On a phone the two rows below are one, so the shelf can sit beside the actions: two lines of filters under it, not three.
     <div className="watchlist-toolbar watchlist-library-toolbar py-2 [container-type:inline-size] sm:space-y-2 max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-2">
       {/* Wraps rather than overflowing: past the viewport edge it widens the
           whole page on a phone. ml-auto keeps the actions right if they drop. */}
@@ -745,7 +742,7 @@ const Watchlist = () => {
           )}
         </div>
       </div>
-      <div className="flex min-w-0 flex-wrap items-center gap-2 max-sm:contents">
+      <div className="flex min-w-0 items-center gap-2 max-sm:order-3 max-sm:w-full">
         <Select
           value={searching && searchAllShelves ? '__all__' : selectedCategory}
           onValueChange={(value) => {
@@ -767,13 +764,13 @@ const Watchlist = () => {
         >
           {/* A search covers every shelf by default; picking a shelf narrows
               an active search to that shelf instead of clearing it. */}
-          <SelectTrigger aria-label="Library shelf" className="h-11 text-sm max-sm:order-1 max-sm:w-auto max-sm:grow max-sm:basis-[calc(100%-11rem)] sm:w-[210px] sm:shrink-0">
+          <SelectTrigger aria-label="Library shelf" className="h-11 w-[44%] shrink-0 text-sm sm:w-[210px]">
             {/* Always given children: Radix portals the picked item's text in
                 otherwise, and switching between the two crashes the tree. */}
             <SelectValue>
               {searching && searchAllShelves
                 ? `All shelves (${totalSearchMatches})`
-                : <span className="flex items-center gap-2 [&>svg]:shrink-0 [@container(max-width:21.5rem)]:[&>svg]:hidden">{getCategoryIcon(selectedCategory)}{selectedCategory} ({categoryCounts[selectedCategory]})</span>}
+                : <span className="flex items-center gap-2 [&>svg]:shrink-0 max-sm:[&>svg]:hidden">{getCategoryIcon(selectedCategory)}{selectedCategory} ({categoryCounts[selectedCategory]})</span>}
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
@@ -798,10 +795,8 @@ const Watchlist = () => {
             ))}
           </SelectContent>
         </Select>
-        <SegmentedControl className="max-sm:order-3" label="Show films, series or both" options={LIBRARY_TYPE_OPTIONS} value={libraryType} onChange={setLibraryType} />
-        {/* On a phone the search starts a line of its own, with the order beside it. */}
-        <div className={cn('relative flex-1 max-sm:order-5 sm:min-w-[12rem]', sortable ? 'max-sm:basis-[calc(100%-10rem)]' : 'max-sm:basis-full')}>
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <div className="relative min-w-0 flex-1">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground [@container(max-width:21.5rem)]:hidden" />
           <Input
             aria-label="Search your whole library"
             placeholder="Search library…"
@@ -811,7 +806,7 @@ const Watchlist = () => {
               if (!searching && next.trim()) setSearchAllShelves(true);
               setSearchQuery(next);
             }}
-            className={cn('h-11 w-full text-ellipsis pl-9', searchQuery && 'pr-10')}
+            className={cn('h-11 w-full text-ellipsis pl-9 [@container(max-width:21.5rem)]:pl-3', searchQuery && 'pr-10')}
           />
           {searchQuery && (
             <Button
@@ -831,6 +826,7 @@ const Watchlist = () => {
           open={filtersOpen}
           onOpenChange={setFiltersOpen}
           libraryType={libraryType}
+          onTypeChange={setLibraryType}
           selectedPlatform={selectedPlatform}
           onPlatformChange={setSelectedPlatform}
           selectedAutoCategory={selectedAutoCategory}
@@ -845,22 +841,26 @@ const Watchlist = () => {
           genreCounts={genreCounts}
           statusCounts={statusCounts}
           onReset={() => {
+            setLibraryType('all');
             setSelectedPlatform(null);
             setSelectedGenre(null);
             setSelectedAutoCategory(null);
             setSelectedStatus(null);
           }}
-        />
-          {sortable && <Select value={sortOrder} onValueChange={value => setSortOrder(value as LibrarySort)}>
-            <SelectTrigger aria-label="Sort library" className="h-11 w-[9.25rem] shrink-0 max-sm:order-6 sm:w-[208px]"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {sortOptions.map((option) => (
-                <SelectItem key={option} value={option}>
-                  {option === 'finish' && libraryType === 'movie' ? 'Shortest first' : SORT_LABELS[option]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>}
+        >
+          {sortable && (
+            <Select value={sortOrder} onValueChange={(value) => setSortOrder(value as LibrarySort)}>
+              <SelectTrigger aria-label="Sort library" className="h-11 w-full text-sm"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {sortOptions.map((option) => (
+                  <SelectItem key={option} value={option}>
+                    {option === 'finish' && libraryType === 'movie' ? 'Shortest first' : SORT_LABELS[option]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        </LibraryFiltersPopover>
       </div>
     </div>
   );

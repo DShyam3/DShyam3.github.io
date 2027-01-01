@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coverageRows, forecast, isRunning, percent, readProgress, type Coverage, type Snapshot } from './backfill';
+import { coverageRows, forecast, isRunning, percent, readEpisodeRatingAudit, readProgress, type Coverage, type Snapshot } from './backfill';
 
 const now = Date.parse('2026-12-30T10:00:00Z');
 const day = 86_400_000;
@@ -11,6 +11,30 @@ const points: Snapshot[] = Array.from({ length: 15 }, (_, i) => ({
 const budget = { cap: 900, count: 800, resetsInSec: null, budgetResetsAt: now + day * 21 };
 const streamingBudget = { ...budget, cap: 990 };
 const progress = { runs: [], rows: [row], history: points };
+
+describe('episode rating audit', () => {
+  const change = {
+    show_title: 'Example', season_number: 2, episode_number: 4, changed_at: '2026-12-31T06:00:00+00:00',
+    old_imdb_id: null, new_imdb_id: 'tt1000000', old_rating: null, new_rating: 10,
+  };
+  const audit = { groups: 3, episodes: 7, shows: 2, unavailable: 8, added: 1, recovered: 1, changed: 0, cleared: 0, rematched: 0, recent: [change] };
+  it('keeps recovered scores within additions and preserves zero scores and missing matches', () => {
+    const data = { ...audit, recent: [change, { ...change, old_rating: 0, new_rating: null, new_imdb_id: null }] };
+    expect(readEpisodeRatingAudit(data)).toEqual(data);
+  });
+  it('rejects missing, inconsistent or malformed results instead of showing zeros', () => {
+    expect(() => readEpisodeRatingAudit(null)).toThrow();
+    for (const patch of [{ cleared: undefined }, { groups: -1 }, { episodes: 5 }, { shows: 4 }, { recovered: 2 },
+      { unavailable: 0.5 }, { recent: null }, { recent: Array(21).fill(change) }]) {
+      expect(() => readEpisodeRatingAudit({ ...audit, ...patch })).toThrow();
+    }
+    for (const patch of [{ changed_at: 'yesterday' }, { new_rating: 11 }, { old_rating: 'N/A' },
+      { new_imdb_id: 'bad' }, { show_title: null }, { episode_number: -1 }]) {
+      expect(() => readEpisodeRatingAudit({ ...audit, recent: [{ ...change, ...patch }] })).toThrow();
+    }
+  });
+});
+
 describe('coverage readings', () => {
   it('keeps distinct work across light polls and supports older full responses', () => {
     const work = { books: 8, books_ready: 6, title_refresh: 2, streaming: 3, episode_ids: 6, episode_shared: 2, episode_seasons: 1 };

@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ArrowRight, Crosshair, Pause, Play, SkipBack, SkipForward, Square } from '@/components/ui/icons';
+import { ArrowRight, Crosshair, Pause, Play, SkipBack, SkipForward, SlidersHorizontal, Square } from '@/components/ui/icons';
 import { DotMatrixGlobe, type DotMatrixGlobeProps } from '@/features/travel/globe/DotMatrixGlobe';
 import type { MapReplayLeg } from '@/features/travel/globe/routeOverlay';
 import { Button } from '@/components/ui/button';
@@ -61,16 +61,24 @@ const JourneyDetails = memo(function JourneyDetails({ leg, index, count }: { leg
 interface JourneyMapProps extends DotMatrixGlobeProps {
     children: ReactNode;
     legs: JourneyLeg[];
+    /** A route filter is on, so the tools that show it start open. */
+    filtered: boolean;
     onReplayStart: () => void;
 }
 
 // Keep the animation clock local to the map so a frame never rerenders the country list.
-export function JourneyMap({ children, legs, onReplayStart, ...map }: JourneyMapProps) {
+export function JourneyMap({ children, legs, filtered, onReplayStart, ...map }: JourneyMapProps) {
     const [cursor, setCursor] = useState<ReplayCursor | null>(null);
     const [follow, setFollow] = useState(true);
     const [speed, setSpeed] = useState(1);
     const cancelFollow = useCallback(() => setFollow(false), []);
     const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
+    // Matches the phone breakpoint in TravelPage.css.
+    const phone = useMediaQuery('(max-width: 639px)');
+    // Until it is pressed it follows the filter, which is only known once the trips have loaded.
+    const [pressed, setPressed] = useState<boolean | null>(null);
+    const tools = pressed ?? filtered;
+    const folded = phone && !tools;
     const durations = useMemo(() => legs.map(leg => replayDuration(leg.distanceKm)), [legs]);
     const leg = cursor && legs[cursor.legIndex];
     const index = cursor?.legIndex ?? 0;
@@ -150,8 +158,14 @@ export function JourneyMap({ children, legs, onReplayStart, ...map }: JourneyMap
                     </div>
                 </div>
             ) : (
-                <div className="travel-atlas-header">
+                <div className="travel-atlas-header" data-folded={folded || undefined}>
                     {children}
+                    {phone && (
+                        <Button type="button" variant={tools ? 'secondary' : 'outline'} size="icon" className="travel-tools-toggle h-11 w-11"
+                            aria-label="Map tools" aria-expanded={tools} onClick={() => setPressed(!tools)}>
+                            <SlidersHorizontal aria-hidden="true" />
+                        </Button>
+                    )}
                     {!!legs.length && (
                         <Button type="button" ref={trigger} size="sm" aria-label="Replay journeys in chronological order"
                             className="text-xs [@media(pointer:coarse)]:min-h-11"
@@ -166,7 +180,7 @@ export function JourneyMap({ children, legs, onReplayStart, ...map }: JourneyMap
                 </div>
             )}
             <div className="relative flex min-h-0 flex-1 flex-col">
-                <DotMatrixGlobe {...map} routeReplay={replay} onReplayFollowCancel={cancelFollow} />
+                <DotMatrixGlobe {...map} foldTools={folded} routeReplay={replay} onReplayFollowCancel={cancelFollow} />
             </div>
         </>
     );

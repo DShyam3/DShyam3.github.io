@@ -1,9 +1,9 @@
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ChevronRight, MapPin, Plus, Search, Trash2 } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { formatDayMonth } from '@/lib/format-date';
-import { useChoice } from '@/hooks/useChoice';
+import { useChoice, useShown } from '@/hooks/useChoice';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { TravelDidItHappen } from './TravelDidItHappen';
 import { TravelJournalEditor, type JournalEdit } from './TravelJournalEditor';
@@ -11,7 +11,15 @@ import { ItineraryLog, ItineraryRows } from './TravelItineraryList';
 import type { CityIdentity, TravelItinerary, TravelTrip } from './journal-types';
 import { compareItineraryStart } from './journal-summary';
 import type { JournalController } from './useTravelJournal';
+import { useTravelPhoto } from './journal-media';
+import { TripHero } from './TripHero';
+import { tripHeroLine, tripHeroPhoto } from './trip-hero';
+import { leadTrip } from './lead-trip';
+import { toISODate } from '@/lib/finance/dates';
 import './TravelJournalWorkspace.css';
+
+// A list this short is read at a glance: no search box, and nothing held back.
+const HANDFUL = 5;
 
 interface Props {
   journal: JournalController;
@@ -31,15 +39,31 @@ function dateRange({ start_date, end_date }: Pick<TravelTrip, 'start_date' | 'en
 export function TravelJournalWorkspace({ journal, isAdmin, cities = [], onSelectCity, selectedItemId, onSelectItem }: Props) {
   const [query, setQuery] = useState('');
   const [logOpen, setLogOpen] = useState<boolean | null>(null);
-  const heading = useRef<HTMLHeadingElement>(null);
+  const heading = useRef<HTMLHeadingElement | null>(null);
+  const refocus = useRef(false);
+  // A picture that fails swaps one heading for the other, and focus must go with it.
+  const headingRef = useCallback((node: HTMLHeadingElement | null) => {
+    if (!node && heading.current && document.activeElement === heading.current) refocus.current = true;
+    heading.current = node;
+    if (node && refocus.current) {
+      refocus.current = false;
+      node.focus();
+    }
+  }, []);
+  const [shown, setShown] = useShown('shown', HANDFUL);
   const [edit, setEdit] = useState<JournalEdit | null>(null);
   const [error, setError] = useState('');
   const { askDelete, deleteDialog } = useDeleteConfirm();
   const { trips, visits, memories, itinerary } = journal.data;
   const [selectedId, setSelectedId] = useChoice<string>('trip', trips.map(item => item.id), '');
   const trip = trips.find(item => item.id === selectedId);
+  const photoPath = trip ? tripHeroPhoto(memories, trip.id) : null;
+  const photo = useTravelPhoto(photoPath);
+  const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
+  const hero = Boolean(photoPath && photoPath !== failedPhoto && (photo.loading || photo.url));
   const availableCities = useMemo(() => [...new Map([...cities, ...visits, ...memories].map(city => [city.city_key, { country_code: city.country_code, city_key: city.city_key, city_name: city.city_name }])).values()], [cities, visits, memories]);
-  const needle = query.trim().toLocaleLowerCase();
+  const searchable = trips.length > HANDFUL || itinerary.filter(item => !item.trip_id).length > HANDFUL;
+  const needle = searchable ? query.trim().toLocaleLowerCase() : '';
   const matches = (...values: (string | null)[]) => values.some(value => value?.toLocaleLowerCase().includes(needle));
   const related = new Set<string>();
   if (needle) {
@@ -49,6 +73,14 @@ export function TravelJournalWorkspace({ journal, isAdmin, cities = [], onSelect
   }
   const filtered = trips.filter(item => !needle || related.has(item.id) || matches(item.title, item.notes))
     .sort((a, b) => (b.start_date ?? '').localeCompare(a.start_date ?? '') || a.title.localeCompare(b.title));
+  const lead = needle ? null : leadTrip(trips, toISODate(new Date()));
+  const rest = filtered.filter(item => item.id !== lead?.trip.id);
+  const rows = needle ? rest : rest.slice(0, shown);
+  const openTrip = (id: string) => {
+    setSelectedId(id);
+    requestAnimationFrame(() => heading.current?.focus());
+  };
+  const visibility = (item: TravelTrip) => isAdmin ? (item.is_public ? ' · Published' : ' · Private') : '';
   const tripVisits = visits.filter(visit => visit.trip_id === trip?.id).sort((a, b) => (a.start_date ?? '9999').localeCompare(b.start_date ?? '9999'));
   const tripItems = itinerary.filter(item => item.trip_id === trip?.id).sort(compareItineraryStart);
   const unassigned = itinerary.filter(item => !item.trip_id && (!needle || matches(item.title, item.origin, item.destination))).sort(compareItineraryStart);
@@ -57,29 +89,33 @@ export function TravelJournalWorkspace({ journal, isAdmin, cities = [], onSelect
     askDelete({ name: item.title, returnFocusTo: () => heading.current, description: 'Removing this trip deletes its packing list. Detach its saved places, visits, memories and itinerary items first.', onConfirm: async () => { try { await journal.remove('trips', item); setSelectedId(''); } catch { setError('Could not remove this trip. Check for linked records, then try again.'); } } });
   }
 
-  const hasEntries = trips.length > 0 || itinerary.some(item => !item.trip_id);
-  const hasResults = filtered.length > 0 || unassigned.length > 0;
-
-  return <section tabIndex={-1} className="min-w-0 space-y-4 outline-none [overflow-wrap:anywhere]" aria-label="Travel trips and itineraries">
-    {isAdmin && !journal.error && <TravelDidItHappen journal={journal} />}
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      {trip && <Button size="sm" variant="ghost" onClick={() => {
+  const back = trip && <Button size="sm" variant={hero ? 'secondary' : 'ghost'} className="min-h-11" onClick={() => {
         setSelectedId('');
         requestAnimationFrame(() => (document.getElementById(`trip-${trip.id}`) ?? heading.current)?.focus());
-      }}><ArrowLeft aria-hidden="true" />All trips</Button>}
-      <h2 ref={heading} data-travel-heading tabIndex={-1} className="min-w-0 flex-1 basis-44 text-xl font-bold">{trip?.title ?? 'Trips & memories'}</h2>
-      {!trip && hasEntries && <div className="relative order-last w-full sm:order-none sm:w-80">
+      }}><ArrowLeft aria-hidden="true" />All trips</Button>;
+  const editTrip = trip && isAdmin && <Button size="sm" variant="outline" className="min-h-11" disabled={journal.busy} onClick={() => setEdit({ table: 'trips', row: trip })}>Edit trip</Button>;
+
+  const hasResults = filtered.length > 0 || unassigned.length > 0;
+
+  return <section tabIndex={-1} className="min-w-0 space-y-4 outline-none [overflow-wrap:anywhere] lg:space-y-6" aria-label="Travel trips and itineraries">
+    {hero && trip && <TripHero src={photo.url} line={tripHeroLine(trip, visits)} back={back} action={editTrip} onError={() => setFailedPhoto(photoPath)}
+      title={<h2 ref={headingRef} data-travel-heading tabIndex={-1} className="line-clamp-3 max-w-full text-2xl font-bold">{trip.title}</h2>} />}
+    {isAdmin && !journal.error && <TravelDidItHappen journal={journal} />}
+    {(!hero || isAdmin) && <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      {!hero && back}
+      {!hero && <h2 ref={headingRef} data-travel-heading tabIndex={-1} className={`min-w-0 flex-1 basis-44 font-bold ${trip ? 'text-2xl' : 'text-lg'}`}>{trip?.title ?? 'Trips & memories'}</h2>}
+      {!trip && searchable && <div className="relative order-last w-full sm:order-none sm:w-80">
         <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input type="search" aria-label="Search trips, cities, memories and itinerary" placeholder="Search the journal…" value={query}
           onChange={event => { setQuery(event.target.value); setLogOpen(event.target.value.trim() ? true : null); }} className="h-11 pl-9" />
       </div>}
-      {isAdmin && <Button disabled={journal.busy || Boolean(journal.error)} onClick={() => setEdit({ table: 'trips' })}><Plus aria-hidden="true" />Add trip</Button>}
-    </div>
+      {isAdmin && <Button variant={trips.length ? 'outline' : 'default'} disabled={journal.busy || Boolean(journal.error)} onClick={() => setEdit({ table: 'trips' })}><Plus aria-hidden="true" />Add trip</Button>}
+    </div>}
     {journal.loading && <p role="status" className="text-sm text-muted-foreground">Loading trips…</p>}
     {journal.error ? <div role="alert" className="space-y-2"><p className="text-sm">Could not load the travel journal.</p><Button size="sm" variant="outline" onClick={() => { void journal.refresh(); }}>Try again</Button></div> : null}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {trip ? <>
-      <div className="space-y-4 border-y border-border/60 py-4"><p className="text-sm text-muted-foreground">{dateRange(trip)} · {trip.status}{isAdmin ? ` · ${trip.is_public ? 'Published' : 'Private'}` : ''}</p>{trip.notes && <p className="whitespace-pre-wrap break-words text-sm">{trip.notes}</p>}{isAdmin && <div className="flex gap-2"><Button size="sm" variant="outline" disabled={journal.busy} onClick={() => setEdit({ table: 'trips', row: trip })}>Edit trip</Button><Button size="sm" variant="ghost" disabled={journal.busy} onClick={() => removeTrip(trip)}><Trash2 className="h-3 w-3" />Delete</Button></div>}</div>
+      <div className="space-y-4 border-y border-border/60 py-4"><p className="text-sm text-muted-foreground">{hero ? '' : `${dateRange(trip)} · `}{trip.status}{isAdmin ? ` · ${trip.is_public ? 'Published' : 'Private'}` : ''}</p>{trip.notes && <p className="whitespace-pre-wrap break-words text-sm">{trip.notes}</p>}{isAdmin && <div className="flex gap-2">{!hero && editTrip}<Button size="sm" variant="ghost" disabled={journal.busy} onClick={() => removeTrip(trip)}><Trash2 className="h-3 w-3" />Delete</Button></div>}</div>
       <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-base font-bold">City visits</h3>{isAdmin && <Button size="sm" variant="outline" disabled={journal.busy || availableCities.length === 0} onClick={() => setEdit({ table: 'visits', tripId: trip.id })}><MapPin className="h-3 w-3" />Add visit</Button>}</div>
       {availableCities.length === 0 && isAdmin && <p className="text-xs text-muted-foreground">Choose a city in Places first, then record its visit here.</p>}
       {tripVisits.length === 0 && <p className="text-sm text-muted-foreground">No city stays recorded. Flights and airport connections do not create visits automatically.</p>}
@@ -91,22 +127,30 @@ export function TravelJournalWorkspace({ journal, isAdmin, cities = [], onSelect
       {!journal.loading && !journal.error && !hasResults && <p role="status" className="border-y border-border/60 py-4 text-sm text-muted-foreground">
         {needle ? 'No matches. Try another place, route or memory.' : isAdmin ? 'Add a trip to collect its city visits, itinerary and memories.' : 'No trips have been published yet.'}
       </p>}
-      {filtered.length > 0 && <ul className="divide-y divide-border/60 border-y border-border/60">
-        {filtered.map(item => <li key={item.id}>
-          <button type="button" id={`trip-${item.id}`} onClick={() => {
-              setSelectedId(item.id);
-              requestAnimationFrame(() => heading.current?.focus());
-            }} className="journal-entry grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 rounded-sm px-2 py-4 text-left sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:px-3">
+      {lead && <button type="button" id={`trip-${lead.trip.id}`} onClick={() => openTrip(lead.trip.id)}
+        className="journal-entry block w-full space-y-2 rounded-2xl bg-card p-4 text-left shadow-card sm:p-6">
+        <span className="block text-xs text-muted-foreground">{lead.label}</span>
+        <span className="block text-2xl font-bold">{lead.trip.title}</span>
+        <span className="block text-sm">{tripHeroLine(lead.trip, visits)}</span>
+        <span className="block text-xs text-muted-foreground"><span className="capitalize">{lead.trip.status}</span>{visibility(lead.trip)}</span>
+      </button>}
+      {rows.length > 0 && <ul className="divide-y divide-border/60 border-y border-border/60">
+        {rows.map(item => <li key={item.id}>
+          <button type="button" id={`trip-${item.id}`} onClick={() => openTrip(item.id)}
+            className="journal-entry grid min-h-11 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 rounded-sm px-2 py-3 text-left sm:px-3">
             <span className="min-w-0 space-y-1">
-              <span className="block text-lg font-bold">{item.title}</span>
-              <span className="block text-xs text-muted-foreground">{dateRange(item)}</span>
-              {item.notes && <span className="line-clamp-2 text-sm text-muted-foreground">{item.notes}</span>}
+              <span className="block text-base font-bold">{item.title}</span>
+              <span className="block text-xs text-muted-foreground">{dateRange(item)} · <span className="capitalize">{item.status}</span>{visibility(item)}</span>
             </span>
-            <span className="col-start-1 text-xs capitalize text-muted-foreground sm:col-start-2">{item.status}{isAdmin && (item.is_public ? ' · Published' : ' · Private')}</span>
-            <ChevronRight aria-hidden="true" className="col-start-2 row-start-1 h-4 w-4 text-muted-foreground sm:col-start-3" />
+            <ChevronRight aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
           </button>
         </li>)}
       </ul>}
+      {rows.length < rest.length && <Button variant="ghost" className="min-h-11 w-full" onClick={() => {
+        const next = rest[rows.length].id;
+        setShown(rest.length);
+        requestAnimationFrame(() => document.getElementById(`trip-${next}`)?.focus());
+      }}>Show all {filtered.length} trips</Button>}
       {(unassigned.length > 0 || (isAdmin && !needle)) && <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0 space-y-1">

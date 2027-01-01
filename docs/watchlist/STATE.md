@@ -1,38 +1,38 @@
 # Watchlist state
-Updated 2026-12-31 · `codex/loading-and-feature-audit` · HEAD `838edb63` · [Plan](PLAN.md)
+Updated 2027-01-01 · `codex/loading-and-feature-audit` · HEAD `eee354bb` · [Plan](PLAN.md)
+
+WAT-F28 is checked locally. The approved release needs migration `20270101123000` and the updated Watchlist worker. Verify repairs on the next scheduled run in Dev. Earlier losses cannot be reconstructed. WAT-B14 remains open for provider errors.
 
 WAT-F27 holds ambiguous episode IDs across seasons. No historical ratings corrected. The [main release](../site/STATE.md#hosted-backfill-follow-up) including `140e38dd` passed Pages. Signed-in Dev matched the hosted title totals.
 
 ## Hosted backfills
-`watchlist-cron-sync` v65 is active with JWT verification enabled. It groups due IMDb lookups and records direct episode checks. WAT-F15 remains open for unavailable scores.
-See [Dev](../dev/STATE.md#hosted-backfills) for the verified migration and daily snapshot. No manual jobs ran. The first overnight snapshot recorded all 16 measures and OMDb reservations matched logged calls before the worker update. The first automatic v65 run, forecasts and phone layout remain unverified. No Streaming calls recorded since the guard.
+`watchlist-cron-sync` v66 is active with JWT verification enabled. It groups due IMDb lookups and records direct episode checks. WAT-F15 remains open for unavailable scores.
+See [Dev](../dev/STATE.md#hosted-backfills) for the verified migration and daily snapshot. No manual jobs ran. The first overnight snapshot recorded all 16 measures and OMDb reservations matched logged calls before the worker update. Watchlist v66 ran on 2027-01-01. Forecasts and real phones remain unverified. No Streaming calls recorded since the guard.
 The push to `main` containing `c6eb4bdb` passed [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/52854782557). The public bundle returned HTTP 200 and includes Backfills and polling.
 
-[Hosted release](../site/STATE.md#hosted-api-guards) includes API guards `26b948fe` and migration `20261229193000`. **Keep Streaming paused.** Verify the subscription, billing period and usage before seeking approval to enable it.
+[Hosted release](../site/STATE.md#hosted-api-guards) at `9524bcaa` passed Pages. Verified migration `20261231140000` raises Streaming to 990 per billing month and keeps OMDb at 900 per UTC day. **Keep Streaming paused.** No budget row or claims. Verify UTC billing boundaries and fresh usage before seeking separate activation approval. Compare provider readings after activation.
 
 ## Local investigation
 The prior Finance release included the corrected [WAT-F26 benchmark](../../performance/dev-loading-baseline.md#corrected-browser-comparison).
 All 100 sessions fetched TV once, including return visits. With 80 ms added per database GET and six seconds
 in Finance, the median Library switch took 75.5 ms with a successful calendar list and 145 ms with a refusal.
-The retry experiment ran only in Chrome. The Finance queue change leaves TV loading unchanged.
-
-The [read-only review](../site/STATE.md#release-and-next-decision) confirmed TV bypasses the Finance queue. Its worst recorded request predates retained
+The retry experiment ran only in Chrome.
+The [read-only review](../site/STATE.md#finance-queue) confirmed TV bypasses the Finance queue. Its worst recorded request predates retained
 gateway data. Live calendar retries remain unproven. WAT-F26 stays open for direct signed-in verification.
 The best load order varied with CPU. One signed-in Dev warmup on `5c15122b` completed both reads without a spike.
 On prior Finance release `67575b43`, a fresh signed-in Dev warmup completed both reads successfully. No Finance visit or calendar test.
 
 | Date | Scope | Result |
 |---|---|---|
-| 2026-12-31 | Local backfills | Lint 0/0, both typechecks, build, 5,285 app tests and 277 Edge tests passed. PostgreSQL 17 migration replay and contract passed in isolation. Graphify and Floorplan refreshed. |
-| 2026-12-31 | Local Dev review | Mock Chrome passed five widths at both text sizes, quota states and two light polls followed by a recount. Impeccable found 0 source issues and 3 advisories. Rendered Home and signed-out Dev had the same four findings each. Ship-check scored 91/100, beta, 0 blockers. Semgrep skipped. |
-| 2026-12-29 | WAT-F26 | 100 local Chrome sessions and 60 separate experimental sessions completed. 27 temporary simulations and 9 mock checks passed. |
+| 2027-01-01 | Episode ratings | Lint 0/0, both typechecks, build, 5,391 app tests and 278 Edge tests passed. Isolated PostgreSQL 17 upgrade, fresh schema and concurrent claims passed. Graphify and Floorplan refreshed. |
+| 2027-01-01 | Episode audit | Mock Chrome passed five widths at both text sizes, including empty history and errors. Impeccable found 0 source issues, 3 advisories and the four existing signed-out findings. Ship-check scored 91/100, beta, 0 blockers. Semgrep skipped. |
 
 ## Now
 - WAT-B12 and WAT-F23 are checked locally in the release checkout based on upgraded `origin/main`.
   Signed-in verification remains pending. Check Films after switching from Series, then press
   Show more twice and verify that existing cards stay in order. No database changes.
-- WAT-F3, the rewatch log, remains the first feature in the plan.
-  WAT-F24 and WAT-F25 cover trend ranking and explanations.
+- WAT-F3, the rewatch log, is first in the plan. WAT-F24 and WAT-F25 cover ranking and explanations.
+- WAT-F19 reached main in `eee354bb`. Signed-in checks remain open for Today, Library filters and Diary.
 - WAT-F1, WAT-F2 and WAT-F14 are live. Chromium at phone size covered marking the next episode,
   Undo, duplicate presses and the finished season confirmation. Offline and signed-in checks remain open.
 - WAT-F20 and WAT-F22 are live with hosted migration `20261227170000_watchlist_joined_shows`.

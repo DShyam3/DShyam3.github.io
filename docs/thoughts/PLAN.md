@@ -29,7 +29,6 @@ App folder: `src/features/thoughts/`.
 | THO-F9 | P3 | L | Money Hub: tax for countries beyond the UK, Germany and the Netherlands, and services and protections for the 25 places the visitor fills in | official worked examples for each |
 | THO-F10 | P3 | L | Money Hub: sourced city budgets | a licence, and someone to keep them current |
 | THO-F11 | P3 | L | Money Hub: households, and more than one year | rules and worked examples |
-| THO-F13 | P2 | M | **Show less at once.** **The list:** title and one line. **Money Hub:** salary and two cities, then the one answer; currency, payroll and moving costs open when wanted, and a line with no figure is left out. **A year in hours:** the answer and its chart above the sliders, with one group of sliders open at a time | the owner agrees; built with this app's look. The rule is *Show what is needed now* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction) |
 | THO-F14 | P3 | L | **Earth through time.** Asked for by the owner, 2026-12-27; described below | the globe moved out of Travel into shared code; map data with a licence that allows it |
 
 ## Earth through time (THO-F14)

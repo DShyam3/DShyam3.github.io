@@ -1,5 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { ChevronDown } from '@/components/ui/icons';
+import { useChoice } from '@/hooks/useChoice';
 import { cn } from '@/lib/utils';
 import { toISODate } from '@/lib/finance/dates';
 import { inTaxYear, sumPayslips, taxYearOf, type Payslip } from '@/lib/finance/payslip';
@@ -18,7 +20,7 @@ import { pathForTab } from '../../surfaces';
 import { useThings } from '../links/context';
 import { MonthBars, PRESS } from '../links/pieces';
 import { dayKey, monthName } from '../links/things';
-import { CARD, FIGURE, Label, Leading, LINK, Press, STACK, Tile, type Leads } from '../ui';
+import { CARD, FIGURE, Label, Leading, LINK, Press, ROW, STACK, Tile, type Leads } from '../ui';
 import { EmployerMark, useEmployerOrgs } from './EmployerMark';
 import { taxYearLabel } from './payslips-model';
 import {
@@ -90,6 +92,12 @@ export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => vo
     return summarizeLeaveYear({ ...base, year, carriedInDays });
   }, [settings, holidayDefaults, fetchedBankHolidays, fetchedBankHolidaysMap, today]);
 
+  const [shown, setShown] = useChoice('show', ['', 'setup'], '');
+  // Anything missing keeps it open: it is what is asking to be filled in.
+  const missing = !hasSalary || !settings.taxCode || !payday || !leave;
+  const setupOpen = missing || shown === 'setup';
+  const heading = <h2 className="text-base font-bold">Your setup</h2>;
+
   const taxNi = totals.incomeTax + totals.nationalInsurance;
   const taxNiPct = percentOf(taxNi, totals.gross);
   const noPay = `No payslips in ${yearLabel} yet`;
@@ -109,6 +117,14 @@ export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => vo
       </p>
 
       <div className="grid grid-cols-2 gap-4 lg:gap-6 [@container(min-width:56rem)]:grid-cols-4">
+        <Tile
+          label="Next payday"
+          onOpen={payday && (hasSalary || hasPay) ? () => openThing(dayKey(toISODate(payday.date))) : onEditSetup}
+          value={payday && (hasSalary || hasPay) ? paydayFormat.format(payday.date) : '–'}
+          detail={payday && (hasSalary || hasPay)
+            ? `${daysUntilText(payday.daysRemaining)}${move ? ` · ${move}` : ''}`
+            : 'Set your pay day in Your setup'}
+        />
         <Tile label="Take-home so far" value={hasPay ? formatGBPNoPence(totals.net) : '–'} detail={hasPay ? `from ${formatGBPNoPence(totals.gross)} earned` : noPay} to={pathForIncome('payslips')} />
         <Tile
           label="Tax & NI paid"
@@ -121,14 +137,6 @@ export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => vo
           to={pathForTab('retirement')}
           value={hasPay ? formatGBPNoPence(totals.pensionEmployee) : '–'}
           detail={hasPay ? `+ ${formatGBPNoPence(totals.pensionEmployer)} from employer` : noPay}
-        />
-        <Tile
-          label="Next payday"
-          onOpen={payday && (hasSalary || hasPay) ? () => openThing(dayKey(toISODate(payday.date))) : onEditSetup}
-          value={payday && (hasSalary || hasPay) ? paydayFormat.format(payday.date) : '–'}
-          detail={payday && (hasSalary || hasPay)
-            ? `${daysUntilText(payday.daysRemaining)}${move ? ` · ${move}` : ''}`
-            : 'Set your pay day in Your setup'}
         />
       </div>
 
@@ -213,7 +221,7 @@ export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => vo
         )}
       </section>
 
-      <div className="flex flex-wrap gap-4 lg:gap-6">
+      <div className="flex flex-wrap items-start gap-4 lg:gap-6">
         <section aria-label="Recent payslips" className={cn(CARD, 'flex min-w-0 flex-[999_1_480px] flex-col gap-4 p-4 sm:p-6')}>
           <h2 className="text-base font-bold">Recent payslips</h2>
           {recent.length ? (
@@ -270,25 +278,37 @@ export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => vo
           <Link to={pathForIncome('payslips')} className={cn(LINK, 'self-start')}>See all payslips →</Link>
         </section>
 
-        <section aria-label="Your setup" className={cn(CARD, 'flex min-w-0 flex-[1_1_320px] flex-col gap-2 p-4 sm:p-6 text-sm')}>
-          <h2 className="text-base font-bold">Your setup</h2>
-          {!hasSalary && <p className="text-muted-foreground">No salary set yet. Edit your setup to add one.</p>}
-          <SetupRow onOpen={onEditSetup} label="Salary" value={hasSalary ? formatGBPNoPence(settings.grossSalary) : 'Not set'} />
-          <SetupRow onOpen={onEditSetup} label="Tax code" value={settings.taxCode || 'Not set'} />
-          <SetupRow onOpen={onEditSetup} label="Region" value={REGION[settings.ukRegion] ?? 'England & Wales'} />
-          <SetupRow
-            onOpen={onEditSetup}
-            label="Pension"
-            value={settings.personalPensionPercent > 0 ? `${settings.personalPensionPercent}% ${PENSION_TYPE_LABEL[settings.pensionType].toLowerCase()}` : 'None'}
-          />
-          <SetupRow {...(settings.studentLoanPlan === 'none' ? { onOpen: onEditSetup } : { to: pathForTab('student-loan') })} label="Student loan" value={getPlanName(settings.studentLoanPlan) ?? 'None'} />
-          <SetupRow
-            to={pathForIncome('leave')}
-            label="Leave left"
-            last
-            value={leave ? `${fmtDays(leave.remaining)} of ${fmtDays(leave.allowance)} days` : 'Not set'}
-          />
-          <button type="button" onClick={onEditSetup} className={cn(LINK, 'self-start')}>Edit setup</button>
+        <section aria-label="Your setup" className={cn(CARD, 'flex min-w-0 flex-[1_1_320px] flex-col text-sm', setupOpen ? 'gap-2 p-4 sm:p-6' : 'px-4 py-1 sm:px-6')}>
+          {missing ? heading : (
+            <button type="button" aria-expanded={setupOpen} onClick={() => setShown(setupOpen ? '' : 'setup')} className={cn(ROW, setupOpen && 'min-h-11 py-0')}>
+              <span className="flex min-w-0 flex-1 flex-col">
+                {heading}
+                {!setupOpen && <span className="text-xs text-muted-foreground">{formatGBPNoPence(settings.grossSalary)} salary · {settings.taxCode} · {fmtDays(leave.remaining)} days leave left</span>}
+              </span>
+              <ChevronDown aria-hidden="true" className={cn('size-4 shrink-0 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none', setupOpen && 'rotate-180')} />
+            </button>
+          )}
+          {setupOpen && (
+            <>
+              {!hasSalary && <p className="text-muted-foreground">No salary set yet. Edit your setup to add one.</p>}
+              <SetupRow onOpen={onEditSetup} label="Salary" value={hasSalary ? formatGBPNoPence(settings.grossSalary) : 'Not set'} />
+              <SetupRow onOpen={onEditSetup} label="Tax code" value={settings.taxCode || 'Not set'} />
+              <SetupRow onOpen={onEditSetup} label="Region" value={REGION[settings.ukRegion] ?? 'England & Wales'} />
+              <SetupRow
+                onOpen={onEditSetup}
+                label="Pension"
+                value={settings.personalPensionPercent > 0 ? `${settings.personalPensionPercent}% ${PENSION_TYPE_LABEL[settings.pensionType].toLowerCase()}` : 'None'}
+              />
+              <SetupRow {...(settings.studentLoanPlan === 'none' ? { onOpen: onEditSetup } : { to: pathForTab('student-loan') })} label="Student loan" value={getPlanName(settings.studentLoanPlan) ?? 'None'} />
+              <SetupRow
+                to={pathForIncome('leave')}
+                label="Leave left"
+                last
+                value={leave ? `${fmtDays(leave.remaining)} of ${fmtDays(leave.allowance)} days` : 'Not set'}
+              />
+              <button type="button" onClick={onEditSetup} className={cn(LINK, 'self-start')}>Edit setup</button>
+            </>
+          )}
         </section>
       </div>
     </div>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Clock, RefreshCw, Moon, X } from '@/components/ui/icons';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { Button } from '@/components/ui/button';
@@ -21,9 +21,11 @@ import { cn } from '@/lib/utils';
 interface TonightSectionProps {
   type: LibraryType;
   onSelect: (ref: { entityType: 'movie' | 'tv_show'; entityId: number }) => void;
+  /** Shown in its place when there is nothing saved to offer. */
+  whenEmpty?: ReactNode;
 }
 
-export function TonightSection({ type, onSelect }: TonightSectionProps) {
+export function TonightSection({ type, onSelect, whenEmpty = null }: TonightSectionProps) {
   const { watchlist, favourites, subscribedPlatforms, loading } = useWatchlist();
   const [duration, setDuration] = useChoice<TonightDuration>('time', TONIGHT_DURATION_OPTIONS.map((opt) => opt.key), 'any');
   const [offset, setOffset] = useState(0);
@@ -47,6 +49,8 @@ export function TonightSection({ type, onSelect }: TonightSectionProps) {
   );
 
   if (loading && watchlist.length === 0) return null;
+  // A time limit or a snooze keeps the card, so it can be taken back.
+  if (totalCandidates === 0 && duration === 'any' && snoozedKeys.size === 0) return <>{whenEmpty}</>;
 
   const handleSnooze = (key: string) => {
     setSnoozedKeys(snoozeForTonight(key));
@@ -149,7 +153,7 @@ export function TonightSection({ type, onSelect }: TonightSectionProps) {
                   </div>
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className="text-[11px] font-mono text-muted-foreground">
+                      <span className="text-xs font-mono text-muted-foreground">
                         {pick.kind === 'continue' ? 'Continue' : 'Saved'}
                       </span>
                       {platformToShow && platformToShow !== 'Online' && (

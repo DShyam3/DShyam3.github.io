@@ -34,6 +34,8 @@ import { pathForTab } from '../surfaces';
 import { SurfaceHero } from '../components/SurfaceHero';
 import { DebtFormDialog } from '../components/DebtFormDialog';
 import { BalanceRecords } from '../components/BalanceRecords';
+import { DebtBeatInterest } from '../components/BeatInterest';
+import { DebtWhatIf } from '../components/DebtWhatIf';
 
 interface DebtOutlook {
   debt: Debt;
@@ -170,7 +172,7 @@ export default function DebtsSurface() {
                           : 'Not clearing'}
                       </span>
                       <span className="flex items-center gap-2 justify-self-end sm:justify-self-stretch">
-                        <span className="h-1.5 w-16 overflow-hidden bar-track sm:flex-1" aria-hidden>
+                        <span className={cn('h-1.5 w-16 overflow-hidden bar-track sm:flex-1', isSelected && '!bg-card')} aria-hidden>
                           <span className="block h-full bg-positive" style={{ width: `${o.repaidShare * 100}%` }} />
                         </span>
                         <span className="whitespace-nowrap text-right text-xs tabular-nums text-muted-foreground">{Math.round(o.repaidShare * 100)}% repaid</span>
@@ -180,6 +182,8 @@ export default function DebtsSurface() {
                 );
               })}
             </ul>
+
+            <DebtWhatIf debts={standard} />
 
             {selected && (
               <DebtDetail
@@ -257,6 +261,8 @@ function DebtDetail({ outlook, currentYear, onEdit, onDelete }: {
           </div>
         ))}
       </dl>
+
+      <DebtBeatInterest debt={debt} />
 
       {points.length > 1 ? (
         <div className="h-64 w-full">

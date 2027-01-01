@@ -187,7 +187,7 @@ export default function SpendingPage({ possibleTransfers, toReview }: {
                 <Seg on={!year} onClick={() => { if (year) change(monthRange(months.find(m => m.startsWith(year) && m <= thisMonth) ?? latest)); }}>Months</Seg>
                 <Seg on={year !== null} onClick={() => { if (!year) change(yearRange((month ?? latest).slice(0, 4))); }}>Years</Seg>
               </div>
-              <Link to={year ? `${pathForTab('cash-flow')}?range=${year}` : pathForTab('cash-flow')} className={cn(LINK, 'shrink-0')}>{year ? `${year} in review` : 'Cash flow'} →</Link>
+              <Link to={year ? `${pathForTab('cash-flow')}?range=${year}&show=review` : pathForTab('cash-flow')} className={cn(LINK, 'shrink-0')}>{year ? `${year} in review` : 'Cash flow'} →</Link>
             </div>
             {/* Room for every line a budgeted month can have, so what is below does not move as the months are pressed. */}
             <div className={cn(measured && 'min-h-28 sm:min-h-24')} aria-live="polite">

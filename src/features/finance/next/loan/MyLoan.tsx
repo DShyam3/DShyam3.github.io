@@ -9,6 +9,7 @@ import { studentLoanBorrowedByYear, studentLoanSteps } from '@/lib/finance/stude
 import { formatDayMonth, formatMonthYear } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 import { BalanceRecords } from '../../components/BalanceRecords';
+import { StudentBeatInterest } from '../../components/BeatInterest';
 import { LoanMovements } from '../../components/LoanMovements';
 import { StudentLoanChecks } from '../../components/StudentLoanChecks';
 import { StudentLoanLedger } from '../../components/StudentLoanLedger';
@@ -222,6 +223,7 @@ export function MyLoan({ loan, guesses, real, onReal, onEdit, simulatorRef }: {
       <div className="flex min-w-0 flex-col gap-4 lg:gap-6">
         {notices.length > 0 && <Notices>{notices}</Notices>}
         <LoanRows label="More about the loan" rows={rows} open={open} onToggle={toggle} />
+        <StudentBeatInterest loan={loan} mine={mine} guesses={guesses} />
         <Link ref={simulatorRef} to={{ search: '?view=simulator' }} className={cn(CARD, ROW, 'rounded-2xl px-4 sm:px-6')}>
           <span className="min-w-0 flex-1"><RowFace icon={SlidersHorizontal} name="Simulator" detail="Any loan, any pay" /></span>
           <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />

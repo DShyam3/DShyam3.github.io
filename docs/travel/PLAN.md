@@ -46,7 +46,6 @@ App folder: `src/features/travel/`.
 | TRA-F15 | P3 | M | Places from a shared Apple or Google Maps guide | pasted one by one today |
 | TRA-F16 | P3 | L | A photo library kept on the owner's own machine | originals never leave it; owner picks the folders |
 | TRA-F17 | P3 | M | PDF itineraries | only once real documents call for it |
-| TRA-F28 | P2 | M | **Show less at once.** First: the map and three figures, much as today. Map tools sit behind one button. Trips opens on the next trip, or the last one when none is planned; the Planner shows a step's fields when that step is reached. Trips and Planner were not looked at closely: check them first | the owner agrees; built with this app's look. The rule is *Show what is needed now* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction) |
 | TRA-F29 | P2 | S | **Everything named opens.** A country in a trip or in Wrapped opens that country; the trip on a boarding pass opens the trip; "N cities" opens a list of them; a city gets an address | the rule *What stands for something opens it* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction). `?country=` and `?trip=` exist; a city needs one |
 
 ## Cleanups

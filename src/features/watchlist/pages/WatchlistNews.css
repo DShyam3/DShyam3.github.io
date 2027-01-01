@@ -49,6 +49,8 @@
   align-items: stretch;
 }
 .curated-news button { touch-action: manipulation; }
+/* A column left empty gives its width to the other one. */
+.curated-news .ultrawide-news-grid > :only-child { grid-column: 1 / -1; }
 
 .curated-news .news-update-row { min-height: 4.5rem; }
 

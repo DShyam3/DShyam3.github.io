@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Calendar, Tv } from '@/components/ui/icons';
+import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { AppShell } from '@/components/layout/AppShell';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { Button } from '@/components/ui/button';
@@ -48,7 +50,7 @@ import {
 } from '@/features/watchlist/watchlist-utils';
 import { formatDate } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
-import { useSchedule, type ScheduleItem as ScheduleEntry } from '@/features/watchlist/useSchedule';
+import { scheduleQuery, useSchedule, type ScheduleItem as ScheduleEntry } from '@/features/watchlist/useSchedule';
 import { useAuth } from '@/contexts/AuthContext';
 import { SmartScheduleDialog, scheduleReleaseDate } from '@/features/watchlist/components/SmartScheduleDialog';
 import './WatchlistNews.css';
@@ -58,6 +60,8 @@ import { readNewsType, readDiscoverSection } from '@/features/watchlist/discover
 import { LIBRARY_TYPE_OPTIONS, type LibraryType, isFollowedState } from '@/features/watchlist/library-state';
 import { readDeclinedReleases, YourWeek } from '@/features/watchlist/components/YourWeek';
 import { TonightSection } from '@/features/watchlist/components/TonightSection';
+import { buildCalendarEvents } from '@/features/watchlist/calendar';
+import { watchlistLibraryQuery } from '@/features/watchlist/library-query';
 
 /** Which entity a click on a card or row resolves to -- looked up in
  *  `useWatchlist()`'s list by both fields, since a TV show and a movie id
@@ -297,17 +301,15 @@ const readStoredNewsWindow = (): UpdatesWindow => {
 
 /** The merged Updates list -- Released recently, Platform changes, Status
  *  changes and Announcements as one feed, newest first (docs/watchlist/HISTORY.md
- *  8.A-C) -- scoped by the page-level window control in the toolbar. An
- *  empty window shows one muted line rather than hiding the section. */
+ *  8.A-C) -- scoped by the page-level window control in the toolbar. Left
+ *  out by the page when empty. */
 function UpdatesList({
   rows,
-  activeWindow,
   today,
   onSelect,
   failed,
 }: {
   rows: UpdatesFeedRow[];
-  activeWindow: UpdatesWindow;
   today: Date;
   onSelect: (ref: EntityRef) => void;
   failed: boolean;
@@ -320,13 +322,7 @@ function UpdatesList({
           {rows.length === 0 ? 'Could not load updates' : 'Some updates could not load'}
         </SectionFailure>
       )}
-      {rows.length === 0 ? (
-        !failed && (
-        <p className="px-2 py-3 text-xs text-muted-foreground">
-          {activeWindow === 'week' ? 'Nothing this week' : 'Nothing this month'}
-        </p>
-        )
-      ) : (
+      {rows.length > 0 && (
         <div className="watchlist-updates-scroll news-updates-grid">
           {rows.map((row) => (
             <UpdateRow
@@ -383,17 +379,15 @@ const premieresOf = (episodes: WatchlistNewsEpisode[]) =>
  *  not a horizontal rail with a "+N more" -- so a full week or month of
  *  premieres and releases is visible without scrolling, nearest first.
  *  Scoped by the same page-level window as Updates (`WatchlistNews`'s
- *  toolbar), just counting forward instead of back. An empty window keeps
- *  the heading and shows one muted line, matching Updates' own empty state. */
+ *  toolbar), just counting forward instead of back. Left out by the page
+ *  when empty. */
 function UpcomingGrid({
   items,
-  activeWindow,
   onSelect,
   scheduleFor,
   failed,
 }: {
   items: UpcomingRow[];
-  activeWindow: UpdatesWindow;
   onSelect: (ref: EntityRef) => void;
   scheduleFor?: (item: UpcomingRow) => React.ComponentProps<typeof NewsPosterCard>['schedule'];
   failed: boolean;
@@ -406,13 +400,7 @@ function UpcomingGrid({
           {items.length === 0 ? 'Could not load upcoming releases' : 'Some upcoming releases could not load'}
         </SectionFailure>
       )}
-      {items.length === 0 ? (
-        !failed && (
-        <p className="px-2 py-3 text-xs text-muted-foreground">
-          {activeWindow === 'week' ? 'Nothing coming this week' : 'Nothing coming this month'}
-        </p>
-        )
-      ) : (
+      {items.length > 0 && (
         <div className="news-card-grid">
           {items.map((item) => (
             <NewsPosterCard
@@ -776,20 +764,44 @@ function TodayPanel({ newsType, newsWindow }: { newsType: LibraryType; newsWindo
     .filter((row) => typeMatches(row.entityType) && isFollowing(row.entityType, row.entityId) && (row.kind !== 'released' || !used.has(`${row.entityType}:${row.entityId}`)))
     .slice(0, rowLimit);
 
+  // An empty section is left out, heading and all; loading and failure are not empty.
+  const showOutNow = outNowLoading || outNowFailed || visibleOutNow.length > 0;
+  const showUpcoming = upcomingLoading || upcomingFailed || visibleUpcoming.length > 0;
+  const showUpdates = updatesLoading || updatesFailed || visibleUpdates.length > 0;
+  // These two only read what the provider and useSchedule already fetch, to tell a failure from nothing.
+  const scheduleFailed = useQuery(scheduleQuery).isError;
+  const libraryFailed = useQuery({ ...watchlistLibraryQuery, enabled: false }).isError && watchlist.length === 0;
+  const hasCalendar = scheduleLoading || watchlistLoading || scheduleFailed
+    || buildCalendarEvents(schedule, watchlist, isEpisodeWatched, today).length > 0;
+  // Once shown it stays for the visit, so acting on its last entry does not take the open detail with it.
+  const [calendarShown, setCalendarShown] = useState(false);
+  if (hasCalendar && !calendarShown && !scheduleLoading && !watchlistLoading) setCalendarShown(true);
+  const showCalendar = hasCalendar || calendarShown;
+  const showLeft = !!featured || (!pinnedLoading && pinnedFailed) || showOutNow || showUpcoming;
+  const showRight = showCalendar || showUpdates;
+  const nothing = !showLeft && !showRight && !pinnedLoading && !libraryFailed;
+
   return (
     <>
-      <TonightSection type={newsType} onSelect={openDetail} />
-      <div className="ultrawide-news-grid">
-        <div className="news-left-col flex flex-col gap-4 lg:gap-6 min-w-0">
+      {libraryFailed && <SectionFailure>Could not load your watchlist.</SectionFailure>}
+      <TonightSection
+        type={newsType}
+        onSelect={openDetail}
+        whenEmpty={nothing && (
+          <p className="text-sm text-muted-foreground">
+            {watchlist.length === 0 ? 'Your watchlist is empty.' : newsWindow === 'week' ? 'Nothing new this week.' : 'Nothing new this month.'}{' '}
+            <Link to="/watchlist/library" className="inline-flex min-h-11 items-center text-foreground underline underline-offset-4">{isAdmin ? 'Add a title' : 'Browse the library'}</Link>
+          </p>
+        )}
+      />
+      {(showLeft || showRight) && <div className="ultrawide-news-grid">
+        {showLeft && <div className="news-left-col flex flex-col gap-4 lg:gap-6 min-w-0">
           {featured && <div className="shrink-0"><FeaturedCard key={`${featured.entityType}:${featured.entityId}`} featured={featured} run={featuredRun} onOpen={() => openDetail(featured)} /></div>}
           {!pinnedLoading && pinnedFailed && <SectionFailure>Could not load the countdown.</SectionFailure>}
-          <section className="shrink-0 space-y-4" aria-labelledby="news-out-now">
+          {showOutNow && <section className="shrink-0 space-y-4" aria-labelledby="news-out-now">
             <h2 id="news-out-now" className="news-pane-heading"><DotMatrixText text="Out now" size="sm" /></h2>
             {outNowLoading && <p role="status" className="text-sm text-muted-foreground">Loading new releases…</p>}
             {outNowFailed && <SectionFailure>Some new releases could not load.</SectionFailure>}
-            {!outNowLoading && !outNowFailed && visibleOutNow.length === 0 && (
-              <p className="px-2 py-3 text-xs text-muted-foreground">{newsWindow === 'week' ? 'Nothing new this week' : 'Nothing new this month'}</p>
-            )}
             {visibleOutNow.length > 0 && (
               <div className="news-card-grid">
                 {visibleOutNow.map((item) => (
@@ -805,11 +817,12 @@ function TodayPanel({ newsType, newsWindow }: { newsType: LibraryType; newsWindo
                 ))}
               </div>
             )}
-          </section>
-          {upcomingLoading ? <p role="status" className="text-sm text-muted-foreground">Loading upcoming releases…</p> : <UpcomingGrid items={visibleUpcoming} activeWindow={newsWindow} onSelect={openDetail} scheduleFor={(item) => scheduleFor(item.entityType, item.entityId, item.title, item.date)} failed={upcomingFailed} />}
-        </div>
-        <div className="flex min-h-0 flex-col gap-4 lg:gap-6 min-w-0">
-          <section aria-label="Your week" className="news-calendar-pane shrink-0 rounded-2xl bg-card shadow-card p-4 sm:p-6">
+          </section>}
+          {showUpcoming && (upcomingLoading ? <p role="status" className="text-sm text-muted-foreground">Loading upcoming releases…</p> : <UpcomingGrid items={visibleUpcoming} onSelect={openDetail} scheduleFor={(item) => scheduleFor(item.entityType, item.entityId, item.title, item.date)} failed={upcomingFailed} />)}
+        </div>}
+        {showRight && <div className="flex min-h-0 flex-col gap-4 lg:gap-6 min-w-0">
+          {showCalendar && <section aria-label="Your week" className="news-calendar-pane shrink-0 rounded-2xl bg-card shadow-card p-4 sm:p-6">
+            {scheduleFailed && <SectionFailure>Could not load your schedule.</SectionFailure>}
             <YourWeek
               schedule={schedule}
               loading={scheduleLoading || watchlistLoading}
@@ -825,10 +838,10 @@ function TodayPanel({ newsType, newsWindow }: { newsType: LibraryType; newsWindo
               getAutoStatus={getAutoStatus}
               isInSchedule={isInSchedule}
             />
-          </section>
-          {updatesLoading ? <p role="status" className="text-sm text-muted-foreground">Loading updates…</p> : <UpdatesList rows={visibleUpdates} activeWindow={newsWindow} today={today} onSelect={openDetail} failed={updatesFailed} />}
-        </div>
-      </div>
+          </section>}
+          {showUpdates && (updatesLoading ? <p role="status" className="text-sm text-muted-foreground">Loading updates…</p> : <UpdatesList rows={visibleUpdates} today={today} onSelect={openDetail} failed={updatesFailed} />)}
+        </div>}
+      </div>}
       {selectedItem && (
         <WatchlistDetailDialog
           open={!!selectedItem}

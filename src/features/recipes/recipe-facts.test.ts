@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { recipeFacts, recipeFormErrors } from './recipe-facts';
+import { cleanCookedOn, cleanTags, recipeFacets, recipeFacts, recipeFormErrors } from './recipe-facts';
 
 describe('recipeFacts', () => {
   it('says what is known, in hours and minutes', () => {
@@ -25,5 +25,27 @@ describe('recipeFormErrors', () => {
       cook_minutes: 'Enter a whole number from 1 to 10080',
     });
     expect(recipeFormErrors({ servings: 'four' })).toHaveProperty('servings');
+  });
+});
+
+describe('recipe lists', () => {
+  it('saves a comma list as an array, and nothing as nothing', () => {
+    expect(cleanTags(' quick, Quick, say "hi" ,')).toBe('{"Quick","say \\"hi\\""}');
+    expect(cleanCookedOn('Oven,hob')).toBe('{"oven","hob"}');
+    expect(cleanTags(' , ')).toBe('');
+  });
+
+  it('refuses what the columns would', () => {
+    expect(recipeFormErrors({ cooked_on: 'Oven, air fryer', place_country: 'IT', place_name: 'Sampleton' })).toBeNull();
+    expect(Object.keys(recipeFormErrors({
+      cooked_on: 'campfire',
+      tags: Array.from({ length: 13 }, (_, i) => `t${i}`).join(),
+      place_country: 'none',
+      place_name: 'Sampleton',
+    }) ?? {})).toEqual(['cooked_on', 'tags', 'place_country']);
+  });
+
+  it('offers a filter only for what some recipe uses', () => {
+    expect(recipeFacets([{ id: '1', cooked_on: null, tags: ['quick'], place_country: null }]).map((facet) => facet.key)).toEqual(['tag']);
   });
 });

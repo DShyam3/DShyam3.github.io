@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useMemo, type CSSProperties } from 'react';
+import { flushSync } from 'react-dom';
 import { AppShell } from '@/components/layout/AppShell';
 import { NotOwner } from '@/components/layout/NotOwner';
 import { Library, Plus } from '@/components/ui/icons';
@@ -10,6 +11,7 @@ import { CardGrid } from '@/components/shared/CardGrid';
 import { CountLabel } from '@/components/shared/CountLabel';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
+import { useShown } from '@/hooks/useChoice';
 import { useQueryClient } from '@tanstack/react-query';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
@@ -25,6 +27,9 @@ import { EntityCard, CARD_LAYOUT } from './EntityCard';
 import { EntityFormDialog } from './EntityFormDialog';
 import { OpenRecord } from './OpenRecord';
 import type { CollectionConfig, CollectionRow, OwnerDetails } from '../types';
+
+/** About five rows of a phone's two columns; the rest wait behind "Show all". */
+const FIRST_SHOWN = 12;
 
 interface CollectionPageProps<T extends CollectionRow> {
   config: CollectionConfig<T>;
@@ -154,6 +159,9 @@ function CollectionPageView<T extends CollectionRow>({
   const narrowed =
     Boolean(search.trim()) || Object.values(filters).some((value) => value && value !== ALL);
   const pinnedCards = narrowed ? null : (config.pinnedCards?.() ?? null);
+  const holding = loading || search.trim() ? undefined
+    : config.facets.find((facet) => facet.heldBack && filters[facet.key] === facet.defaultValue);
+  const heldBack = holding?.heldBack ? countFor(holding.key, holding.heldBack) : 0;
   const noun = count === 1 ? config.noun.singular : config.noun.plural;
 
   const customViewContent = config.customView?.({
@@ -169,17 +177,14 @@ function CollectionPageView<T extends CollectionRow>({
     search,
   });
 
-  const [visible, setVisible] = useState(48);
-  const more = useRef<HTMLButtonElement>(null);
+  const [visible, setVisible] = useShown('shown', FIRST_SHOWN);
   const hasMore = !customViewContent && !groups && count > visible;
-  useEffect(() => {
-    if (!hasMore || !more.current || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) setVisible(limit => limit + 48);
-    }, { rootMargin: '600px' });
-    observer.observe(more.current);
-    return () => observer.disconnect();
-  }, [hasMore, visible]);
+  const showAll = () => {
+    const first = visible;
+    flushSync(() => setVisible(count));
+    // The button goes, so the focus moves to the first card it brought.
+    document.querySelectorAll<HTMLElement>('.collection-cards [data-record] [role="button"]')[first]?.focus({ preventScroll: true });
+  };
 
   const customToolbarContent = config.customToolbarActions?.({
     items,
@@ -197,7 +202,7 @@ function CollectionPageView<T extends CollectionRow>({
       toolbar={
         <div className="collection-toolbar space-y-2 py-2">
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+            <div className="flex flex-1 flex-wrap items-center gap-x-3 gap-y-2">
               <h2 className="inline-flex min-h-11 items-center gap-2 rounded-full bg-secondary px-4 py-2 text-sm font-medium text-secondary-foreground">
                 <CollectionIcon className="h-4 w-4 shrink-0" />
                 <DotMatrixText text={config.title} size="ui" wrap={false} />
@@ -220,7 +225,7 @@ function CollectionPageView<T extends CollectionRow>({
                     onSubmit={(values) => addItem(values)}
                     shared={shared}
                     onShared={() => navigate({ search: '' }, { replace: true })}
-                    trigger={<ActionButton icon={Plus} label="Add" aria-label={`Add ${config.noun.singular}`} />}
+                    trigger={<ActionButton icon={Plus} label="Add" aria-label={`Add ${config.noun.singular}`} className="max-sm:min-w-11" labelClassName="max-sm:hidden" />}
                   />
                 )
               )}
@@ -233,6 +238,7 @@ function CollectionPageView<T extends CollectionRow>({
             countFor={countFor}
             search={search}
             setSearch={setSearch}
+            sorted={sortKey !== sortOptions[0]?.key}
             sortControl={showSortToggle && !customViewContent ? (
               <Select value={sortKey} onValueChange={setSortKey}>
                 <SelectTrigger aria-label={`Sort ${config.noun.plural.toLowerCase()}`} className="h-11 w-[168px] max-w-full shrink-0">
@@ -295,9 +301,9 @@ function CollectionPageView<T extends CollectionRow>({
               <p className="text-muted-foreground font-serif text-lg italic">
                 No {config.noun.plural.toLowerCase()} found
               </p>
-              {(narrowed || isAdmin) && (
+              {((narrowed && all.length > 0) || isAdmin) && (
                 <p className="text-sm text-muted-foreground mt-2">
-                  {narrowed ? 'Try a different search or filter.' : `Add the first ${config.noun.singular.toLowerCase()}.`}
+                  {narrowed && all.length ? 'Try a different search or filter.' : `Add the first ${config.noun.singular.toLowerCase()}.`}
                 </p>
               )}
             </div>
@@ -324,8 +330,13 @@ function CollectionPageView<T extends CollectionRow>({
             </CardGrid>
           )}
           {hasMore && (
-            <Button ref={more} variant="outline" className="mx-auto flex min-h-11" onClick={() => setVisible(limit => limit + 48)}>
-              Show more
+            <Button variant="outline" className="mx-auto mt-4 flex min-h-11" onClick={showAll}>
+              Show all · {count}
+            </Button>
+          )}
+          {holding && heldBack > 0 && (
+            <Button variant="ghost" className="mx-auto mt-4 flex min-h-11 text-muted-foreground" onClick={() => setFilter(holding.key, ALL)}>
+              Show {heldBack} {holding.heldBack}
             </Button>
           )}
         </div>

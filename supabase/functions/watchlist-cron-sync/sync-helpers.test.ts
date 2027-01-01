@@ -476,6 +476,10 @@ Deno.test('matchOmdbSeasonEpisodes aligns bundled two-parters without shifting l
     { episode_number: 25, title: 'The One with the Proposal: Part 2', released: '2000-05-18', imdb_id: 'tt0583641', imdb_rating: 9.3 },
   ]
   const matched = matchOmdbSeasonEpisodes(local, omdb)
+  const reversed = omdb.slice(0, 2).reverse().map(ep => ({ ...ep, imdb_rating: null }))
+  assertEquals(matchOmdbSeasonEpisodes(local, reversed).get(15)?.imdb_id, 'tt0583503')
+  const saved = { ...local[0], imdb_id: 'tt0583504' }
+  assertEquals(matchOmdbSeasonEpisodes([saved], omdb).get(15)?.imdb_id, saved.imdb_id)
   assertJsonEquals(matched.get(15), { imdb_id: 'tt0583503', imdb_rating: 8.6 })
   assertJsonEquals(matched.get(16), { imdb_id: 'tt0583442', imdb_rating: 9.1 })
   assertJsonEquals(matched.get(23), { imdb_id: 'tt0583640', imdb_rating: 9.1 })
@@ -564,26 +568,43 @@ Deno.test('an unmatched sibling keeps its IMDb ID even when a provider gives it 
 
 Deno.test('shared IDs block direct and ID-less rating updates but permit a new unclaimed ID', () => {
   const first = { episode_number: 1, imdb_id: 'tt1234567', imdb_rating: 7 }
-  const second = { episode_number: 1, title: 'Bay', imdb_id: first.imdb_id, imdb_rating: null }
+  const second = { episode_number: 1, title: 'Bay', release_date: '2025-01-01', imdb_id: first.imdb_id, imdb_rating: null }
   const claim = episodeIdClaims([{ episodes: [first] }, { episodes: [second] }])
   assertEquals(claim(second), false)
   for (const imdb_id of [null, first.imdb_id]) {
     assertEquals(matchOmdbSeasonEpisodes([second], [{ ...second, imdb_id, imdb_rating: 8 }], claim).size, 0)
   }
-  const fixed = { ...second, imdb_id: 'tt1234568', imdb_rating: 8 }
+  const fixed = { ...second, released: second.release_date, imdb_id: 'tt1234568', imdb_rating: 8 }
   assertEquals(matchOmdbSeasonEpisodes([second], [fixed], claim).get(1)?.imdb_id, fixed.imdb_id)
   assertEquals(claim(first), false)
 })
 
 Deno.test('concurrent season workers cannot claim each other’s proposed or previously held IDs', () => {
-  const first = { episode_number: 1, title: 'Headland', imdb_id: 'tt1234567' }
+  const first = { episode_number: 1, title: 'Headland', release_date: '2025-01-01', imdb_id: 'tt1234567' }
   const second = { episode_number: 1, title: 'Ocean', imdb_id: null }
   const claim = episodeIdClaims([{ episodes: [first] }, { episodes: [second] }])
-  const correction = { ...first, imdb_id: 'tt1234568', imdb_rating: 9 }
+  const correction = { ...first, released: first.release_date, imdb_id: 'tt1234568', imdb_rating: 9 }
   assertEquals(matchOmdbSeasonEpisodes([first], [correction], claim).size, 1)
   const old = first.imdb_id
   first.imdb_id = correction.imdb_id
   for (const imdb_id of [old, correction.imdb_id]) {
     assertEquals(matchOmdbSeasonEpisodes([second], [{ ...second, imdb_id, imdb_rating: 8 }], claim).size, 0)
   }
+})
+
+Deno.test('a shared premiere date, episode position or placeholder cannot displace a known identity', () => {
+  const released = '2025-02-03'
+  const local = Array.from({ length: 10 }, (_, n) => ({
+    episode_number: n + 1, release_date: released, imdb_id: 'tt1234567', imdb_rating: 8,
+    title: n === 0 ? 'Lighthouse' : n === 1 ? 'Episode 2' : '',
+  }))
+  const remote = local.map((ep, n) => ({ ...ep, released, imdb_id: 'tt200000' + n, imdb_rating: null }))
+  for (const title of ['2', '第2話', '第2集', 'Ep. 2']) {
+    assertEquals(matchOmdbSeasonEpisodes([{ ...local[0], title }], [{ ...remote[0], title }]).size, 0)
+  }
+  const matched = matchOmdbSeasonEpisodes(local, remote)
+  assertEquals(matched.size, 1)
+  assertEquals(matched.get(1)?.imdb_id, remote[0].imdb_id)
+  assertEquals(matchOmdbSeasonEpisodes(local, [{ ...remote[0], released: undefined }]).size, 0)
+  assertEquals(matchOmdbSeasonEpisodes(local, [{ ...remote[0], title: 'Coast' }]).size, 0)
 })

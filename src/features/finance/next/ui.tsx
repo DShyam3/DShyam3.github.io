@@ -121,8 +121,26 @@ export const Seg = ({ on, onClick, children }: { on: boolean; onClick: () => voi
 /** The pressable face of a row in a card. End it with a chevron: down when it opens here, right when it leads to a card or a page. */
 export const ROW = 'flex min-h-14 w-full min-w-0 items-center gap-3 rounded-lg py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
+/** What a folded part says of itself on its one line: a name, a few words and a figure. `id` is where a link to it lands. */
+export const LineFace = ({ id, name, note, figure }: { id?: string; name: string; note?: ReactNode; figure?: ReactNode }) => (
+  <span className="flex items-center gap-3 text-sm">
+    <span className="flex min-w-0 flex-1 flex-col">
+      <span id={id} tabIndex={id ? -1 : undefined} className="font-medium outline-none">{name}</span>
+      {note && <span className="text-xs text-muted-foreground">{note}</span>}
+    </span>
+    {figure && <b className="shrink-0 tabular-nums">{figure}</b>}
+  </span>
+);
+
 /** A row that opens in place, the one way a list opens in Finance. Goes in a `ul`; every row opens and closes by itself, so nothing moves under the finger. */
-export function OpenRow({ open, onToggle, face, children }: { open: boolean; onToggle: () => void; face: ReactNode; children: ReactNode }) {
+export function OpenRow({ open, onToggle, face, plain, children }: {
+  open: boolean;
+  onToggle: () => void;
+  face: ReactNode;
+  /** For a whole part of a page, which takes the card's own width rather than a box in it. */
+  plain?: boolean;
+  children: ReactNode;
+}) {
   const id = useId();
   return (
     <li className="border-t border-border first:border-t-0">
@@ -130,7 +148,7 @@ export function OpenRow({ open, onToggle, face, children }: { open: boolean; onT
         <span className="min-w-0 flex-1">{face}</span>
         <ChevronDown aria-hidden="true" className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none', open && 'rotate-180')} />
       </button>
-      {open && <div id={id} className="mb-4 min-w-0 rounded-xl bg-well p-3 sm:p-4">{children}</div>}
+      {open && <div id={id} className={cn('mb-4 min-w-0', !plain && 'rounded-xl bg-well p-3 sm:p-4')}>{children}</div>}
     </li>
   );
 }

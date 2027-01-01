@@ -14,13 +14,15 @@ import { recall, remember } from './remember';
  */
 const VIEW_KEYS = new Set([
   // Shared by several pages
-  'view', 'sort', 'type', 'kind', 'status', 'mode', 'period', 'scores', 'category', 'genre', 'owned',
+  'view', 'sort', 'type', 'kind', 'status', 'mode', 'period', 'scores', 'category', 'genre', 'owned', 'shown',
   // Watchlist
   'shelf', 'platform', 'language', 'show', 'progress', 'tab', 'month', 'day', 'year', 'people', 'calendar', 'time', 'series',
   // Travel
   'trip', 'plan', 'wishlist', 'country', 'map', 'memberships', 'routes', 'route-period', 'route-mode', 'capitals', 'airports', 'ports',
+  // Recipes. A tag is a word somebody typed, so it is left out
+  'book', 'cooked',
   // News, Thoughts and Dev
-  'benchmark', 'licence', 'ranked', 'source', 'headlines', 'catalogue', 'models', 'sizes', 'machine', 'fits', 'unit', 'calls', 'range', 'service',
+  'benchmark', 'licence', 'ranked', 'source', 'headlines', 'catalogue', 'models', 'sizes', 'machine', 'fits', 'unit', 'sliders', 'calls', 'range', 'service',
 ]);
 /** Finance has its own: there a category is a name somebody typed, and a payment link carries a shop. */
 const FINANCE_KEYS = new Set(['day', 'range', 'show', 'view', 'group', 'account', 'kind', 'sort', 'from', 'to']);

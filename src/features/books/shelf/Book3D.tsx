@@ -22,6 +22,7 @@ export function Book3D({ book, turned, onCoverError }: { book: ShelfBook; turned
       data-turned={turned}
       data-cloth={cloth}
       data-face={face}
+      data-color={book.color}
       style={{ '--thick': `${thick}rem`, '--tall': tall } as CSSProperties}
     >
       <span className="book-spine" data-label={cover ? label : undefined}>

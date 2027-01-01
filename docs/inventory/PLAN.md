@@ -8,7 +8,7 @@ App folder: `src/features/inventory/`.
 
 ## Next, in order
 
-1. **INV-F14**, paste a product link and have the item filled in.
+Nothing is queued first; the table in [Features](#features) holds the rest.
 
 ## Bugs
 
@@ -26,7 +26,6 @@ None is open.
 | INV-F10 | P3 | M | Specs as fields per category, not one text box | owner: which |
 | INV-F11 | P3 | M | Link to the bank payment that bought it | FIN-F18 |
 | INV-F12 | P3 | S | Kits into a trip's packing list | INV-F6, TRA-F8 |
-| INV-F14 | P2 | S | Paste a product link and have the name and picture filled in | name from `links-metadata`, picture from `item-image`, which already finds one for a dead picture. Many shops refuse to be read |
 | INV-F15 | P3 | S | Sports gear by sport | owner: which |
 | INV-F13 | P3 | S | Quantity; CSV export | nothing |
 

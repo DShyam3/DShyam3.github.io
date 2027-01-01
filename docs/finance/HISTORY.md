@@ -2234,8 +2234,20 @@ Decision: what the owner types as "paid into all your ISAs" is kept with its day
 
 Reason: a figure that simply replaced the count would be right for one day and too low after the next payment, with nothing to say so. This is how a followed savings balance already works. Payments on the typed day are taken to be in the figure, since it is read from the provider that day. One still on its way that day counts when the ISA shows it arriving, because the provider's total did not have it; if it did, the figure reads high rather than low, which cannot lead to paying in too much.
 
+### The saving from paying extra is the extra's own — 2027-01-01
+
+Decision: the months and interest saved by paying extra are measured against the same order of debts with nothing extra, not against minimum payments alone.
+
+Reason: against minimums alone, the effect of the order chosen would be counted as the effect of the extra.
+
+### A PCP's final payment is still charged interest — 2027-01-01
+
+Decision: a PCP's final payment stays out of the plan, but interest on the balance is still charged until its deal ends, and counted.
+
+Reason: the deal runs to its end date, and the lender charges interest on the balance until then.
+
 ### Cash flow's totals choose its chart — 2027-01-01
 
-Decision: In, Out and Kept sit on the chart as one card, and pressing one draws it. They no longer jump to the tables, which are directly below. Each chart shows one of the three.
+Decision: In, Out and Kept sit on the chart as one card, and pressing one draws it. They no longer jump to the tables, which are below. Each chart shows one of the three.
 
 Reason: the chart drew money in and money out together beside four tiles that repeated its totals, so the page asked two questions in one picture. The owner's references for how a dashboard should be structured all join the totals to the chart. The rule that a figure opens where it is totalled still holds: the chart adds up to the figure pressed.

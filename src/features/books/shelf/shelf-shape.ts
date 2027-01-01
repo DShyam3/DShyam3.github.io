@@ -6,6 +6,8 @@ export interface ShelfBook {
   /** Where its cover is, the first that loads. */
   covers?: string[];
   pages?: number | null;
+  /** One of the site's colour tokens, for its cloth. */
+  color?: string;
 }
 
 /** The same number for the same words, so a book keeps its looks from visit to visit. */

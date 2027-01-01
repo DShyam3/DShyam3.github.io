@@ -22,7 +22,6 @@ None of its own found on 2026-12-25.
 | INS-F2 | P2 | M | Board: groups, such as "UI motion" or "Packaging", with credit to the source | INS-F5 |
 | INS-F3 | P3 | M | Board: find by colour, read from the picture in the browser, no model | INS-F1 |
 | INS-F4 | P3 | M | People: link each to their books and articles on the site | the shared links table |
-| INS-F6 | P3 | S | **Show less at once.** First: the picture and the name. Why the owner likes them opens with the card | the owner agrees; built with this app's look. The rule is *Show what is needed now* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction) |
 
 ## Decisions that bind
 

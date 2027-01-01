@@ -30,6 +30,8 @@ const CATEGORIES = [
 
 const labelFor = (key: string) => CATEGORIES.find((c) => c.key === key)?.label ?? key;
 
+const STATUS_ORDER = STATUSES.map((status) => status.key);
+
 export const articlesCollection: CollectionConfig<ArticleRow> = {
   table: 'articles',
   columns: 'id, title, author, category, link, image_url, notes, status, finished_on, starred, created_at',
@@ -42,8 +44,23 @@ export const articlesCollection: CollectionConfig<ArticleRow> = {
 
   facets: [
     { key: 'category', field: 'category', options: CATEGORIES },
-    { key: 'status', field: 'status', label: 'Reading', options: STATUSES },
+    {
+      key: 'status',
+      field: 'status',
+      label: 'Reading',
+      // Finished ones wait behind the filter; a search still finds them.
+      options: [{ key: 'open', label: 'Not finished' }, ...STATUSES],
+      defaultValue: 'open',
+      heldBack: 'finished',
+      ignoredWhileSearching: true,
+      match: (article, option) => (option === 'open' ? article.status !== 'finished' : article.status === option),
+    },
     { key: 'starred', field: 'starred', options: [{ key: 'true', label: 'Starred' }] },
+  ],
+
+  // One order, so no sort control: unread, reading, finished, each newest first.
+  sortOptions: [
+    { key: 'unread', label: 'Unread first', compare: (a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) },
   ],
 
   card: {
@@ -55,7 +72,6 @@ export const articlesCollection: CollectionConfig<ArticleRow> = {
     subtitle: articleSubtitle,
     image: (article) => article.image_url ?? undefined,
     href: (article) => article.link ?? undefined,
-    excerpt: (article) => article.notes ?? undefined,
     badge: (article) => labelFor(article.category),
   },
 
@@ -83,7 +99,7 @@ export const articlesCollection: CollectionConfig<ArticleRow> = {
     { name: 'title', label: 'Title', type: 'text', required: true },
     { name: 'author', label: 'Author', type: 'text' },
     { name: 'category', label: 'Type', type: 'select', defaultValue: 'articles' },
-    { name: 'status', label: 'Reading', type: 'select', defaultValue: 'unread' },
+    { name: 'status', label: 'Reading', type: 'select', defaultValue: 'unread', options: STATUSES },
     { name: 'finished_on', label: 'Finished', type: 'date', shownWhen: ({ status }) => status === 'finished' },
     { name: 'image_url', label: 'Image URL', type: 'image' },
     { name: 'notes', label: 'What I liked about it', type: 'textarea' },

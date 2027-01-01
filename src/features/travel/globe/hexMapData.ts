@@ -715,6 +715,12 @@ export function buildCityHexSet(
     return out;
 }
 
+/** The countries of the hex a point is in, then of those touching it, each once. */
+export function countriesNear(latDeg: number, lonDeg: number, tier: HexTierData): string[] {
+    const near = gridDisk(latLngToCell(latDeg, lonDeg, tier.res), 1).map(cell => tier.cellCodes.get(cell));
+    return [...new Set(near.filter((code): code is string => Boolean(code)))];
+}
+
 /** Return a more specific region label on hover for notable sub-national island/exclave regions. */
 export function getRegionHoverLabel(code: string, h3Index: string | null, countryName: string): string {
     if (!h3Index) return countryName;

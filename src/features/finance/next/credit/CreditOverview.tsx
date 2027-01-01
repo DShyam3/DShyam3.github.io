@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useMemo, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CircleAlert, CircleCheck } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
@@ -15,13 +14,13 @@ import type { BankAccount } from '../../finance-types';
 import { useFinanceData } from '../../FinanceDataContext';
 import { trueLayerConnectionQuery } from '../../useTrueLayer';
 import { poundsOf } from '../../utils/calculations';
-import { linksByBank, plural, pounds } from '../accounts/accounts-model';
+import { linksByBank, pounds } from '../accounts/accounts-model';
 import { FeedSign } from '../accounts/BankList';
 import { useSaveAccounts } from '../accounts/useSaveAccounts';
 import { useThings } from '../links/context';
 import { ShareBar, ThingName } from '../links/pieces';
 import { keyOf } from '../links/things';
-import { CARD, FIGURE, ROW } from '../ui';
+import { ROW } from '../ui';
 
 const SIGN: Record<SignTone, { icon: typeof CircleAlert; tone: string; said: string }> = {
   bad: { icon: CircleAlert, tone: 'text-destructive', said: 'Problem:' },
@@ -37,10 +36,6 @@ export function CreditOverview() {
   const { data: status = null } = useQuery({ ...trueLayerConnectionQuery, enabled: isAdmin });
   const { openThing } = useThings();
   const { saveAccounts, savingAccount } = useSaveAccounts();
-  const section = useRef<HTMLElement>(null);
-  const { hash } = useLocation();
-  // A link from Today lands here, under the rest of the page.
-  useEffect(() => { if (hash === '#your-credit') section.current?.scrollIntoView({ block: 'start' }); }, [hash]);
 
   const firstPayment = useMemo(() => {
     const first = new Map<string, string>();
@@ -63,6 +58,8 @@ export function CreditOverview() {
   const rows = [...(use?.cards ?? []).map(c => ({ account: byId.get(c.id)!, use: c })), ...missing.map(account => ({ account, use: null }))];
 
   const said = new Set(signs.map(s => s.key));
+  // The worst problem is on the line this opens under.
+  const rest = signs.filter(s => s !== signs.find(sign => sign.tone === 'bad'));
   /** Name, value, and the account it is about. */
   const facts: [string, string | false | null, string?][] = [
     ['Average age', !said.has('age') && age && `${age.atLeast ? 'at least ' : ''}${ageWords(age.months)}`],
@@ -78,30 +75,20 @@ export function CreditOverview() {
   };
 
   return (
-    <section ref={section} aria-labelledby="your-credit" className={cn(CARD, 'min-w-0 p-4 [container-type:inline-size] sm:p-6')}>
+    <section aria-labelledby="your-credit" className="min-w-0 [container-type:inline-size]">
       <div className="flex min-w-0 flex-col gap-4">
-        <h3 id="your-credit" tabIndex={-1} className="text-base font-semibold outline-none">Your credit</h3>
-        {estimate && (
-          <p className="flex flex-wrap items-baseline gap-x-3">
-            <span className={cn(FIGURE, 'text-2xl')}>{estimate.word}</span>
-            <span className="text-xs text-muted-foreground">our estimate from {estimate.bureaus.length === 1 ? estimate.bureaus[0] : `${estimate.bureaus.length} scores`}</span>
-          </p>
-        )}
+        {estimate && <p className="text-xs text-muted-foreground">The estimate is ours, from {estimate.bureaus.length === 1 ? estimate.bureaus[0] : `${estimate.bureaus.length} scores`}.</p>}
 
         {use && (
           <div className="flex flex-col gap-2">
-            <p className="flex flex-wrap justify-between gap-x-3 text-sm tabular-nums">
-              <span>Limit used: <span className="whitespace-nowrap">{pounds(use.owed)} of {pounds(use.limit)}</span></span>
-              <b>{use.percent}%</b>
-            </p>
             <ShareBar value={use.owed} of={use.limit} over={use.owed > use.limit} />
             <p className="text-xs tabular-nums text-muted-foreground">{use.owed > use.limit ? `${pounds(addPounds(use.owed, -use.limit))} over` : `${pounds(left)} left to use`}</p>
           </div>
         )}
 
-        {signs.length > 0 && (
+        {rest.length > 0 && (
           <ul className="flex flex-col gap-2 text-sm">
-            {signs.map(({ key, tone, text }) => {
+            {rest.map(({ key, tone, text }) => {
               const { icon: Icon, tone: colour, said: word } = SIGN[tone];
               return (
                 <li key={key} className="flex min-w-0 items-start gap-2">
@@ -113,11 +100,6 @@ export function CreditOverview() {
           </ul>
         )}
 
-        {missing.length > 0 && (
-          <p className="text-xs text-muted-foreground">
-            {plural(missing.length, 'card')} {missing.length === 1 ? 'has no limit yet, so it is not counted.' : 'have no limit yet, so they are not counted.'}
-          </p>
-        )}
         {rows.length > 0 && (
           <ul>
             {rows.map(({ account, use }) => {

@@ -11,6 +11,8 @@ const sub = (o: Partial<SubscriptionLifecycle> = {}): SubscriptionLifecycle => (
   status: 'active',
   firstPaidDate: '2024-01-01',
   lastPaidDate: '2026-09-01',
+  paidDates: ['2026-09-01'],
+  staleAfterDays: 45,
   tenureMonths: 30,
   paymentCount: 30,
   currentAmount: 12,

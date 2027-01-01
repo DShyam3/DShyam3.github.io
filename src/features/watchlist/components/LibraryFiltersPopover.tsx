@@ -1,4 +1,6 @@
+import type { ReactNode } from 'react';
 import { Filter } from '@/components/ui/icons';
+import { SegmentedControl } from '@/components/shared/SegmentedControl';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
@@ -10,14 +12,19 @@ import {
 } from '@/components/ui/select';
 import { PlatformSwitches } from '@/features/watchlist/components/PlatformSwitches';
 import { LIBRARY_CATEGORIES, type LibraryCategory } from '@/features/watchlist/library-categories';
-import type { LibraryType } from '@/features/watchlist/library-state';
+import { LIBRARY_TYPE_OPTIONS, type LibraryType } from '@/features/watchlist/library-state';
 import { ALL_GENRES } from '@/features/watchlist/watchlist-shelves';
 import { countPlatformsOff, platformsOff, platformsOffParam } from '@/features/watchlist/subscriptions';
+import { cn } from '@/lib/utils';
 
 interface LibraryFiltersPopoverProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   libraryType: LibraryType;
+  /** Given where the films or series switch lives in this panel; it then counts as a filter. */
+  onTypeChange?: (type: LibraryType) => void;
+  /** The order picker, where the page keeps it in this panel. */
+  children?: ReactNode;
   selectedPlatform: string | null;
   onPlatformChange: (value: string | null) => void;
   selectedAutoCategory: LibraryCategory | null;
@@ -40,6 +47,8 @@ export function LibraryFiltersPopover({
   open,
   onOpenChange,
   libraryType,
+  onTypeChange,
+  children,
   selectedPlatform,
   onPlatformChange,
   selectedAutoCategory,
@@ -60,7 +69,7 @@ export function LibraryFiltersPopover({
   const off = platformsOff(selectedPlatform, subscribedPlatforms);
   // Each service turned off counts, so the button says how many are. One with
   // nothing on this shelf has no switch to show for it.
-  const activeFilterCount = countPlatformsOff(off, platformCounts) + [selectedGenre, selectedAutoCategory, selectedStatus].filter(Boolean).length;
+  const activeFilterCount = countPlatformsOff(off, platformCounts) + [selectedGenre, selectedAutoCategory, selectedStatus, onTypeChange && libraryType !== 'all'].filter(Boolean).length;
 
   const getGenreCount = (genre: string) => genreCounts[genre] || 0;
   const getStatusCount = (status: string) => statusCounts[status] || 0;
@@ -68,10 +77,10 @@ export function LibraryFiltersPopover({
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
-        {/* On a phone it shares a line with the films and series switch, and is its icon alone where the word does not fit. */}
-        <Button variant="outline" className="h-11 gap-2 max-sm:order-4 max-sm:flex-1 [@container(max-width:21.5rem)]:px-2">
+        {/* On a phone it is its icon alone where it shares the search's row (Library), or where the word does not fit. */}
+        <Button variant="outline" className={cn('h-11 gap-2', onTypeChange ? 'shrink-0 max-sm:px-3' : 'max-sm:order-4 max-sm:flex-1 [@container(max-width:21.5rem)]:px-2')}>
           <Filter className="h-4 w-4" />
-          <span className="[@container(max-width:21.5rem)]:sr-only">Filters</span>
+          <span className={onTypeChange ? 'max-sm:sr-only' : '[@container(max-width:21.5rem)]:sr-only'}>Filters</span>
           {activeFilterCount > 0 && <span>({activeFilterCount})</span>}
         </Button>
       </PopoverTrigger>
@@ -98,6 +107,11 @@ export function LibraryFiltersPopover({
             </Button>
           )}
         </div>
+
+        {onTypeChange && (
+          <SegmentedControl label="Show films, series or both" options={LIBRARY_TYPE_OPTIONS} value={libraryType} onChange={onTypeChange} />
+        )}
+        {children}
 
         <PlatformSwitches
           off={off}
