@@ -5,18 +5,11 @@ Updated 2027-01-01 · `codex/loading-and-feature-audit` · HEAD `eee354bb` · [S
 ## Thoughts and Travel
 Live since 2027-01-01, `main` at `a32576a9`; [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53217198484) passed: a page, drafts and formatting for Thoughts, and city visits suggested from flights. Hosted migration `20270102090000` was applied first and read back. The reviewer (Opus) found eight points; seven are fixed and not reviewed again, the eighth is THO-F15. Opened live as a visitor only. See [Thoughts](../thoughts/STATE.md) and [Travel](../travel/STATE.md).
 
-## Five features
-Live: `main` at `a12a2d7c`, [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53185702114) passed. The passport (TRA-F26), everything named opens in Watchlist (WAT-F21), the pay graph (FIN-F47), full-screen photos (PHO-F1) and names that filter in the lists (SIT-F29). No database or server change. The reviewer (Opus) found seven points in the first four, then six in the lists and those fixes; all are fixed, the last six not reviewed again. Pressed in Chromium at phone size with invented rows, signed in. Not tried: a real iPhone (sharing a passport page, swiping photos, the edge swipe back), a screen reader.
+## Rewatches, kits and project pages
+Live since 2027-01-01, `main` at `0540adcd`; [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53218701905) passed: WAT-F3, INV-F6 and PRO-F1. Hosted migrations `20270102090500`, `20270102091000` and `20270102092000` were applied first and match the files. A second version of Thoughts pages was built here at the same time and dropped for the one above; project pages follow its address rule. The reviewer (Opus) found nine points, then seven after the merge; all are fixed, the last seven not reviewed again. Tried in Chromium with invented rows, signed in and as a visitor; layout passed at five widths. Not tried: signed in on the live site, a real picture upload, a real iPhone, a screen reader.
 
-## Search everything
-SIT-F2 is live since 2027-01-01, `main` at `f2aa4700`; [Pages run](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53171947866) passed. No database or server change. With it went a Travel fix: with a city open, Back changed the address and the page stayed. The review's seven points are fixed and were not reviewed again. Tried in Chromium at iPhone size with invented rows; not signed in, not on a real phone. Saved planner places are not searched.
-
-## Episode ratings
-
-WAT-F28 and DEV-F13 are live at `85c513f4` with the two Watchlist bug fixes. What is still to see is in [Watchlist](../watchlist/STATE.md).
-
-## Database housekeeping
-SIT-C10 is done on hosted, 2027-01-01: the 109 indexes in `public` and `supabase_migrations` were rebuilt and the recorded collation version refreshed to 2.40. Supabase's own indexes were checked and were in order. Warnings for this database stopped at 12:08 UTC; `template1` still logs one a minute, belongs to Supabase and is harmless. No separate backup was taken first.
+## Passport, photos, filters and search
+Live since 2027-01-01 (TRA-F26, WAT-F21, FIN-F47, PHO-F1, SIT-F29, SIT-F2). Not tried on a real iPhone (sharing a passport page, swiping photos, the edge swipe back), with a screen reader, or search signed in. Saved planner places are not searched.
 
 ## Voyager's Chart theme
 

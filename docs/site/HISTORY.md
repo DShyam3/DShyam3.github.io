@@ -1126,3 +1126,7 @@ Each app turns its own rows into plain entries, and one function matches and gro
 Finance only takes the words across, outside the address, so the browser's history never keeps them. The search opens anywhere, often with someone beside you, so no payee or amount shows in it, and Finance's own search already finds shops, bills, accounts and debts. Beliefs stays out, as before, and Inventory keeps to name and brand because an old description may hold a price.
 
 Cast and directors count only when Watchlist has already loaded them: reading every cast list for a few letters typed elsewhere costs more than it gives. Synopses are left out as they match almost anything.
+
+### Rebuild the indexes, then refresh the recorded collation version — 2027-01-01
+
+The server's text-sorting library had moved on from the one the database was made with. Refreshing the recorded version alone would have hidden the warning over indexes that might be out of order, so the 109 indexes in `public` and `supabase_migrations` were rebuilt first (SIT-C10), then the version set to 2.40. Supabase's own indexes were checked and were in order. `template1` still logs one harmless warning a minute and belongs to Supabase.
