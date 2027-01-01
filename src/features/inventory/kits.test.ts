@@ -31,6 +31,7 @@ describe('what a kit shows', () => {
     const category = view.facets[0];
     expect(items.filter((one) => category.match!(one, 'edc')).map((one) => one.id)).toEqual(['a']);
     expect(items.filter((one) => category.match!(one, 'tech'))).toHaveLength(items.length);
+    expect(category.options[0]).toEqual({ key: 'edc', label: 'Desk' });
     expect(kitsOf([kit], items[1])).toEqual([kit]);
     expect(kitsOf([kit], items[2])).toEqual([]);
   });

@@ -59,7 +59,12 @@ export const kitView = (config: CollectionConfig<InventoryRow>, kit: Kit): Colle
   card: { ...config.card, meta: undefined },
   facets: config.facets.map((facet) =>
     facet.key === 'category'
-      ? { ...facet, match: (item, value) => (value === 'edc' ? inKit(kit, item) : Boolean(facet.match?.(item, value))) }
+      ? {
+          ...facet,
+          // Named as what is on screen, as the count beside it is the kit's.
+          options: facet.options.map((option) => (option.key === 'edc' ? { ...option, label: kit.name } : option)),
+          match: (item, value) => (value === 'edc' ? inKit(kit, item) : Boolean(facet.match?.(item, value))),
+        }
       : facet,
   ),
 });

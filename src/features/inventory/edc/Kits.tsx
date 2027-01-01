@@ -183,12 +183,9 @@ function KitDialog({ kit, allItems, onClose, onCloseAutoFocus }: {
             candidates={candidates}
             isOn={(item) => ticked.has(item.id)}
             marks={(item) => (
-              <>
-                {(item.gone_on || item.is_wishlist) && (
-                  <p className="text-xs text-muted-foreground">{item.gone_on ? 'Gone' : 'Wishlist'} · not shown in the kit</p>
-                )}
-                {ticked.has(item.id) && <p className="text-xs text-primary">In this kit</p>}
-              </>
+              (item.gone_on || item.is_wishlist) && (
+                <p className="text-xs text-muted-foreground">{item.gone_on ? 'Gone' : 'Wishlist'} · not shown in the kit</p>
+              )
             )}
             button={(item) => {
               const on = ticked.has(item.id);
