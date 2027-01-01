@@ -63,12 +63,14 @@ page, as tall as its content. On a phone it opens as a drawer from the bottom.
 **Search** opens with ⌘K (Ctrl+K elsewhere) or any search button. It lists the
 `Apps` with their coloured icons and provides quick actions to switch between
 Light and Dark themes, switch between Standard and Larger reading sizes,
-show or hide the apps sidebar (standalone mode), and sign in or out. Dev Status is listed for the owner. From two characters it also
-lists records, matched on the fields that each collection's own search box uses,
-and only in collections the visitor can open. Photos has no search
-box, so it is not searched. Beliefs is private and is searched only on its own page. Picking a record opens its collection with the
-search and filters set so the record is on screen. A filter that offers no
-option for the record's category goes to All, so the record still shows. Search
+show or hide the apps sidebar (standalone mode), and sign in or out. Dev Status is listed for the owner. From two characters it
+finds records in every app the visitor can open, under the app each is in:
+the lists, Photos included, with their notes; films and shows, and, once
+Watchlist has been opened on the device, the people in them; countries, cities with their memories, trips and
+bookings. Words match in any order. A result found in a note shows the words
+around it. Each app gets a fair share of the twenty results and says how many
+it has. Picking one opens that record. Inventory is searched by name and brand only, as its private details stay out of search. Beliefs is private and is searched only on its own page.
+Finance shows nothing here: the owner gets a row that carries the words to Finance's own search. Search
 reads stored rows only and answers no questions.
 
 On the opening splash, ⌘K (Ctrl+K elsewhere) closes the splash at once and opens
@@ -76,7 +78,7 @@ the palette. Holding the keys does not toggle the palette on each key repeat.
 
 In the palette, Tab stays within it and typing stays in the search field. Up
 and Down move a highlight
-through the apps and then the records, wrapping at either end. Enter opens
+through the apps and then the results, wrapping at either end. Enter opens
 the highlighted result and Escape closes the palette. Closing the palette or the
 inspector sheet returns focus to whatever opened it.
 

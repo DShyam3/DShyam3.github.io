@@ -1,3 +1,4 @@
+import { recordAddress } from './record-address';
 import type { CollectionConfig, CollectionRow } from './types';
 
 /** One collection and the rows already read for it. */
@@ -8,78 +9,102 @@ export interface RecordSearchSource {
   rows: CollectionRow[] | undefined;
 }
 
-export interface RecordHit {
-  /** Unique across collections. */
+/** One thing the site search can find, whichever app it is in. */
+export interface SearchEntry {
+  /** Unique across apps. */
   key: string;
-  /** The row's id within its collection. */
-  id: string;
   title: string;
   subtitle?: string;
-  collectionTitle: string;
-  path: string;
+  /** The app it is in, as the result names it. */
+  app: string;
+  /** The address that opens it. */
+  to: string;
+  /** What the words are looked for in. */
+  texts: string[];
 }
 
 /** Below this, a query matches too much to be useful. */
 export const MIN_RECORD_QUERY_LENGTH = 2;
 
+const wordsOf = (query: string) => query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+
 /** Whether the row's search fields, read together, hold every word of the query, in any order. */
 export function matchesWords(row: CollectionRow, fields: readonly string[], query: string): boolean {
   const text = fields.map((field) => String(row[field] ?? '')).join(' ').toLowerCase();
-  return query.trim().toLowerCase().split(/\s+/).every((word) => text.includes(word));
+  return wordsOf(query).every((word) => text.includes(word));
 }
 
 /**
- * Records whose search fields contain every word of the query.
- *
- * It matches the columns the collection's own search box matches, read from
- * the row, so a display fallback such as "Untitled" is never searched. A
- * collection with no search fields is skipped, and so is a private one: it is
- * searched on its own page only.
- *
- * Titles that start with the query come first, then titles that contain it,
- * then matches found in another field. Order within each group follows the
- * order of the sources and their rows, so the result is stable.
+ * What the search finds in one collection. It reads the columns the collection's own search box reads, never
+ * a display fallback such as "Untitled". A collection with no search fields gives nothing, and so does a
+ * private one: it is searched on its own page only.
  */
-export function searchRecords(
-  sources: RecordSearchSource[],
-  query: string,
-  limit = 12,
-): RecordHit[] {
+export function collectionEntries({ config, rows }: RecordSearchSource): SearchEntry[] {
+  const fields = config.searchFields;
+  if (config.adminOnly || !fields?.length) return [];
+  return (rows ?? []).flatMap((row) => {
+    const title = config.card.title(row)?.trim();
+    return title ? [{
+      key: `${config.path}:${row.id}`,
+      title,
+      subtitle: config.card.subtitle?.(row)?.trim() || undefined,
+      app: config.title,
+      to: recordAddress(config.path, row.id),
+      texts: fields.map((field) => String(row[field] ?? '')),
+    }] : [];
+  });
+}
+
+/** The words around a match, so a result found in a note shows why it is there. */
+function around(text: string, word: string): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  const at = Math.max(0, clean.toLowerCase().indexOf(word));
+  const from = at <= 24 ? 0 : clean.indexOf(' ', at - 24) + 1;
+  return `${from ? '…' : ''}${clean.slice(from, from + 90)}${clean.length > from + 90 ? '…' : ''}`;
+}
+
+/** One app's results. `total` counts the ones left out too. */
+export interface SearchGroup {
+  app: string;
+  hits: SearchEntry[];
+  total: number;
+}
+
+/**
+ * Entries holding every word of the query, by app. Titles that start with it come first, then titles that
+ * contain it, then matches found elsewhere, which show the words around the match. The app with the best
+ * match leads. Apps share `limit` evenly, so a common word never fills the list from one of them.
+ */
+export function searchEntries(entries: SearchEntry[], query: string, limit = 20): SearchGroup[] {
   const normalized = query.trim().toLowerCase();
   if (normalized.length < MIN_RECORD_QUERY_LENGTH) return [];
+  const words = wordsOf(query);
 
-  const ranked: { rank: number; hit: RecordHit }[] = [];
-  for (const { config, rows } of sources) {
-    const fields = config.searchFields;
-    if (config.adminOnly || !fields?.length) continue;
-    for (const row of rows ?? []) {
-      if (!matchesWords(row, fields, normalized)) continue;
-
-      const title = config.card.title(row)?.trim();
-      if (!title) continue;
-      const lowerTitle = title.toLowerCase();
-      const rank = lowerTitle.startsWith(normalized)
-        ? 0
-        : lowerTitle.includes(normalized)
-          ? 1
-          : 2;
-      ranked.push({
-        rank,
-        hit: {
-          key: `${config.path}:${row.id}`,
-          id: row.id,
-          title,
-          subtitle: config.card.subtitle?.(row)?.trim() || undefined,
-          collectionTitle: config.title,
-          path: config.path,
-        },
-      });
-    }
+  const ranked: SearchEntry[][] = [[], [], []];
+  for (const entry of entries) {
+    const text = entry.texts.join(' ').toLowerCase();
+    if (!words.every((word) => text.includes(word))) continue;
+    const title = entry.title.toLowerCase();
+    ranked[title.startsWith(normalized) ? 0 : title.includes(normalized) ? 1 : 2].push(entry);
   }
 
-  return ranked
-    .map((entry, index) => ({ ...entry, index }))
-    .sort((a, b) => a.rank - b.rank || a.index - b.index)
-    .slice(0, limit)
-    .map((entry) => entry.hit);
+  const apps = new Map<string, SearchEntry[]>();
+  for (const entry of ranked.flat()) {
+    const found = apps.get(entry.app);
+    if (found) found.push(entry);
+    else apps.set(entry.app, [entry]);
+  }
+  const shown = new Set([...apps.values()].flatMap((found) => found.map((entry, place) => ({ entry, place })))
+    .sort((a, b) => a.place - b.place).slice(0, limit).map(({ entry }) => entry));
+
+  return [...apps].map(([app, found]) => ({
+    app,
+    total: found.length,
+    hits: found.filter((entry) => shown.has(entry)).map((entry) => {
+      const seen = `${entry.title} ${entry.subtitle ?? ''}`.toLowerCase();
+      const unseen = words.find((word) => !seen.includes(word));
+      const text = unseen && entry.texts.find((part) => part.toLowerCase().includes(unseen));
+      return text ? { ...entry, subtitle: around(text, unseen) } : entry;
+    }),
+  }));
 }

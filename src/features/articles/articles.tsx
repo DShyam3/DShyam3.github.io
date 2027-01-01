@@ -40,7 +40,7 @@ export const articlesCollection: CollectionConfig<ArticleRow> = {
   subtitle: 'My reads',
   noun: { singular: 'Article', plural: 'Articles' },
 
-  searchFields: ['title', 'author'],
+  searchFields: ['title', 'author', 'notes'],
 
   facets: [
     { key: 'category', field: 'category', options: CATEGORIES },

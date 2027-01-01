@@ -19,7 +19,8 @@ import { useContinentMap, loadCountriesJson } from '@/features/travel/useContine
 import { toast } from '@/hooks/use-toast';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { FlagStrip } from '@/components/shared/FlagStrip';
-import { useChoice } from '@/hooks/useChoice';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { putInAddress, useChoice } from '@/hooks/useChoice';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { recall, remember } from '@/lib/remember';
 import { Flag, Search, X, Maximize2, Minimize2, ChevronDown, Plane, Compass, Layers, Map as MapIcon, ChartColumn, BookOpen, Upload, Archive, Ellipsis, ChevronRight } from '@/components/ui/icons';
@@ -469,6 +470,20 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
     const journalCities = useMemo(() => [...new Map([
         ...visitedCities.map(cityIdentity), ...journal.data.visits, ...journal.data.memories,
     ].map(city => [city.city_key, { city_key: city.city_key, city_name: city.city_name, country_code: city.country_code }])).values()], [visitedCities, journal.data.visits, journal.data.memories]);
+
+    // A search result names one city or booking. It opens once, and leaves the address as it was.
+    const navigate = useNavigate();
+    const askedFor = new URLSearchParams(useLocation().search);
+    const askedCity = askedFor.get('city');
+    const askedItem = askedFor.get('item');
+    useEffect(() => {
+        if ((!askedCity && !askedItem) || journal.loading || citiesLoading) return;
+        const city = journalCities.find(row => row.city_key === askedCity);
+        const item = journal.data.itinerary.find(row => row.id === askedItem);
+        if (city) selectCity(city);
+        else if (item) selectItem(item);
+        putInAddress(navigate, { city: null, item: null });
+    }, [askedCity, askedItem, journal.loading, citiesLoading, journalCities, journal.data.itinerary, selectCity, selectItem, navigate]);
 
     const matches = useMemo(() => searchPlaces(countrySearch, allCountries, journalCities, visitedCodeSet),
         [countrySearch, allCountries, journalCities, visitedCodeSet]);

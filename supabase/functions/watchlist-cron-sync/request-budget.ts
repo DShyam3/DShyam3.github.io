@@ -99,7 +99,8 @@ export function omdbPatch(scores: OmdbScores | null, checkedAt: string) {
   }
 }
 
-// Season results never consume a direct check. Only an answer for this episode does.
+// Season results never consume a direct check. Only an answer for this episode does,
+// or the run marking one OMDb refused while it answered for others.
 export function omdbEpisodePatch(outcome: OmdbOutcome, checkedAt: string) {
   if (outcome.kind === 'error' || outcome.kind === 'limit') return null
   return {
@@ -147,7 +148,7 @@ export function streamingUsage(headers: Headers): number | null {
 // A bare 429 can be temporary. Only OMDb's quota message closes the day.
 export async function omdbResponse<T>(
   response: Response, parse: (data: unknown) => T, stopForDay: () => Promise<void>,
-): Promise<T | { kind: 'limit' } | { kind: 'error'; message: string }> {
+): Promise<T | { kind: 'limit' } | { kind: 'error'; message: string; refused?: boolean }> {
   const data = await response.json().catch(() => null)
   if (data?.Response === 'False' && typeof data.Error === 'string' && /^(daily )?request limit reached[!.]?$/i.test(data.Error.trim())) {
     await stopForDay()
@@ -155,7 +156,8 @@ export async function omdbResponse<T>(
   }
   if (response.status === 429) return { kind: 'limit' }
   if (!response.ok || (typeof data?.Error === 'string' && /error getting data/i.test(data.Error))) {
-    return { kind: 'error', message: 'OMDb request failed' }
+    // Reached, and it said it could not read this one: `refused`, unlike an outage.
+    return { kind: 'error', message: 'OMDb request failed', refused: response.ok }
   }
   return parse(data)
 }

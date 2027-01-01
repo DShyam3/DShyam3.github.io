@@ -16,8 +16,6 @@ App folder: `src/features/watchlist/`.
 
 | ID | Pri | Size | What | Where |
 |---|---|---|---|---|
-| WAT-B13 | P3 | S | **Four "not found" answers every night count as errors in Dev.** Three are films Wikidata lists as related that TMDB no longer has; one is a saved show whose TMDB page is gone. "Not found" is an answer, not a failure: record it as one, and stop asking for the three. The show never updates until it is added again from search: say so on it | `lookupFetch` in `supabase/functions/_shared/wikidata-lookups.ts:72`, `fetchTMDB` in `watchlist-cron-sync/index.ts:385`. Needs both functions deployed |
-| WAT-B14 | P3 | S | **One episode's IMDb score is asked for every night and refused every night** since 2026-12-31. Find which, and wait longer after each refusal | the episode fallback in `watchlist-cron-sync/index.ts`, near line 1988 |
 
 ## Features
 

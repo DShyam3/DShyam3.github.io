@@ -31,7 +31,7 @@ export const inspirationsCollection: CollectionConfig<InspirationRow> = {
   subtitle: 'My inspirations',
   noun: { singular: 'Person', plural: 'People' },
 
-  searchFields: ['name', 'description'],
+  searchFields: ['name', 'description', 'why_i_like'],
 
   facets: [{ key: 'category', field: 'category', options: CATEGORIES }],
 

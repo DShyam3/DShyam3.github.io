@@ -1814,6 +1814,7 @@ serve(async (req) => {
         if (error) console.warn('Could not persist the OMDb daily stop.')
       }
       const omdbRunCap = isWikidataShard ? OMDB_WIKIDATA_SHARD_MAX : OMDB_MAX_PER_RUN
+      let omdbAnswered = false
       const fetchScore = async (id: string, endpoint: string): Promise<OmdbOutcome> => {
         const started = Date.now()
         let statusCode: number | null = null
@@ -1828,6 +1829,7 @@ serve(async (req) => {
         } catch {
           outcome = { kind: 'error', message: 'OMDb request failed' }
         }
+        if (outcome.kind === 'scores' || outcome.kind === 'not-found') omdbAnswered = true
         usage.record({
           provider: 'omdb', endpoint, statusCode,
           outcome: outcome.kind === 'limit' ? 'rate_limited' : outcome.kind === 'error' ? 'error' : 'ok',
@@ -2085,6 +2087,7 @@ serve(async (req) => {
         let epCursor = 0
         let epAsked = 0
         let epUpdated = 0
+        const refused: typeof gapEpisodes = []
         await Promise.all(
           Array.from({ length: Math.min(OMDB_SEASON_CONCURRENCY, gapEpisodes.length) }, async () => {
             while (epCursor < gapEpisodes.length) {
@@ -2095,7 +2098,8 @@ serve(async (req) => {
               ) {
                 break
               }
-              const { imdbId, rows } = gapEpisodes[epCursor++]
+              const gapEpisode = gapEpisodes[epCursor++]
+              const { imdbId, rows } = gapEpisode
               if (omdbClosed || !await takeOmdbSlot(gapEpisodes.length - epCursor + 1)) {
                 omdbSeasonStats.stoppedByLimit = true
                 break
@@ -2108,6 +2112,7 @@ serve(async (req) => {
                 break
               }
               if (outcome.kind === 'error') {
+                if (outcome.refused) refused.push(gapEpisode)
                 if (++consecutiveErrors >= OMDB_MAX_CONSECUTIVE_ERRORS) break
                 continue
               }
@@ -2131,6 +2136,16 @@ serve(async (req) => {
             }
           }),
         )
+        // OMDb answered for others, so these are IDs it cannot read: each waits its turn like an
+        // episode with no score, rather than leading every night's queue. In an outage none is marked.
+        for (const { imdbId } of omdbAnswered && consecutiveErrors < OMDB_MAX_CONSECUTIVE_ERRORS ? refused : []) {
+          const { error } = await supabaseAdmin
+            .from('tv_show_episodes')
+            .update({ imdb_checked_at: new Date().toISOString() })
+            .eq('imdb_id', imdbId)
+            .is('imdb_rating', null)
+          if (error) console.warn(`[Sync ${runLabel}] OMDb refusal could not be recorded for ${imdbId}:`, error.message)
+        }
         if (epAsked > 0) {
           console.log(`[Sync ${runLabel}] OMDb episode fallback: asked ${epAsked}, updated ${epUpdated}.`)
         }

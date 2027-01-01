@@ -2,7 +2,7 @@
 
 Articles is a public list of pieces worth reading, each with a title, author,
 type, link, picture and a note on what was good about it. The type is Articles or
-Publications and is used as the filter. Search covers the title and author.
+Publications and is used as the filter. Search covers the title, the author and your notes.
 
 Each article is unread, being read or finished, and can be starred. Filters narrows the
 list to one of those or to the starred. The Reading filter starts on Not finished, so finished articles wait behind it, a button under the list says how many and shows them, and a search still finds them. A card says Unread or Reading beside the author, and

@@ -31,7 +31,7 @@ const EXPORT_WORDS = /^(exp|down|save|csv|spread|excel|sheet)/i;
 const ROW = 'flex min-h-14 cursor-pointer items-center justify-start gap-3 rounded-xl border-0 bg-transparent px-3 py-2 text-left text-sm data-[selected=true]:bg-muted';
 
 /** One box for both: type a name and it opens, or type a question and it is worked out here. */
-export function FindCard({ open, onOpenChange, onExport }: { open: boolean; onOpenChange: (open: boolean) => void; onExport: () => void }) {
+export function FindCard({ open, words, onOpenChange, onExport }: { open: boolean; /** Typed already, in the site's search. */ words: string; onOpenChange: (open: boolean) => void; onExport: () => void }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <PillCardContent
@@ -42,17 +42,17 @@ export function FindCard({ open, onOpenChange, onExport }: { open: boolean; onOp
         bodyClassName="gap-0 p-0 sm:p-0 [&>:first-child:not(form)]:pr-0"
       >
         <SheetTitle className="sr-only">Find or ask</SheetTitle>
-        <FindBody onLeave={() => onOpenChange(false)} onExport={onExport} />
+        <FindBody key={words} words={words} onLeave={() => onOpenChange(false)} onExport={onExport} />
       </PillCardContent>
     </Sheet>
   );
 }
 
-function FindBody({ onLeave, onExport }: { onLeave: () => void; onExport: () => void }) {
+function FindBody({ words, onLeave, onExport }: { words: string; onLeave: () => void; onExport: () => void }) {
   const { links, openThing } = useThings();
   const navigate = useNavigate();
   const ask = useAsk();
-  const [text, setText] = useState('');
+  const [text, setText] = useState(words);
   const [asked, setAsked] = useState('');
   const query = useDeferredValue(text).trim();
   const found = useMemo(() => links().find(query, 7), [links, query]);

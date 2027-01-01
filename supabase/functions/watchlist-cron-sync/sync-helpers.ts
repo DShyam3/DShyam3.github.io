@@ -314,7 +314,7 @@ export type OmdbOutcome =
   | { kind: 'scores'; scores: OmdbScores }
   | { kind: 'not-found' }
   | { kind: 'limit' }
-  | { kind: 'error'; message: string }
+  | { kind: 'error'; message: string; refused?: boolean }
 export interface OmdbSeasonEpisodeScore {
   episode_number: number
   imdb_id: string | null

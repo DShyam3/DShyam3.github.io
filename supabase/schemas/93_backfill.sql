@@ -1,5 +1,5 @@
--- A claim is not an answer. Only a successful check or a definitive miss
--- stamps these fields. A changed episode identity needs its own first check.
+-- A claim is not an answer. Only a successful check, a definitive miss,
+-- or an ID OMDb refused while it answered for others stamps these fields. A changed episode identity needs its own first check.
 ALTER TABLE public.streaming_link_checks ADD COLUMN completed_at timestamptz;
 ALTER TABLE public.tv_show_episodes ADD COLUMN imdb_checked_at timestamptz;
 

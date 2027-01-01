@@ -169,6 +169,8 @@ Deno.test('transient OMDb failures cannot stamp a title or episode as checked wi
     const response = Response.json({ Response: 'False', Error: message }, { status })
     const result = await omdbResponse(response, parse, async () => { throw new Error('not a quota response') })
     assertEquals(result.kind, 'error')
+    // Only the call that was answered with a refusal may hold its episode back.
+    assertEquals('refused' in result && result.refused, status === 200)
   }
   const response = Response.json({ Response: 'False', Error: 'Movie not found!' })
   assertEquals((await omdbResponse(response, parse, async () => {})).kind, 'not-found')

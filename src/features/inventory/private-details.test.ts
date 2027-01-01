@@ -2,7 +2,7 @@ import { createElement, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { searchRecords } from '@/collections/record-search';
+import { collectionEntries, searchEntries } from '@/collections/record-search';
 import { collectionQuery } from '@/collections/useCollection';
 import { isPersistablePublicQueryKey } from '@/lib/query-cache-persistence';
 import { inventoryCollection } from './inventory';
@@ -36,7 +36,7 @@ describe('a signed-out visitor never gets a price', () => {
     expect(html(renderDetail!(old))).toContain('Chip A');
     expect(html(renderDetail!(old))).not.toMatch(/£|Total/);
     expect(footer!([old], false)).toBeNull();
-    expect(JSON.stringify(searchRecords([{ config: inventoryCollection, rows: [old] }], 'server'))).not.toContain('£');
+    expect(JSON.stringify(searchEntries(collectionEntries({ config: inventoryCollection, rows: [old] }), 'server'))).not.toContain('£');
   });
 
   it('is there for the owner', () => {

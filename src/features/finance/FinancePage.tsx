@@ -136,7 +136,7 @@ function FinanceView() {
   // route (docs/finance/HISTORY.md 7.C), so a view is linkable and the back button
   // works.
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, search, state } = useLocation();
   const [, surfaceSeg, sectionSeg] = pathname.split('/').slice(1);
   const activeTab = tabFromPath(surfaceSeg, sectionSeg);
   const activeSurface = surfaceForTab(activeTab);
@@ -176,7 +176,14 @@ function FinanceView() {
   // A new object, not a yes or no: the Add card closes itself, and each press has to open it again.
   const [addAsked, setAddAsked] = useState<{ day?: string } | null>(null);
   const askToAdd = () => setAddAsked({});
-  const [finding, setFinding] = useState(false);
+  // Null is closed. The site's search hands over its words in the history entry, which drops them once read.
+  const [finding, setFinding] = useState<string | null>(null);
+  const askedToFind = (state as { find?: string } | null)?.find;
+  useEffect(() => {
+    if (askedToFind === undefined) return;
+    setFinding(askedToFind);
+    navigate({ search }, { replace: true, state: null });
+  }, [askedToFind, navigate, search]);
   const [exporting, setExporting] = useState(false);
   const surface = SURFACES.find(s => s.key === activeSurface)!;
   const incomeSub = incomeSubFromPath(pathname);
@@ -686,7 +693,7 @@ function FinanceView() {
   // Beside the menu on a wide screen, beside the section's title below that.
   const controls = (
     <>
-      <Button variant="outline" size="icon" disabled={!usable} onClick={() => setFinding(true)} aria-label="Find or ask" title="Find or ask" className={CONTROL}>
+      <Button variant="outline" size="icon" disabled={!usable} onClick={() => setFinding('')} aria-label="Find or ask" title="Find or ask" className={CONTROL}>
         <Search aria-hidden="true" />
       </Button>
       {figures.supported && (
@@ -904,7 +911,7 @@ function FinanceView() {
             </Suspense>}
           </FinanceSectionBoundary></HeadSlotsContext.Provider>}
           {usable && <AddHost key={`add-${profileId}`} asked={addAsked} onImportHoldings={handleImportHoldings} />}
-          {usable && <FindCard open={finding} onOpenChange={setFinding} onExport={() => setExporting(true)} />}
+          {usable && <FindCard open={finding !== null} words={finding ?? ''} onOpenChange={open => setFinding(open ? '' : null)} onExport={() => setExporting(true)} />}
           {usable && <ExportCard open={exporting} onOpenChange={setExporting} />}
           </>}
             </div>

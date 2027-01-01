@@ -56,7 +56,8 @@ export function useTravelJournal() {
     ...travelJournalQuery(userId, isAdmin),
     enabled: !isAuthLoading,
   });
-  const queryKey = travelJournalQuery(userId, isAdmin).queryKey;
+  // Kept between renders: a new key made a new journal, and an open city's detail then docked itself without end.
+  const queryKey = useMemo(() => travelJournalQuery(userId, isAdmin).queryKey, [userId, isAdmin]);
   const refresh = useCallback(() => client.invalidateQueries({ queryKey: ['travel-journal'] }), [client]);
   const patchCache = useCallback(
     (updater: (prev: TravelJournal) => TravelJournal) => {

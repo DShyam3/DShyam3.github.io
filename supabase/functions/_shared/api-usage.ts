@@ -31,14 +31,16 @@ export function normalizeEndpoint(raw: string): string {
     .slice(0, 120) || 'root';
 }
 
-export function outcomeFromStatus(status: number | null | undefined): ApiUsageOutcome {
+export function outcomeFromStatus(status: number | null | undefined, provider?: string): ApiUsageOutcome {
   if (status === 429) return 'rate_limited';
+  // TMDB answers 404 for a title it has removed: an answer, the same one every night, not a failed call.
+  if (status === 404 && provider === 'tmdb') return 'ok';
   if (status != null && status >= 200 && status < 400) return 'ok';
   return 'error';
 }
 
 function toRow(event: ApiUsageEvent): OtlpApiEvent {
-  const outcome = event.outcome ?? outcomeFromStatus(event.statusCode);
+  const outcome = event.outcome ?? outcomeFromStatus(event.statusCode, event.provider);
   return {
     provider: event.provider.slice(0, 40),
     endpoint: normalizeEndpoint(event.endpoint),
@@ -112,7 +114,7 @@ export function createUsageBatcher(defaultSource: 'edge' | 'cron' = 'edge', batc
       const endpoint = normalizeEndpoint(event.endpoint);
       const source = event.source ?? defaultSource;
       const statusCode = event.statusCode ?? null;
-      const outcome = event.outcome ?? outcomeFromStatus(statusCode);
+      const outcome = event.outcome ?? outcomeFromStatus(statusCode, provider);
       const count = Math.max(1, Math.round(event.requestCount ?? 1));
       const errorMessage = outcome === 'ok' ? null : sanitizeErrorMessage(event.errorMessage);
       const traceId = event.traceId ?? batchTraceId;
@@ -184,7 +186,7 @@ export function measuredFetch(
     }
     try {
       const res = await fetchImpl(input, init);
-      const outcome = outcomeFromStatus(res.status);
+      const outcome = outcomeFromStatus(res.status, provider);
       const errorMessage = outcome === 'ok'
         ? null
         : `HTTP ${res.status}`;

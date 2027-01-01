@@ -1,4 +1,4 @@
-import { createUsageBatcher, measuredFetch } from './api-usage.ts'
+import { createUsageBatcher, measuredFetch, outcomeFromStatus } from './api-usage.ts'
 import { assertEquals } from './test-assert.ts'
 
 function spy() {
@@ -46,4 +46,12 @@ Deno.test('measuredFetch honours a custom endpointOf', async () => {
   const wrapped = measuredFetch(() => Promise.resolve(new Response('ok')), usage, 'p', () => 'custom')
   await wrapped('https://example.com/x')
   assertEquals(events[0].endpoint, 'custom')
+})
+
+Deno.test('a title TMDB has removed is an answer; a 404 anywhere else is still an error', () => {
+  assertEquals(outcomeFromStatus(404, 'tmdb'), 'ok')
+  assertEquals(outcomeFromStatus(404, 'link_check'), 'error')
+  assertEquals(outcomeFromStatus(404), 'error')
+  assertEquals(outcomeFromStatus(500, 'tmdb'), 'error')
+  assertEquals(outcomeFromStatus(429, 'tmdb'), 'rate_limited')
 })

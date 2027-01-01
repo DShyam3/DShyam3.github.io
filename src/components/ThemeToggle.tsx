@@ -42,8 +42,8 @@ const star = (x: number, y: number, r: number) =>
 /**
  * Sun and moon on one turning dial, seen through a porthole over the sea, as
  * on a moon-phase watch. The cord turns the dial: pull and the sun sets as the
- * moon comes up, let go early and it swings back. However long the
- * pull, it settles once and never goes round again.
+ * moon comes up, let go early and it swings back. However long the pull, it
+ * settles once and never goes round again.
  */
 export function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
@@ -104,6 +104,8 @@ export function ThemeToggle() {
     let base = initialAngle.current;
     let dragging = false;
     let peeking = false;
+    // A turn is over once it settles: no peek again until the mouse has been away.
+    let turned = false;
     let overlaid = false;
     let frame: number | null = null;
     let lastTs = 0;
@@ -237,8 +239,8 @@ export function ThemeToggle() {
     const release = (cancelled: boolean) => {
       if (!dragging) return;
       dragging = false;
-      // The hover peek would turn the dial a second time once it has settled.
       peeking = false;
+      turned = true;
       pointerHandledClick.current = !cancelled;
       cordX.t = 0;
       cordY.t = 0;
@@ -253,11 +255,15 @@ export function ThemeToggle() {
     const onCancel = () => release(true);
 
     const onEnter = (e: PointerEvent) => {
-      if (e.pointerType !== 'mouse' || prefersReducedMotion()) return;
+      if (e.pointerType !== 'mouse' || turned || prefersReducedMotion()) return;
       peeking = true;
       wake();
     };
-    const onLeave = () => {
+    const onLeave = (e: PointerEvent) => {
+      // The page's cross-fade covers the dial and sends a leave of its own.
+      const box = btn.getBoundingClientRect();
+      const inside = e.clientX > box.left && e.clientX < box.right && e.clientY > box.top && e.clientY < box.bottom;
+      if (!inside) turned = false;
       if (!peeking) return;
       peeking = false;
       wake();

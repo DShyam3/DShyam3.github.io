@@ -22,8 +22,7 @@ export interface PhotoRow extends CollectionRow {
  * hence the `file` field type and `uploadFile`. The image goes to the `photos`
  * storage bucket and the returned public URL is what lands in the column.
  *
- * No facets and no search: the table has no category column. FilterBar renders
- * nothing rather than an empty bordered strip.
+ * No facets: the table has no category column.
  */
 export const photosCollection: CollectionConfig<PhotoRow> = {
   table: 'photos',
@@ -32,6 +31,8 @@ export const photosCollection: CollectionConfig<PhotoRow> = {
   title: 'Photos',
   subtitle: 'My moments',
   noun: { singular: 'Photo', plural: 'Photos' },
+
+  searchFields: ['caption', 'location', 'photographer', 'description'],
 
   facets: [],
 

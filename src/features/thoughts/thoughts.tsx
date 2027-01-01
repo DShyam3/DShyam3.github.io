@@ -32,7 +32,7 @@ export const thoughtsCollection: CollectionConfig<ThoughtRow> = {
   subtitle: 'Things on my mind',
   noun: { singular: 'Thought', plural: 'Thoughts' },
 
-  searchFields: ['title', 'excerpt'],
+  searchFields: ['title', 'excerpt', 'body'],
 
   facets: [{ key: 'category', field: 'category', options: CATEGORIES }],
 

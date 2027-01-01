@@ -58,8 +58,12 @@ Things that carry the theme:
   (`paper-grain.svg`), the same on every app. Cards are plain paper in the
   shape that [Card look](#card-look) sets: big corners, a soft shadow, no frame. Only what floats over
   the page for a moment is glass: [Layers](#layers).
-- **The scale bar.** The striped rule of a chart's margin runs under the header
-  and above the footer. Nothing else uses it.
+- **No decorative bars at the page's edges.** A striped scale bar under the
+  header and over the footer was tried; the owner did not like it. One thin
+  line is enough there.
+- **Play answers the hand, then stops.** The theme dial turns as its cord is
+  pulled and settles once. The owner had its extra spin after letting go
+  removed: nothing keeps moving once the press is over.
 - **Night is the same chart by candlelight**, not a separate design: dark brown
   paper, cream ink, the same gold.
 - **Ink is chosen, red is action.** See [Palette](#palette).

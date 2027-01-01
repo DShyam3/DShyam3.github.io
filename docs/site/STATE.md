@@ -2,13 +2,15 @@
 
 Updated 2027-01-01 · `codex/loading-and-feature-audit` · HEAD `eee354bb` · [Site plan](PLAN.md) · [All apps](../README.md) · [Audit](../FEATURE_AUDIT.md) · [Roadmap](../ROADMAP.md)
 
+## Search everything
+SIT-F2 is live at `f2aa4700`: [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53171947866) passed. No database or server change. It fixed a bug: with a city open in Travel, Back changed the address and the page stayed. Tried in Chromium at iPhone size with invented rows; not signed in, not on a real phone. Saved planner places are not searched.
+
 ## Episode ratings
 
-WAT-F28 and DEV-F13 are checked locally. Release approved. Only migration `20270101123000` appeared in the dry run. Publish the site, apply the migration and deploy Watchlist. Verify the next scheduled run and the signed-in Dev audit. No manual sync or hosted repairs yet.
+WAT-F28 and DEV-F13 are live at `85c513f4` with the two Watchlist bug fixes. What is still to see is in [Watchlist](../watchlist/STATE.md).
 
-## Prior release
-
-The January batch including WAT-F19 reached `main` at `eee354bb`. [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53133255683) passed and hosted Recipes migration `20270101120000` is verified. Signed-in and real-phone checks remain open.
+## Database housekeeping
+SIT-C10 is done on hosted, 2027-01-01: the 109 indexes in `public` and `supabase_migrations` were rebuilt and the recorded collation version refreshed to 2.40. Supabase's own indexes were checked and were in order. Warnings for this database stopped at 12:08 UTC; `template1` still logs one a minute, belongs to Supabase and is harmless. No separate backup was taken first.
 
 ## Voyager's Chart theme
 
@@ -17,8 +19,8 @@ Done here: one map theme over every page, one icon set, one chart style, lighter
 Seen only with invented data in Chrome. Not seen: real rows, a signed-in session, a real phone, Safari.
 Joined with the January batch: its folded pages keep their structure and take this look. Its style guide is in DESIGN_SYSTEM.md. A branch started before this one may still import `lucide-react`, which is gone: use `src/components/ui/icons.tsx`.
 The theme is live: [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53136237371) passed.
-Glass menus and dialogs are built on the same branch, not pushed. Blur speed on a real phone is not checked.
-Next: push the glass at the owner's word, then the owner looks at the live site.
+Glass menus and dialogs, no bars under the header or over the footer, and a theme dial that stops after one half-turn: joined with the search work and pushed to `main` at the owner's word, 2027-01-01. Blur speed on a real phone is not checked.
+Next: the owner looks at the live site.
 
 ## Hosted backfill follow-up
 WAT-F27, NEW-F12 and DEV-F12 are committed in `140e38dd`. Hosted migration `20261231090000` is verified. `watchlist-cron-sync` v66 and `news-sync` v14 are active with JWT verification enabled.
@@ -39,10 +41,6 @@ The `main` push at `9524bcaa` passed [Pages](https://github.com/DShyam3/DShyam3.
 ## Finance queue
 
 The [Pages release](https://github.com/DShyam3/DShyam3.github.io/actions/runs/52597108082) at `67575b43` included the Finance queue change. A signed-in Dev session confirmed it: Finance and TV returned HTTP 200, and all preloads completed with no errors or table writes. In this sample the ledger queued less, waited longer for headers and finished later overall. A live speedup remains unproven, and the earlier Finance spike is unexplained. TV bypasses the queue. WAT-F26 still needs a signed-in calendar test. The ledger gets the next free Finance slot; the six-read limit, foreground promotion, TV and writes are unchanged. The [snapshot comparison](../../performance/finance-snapshot-plans.md) and [replay](../../performance/finance-constrained-replay.md) found CPU-sensitive loading order and no multi-second stall. [Dev](../dev/STATE.md) separates queue time from API time; the [WAT-F26 benchmark](../../performance/dev-loading-baseline.md#corrected-browser-comparison) saw preloads reach headers before navigation on every successful calendar listing. A preload can still overlap the next retry.
-
-## Release context
-
-- [Watchlist](../watchlist/STATE.md) WAT-B12 and WAT-F23 are in this revision; signed-in checks remain unconfirmed. WAT-F24 and WAT-F25 cover ranking and reasons.
 
 ## Checks
 | Date | Scope | Result |
