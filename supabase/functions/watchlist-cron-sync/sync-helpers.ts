@@ -314,7 +314,7 @@ export type OmdbOutcome =
   | { kind: 'scores'; scores: OmdbScores }
   | { kind: 'not-found' }
   | { kind: 'limit' }
-  | { kind: 'error'; message: string }
+  | { kind: 'error'; message: string; refused?: boolean }
 export interface OmdbSeasonEpisodeScore {
   episode_number: number
   imdb_id: string | null
@@ -449,7 +449,7 @@ export function normalizeEpisodeTitle(title: string): string {
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/&/g, ' and ')
-    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
 }
 
@@ -457,12 +457,14 @@ export function stripEpisodePartSuffix(title: string): string {
   return normalizeEpisodeTitle(title.replace(PART_SUFFIX, ''))
 }
 
-function combineOmdbMatches(matches: OmdbSeasonEpisodeScore[]): { imdb_id: string | null; imdb_rating: number | null } {
+function combineOmdbMatches(matches: OmdbSeasonEpisodeScore[], currentId?: string | null): { imdb_id: string | null; imdb_rating: number | null } {
   const ratings = matches.map((m) => m.imdb_rating).filter((r): r is number => r !== null)
   const imdb_rating = ratings.length > 0
     ? Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 10) / 10
     : null
-  const imdb_id = matches.find((m) => m.imdb_id !== null)?.imdb_id ?? null
+  // Multipart answers may arrive in a different order from one refresh to the next.
+  const imdb_id = currentId && matches.some(m => m.imdb_id === currentId) ? currentId
+    : matches.filter(m => m.imdb_id).sort((a, b) => a.episode_number - b.episode_number)[0]?.imdb_id ?? null
   return { imdb_id, imdb_rating }
 }
 
@@ -506,11 +508,16 @@ export function matchOmdbSeasonEpisodes(
   const conflicts = (a: string, b: string) => a !== b && ((a && remoteTitles.has(a)) || (b && localTitles.has(b)))
   const byId = Map.groupBy(remote, r => r.ep.imdb_id)
   const used = new Set<number>()
-  const assign = (owner: LocalEpisode, candidates: typeof remote) => {
+  const assign = (row: typeof local[number], candidates: typeof remote, corroborated = false) => {
+    const owner = row.ep
     if (candidates.some(({ ep }) => used.has(ep.episode_number) || (ep.imdb_id && byId.get(ep.imdb_id)!.length > 1))) return
+    const answer = combineOmdbMatches(candidates.map(r => r.ep), owner.imdb_id)
+    // Dates and positions can coincide across an entire season. Keep known IDs on weak evidence.
+    if (owner.imdb_id && answer.imdb_id !== owner.imdb_id &&
+      (!corroborated || !/\p{L}/u.test(row.title) || /^(?:ep(?:isode)?(?: \d+)*|第\d+[話集]|tba|tbd|untitled|n a)$/.test(row.title))) return
     if (!claim(owner, candidates.flatMap(({ ep }) => ep.imdb_id ? [ep.imdb_id] : []))) return
     for (const { ep } of candidates) used.add(ep.episode_number)
-    matched.set(owner.episode_number, combineOmdbMatches(candidates.map(r => r.ep)))
+    matched.set(owner.episode_number, answer)
   }
 
   // Resolve the strongest evidence for the whole season first, independent of local row order.
@@ -529,7 +536,7 @@ export function matchOmdbSeasonEpisodes(
           new Set(hits.map(h => h.title)).size !== hits.length) continue
       } else if (hits.length !== 1 || (row.date && hits[0].date && row.date !== hits[0].date)) continue
       if (key === 'date' && conflicts(row.title, hits[0].title)) continue
-      assign(row.ep, hits)
+      assign(row, hits, key === 'datedTitle' || key === 'base')
     }
   }
 
@@ -540,7 +547,7 @@ export function matchOmdbSeasonEpisodes(
       if (matched.has(row.ep.episode_number)) continue
       const hits = byNumber.get(row.ep.episode_number)
       if (hits?.length !== 1 || !row.date || row.date !== hits[0].date || conflicts(row.title, hits[0].title)) continue
-      assign(row.ep, hits)
+      assign(row, hits)
     }
   }
 

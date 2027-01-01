@@ -72,12 +72,20 @@ export function titleIdentityPatch(previous: string | undefined, next: unknown) 
   }
 }
 
-export function episodeRating(
-  previous: { imdb_id: string | null; imdb_rating: number | null },
+export function episodeScorePatch(
+  previous: { episode_number: number; imdb_id: string | null; imdb_rating: number | null },
   next: { imdb_id: string | null; imdb_rating: number | null },
 ) {
-  if (previous.imdb_id && next.imdb_id && previous.imdb_id !== next.imdb_id) return next.imdb_rating
-  return next.imdb_rating ?? previous.imdb_rating
+  const imdb_id = next.imdb_id ?? previous.imdb_id
+  const replaced = previous.imdb_id && imdb_id !== previous.imdb_id
+  const imdb_rating = replaced ? next.imdb_rating : next.imdb_rating ?? previous.imdb_rating
+  if (imdb_id === previous.imdb_id && imdb_rating === previous.imdb_rating) return null
+  return {
+    episode_number: previous.episode_number,
+    previous_id: previous.imdb_id,
+    previous_rating: previous.imdb_rating,
+    imdb_id, imdb_rating,
+  }
 }
 
 // A missing score must not erase a previous result or another provider's update.
@@ -139,7 +147,7 @@ export function streamingUsage(headers: Headers): number | null {
 // A bare 429 can be temporary. Only OMDb's quota message closes the day.
 export async function omdbResponse<T>(
   response: Response, parse: (data: unknown) => T, stopForDay: () => Promise<void>,
-): Promise<T | { kind: 'limit' } | { kind: 'error'; message: string }> {
+): Promise<T | { kind: 'limit' } | { kind: 'error'; message: string; refused?: boolean }> {
   const data = await response.json().catch(() => null)
   if (data?.Response === 'False' && typeof data.Error === 'string' && /^(daily )?request limit reached[!.]?$/i.test(data.Error.trim())) {
     await stopForDay()
@@ -147,7 +155,8 @@ export async function omdbResponse<T>(
   }
   if (response.status === 429) return { kind: 'limit' }
   if (!response.ok || (typeof data?.Error === 'string' && /error getting data/i.test(data.Error))) {
-    return { kind: 'error', message: 'OMDb request failed' }
+    // Reached, and it said it could not read this one: `refused`, unlike an outage.
+    return { kind: 'error', message: 'OMDb request failed', refused: response.ok }
   }
   return parse(data)
 }

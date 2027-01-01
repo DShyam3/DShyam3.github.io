@@ -29,7 +29,7 @@ import { resolveWatchAvailability } from '@/features/watchlist/subscriptions';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { useWorkspaceInspector } from '@/contexts/WorkspaceInspectorContext';
 import type { WatchedWhen } from '@/features/watchlist/watched-when';
-import { useTMDB } from '../useTMDB';
+import { isNotFound, useTMDB } from '../useTMDB';
 import { useSchedule } from '../useSchedule';
 import { titleSlug, useTitleInAddress } from '../useTitleInAddress';
 
@@ -235,12 +235,13 @@ export function WatchlistDetailDialog({
   const isTVShow = item.category === 'TV Shows';
   // Only for what the library lacks: the backdrop and TMDB score are stored,
   // so most titles open with no TMDB request at all.
-  const { data: tmdbDetail } = useQuery({
+  const { data: tmdbDetail, error: tmdbError } = useQuery({
     queryKey: ['watchlist', 'detail-dialog-tmdb', isTVShow ? 'tv' : 'movie', item.tmdb_id],
     enabled: open && !!item.tmdb_id && item.descriptionLoaded === true && (!item.cinema_facts || !item.backdrop_url || item.tmdb_rating == null),
     staleTime: 30 * 60 * 1000,
+    retry: (failures, error) => failures < 3 && !isNotFound(error),
     queryFn: async () => {
-      const details = await getMovieDetails(item.tmdb_id!, isTVShow ? 'tv' : 'movie');
+      const details = await getMovieDetails(item.tmdb_id!, isTVShow ? 'tv' : 'movie', { throwOnError: true });
       if (!details) throw new Error('TMDB details unavailable');
       return details;
     },
@@ -707,6 +708,12 @@ export function WatchlistDetailDialog({
                 isSeasonWatched={isSeasonWatched}
               />
             </div>
+          ) : null}
+
+          {isAdmin && isNotFound(tmdbError) ? (
+            <p className="text-sm text-muted-foreground">
+              No longer on TMDB, so it will not update. Search for it to add it again.
+            </p>
           ) : null}
 
           {/* Quiet 1-line Utility Footer */}

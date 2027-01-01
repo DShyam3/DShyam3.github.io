@@ -1,7 +1,9 @@
 # Dev state
 
-Updated 2026-12-31 · `codex/loading-and-feature-audit` · HEAD `838edb63`
+Updated 2027-01-01 · `codex/loading-and-feature-audit` · HEAD `eee354bb`
 [Plan](PLAN.md) · [Site state](../site/STATE.md) · [Local baseline](../../performance/dev-loading-baseline.md)
+
+DEV-F13 is checked locally. After the approved release of migration `20270101123000`, Watchlist and Pages, verify the signed-in episode audit against the next scheduled run. History starts at deployment.
 
 ## Hosted follow-up
 
@@ -9,12 +11,12 @@ DEV-F12 adds distinct work, held episodes and quota status. Hosted migration `20
 
 ## Hosted backfills
 DEV-F6, DEV-F8 and DEV-F11 use hosted migration `20261230130000`, verified with the daily snapshot enabled at 07:30 UTC.
-`books-nightly-fill` v2, `links-check` v9, `merchant-logo-cache` v33, `news-sync` v14 and `watchlist-cron-sync` v65 are active with JWT verification enabled.
-The prior signed-in desktop dashboard matched all 16 measures. Before the worker updates, the first overnight snapshot covered all 16 and OMDb reservations matched logged calls. No manual jobs ran. Five scheduled News v14 runs included one partial refresh. All sources refreshed on the latest run. Verify the first scheduled Watchlist v65 run, overlap, forecasts and real phones.
+`books-nightly-fill` v2, `links-check` v9, `merchant-logo-cache` v33, `news-sync` v14 and `watchlist-cron-sync` v66 are active with JWT verification enabled.
+The prior signed-in desktop dashboard matched all 16 measures. Before the worker updates, the first overnight snapshot covered all 16 and OMDb reservations matched logged calls. No manual jobs ran. Five scheduled News v14 runs included one partial refresh. All sources refreshed on the latest run. Watchlist v66 ran on 2027-01-01. Verify overlap, forecasts and real phones.
 The push to `main` containing `c6eb4bdb` passed [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/52854782557). The public bundle returned HTTP 200 and includes Backfills and polling.
 The last read-only audit found no recorded Streaming calls after rollout.
 
-[Hosted release](../site/STATE.md#hosted-api-guards) includes API guards `26b948fe` and migration `20261229193000`. **Keep Streaming paused.** Verify the subscription, billing period and usage before seeking approval to enable it.
+[Hosted release](../site/STATE.md#hosted-api-guards) at `9524bcaa` passed Pages. Verified migration `20261231140000` raises Streaming to 990 per billing month and keeps OMDb at 900 per UTC day. **Keep Streaming paused.** No budget row or claims. Verify UTC billing boundaries and fresh usage before seeking separate activation approval. Compare provider readings after activation.
 
 ## Prior release diagnostics
 
@@ -54,7 +56,5 @@ The departure-board look remains a suggestion.
 
 | Date | Scope | Result |
 |---|---|---|
-| 2026-12-31 | Local backfills | Lint 0/0, both typechecks, build, 5,285 app tests and 277 Edge tests passed. PostgreSQL 17 migration replay and contract passed in isolation. Graphify and Floorplan refreshed. |
-| 2026-12-31 | Local Dev review | Mock Chrome passed five widths at both text sizes, quota states and two light polls followed by a recount. Impeccable found 0 source issues and 3 advisories. Rendered Home and signed-out Dev had the same four findings each. Ship-check scored 91/100, beta, 0 blockers. Semgrep skipped. |
-| 2026-12-29 | WAT-F26 | 100 local Chrome sessions and 60 separate experimental sessions completed. 27 temporary simulations and 9 mock checks passed. |
-| 2026-12-29 | Snapshot priority | Lint 0 errors and 0 warnings, both typechecks, build and 5,272 tests passed. Graphify and Floorplan refreshed. |
+| 2027-01-01 | Episode ratings | Lint 0/0, both typechecks, build, 5,391 app tests and 278 Edge tests passed. Isolated PostgreSQL 17 upgrade, fresh schema and concurrent claims passed. Graphify and Floorplan refreshed. |
+| 2027-01-01 | Episode audit | Mock Chrome passed five widths at both text sizes, including empty history and errors. Impeccable found 0 source issues, 3 advisories and the four existing signed-out findings. Ship-check scored 91/100, beta, 0 blockers. Semgrep skipped. |

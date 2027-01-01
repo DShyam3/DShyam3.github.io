@@ -22,6 +22,27 @@ const valid = (item: unknown) => record(item) && typeof item.key === 'string'
   && (item.checked === null || count(item.checked) && item.checked >= item.filled && item.checked <= item.total);
 const timestamp = (value: unknown) => typeof value === 'string' && Number.isFinite(Date.parse(value));
 
+const auditKeys = ['groups', 'episodes', 'shows', 'unavailable', 'added', 'changed', 'cleared', 'rematched', 'recovered'] as const;
+type EpisodeChange = {
+  show_title: string; season_number: number; episode_number: number; changed_at: string;
+  old_imdb_id: string | null; new_imdb_id: string | null; old_rating: number | null; new_rating: number | null;
+};
+type EpisodeAudit = Record<typeof auditKeys[number], number> & { recent: EpisodeChange[] };
+
+export function readEpisodeRatingAudit(value: unknown): EpisodeAudit {
+  if (!record(value) || !auditKeys.every(key => count(value[key]))
+    || Number(value.recovered) > Number(value.added) || Number(value.shows) > Number(value.groups)
+    || Number(value.episodes) < 2 * Number(value.groups)
+    || Boolean(value.episodes) !== Boolean(value.groups) || Boolean(value.groups) !== Boolean(value.shows)
+    || !Array.isArray(value.recent) || value.recent.length > 20 || !value.recent.every(r => record(r)
+      && typeof r.show_title === 'string' && count(r.season_number) && count(r.episode_number) && timestamp(r.changed_at)
+      && [r.old_imdb_id, r.new_imdb_id].every(id => id === null || typeof id === 'string' && /^tt[0-9]{7,10}$/.test(id))
+      && [r.old_rating, r.new_rating].every(n => n === null || typeof n === 'number' && n >= 0 && n <= 10))) {
+    throw new Error('Invalid episode rating audit');
+  }
+  return value as EpisodeAudit;
+}
+
 export function readProgress(value: unknown, previous?: Progress): Progress {
   if (!record(value) || !Array.isArray(value.runs) || !value.runs.every(r => record(r)
     && typeof r.job === 'string' && timestamp(r.started_at) && (r.finished_at === null || timestamp(r.finished_at))

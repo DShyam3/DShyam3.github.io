@@ -1,6 +1,6 @@
 import { assertEquals, assertJsonEquals } from '../_shared/test-assert.ts'
 import {
-  episodeRating, omdbAllowance, omdbEpisodePatch, omdbPatch, omdbQueue, omdbResponse,
+  episodeScorePatch, omdbAllowance, omdbEpisodePatch, omdbPatch, omdbQueue, omdbResponse,
   streamingBatch, streamingUsage, titleIdentityPatch,
 } from './request-budget.ts'
 
@@ -63,12 +63,17 @@ Deno.test('only an actual IMDb identity replacement invalidates prior scores', (
   assertJsonEquals(titleIdentityPatch(a, b), {
     imdb_id: b, scores_checked_at: null, imdb_rating: null, imdb_votes: null, metascore: null, rt_score: null,
   })
-  const previous = { imdb_id: a, imdb_rating: 7 }
-  assertEquals(episodeRating(previous, { imdb_id: a, imdb_rating: null }), 7)
-  assertEquals(episodeRating(previous, { imdb_id: null, imdb_rating: null }), 7)
-  assertEquals(episodeRating({ ...previous, imdb_id: null }, { imdb_id: b, imdb_rating: null }), 7)
-  assertEquals(episodeRating(previous, { imdb_id: b, imdb_rating: null }), null)
-  assertEquals(episodeRating(previous, { imdb_id: b, imdb_rating: 5 }), 5)
+  const previous = { episode_number: 1, imdb_id: a, imdb_rating: 7 }
+  assertEquals(episodeScorePatch(previous, { imdb_id: a, imdb_rating: null }), null)
+  assertEquals(episodeScorePatch(previous, { imdb_id: null, imdb_rating: null }), null)
+  assertEquals(episodeScorePatch({ ...previous, imdb_id: null }, { imdb_id: b, imdb_rating: null })?.imdb_rating, 7)
+  for (const imdb_rating of [null, 5]) {
+    assertJsonEquals(episodeScorePatch(previous, { imdb_id: b, imdb_rating }), {
+      episode_number: 1, previous_id: a, previous_rating: 7, imdb_id: b, imdb_rating,
+    })
+  }
+  assertEquals(previous.imdb_id, a)
+  assertEquals(previous.imdb_rating, 7)
 })
 
 Deno.test('unscored mature items wait 30 days, recent and scored items wait seven', () => {
@@ -164,6 +169,8 @@ Deno.test('transient OMDb failures cannot stamp a title or episode as checked wi
     const response = Response.json({ Response: 'False', Error: message }, { status })
     const result = await omdbResponse(response, parse, async () => { throw new Error('not a quota response') })
     assertEquals(result.kind, 'error')
+    // Only the call that was answered with a refusal may hold its episode back.
+    assertEquals('refused' in result && result.refused, status === 200)
   }
   const response = Response.json({ Response: 'False', Error: 'Movie not found!' })
   assertEquals((await omdbResponse(response, parse, async () => {})).kind, 'not-found')

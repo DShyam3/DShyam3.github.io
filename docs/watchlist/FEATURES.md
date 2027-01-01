@@ -205,6 +205,13 @@ over a year ago, otherwise seven days. Failed requests do not count as answers.
 A missing score leaves the existing one in place for the same IMDb ID.
 [Dev](../dev/FEATURES.md) separates checked titles without scores from pending work.
 
+After first checks, the nightly sync prioritises seasons due for a refresh
+that contain shared IMDb IDs. To replace an existing ID it needs a distinctive
+title and matching air date, including explicitly named parts airing together.
+A date or episode number alone leaves the saved ID in place. When an ID changes,
+the old score stays with the old ID in the owner's history. The new ID can
+await its own score. Your personal ratings and watched status stay separate.
+
 **Diary and Year in review** (`/watchlist/diary`, public):
 
 - **Diary** opens in a poster-filled **Month Calendar** view (7-column month grid on desktop with mini posters and `+N` overflow per watched day; compact month agenda on mobile) with a **Calendar / List** toggle and a collapsible 12-month year overview heatmap (tap a month or active day to jump there). Selecting a day focuses that day's entries, collapsing a show's episodes watched on one day to a range such as "S2 E1–E4" with runtime totals and admin date editing; a date changed here shows in the Library too. Days sit under their week: the newest two weeks open, older weeks fold to a line with the week's watch count, and twelve weeks show at a time, with Show more. An admin changes an entry's date by opening the entry (Edit date). Watches with no date are counted but not listed. Its days have no box round them either: the number sits in the middle at the top, with posters beneath, today is a filled circle and the picked day is outlined.

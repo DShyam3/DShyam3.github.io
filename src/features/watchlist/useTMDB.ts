@@ -92,7 +92,7 @@ export function useTMDB() {
      * `retryRateLimit: false` is for a caller that already waits out the
      * proxy limit itself (the watch-history import), so the waits don't stack.
      */
-    const getMovieDetails = useCallback(async (id: number, type: 'movie' | 'tv', options?: { retryRateLimit?: boolean }) => {
+    const getMovieDetails = useCallback(async (id: number, type: 'movie' | 'tv', options?: { retryRateLimit?: boolean; throwOnError?: boolean }) => {
         try {
             return await queryClient.fetchQuery({
                 queryKey: ['watchlist', 'tmdb-details', type, id],
@@ -166,6 +166,7 @@ export function useTMDB() {
             });
         } catch (error) {
             console.error('TMDB Detail Error:', error);
+            if (options?.throwOnError) throw error;
             return null;
         }
     }, [fetchTMDB, getPosterUrl, getBackdropUrl, queryClient]);

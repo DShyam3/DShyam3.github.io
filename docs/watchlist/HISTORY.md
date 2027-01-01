@@ -827,3 +827,7 @@ Closure: migration `20261227170000_watchlist_joined_shows.sql`, `supabase/functi
 ### Episode identity before score coverage — 2026-12-31
 
 A shared air date can describe a whole season. Combining every result for that date can give unrelated episodes the same score. Season matching resolves unique title and date evidence first and reserves an ID across the show's seasons for the entire run. A held ID stays reserved even if a replacement looks valid, since the write could fail. Only explicit bundled parts qualify for averaging. Historical conflicts still need review.
+
+### Keep each score with its episode ID — 2027-01-01
+
+Episode numbers and dates can coincide across a release. Replacing a known ID requires a distinctive title and date match. A bundled episode keeps its current part ID when the response still contains it, regardless of order. Saving both versions together lets the owner trace a lost score without attaching it to a different ID. A stale or conflicting season write rolls back as a unit.
