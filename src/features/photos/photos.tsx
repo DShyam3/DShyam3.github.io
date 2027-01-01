@@ -2,6 +2,7 @@ import { MapPin, Image as ImageIcon } from '@/components/ui/icons';
 import { DetailSection } from '@/components/cards/CardDetailDialog';
 import { uploadPhoto } from '@/lib/storage';
 import { saveCameraDetails } from './camera-details';
+import { PhotoViewer } from './PhotoViewer';
 import type { CollectionConfig, CollectionRow } from '@/collections/types';
 
 export interface PhotoRow extends CollectionRow {
@@ -93,6 +94,10 @@ export const photosCollection: CollectionConfig<PhotoRow> = {
     await saveCameraDetails(file, url);
     return url;
   },
+
+  viewPicture: (photo, shown, canEdit, onClose) => (
+    <PhotoViewer photo={photo} shown={shown} canEdit={canEdit} onClose={onClose} />
+  ),
 
   renderDetail: (photo) => (
     <>
