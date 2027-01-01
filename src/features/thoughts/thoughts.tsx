@@ -1,7 +1,10 @@
 import { MoneyHubCard } from './MoneyHubCard';
 import { YearInHoursCard } from './YearInHoursCard';
 import { PenLine } from '@/components/ui/icons';
-import { DetailSection } from '@/components/cards/CardDetailDialog';
+import { NameLink } from '@/collections/components/NameLink';
+import { Button } from '@/components/ui/button';
+import { byPublication, publication } from '@/lib/published';
+import { ThoughtArticle } from './ThoughtArticle';
 import { uploadPhoto } from '@/lib/storage';
 import type { CollectionConfig, CollectionRow } from '@/collections/types';
 
@@ -12,6 +15,9 @@ export interface ThoughtRow extends CollectionRow {
   image_url: string | null;
   category: string;
   created_at: string;
+  slug: string;
+  /** Null is a draft. */
+  published_at: string | null;
 }
 
 /**
@@ -24,9 +30,11 @@ const CATEGORIES = [
   { key: 'reflection', label: 'Reflections' },
 ];
 
+const STATE_BADGES = { draft: 'Draft', later: 'Scheduled', published: undefined };
+
 export const thoughtsCollection: CollectionConfig<ThoughtRow> = {
   table: 'thoughts',
-  columns: 'id, title, category, excerpt, body, image_url, created_at',
+  columns: 'id, title, category, excerpt, body, image_url, created_at, slug, published_at',
   path: '/thoughts',
   title: 'Thoughts',
   subtitle: 'Things on my mind',
@@ -35,6 +43,9 @@ export const thoughtsCollection: CollectionConfig<ThoughtRow> = {
   searchFields: ['title', 'excerpt', 'body'],
 
   facets: [{ key: 'category', field: 'category', options: CATEGORIES }],
+
+  // One order, so no sort control.
+  sortOptions: [{ key: 'published', label: 'Newest first', compare: byPublication }],
 
   card: {
     variant: 'media',
@@ -45,6 +56,7 @@ export const thoughtsCollection: CollectionConfig<ThoughtRow> = {
     // The one line under the title; the category is what the filter above says.
     subtitle: (thought) => thought.excerpt ?? undefined,
     image: (thought) => thought.image_url ?? undefined,
+    badge: (thought) => STATE_BADGES[publication(thought.published_at)],
   },
 
   uploadFile: uploadPhoto,
@@ -71,21 +83,28 @@ export const thoughtsCollection: CollectionConfig<ThoughtRow> = {
     { name: 'image_url', label: 'Header image', type: 'image' },
   ],
 
-  renderDetail: (thought) => (
-    <>
-      {thought.body && (
-        <DetailSection label="Thought">
-          {/* Paragraphs are split on blank lines; the body is plain text, not
-              markdown, so nothing here needs sanitising. */}
-          <div className="space-y-4 leading-relaxed">
-            {thought.body.split(/\n{2,}/).map((para, i) => (
-              <p key={i} className="whitespace-pre-wrap">
-                {para}
-              </p>
-            ))}
-          </div>
-        </DetailSection>
-      )}
-    </>
-  ),
+  page: {
+    body: (thought, onUpdate) => (
+      <ThoughtArticle
+        thought={thought}
+        onUpdate={onUpdate}
+        category={
+          <NameLink config={thoughtsCollection} id={thought.id} from="category" value={thought.category}>
+            {CATEGORIES.find((category) => category.key === thought.category)?.label ?? thought.category}
+          </NameLink>
+        }
+      />
+    ),
+    ownerActions: (thought, onUpdate) => thought.published_at && (
+      <Button
+        variant="ghost"
+        size="sm"
+        className="min-h-11 text-muted-foreground hover:text-foreground"
+        // The save reports its own failure.
+        onClick={() => void onUpdate({ published_at: null }).catch(() => {})}
+      >
+        Make it a draft again
+      </Button>
+    ),
+  },
 };

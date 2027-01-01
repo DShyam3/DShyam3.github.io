@@ -137,7 +137,7 @@ export function useSupabaseTable<T>(
     },
     onSuccess: async (row) => {
       await commit((row as Record<string, string>)[pk], row);
-      toast({ title: `${tableName} updated!` });
+      toast({ title: `${tableName.replace(/_/g, ' ')} updated!` });
     },
     onError: (error) => {
       console.error(error);
