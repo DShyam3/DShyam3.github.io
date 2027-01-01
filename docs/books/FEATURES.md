@@ -35,7 +35,10 @@ book that is not found is asked for again after a month, or as soon as its title
 or author is corrected. The same job keeps a copy of each cover in the site's own
 storage. The shelf shows that copy, and the cover's old address when the copy
 will not load. Changing or removing a cover lets go of its copy. Dev lists the
-job with how many books it filled in, and an admin can run it from there.
+job with how many tasks it completed, and an admin can run it from there.
+Identical catalogue requests share one answer during a run. Each book keeps
+its own result. A failed lookup waits three days before another attempt.
+[Dev](../dev/FEATURES.md) shows coverage for covers, page counts, ISBNs and descriptions.
 
 Books have separate subject and reading-status filters. Reading status offers
 Completed, Currently Reading, To Read and Wishlist; admins can set it when

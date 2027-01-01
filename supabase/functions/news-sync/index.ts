@@ -1,5 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.39.8'
+import { startBackfill, type BackfillRun } from '../_shared/backfill.ts'
 import { requireAdmin } from '../_shared/require-admin.ts'
 import { isServiceRoleRequest } from '../_shared/service-role.ts'
 import { corsOriginHeader } from '../_shared/site-origins.ts'
@@ -190,7 +191,8 @@ async function syncModels(db: SupabaseClient, usage: Usage) {
 
   const updatedAt = new Date().toISOString()
   const full = rows.map((row) => {
-    const prior = known.get(row.id)
+    const previous = known.get(row.id)
+    const prior = row.hugging_face_id === previous?.hugging_face_id ? previous : undefined
     const looked = row.hugging_face_id ? details.get(row.hugging_face_id) : undefined
     return {
       ...row,
@@ -299,6 +301,8 @@ serve(async (req) => {
   const json = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
 
+  let backfill: BackfillRun | null = null
+  let failedRun = true
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')
     const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
@@ -315,12 +319,33 @@ serve(async (req) => {
     }
 
     const db = createClient(supabaseUrl, serviceRoleKey)
+    backfill = await startBackfill(db, 'news-sync')
+    if (!backfill) return json({ error: 'Already running' }, 409)
     const usage = createUsageBatcher(isServiceRole ? 'cron' : 'edge')
     const synced: string[] = []
+    // The three independent groups finish in any order. A partial group
+    // still finishes, but the owner should see that a source failed.
+    const total = 3
+    let done = 0
+    let failed = 0
+    await backfill.progress({ total, done })
+    const report = async (partial: boolean) => {
+      if (partial) failed++
+      await backfill?.progress({ total, done: ++done, failed })
+    }
     const [headlines, models, arena] = await Promise.all([
-      settle('headlines', syncHeadlines(db, usage, synced)),
-      settle('models', syncModels(db, usage), synced),
-      settle('arena', syncArena(db, usage, synced)),
+      settle('headlines', syncHeadlines(db, usage, synced)).then(async result => {
+        await report('error' in result || result.failed.length > 0)
+        return result
+      }),
+      settle('models', syncModels(db, usage), synced).then(async result => {
+        await report('error' in result)
+        return result
+      }),
+      settle('arena', syncArena(db, usage, synced)).then(async result => {
+        await report('error' in result || Object.values(result).some(board => 'error' in board))
+        return result
+      }),
     ])
     if (synced.length) {
       const syncedAt = new Date().toISOString()
@@ -328,11 +353,14 @@ serve(async (req) => {
         .from('news_sync_status')
         .upsert(synced.map((source) => ({ source, synced_at: syncedAt })), { onConflict: 'source' })
       if (error) console.error('news-sync: status write failed:', error)
+      failedRun = !!error
     }
     await usage.flush()
     return json({ ok: true, headlines, models, arena })
   } catch (error) {
     console.error('news-sync failed:', error)
     return json({ error: 'Failed to sync news' }, 500)
+  } finally {
+    await backfill?.finish(failedRun)
   }
 })

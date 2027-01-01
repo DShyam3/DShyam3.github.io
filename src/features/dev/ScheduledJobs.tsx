@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Play } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { InfoTip } from '@/components/ui/info-tip';
@@ -8,8 +8,9 @@ import { supabase } from '@/integrations/supabase/client';
 import { formatRelativeTime } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 import { formatDuration } from './api-status';
+import type { useJobs } from './useDevHealth';
 import { Fold } from './Fold';
-import { JOBS, NEEDS_ATTENTION, STATE_LABELS, canRun, evidenceNote, formatWait, jobName, jobState, nextRun, sortJobs, type JobState, type ScheduledJob } from './jobs';
+import { JOBS, NEEDS_ATTENTION, STATE_LABELS, canRun, evidenceNote, formatWait, jobName, jobState, nextRun, sortJobs, type JobState } from './jobs';
 
 const STATE_TONE: Record<JobState, string> = {
   worked: 'bg-positive/10 text-positive',
@@ -27,21 +28,10 @@ const formatDue = (ms: number, nowMs: number) =>
     ? { weekday: 'short', hour: '2-digit', minute: '2-digit' }
     : { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-export function ScheduledJobs({ nowMs }: { nowMs: number }) {
+export function ScheduledJobs({ nowMs, jobs, busy }: { nowMs: number; jobs: ReturnType<typeof useJobs>; busy: Set<string> }) {
   const queryClient = useQueryClient();
   // What the last press of each Run button came back with.
   const [notes, setNotes] = useState<Record<string, string>>({});
-  const jobs = useQuery({
-    queryKey: ['dev', 'jobs'],
-    staleTime: 30_000,
-    refetchInterval: 60_000,
-    queryFn: async (): Promise<ScheduledJob[] | null> => {
-      const { data, error } = await supabase.rpc('get_scheduled_jobs');
-      if (error?.code === 'PGRST202') return null;
-      if (error) throw error;
-      return data ?? [];
-    },
-  });
   const run = useMutation({
     mutationFn: async (job: string) => {
       const { data, error } = await supabase.rpc('run_scheduled_job', { p_job: job });
@@ -84,6 +74,7 @@ export function ScheduledJobs({ nowMs }: { nowMs: number }) {
           {rows.map((row) => {
             const state = jobState(row, nowMs);
             const next = row.active ? nextRun(row.schedule, nowMs) : null;
+            const running = busy.has(row.job.startsWith('watchlist-daily-sync-') ? 'watchlist-cron-sync' : row.job);
             const unit = JOBS[row.job]?.unit;
             const last = [
               row.started_at ? `Ran ${formatRelativeTime(row.started_at, nowMs)}` : 'No run recorded',
@@ -111,11 +102,11 @@ export function ScheduledJobs({ nowMs }: { nowMs: number }) {
                     variant="outline"
                     className="shrink-0"
                     aria-label={`Run ${jobName(row.job)} now`}
-                    disabled={run.isPending && run.variables === row.job}
+                    disabled={running || (run.isPending && run.variables === row.job)}
                     onClick={() => run.mutate(row.job)}
                   >
                     <Play aria-hidden="true" />
-                    Run
+                    {running ? 'Busy' : 'Run'}
                   </Button>
                 )}
               </li>

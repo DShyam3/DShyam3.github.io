@@ -2,6 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, History, RefreshCw } from 'lucide-react';
 import { LoadingPanel } from './LoadingPanel';
+import { BackfillPanel } from './BackfillPanel';
+import { coverageRows, isRunning } from './backfill';
+import { useBackfill, useJobs, useRoom } from './useDevHealth';
+import { NEEDS_ATTENTION, jobState } from './jobs';
 import { ScheduledJobs } from './ScheduledJobs';
 import { Backup } from './Backup';
 import { RoomLeft } from './RoomLeft';
@@ -70,9 +74,22 @@ const HISTORY_RANGES = [
   { key: '30d', label: '30d' },
 ] as const;
 
+const BACKUP_DATE = 'site-backup-last';
+
 export default function Dev() {
   const { isAdmin, isAuthLoading } = useAuth();
   const queryClient = useQueryClient();
+  const jobs = useJobs(isAdmin);
+  const room = useRoom(isAdmin);
+  const progress = useBackfill(isAdmin);
+  const [lastBackup, setLastBackup] = useState(() => {
+    try { return localStorage.getItem(BACKUP_DATE); } catch { return null; }
+  });
+  const recordBackup = () => {
+    const date = new Date().toISOString();
+    try { localStorage.setItem(BACKUP_DATE, date); } catch { /* Display the date for this visit. */ }
+    setLastBackup(date);
+  };
   const [refreshing, setRefreshing] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [statusFilter, setStatusFilter] = useChoice<StatusFilter>('status', ['attention', 'healthy', 'idle'], 'all');
@@ -216,7 +233,10 @@ export default function Dev() {
   const cards = SERVICES.map((svc, i) => {
     const query = statusQueries[i];
     const rows = query.data ?? [];
-    const live = rateLimitsQuery.data ? liveWindow(svc, rateLimitsQuery.data, nowMs) : null;
+    const limits = rateLimitsQuery.isSuccess ? rateLimitsQuery.data : undefined;
+    // Only a confirmed absent row means disabled. Stale or unreadable windows are unknown.
+    const live = limits ? liveWindow(svc, limits, nowMs)
+      ?? (svc.budgetPeriod && limits.some(l => l.key === svc.rateLimitPrefix) ? undefined : null) : undefined;
     const state: ServiceCardProps['state'] = query.isError ? 'error' : query.isPending ? 'pending' : 'ok';
     return { svc, rows, live, state, status: serviceStatus(rows, svc, live) };
   });
@@ -331,7 +351,21 @@ export default function Dev() {
       : `${SERVICES.find((s) => s.id === historyService)?.name ?? historyService} history`;
   const historyTimeoutMs = (row: UsageRow) => serviceForProvider(row.provider)?.timeoutMs ?? null;
 
-  const overallLabel = anyPending
+  const busy = new Set(progress.data?.runs.filter(run => isRunning(run, nowMs)).map(run => run.job));
+  const metrics = coverageRows(progress.data, nowMs, {
+    omdb: cards.find(c => c.svc.id === 'omdb')?.live,
+    streaming: cards.find(c => c.svc.id === 'streaming')?.live,
+  });
+  const stalled = [...metrics.values()].filter(m => m.estimate.stalled).length;
+  const jobIssues = jobs.data?.filter(j => NEEDS_ATTENTION.includes(jobState(j, nowMs))).length;
+  const notices = [
+    jobs.isError ? 'Job status unavailable' : jobIssues && jobIssues + (jobIssues === 1 ? ' job needs attention' : ' jobs need attention'),
+    room.usage.isError ? 'Storage unavailable' : room.fullest > 0.8 && 'Storage over 80%',
+    lastBackup && nowMs - Date.parse(lastBackup) > 30 * 86_400_000 && 'Last backup here over 30 days ago',
+    progress.isError ? 'Backfills unavailable' : stalled && stalled + ' stalled',
+    rateLimitsQuery.isError && 'Limits unavailable',
+  ].filter(Boolean);
+  const overallLabel = anyPending || jobs.isPending || progress.isPending || room.usage.isPending
     ? 'Checking…'
     : allStatusFailed
       ? 'Offline'
@@ -339,11 +373,11 @@ export default function Dev() {
         ? `${counts.problem} failing`
         : counts.warning > 0
           ? `${counts.warning} warning${counts.warning === 1 ? '' : 's'}`
-          : 'All services clear';
+          : notices.length ? 'Needs attention' : 'All services clear';
 
   const overallTone = counts.problem > 0 || allStatusFailed
     ? 'text-destructive'
-    : counts.warning > 0
+    : counts.warning > 0 || notices.length
       ? 'text-chart-4'
       : 'text-positive';
 
@@ -373,6 +407,7 @@ export default function Dev() {
                     {overallLabel}
                   </h2>
                 </div>
+                {notices.length > 0 && <p className="text-xs text-foreground">{notices.join(' · ')}</p>}
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -417,6 +452,8 @@ export default function Dev() {
           </section>
         )}
 
+        <BackfillPanel query={progress} metrics={metrics} now={nowMs} stalled={stalled} />
+
         {/* Active Alerts Strip (only when attention is needed) */}
         {alerts.length > 0 && (
           <section
@@ -456,9 +493,9 @@ export default function Dev() {
           </section>
         )}
 
-        <Backup />
+        <Backup last={lastBackup} onComplete={recordBackup} />
 
-        <ScheduledJobs nowMs={nowMs} />
+        <ScheduledJobs nowMs={nowMs} jobs={jobs} busy={busy} />
 
         {/* Full-width Inline Traffic & Errors Chart */}
         <TrafficChartSection
@@ -481,7 +518,7 @@ export default function Dev() {
           nowMs={nowMs}
         />
 
-        <RoomLeft />
+        <RoomLeft {...room} />
 
         <LoadingPanel />
 
@@ -489,7 +526,8 @@ export default function Dev() {
           id="dev-services"
           title="SERVICES"
           wanted={statusFilter !== 'all'}
-          note={!anyPending && `${counts.healthy} healthy · ${counts.idle} idle`}
+          note={!anyPending && [counts.healthy + ' healthy', counts.idle + ' idle',
+            cards.some(c => c.status.health === 'paused') && 'Streaming paused'].filter(Boolean).join(' · ')}
         >
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <PillSwitch

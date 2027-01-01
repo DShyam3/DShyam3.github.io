@@ -121,7 +121,7 @@ export function parseOmdbSeasonResponse(json: unknown): OmdbSeasonOutcome {
   }
   if (data.Response !== 'True') return { kind: 'error', message: 'OMDb response had no Response flag' };
 
-  if (!Array.isArray(data.Episodes)) return { kind: 'episodes', episodes: [] };
+  if (!Array.isArray(data.Episodes)) return { kind: 'error', message: 'OMDb response had no episode list' };
 
   const episodes: OmdbSeasonEpisodeScore[] = [];
   const seen = new Set<number>();

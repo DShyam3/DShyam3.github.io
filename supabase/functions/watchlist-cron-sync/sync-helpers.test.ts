@@ -15,6 +15,7 @@ import {
   parseItemTarget,
   parseOmdbResponse,
   matchOmdbSeasonEpisodes,
+  episodeIdClaims,
   parseOmdbSeasonResponse,
   parseShard,
   pickCollection,
@@ -426,8 +427,8 @@ Deno.test('parseOmdbSeasonResponse classifies errors and parses deduplicated pos
     parseOmdbSeasonResponse({ Response: 'False', Error: 'Invalid API key!' }),
     { kind: 'error', message: 'Invalid API key!' },
   )
-  assertJsonEquals(parseOmdbSeasonResponse({ Response: 'True' }), { kind: 'episodes', episodes: [] })
-  assertJsonEquals(parseOmdbSeasonResponse({ Response: 'True', Episodes: 'N/A' }), { kind: 'episodes', episodes: [] })
+  assertJsonEquals(parseOmdbSeasonResponse({ Response: 'True' }), { kind: 'error', message: 'OMDb response had no episode list' })
+  assertJsonEquals(parseOmdbSeasonResponse({ Response: 'True', Episodes: 'N/A' }), { kind: 'error', message: 'OMDb response had no episode list' })
 
   assertJsonEquals(
     parseOmdbSeasonResponse({
@@ -494,4 +495,95 @@ Deno.test('matchOmdbSeasonEpisodes avoids shifted number fallback when season co
   // Episode 1 matches by air date; Episode 2 must not fall back to shifted number 2 when counts differ.
   assertJsonEquals(matched.get(1), { imdb_id: 'tt0000001', imdb_rating: 8.4 })
   assertJsonEquals(matched.get(2), undefined)
+})
+
+Deno.test('same-day releases use exact matches before numbering, without averaging unrelated scores', () => {
+  const date = '2025-04-17'
+  const local = [
+    { episode_number: 1, release_date: date, title: 'Translated' },
+    { episode_number: 2, release_date: date, title: 'Jetty' },
+  ]
+  const remote = [
+    { episode_number: 1, released: date, title: 'Jetty', imdb_id: 'tt1234567', imdb_rating: 6 },
+    { episode_number: 2, released: date, title: 'Landing', imdb_id: 'tt1234568', imdb_rating: 8 },
+  ]
+  for (const order of [local, local.toReversed()]) {
+    const matched = matchOmdbSeasonEpisodes(order, remote)
+    assertEquals(matched.get(1), undefined)
+    assertJsonEquals(matched.get(2), { imdb_id: 'tt1234567', imdb_rating: 6 })
+  }
+  assertEquals(matchOmdbSeasonEpisodes([local[0]], remote).size, 0)
+  const aligned = matchOmdbSeasonEpisodes(local.map(ep => ({ ...ep, title: null })), remote)
+  assertEquals(aligned.get(1)?.imdb_rating, 6)
+  assertEquals(aligned.get(2)?.imdb_rating, 8)
+})
+
+Deno.test('a repeated name needs corroboration and a conflicting date blocks a positional guess', () => {
+  const local = [
+    { episode_number: 1, title: 'North', release_date: '2025-01-18' },
+    { episode_number: 2, title: 'North', release_date: '2025-01-17' },
+  ]
+  const remote = [
+    { episode_number: 1, title: 'North', released: '2025-01-17', imdb_id: 'tt1234567', imdb_rating: 4 },
+    { episode_number: 2, title: 'North', released: '2025-01-18', imdb_id: 'tt1234568', imdb_rating: 8 },
+  ]
+  const matched = matchOmdbSeasonEpisodes(local, remote)
+  assertEquals(matched.get(1)?.imdb_id, 'tt1234568')
+  assertEquals(matched.get(2)?.imdb_id, 'tt1234567')
+  assertEquals(matchOmdbSeasonEpisodes(local.map(ep => ({ ...ep, release_date: null })), remote).size, 0)
+  assertEquals(matchOmdbSeasonEpisodes([local[0]], [remote[0]]).size, 0)
+})
+
+Deno.test('do not swap IDs when dates contradict a pair of exact titles', () => {
+  const local = [
+    { episode_number: 1, title: 'North', release_date: '2025-01-17' },
+    { episode_number: 2, title: 'South', release_date: '2025-01-18' },
+  ]
+  const remote = [
+    { episode_number: 1, title: 'South', released: '2025-01-17', imdb_id: 'tt1234567', imdb_rating: 4 },
+    { episode_number: 2, title: 'North', released: '2025-01-18', imdb_id: 'tt1234568', imdb_rating: 8 },
+  ]
+  assertEquals(matchOmdbSeasonEpisodes(local, remote).size, 0)
+})
+
+Deno.test('duplicate provider IDs cannot be written even when titles and dates agree', () => {
+  const local = [{ episode_number: 1, title: 'Bay' }, { episode_number: 2, title: 'Bridge' }]
+  const remote = local.map(ep => ({ ...ep, imdb_id: 'tt1234567', imdb_rating: 8 }))
+  assertEquals(matchOmdbSeasonEpisodes(local, remote).size, 0)
+})
+
+Deno.test('an unmatched sibling keeps its IMDb ID even when a provider gives it to a different episode', () => {
+  const sibling = { episode_number: 1, title: 'Island', imdb_id: 'tt1234567' }
+  const candidate = { episode_number: 2, title: 'Harbour', imdb_id: null }
+  const answer = { ...candidate, imdb_id: sibling.imdb_id, imdb_rating: 8 }
+  assertEquals(matchOmdbSeasonEpisodes([sibling, candidate], [answer]).size, 0)
+  const claim = episodeIdClaims([{ episodes: [sibling] }, { episodes: [candidate] }])
+  assertEquals(matchOmdbSeasonEpisodes([candidate], [answer], claim).size, 0)
+  assertEquals(matchOmdbSeasonEpisodes([sibling], [{ ...sibling, imdb_rating: 8 }], claim).size, 1)
+})
+
+Deno.test('shared IDs block direct and ID-less rating updates but permit a new unclaimed ID', () => {
+  const first = { episode_number: 1, imdb_id: 'tt1234567', imdb_rating: 7 }
+  const second = { episode_number: 1, title: 'Bay', imdb_id: first.imdb_id, imdb_rating: null }
+  const claim = episodeIdClaims([{ episodes: [first] }, { episodes: [second] }])
+  assertEquals(claim(second), false)
+  for (const imdb_id of [null, first.imdb_id]) {
+    assertEquals(matchOmdbSeasonEpisodes([second], [{ ...second, imdb_id, imdb_rating: 8 }], claim).size, 0)
+  }
+  const fixed = { ...second, imdb_id: 'tt1234568', imdb_rating: 8 }
+  assertEquals(matchOmdbSeasonEpisodes([second], [fixed], claim).get(1)?.imdb_id, fixed.imdb_id)
+  assertEquals(claim(first), false)
+})
+
+Deno.test('concurrent season workers cannot claim each other’s proposed or previously held IDs', () => {
+  const first = { episode_number: 1, title: 'Headland', imdb_id: 'tt1234567' }
+  const second = { episode_number: 1, title: 'Ocean', imdb_id: null }
+  const claim = episodeIdClaims([{ episodes: [first] }, { episodes: [second] }])
+  const correction = { ...first, imdb_id: 'tt1234568', imdb_rating: 9 }
+  assertEquals(matchOmdbSeasonEpisodes([first], [correction], claim).size, 1)
+  const old = first.imdb_id
+  first.imdb_id = correction.imdb_id
+  for (const imdb_id of [old, correction.imdb_id]) {
+    assertEquals(matchOmdbSeasonEpisodes([second], [{ ...second, imdb_id, imdb_rating: 8 }], claim).size, 0)
+  }
 })

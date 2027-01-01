@@ -1,6 +1,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.8'
 import { createUsageBatcher } from '../_shared/api-usage.ts'
+import { startBackfill, type BackfillRun } from '../_shared/backfill.ts'
 import { requireAdmin } from '../_shared/require-admin.ts'
 import { selectAllPages } from '../_shared/select-all-pages.ts'
 import { isServiceRoleRequest } from '../_shared/service-role.ts'
@@ -39,6 +40,8 @@ serve(async (req) => {
 
   const deadline = Date.now() + DEADLINE_MS
   let usage = createUsageBatcher('edge')
+  let backfill: BackfillRun | null = null
+  let failedRun = true
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')
     const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
@@ -55,14 +58,12 @@ serve(async (req) => {
     }
 
     const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false } })
-    // One run at a time: a run is over well within this.
+    // Keep the cooldown even after a short run releases its claim.
     const { data: overLimit, error: limitError } = await admin.rpc('check_rate_limit', { p_key: JOB, p_limit: 1, p_window_seconds: 300 })
     if (limitError) throw limitError
-    // The limit counts in fixed five minutes, so two runs can stand either side of a mark.
-    const { data: running, error: runningError } = await admin.from('job_runs').select('id')
-      .eq('job', JOB).is('finished_at', null).gte('started_at', new Date(Date.now() - 150_000).toISOString()).limit(1)
-    if (runningError) throw runningError
-    if (overLimit === true || running.length) return json({ error: 'Too many requests', retry_after: 300 }, 429)
+    if (overLimit === true) return json({ error: 'Too many requests', retry_after: 300 }, 429)
+    backfill = await startBackfill(admin, JOB)
+    if (!backfill) return json({ error: 'Already running' }, 409)
 
     const [books, lookups] = await Promise.all([
       selectAllPages<Book>(
@@ -130,21 +131,7 @@ serve(async (req) => {
       },
     }
 
-    let runId: number | undefined
-    const result = await run(books.data ?? [], lookups.data ?? [], {
-      store,
-      get,
-      started: async (total) => {
-        const { data, error } = await admin.from('job_runs').insert({ job: JOB, total }).select('id').single()
-        if (error) throw error
-        runId = data.id
-      },
-    })
-
-    const { error: recordError } = await admin.from('job_runs')
-      .update({ finished_at: new Date().toISOString(), done: result.done, filled: result.filled, failed: result.failed })
-      .eq('id', runId)
-    if (recordError) throw recordError
+    const result = await run(books.data ?? [], lookups.data ?? [], { store, get, progress: backfill.progress })
 
     // Copies whose book was deleted, or given another cover. The books are read after the files, and whole, or nothing goes.
     const { data: kept, error: listError } = await files.list('', { limit: 1000 })
@@ -158,12 +145,13 @@ serve(async (req) => {
       if (names.length) await Promise.all(names.map(store.remove))
     }
 
+    failedRun = false
     return json(result)
   } catch (error) {
     // Generic on the wire, detail in the function logs.
     console.error('books-nightly-fill failed:', error instanceof Error ? error.message : (error as { message?: string })?.message)
     return json({ error: 'Something went wrong' }, 500)
   } finally {
-    await usage.flush()
+    await Promise.all([backfill?.finish(failedRun), usage.flush()])
   }
 })

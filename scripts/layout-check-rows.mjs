@@ -141,6 +141,25 @@ const RPC = {
     { key: 'recorded:streaming_availability', window_start: monthStart, count: 791 },
     { key: 'provider:streaming_availability', window_start: midnight, count: 799 },
   ],
+  get_backfill_progress: {
+    work: { books: 100, books_ready: 97, title_refresh: 135, streaming: 50, episode_ids: 40, episode_shared: 8, episode_seasons: 4 },
+    runs: [
+      {job: 'books-nightly-fill', started_at: ago(0.01), finished_at: null, total: 45, done: 12, filled: 9, failed: 1},
+      {job: 'watchlist-cron-sync', started_at: ago(2), finished_at: ago(1.95), total: 1234567, done: 1234566, failed: 1, filled: 0},
+    ],
+    rows: [
+      { key: 'imdb', total: 123456, filled: 123000, checked: 123456, refresh: 135, retry: null },
+      { key: 'episodes', total: 423000, filled: 422900, checked: 422941, refresh: 0, retry: null },
+      { key: 'streaming', total: 1600, filled: 1067, checked: 1550, refresh: 22, retry: 11 },
+      { key: 'books_cover', total: 500, filled: 254, checked: 400, refresh: 12, retry: 3 },
+      { key: 'books_pages', total: 0, filled: 0, checked: 0, refresh: 0, retry: 0 },
+      { key: 'bank_history', total: 4, filled: 3, checked: null, retry: null, refresh: null },
+      { key: 'links', total: 80, filled: 72, checked: 72, refresh: 12, retry: null },
+    ],
+    history: Array.from({length: 15}, (_, i) => ({
+      key: 'books_cover', day: ago((14-i)*24).slice(0,10), total: 500, filled: 114+i*10, checked: 260+i*10,
+    })),
+  },
   get_scheduled_jobs: [
     job('news-sync', '15 * * * *', 1, 'worked'),
     job('truelayer-daily-sync', '0 5 * * *', 3, 'partly'),

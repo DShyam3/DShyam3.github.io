@@ -27,6 +27,7 @@ interface JobInfo {
 }
 
 export const JOBS: Record<string, JobInfo> = {
+  'dev-backfill-snapshot': { name: 'Backfill coverage history', noRun: 'Recorded daily.' },
   'api-usage-rollup': { name: 'API usage totals' },
   'books-nightly-fill': { name: 'Book covers and details', unit: 'books filled in' },
   'finance-daily-snapshot': { name: 'Finance daily snapshot' },

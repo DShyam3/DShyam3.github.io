@@ -186,13 +186,25 @@ Dashboard and Bank Accounts pages (and the Bank Sync Status panel) show a live
 countdown ("Sync in 12m 05s") during the cooldown window and are disabled until
 the next sync is allowed.
 
-Watchlist spreads up to 900 Streaming Availability lookups across each billing
+Watchlist spreads up to 990 Streaming Availability lookups across each billing
 month to fill missing UK links. Scheduled and single-title checks share the
 allowance. Titles with no previous check come first, newest releases first.
 A completed check waits 30 days before another attempt, even if it finds no link.
 Without a confirmed billing period, these lookups pause. OMDb shares up to
 900 lookups per UTC day across films, series, seasons and episodes. Other sync
 work can continue when either allowance runs out. [Dev shows both allowances](../dev/API_BUDGETS.md).
+
+Automatic and manual Watchlist syncs share one running slot. During a nightly
+run, one IMDb title lookup serves all due active library entries with that ID,
+even across parts of the schedule. A single-title resync stays on that title.
+An aired episode with a missing IMDb rating can get its own check. Episodes
+sharing an IMDb ID within a series wait for a distinct match, even across seasons.
+Episodes released together keep separate scores. A bundled episode can combine
+the scores of explicitly named parts released together. Unchecked
+items go first. Titles and episodes without a rating wait 30 days if released
+over a year ago, otherwise seven days. Failed requests do not count as answers.
+A missing score leaves the existing one in place for the same IMDb ID.
+[Dev](../dev/FEATURES.md) separates checked titles without scores from pending work.
 
 **Diary and Year in review** (`/watchlist/diary`, public):
 

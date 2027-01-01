@@ -1,5 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.8'
+import { startBackfill, type BackfillRun } from '../_shared/backfill.ts'
 import { requireAdmin } from '../_shared/require-admin.ts'
 import { isServiceRoleRequest } from '../_shared/service-role.ts'
 import { corsOriginHeader } from '../_shared/site-origins.ts'
@@ -576,6 +577,8 @@ serve(async (req) => {
   const isServiceRole = isServiceRoleRequest(authHeader, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'))
   const usage = createUsageBatcher(isServiceRole ? 'cron' : 'edge')
   const startedAt = Date.now()
+  let backfill: BackfillRun | null = null
+  let failedRun = true
   try {
     if (!authHeader) {
       return new Response(JSON.stringify({ error: 'Unauthorized: Missing Authorization header' }), {
@@ -634,6 +637,14 @@ serve(async (req) => {
     // re-walk the whole long tail.
     const body = await req.json().catch(() => ({}))
     const refresh = body?.refresh === true
+
+    backfill = await startBackfill(supabaseAdmin, 'merchant-logo-nightly')
+    if (!backfill) {
+      return new Response(JSON.stringify({ error: 'Already running' }), {
+        status: 409,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
 
     // Which merchants the ledger actually contains. Nothing is looked up for a
     // brand nobody here has paid. Paged: one plain select stops at the Data
@@ -774,8 +785,11 @@ serve(async (req) => {
     let cached = 0
     let missed = 0
     let rateLimited = false
+    let attempted = 0
+    let failed = 0
 
     for (const [index, slug] of todo.entries()) {
+      await backfill.progress({ total: todo.length, done: attempted, filled: cached, failed })
       if (Date.now() - startedAt > MAX_RUN_MS) break
       if (index > 0) await sleep(SPACING_MS)
 
@@ -783,8 +797,10 @@ serve(async (req) => {
       let image: Image | null = null
 
       try {
+        attempted++
         image = await findIcon(slug, domain, clientId, usage)
       } catch (err) {
+        failed++
         if (err instanceof RateLimited) {
           // Stop cleanly. Nothing is recorded for this merchant, so the next
           // run retries it rather than treating a throttle as "no such brand".
@@ -804,16 +820,21 @@ serve(async (req) => {
           source_domain: domain,
           resolved_at: new Date().toISOString(),
         }
-        const { data: marked } = await supabaseAdmin
+        const { data: marked, error: markError } = await supabaseAdmin
           .from('finance_merchant_logos')
           .update(miss)
           .eq('slug', slug)
           .is('storage_path', null)
           .select('slug')
+        if (markError) {
+          failed++
+          continue
+        }
         if (!marked?.length) {
-          await supabaseAdmin
+          const { error } = await supabaseAdmin
             .from('finance_merchant_logos')
             .upsert({ slug, ...miss }, { onConflict: 'slug', ignoreDuplicates: true })
+          if (error) failed++
         }
         missed++
         continue
@@ -833,15 +854,13 @@ serve(async (req) => {
         })
 
       if (uploadError) {
+        failed++
         missed++
         continue
       }
 
-      // Claim the index row only while it records no file. Two runs can
-      // overlap (every sync fires this, and the limiter lets two through in
-      // five minutes), and with random names an object no row records is an
-      // orphan nothing will ever clean up. So a row that already has a file,
-      // or a write that fails, means this upload is removed again.
+      // A manual edit can claim the row during the lookup. Remove an upload
+      // that no row records, or its random file name becomes an orphan.
       const recorded = {
         storage_path: storagePath,
         source_domain: domain,
@@ -877,6 +896,7 @@ serve(async (req) => {
         claimed = current?.storage_path === storagePath
       }
       if (!claimed) {
+        if (!lostRace) failed++
         const { error: removeError } = await supabaseAdmin.storage.from('merchant-logos').remove([storagePath])
         if (removeError) console.warn('Could not remove an unrecorded logo upload:', removeError.message)
         missed++
@@ -885,6 +905,8 @@ serve(async (req) => {
       cached++
     }
 
+    await backfill.progress({ total: todo.length, done: attempted, filled: cached, failed })
+    failedRun = false
     return new Response(JSON.stringify({
       success: true,
       merchants_seen: occurrences.size,
@@ -905,6 +927,6 @@ serve(async (req) => {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })
   } finally {
-    await usage.flush()
+    await Promise.all([backfill?.finish(failedRun), usage.flush()])
   }
 })

@@ -77,20 +77,18 @@ export function plan(books: Book[], lookups: Lookup[], now: number) {
 export async function run(
   books: Book[],
   lookups: Lookup[],
-  { store, get, now = Date.now, newId = () => crypto.randomUUID(), started = async () => {} }: {
+  { store, get, now = Date.now, newId = () => crypto.randomUUID(), progress }: {
     store: Store
     get: Get
     now?: () => number
     newId?: () => string
-    /** Told how much there is to do before any of it is. */
-    started?: (total: number) => Promise<void>
+    progress?: (counts: Omit<Result, 'remaining'>) => Promise<void>
   },
 ): Promise<Result> {
   const startedAt = now()
   const due = plan(books, lookups, startedAt)
   const lookUps = due.lookUps.slice(0, MAX_LOOKUPS)
   const copies = due.copies.slice(0, MAX_COPIES)
-  await started(lookUps.length + copies.length)
 
   /** Uploads a cover, fills the book in, and takes the upload back if the book did not want it after all. */
   const save = async (book: Book, facts: Facts, cover: Cover | null) => {
@@ -102,9 +100,13 @@ export async function run(
     return filled.length > 0
   }
 
+  // An edition match depends on the existing cover, ISBN and fields needed.
+  const answers = new Map<string, ReturnType<typeof lookUp>>()
   const lookUpOne = async (book: Book) => {
-    const found = await lookUp(book, get)
     const wants = missingFrom(book)
+    const key = JSON.stringify([book.title, book.author, book.isbn, book.cover_url, wants])
+    if (!answers.has(key)) answers.set(key, lookUp(book, get))
+    const found = await answers.get(key)
     // An address with no picture behind it is no cover.
     let cover: Cover | null = null
     let coverFailed: unknown
@@ -134,6 +136,8 @@ export async function run(
   }
 
   const result: Result = { total: lookUps.length + copies.length, done: 0, filled: 0, failed: 0, remaining: 0 }
+  const report = () => progress?.({ total: result.total, done: result.done, filled: result.filled, failed: result.failed })
+  await report()
   for (const [queue, work, until] of [[lookUps, lookUpOne, LOOKUP_MS], [copies, copyOne, RUN_MS]] as const) {
     let inARow = 0
     for (const book of queue) {
@@ -143,13 +147,15 @@ export async function run(
         inARow = 0
       } catch (error) {
         result.failed++
-        if (error instanceof Stop) { result.done++; break }
+        if (error instanceof Stop) break
         await store.remember(book, { failed_at: new Date(now()).toISOString() }).catch(() => {})
         if (!(error instanceof Unavailable)) console.error('books-nightly-fill: a book was not saved:', error instanceof Error ? error.message : error)
         // The other queue may still go: the pictures come from other machines than the catalogue.
-        if (++inARow >= GIVE_UP_AFTER) { result.done++; break }
+        if (++inARow >= GIVE_UP_AFTER) break
+      } finally {
+        result.done++
+        await report()
       }
-      result.done++
     }
   }
   result.remaining = due.lookUps.length + due.copies.length - (result.done - result.failed)

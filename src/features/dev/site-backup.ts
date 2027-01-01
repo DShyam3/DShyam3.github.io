@@ -9,6 +9,7 @@ import { makeZip, type ZipEntry } from './zip';
 export const LEFT_OUT: Record<string, string> = {
   admin_users: 'who may sign in as the owner',
   api_usage_events: 'the log of each call the site made; the daily totals are here',
+  dev_backfill_daily: 'rolling coverage totals for Dev',
   dev_job_presses: 'when Run was last pressed',
   api_request_budgets: 'live service allowances that must be checked with the provider before a restore',
   streaming_link_checks: 'temporary retry times for Watchlist links',

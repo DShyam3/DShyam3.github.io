@@ -1,7 +1,11 @@
 import { arenaRows, type ArenaRow } from './catalogue.ts'
 
 /** Leave time for writes and telemetry inside the two-minute cron request. */
-export async function readArenaBoard(arena: string, read: (offset: number, timeoutMs: number) => Promise<unknown>) {
+export async function readArenaBoard(
+  arena: string,
+  read: (offset: number, timeoutMs: number) => Promise<unknown>,
+  sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms)),
+) {
   const deadline = Date.now() + 75_000
   const rows = new Map<string, ArenaRow>()
   let total: number | undefined
@@ -17,7 +21,11 @@ export async function readArenaBoard(arena: string, read: (offset: number, timeo
       payload = await fetchPage(12_000)
     } catch (error) {
       if (retried || !(error instanceof Error) || error.name !== 'TimeoutError') throw error
+      // Stagger retries when multiple boards time out together.
+      const backoff = 500 + Math.floor(Math.random() * 500)
+      if (Date.now() + backoff >= deadline) throw error
       retried = true
+      await sleep(backoff)
       payload = await fetchPage(20_000)
     }
     // Deleting absent models is safe only after a complete snapshot.

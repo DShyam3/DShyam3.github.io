@@ -1,5 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.8'
+import { oncePerRun, startBackfill, type BackfillRun } from '../_shared/backfill.ts'
 import { requireAdmin } from '../_shared/require-admin.ts'
 import { isServiceRoleRequest } from '../_shared/service-role.ts'
 import { createUsageBatcher } from '../_shared/api-usage.ts'
@@ -55,6 +56,8 @@ serve(async (req) => {
   }
 
   let usage = createUsageBatcher('edge')
+  let backfill: BackfillRun | null = null
+  let failedRun = true
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')
     const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
@@ -76,6 +79,8 @@ serve(async (req) => {
     }
 
     const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false } })
+    backfill = await startBackfill(admin, 'links-daily-check')
+    if (!backfill) return json({ error: 'Already running' }, 409)
     const [linksResult, checksResult] = await Promise.all([
       selectAllPages<LinkRow>(
         (from, to) => admin.from('links').select('id, url', { count: 'exact' }).order('id').range(from, to),
@@ -109,25 +114,31 @@ serve(async (req) => {
     const queue = [...links]
     let checked = 0
     let failed = 0
+    let writeFailures = 0
+    await backfill.progress({ total: links.length, done: 0 })
+    const checkOnce = oncePerRun(async url => {
+      const checkStarted = Date.now()
+      const result = await checkLink(url, {
+        fetch,
+        resolve: resolveWithDns,
+        signal: AbortSignal.timeout(PER_LINK_MS),
+      })
+      // One record per distinct URL, not per hop: a site that answered at all is a
+      // working call, whatever its status. Never the link's host: saved links
+      // are the owner's, and these totals are kept forever.
+      usage.record({
+        provider: 'link_check',
+        endpoint: 'check',
+        statusCode: result.status,
+        outcome: result.status == null ? 'error' : 'ok',
+        durationMs: Date.now() - checkStarted,
+      })
+      return result
+    })
     const worker = async () => {
       for (let link = queue.shift(); link; link = queue.shift()) {
         if (Date.now() - startedAt > RUN_BUDGET_MS) return
-        const checkStarted = Date.now()
-        const result = await checkLink(link.url, {
-          fetch,
-          resolve: resolveWithDns,
-          signal: AbortSignal.timeout(PER_LINK_MS),
-        })
-        // One record per link, not per hop: a site that answered at all is a
-        // working call, whatever its status. Never the link's host: saved links
-        // are the owner's, and these totals are kept forever.
-        usage.record({
-          provider: 'link_check',
-          endpoint: 'check',
-          statusCode: result.status,
-          outcome: result.status == null ? 'error' : 'ok',
-          durationMs: Date.now() - checkStarted,
-        })
+        const result = await checkOnce(link.url)
         // Stored with the URL it is for: if the owner changes the link
         // mid-run, the page ignores this result and the next run starts its
         // streak afresh.
@@ -138,20 +149,23 @@ serve(async (req) => {
         if (writeError) {
           // A link deleted mid-run fails its foreign key here; nothing to keep.
           console.error('links-check: could not save a result:', writeError.message)
-          continue
+          writeFailures++
+        } else {
+          checked++
+          if (row.check_failures > 0) failed++
         }
-        checked++
-        if (row.check_failures > 0) failed++
+        await backfill?.progress({ total: links.length, done: checked + writeFailures, failed: failed + writeFailures })
       }
     }
     await Promise.all(Array.from({ length: CONCURRENCY }, worker))
 
     // `failed`: links that failed this run, whether or not the page flags them yet.
+    failedRun = false
     return json({ checked, failed, unchecked: links.length - checked })
   } catch (error) {
     console.error('links-check failed:', error instanceof Error ? error.message : error)
     return json({ error: 'Something went wrong' }, 500)
   } finally {
-    await usage.flush()
+    await Promise.all([backfill?.finish(failedRun), usage.flush()])
   }
 })

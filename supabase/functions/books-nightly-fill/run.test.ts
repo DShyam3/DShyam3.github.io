@@ -52,12 +52,15 @@ const deps = (store: Store, get = openLibrary) => ({ store, get, now: () => NOW,
 
 Deno.test('fills what is missing and nothing else', async () => {
   const { store, log, facts } = keeping()
-  let told = 0
-  const result = await run([{ ...full, cover_url: null, cover_path: null, page_count: null }], [], { ...deps(store), started: (total) => { told = total; return Promise.resolve() } })
+  const reports: unknown[] = []
+  const result = await run([{ ...full, cover_url: null, cover_path: null, page_count: null }], [], { ...deps(store), progress: async counts => { reports.push(counts) } })
   assertJsonEquals(facts, [{ cover_url: COVER, page_count: 300, cover_path: 'new.jpg' }])
   assertJsonEquals(log, ['up new.jpg', 'a looked_up_at'])
   assertJsonEquals(result, { total: 1, done: 1, filled: 1, failed: 0, remaining: 0 })
-  assertEquals(told, 1)
+  assertJsonEquals(reports, [
+    { total: 1, done: 0, filled: 0, failed: 0 },
+    { total: 1, done: 1, filled: 1, failed: 0 },
+  ])
 })
 
 Deno.test('takes a cover back when the book got one meanwhile', async () => {
@@ -85,7 +88,12 @@ Deno.test('stops asking a catalogue that is down or has had enough, and leaves t
   const books = Array.from({ length: 40 }, (_, i) => ({ ...full, id: `${i}`, isbn: null }))
   const down = await run(books, [], deps(keeping().store, () => Promise.reject(new Unavailable())))
   assertJsonEquals(down, { total: MAX_LOOKUPS, done: 3, filled: 0, failed: 3, remaining: 40 })
-  const limited = await run(books, [], deps(keeping().store, () => Promise.resolve(new Response('', { status: 429 }))))
+  const reports: unknown[] = []
+  const limited = await run(books, [], {
+    ...deps(keeping().store, () => Promise.resolve(new Response('', { status: 429 }))),
+    progress: async counts => { reports.push(counts) },
+  })
+  assertJsonEquals(reports.at(-1), { total: MAX_LOOKUPS, done: 1, filled: 0, failed: 1 })
   assertEquals(limited.done, 1)
   const late = keeping()
   await run(books, [], deps(late.store, () => Promise.reject(new Stop())))
@@ -127,4 +135,14 @@ Deno.test('a run has an end, in books and in time', async () => {
 Deno.test('cleans up only files no book names, a day old', () => {
   const files = [{ name: 'used.jpg', created_at: ago(9e8) }, { name: 'old.jpg', created_at: ago(9e7) }, { name: 'new.jpg', created_at: ago(1000) }, { name: 'undated', created_at: null }]
   assertJsonEquals(unused(files, new Set(['used.jpg']), NOW), ['old.jpg'])
+})
+
+Deno.test('duplicate catalogue misses share a lookup, but each book remembers its own result', async () => {
+  const { store, log } = keeping()
+  const book = { ...full, isbn: null }
+  let calls = 0
+  const get = () => { calls++; return Promise.resolve(Response.json({ docs: [] })) }
+  await run([book, { ...book, id: 'b' }, { ...book, id: 'c', author: 'Else' }], [], deps(store, get))
+  assertEquals(calls, 2)
+  assertJsonEquals(log, ['a looked_up_at', 'b looked_up_at', 'c looked_up_at'])
 })

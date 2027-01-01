@@ -69,6 +69,25 @@ describe('describeResult', () => {
 });
 
 describe('serviceStatus', () => {
+  it('separates a confirmed pause from unreadable quotas and old successful calls', () => {
+    const last = row({ provider: 'streaming_availability' });
+    const streaming = SERVICES.find(s => s.id === 'streaming')!;
+    const omdb = SERVICES.find(s => s.id === 'omdb')!;
+    expect(serviceStatus([last], streaming, null)).toMatchObject({ health: 'paused', lastCall: last });
+    expect(serviceStatus([last], streaming, undefined).health).toBe('unconfirmed');
+    expect(serviceStatus([], omdb, null).health).toBe('unconfirmed');
+    expect(serviceStatus([last], streaming, { count: 0, cap: 990, resetsInSec: null }).health).toBe('ok');
+  });
+  it('distinguishes refused model files while preserving failures and raw call totals', () => {
+    const missing = row({ provider: 'huggingface', outcome: 'error', status_code: 401, request_count: 8 });
+    const outage = row({ provider: 'lmarena', outcome: 'error', status_code: 502 });
+    expect(serviceStatus([missing], service).health).toBe('partial');
+    expect(describeResult(missing, null)).toContain('Metadata unavailable');
+    expect(debugHint(missing, null)).toContain('week');
+    expect(serviceStatus([outage, missing], service).health).toBe('failing');
+    expect(serviceStatus([{ ...missing, provider: 'tmdb' }], service).health).toBe('failing');
+    expect(summarise([missing, outage])).toMatchObject({ calls: 9, errors: 9 });
+  });
   it('keeps a Google limit visible and reports a successful Open Library search in the same burst', () => {
     const limited = row({ provider: 'google_books', outcome: 'rate_limited', status_code: 429 });
     const ok = row({ provider: 'open_library', endpoint: 'search.json' });
@@ -161,13 +180,15 @@ describe('liveWindow', () => {
 
   it('shows reserved calls even before a usage batch arrives, with the next UTC billing date', () => {
     const streaming = SERVICES.find(s => s.id === 'streaming')!;
-    const period = { key: 'budget:streaming_availability', window_start: '2028-02-21T17:40:00Z', count: 700 };
+    const period = { key: 'budget:streaming_availability', window_start: '2028-02-21T17:40:00Z', count: 989 };
     const now = Date.parse('2028-03-12T00:00:00Z');
     const end = Date.parse('2028-03-21T17:40:00Z');
     const live = liveWindow(streaming, [period], now);
-    expect(live).toEqual({ count: 700, cap: 900, resetsInSec: null, budgetResetsAt: end });
-    expect(serviceStatus([], streaming, live)).toMatchObject({ health: 'near-limit', reason: '700 of 900 requests reserved' });
+    expect(live).toEqual({ count: 989, cap: 990, resetsInSec: null, budgetResetsAt: end });
+    expect(serviceStatus([], streaming, live)).toMatchObject({ health: 'near-limit', reason: '989 of 990 requests reserved' });
     expect(serviceStatus([row({})], streaming, live).health).toBe('near-limit');
+    const full = liveWindow(streaming, [{ ...period, count: 990 }], now);
+    expect(serviceStatus([], streaming, full)).toMatchObject({ health: 'rate-limited', reason: '990 of 990 requests reserved' });
     expect(liveWindow(streaming, [period], end)).toBeNull();
     expect(liveWindow(streaming, [period], Date.parse(period.window_start) - 1)).toBeNull();
     expect(liveWindow(streaming, [{ ...period, key: period.key + ':other' }], now)).toBeNull();

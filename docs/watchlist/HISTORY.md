@@ -823,3 +823,7 @@ Decision:
 5. **A joined title is not split by an episode group afterwards.**
 
 Closure: migration `20261227170000_watchlist_joined_shows.sql`, `supabase/functions/watchlist-cron-sync`, `supabase/functions/_shared/series-parts.ts`, `src/features/watchlist/components/JoinShowDialog.tsx`. Not yet applied to hosted, deployed or live; the order is in `STATE.md`.
+
+### Episode identity before score coverage — 2026-12-31
+
+A shared air date can describe a whole season. Combining every result for that date can give unrelated episodes the same score. Season matching resolves unique title and date evidence first and reserves an ID across the show's seasons for the entire run. A held ID stays reserved even if a replacement looks valid, since the write could fail. Only explicit bundled parts qualify for averaging. Historical conflicts still need review.

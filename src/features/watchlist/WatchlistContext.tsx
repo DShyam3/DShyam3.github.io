@@ -703,9 +703,14 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
       if (error) throw error;
       partedId = data;
     } catch (error) { reportPersonalUpdateError(error); }
-    const synced = await Promise.all([Number(item.id), partedId].filter((id): id is number => !!id).map((id) =>
-      supabase.functions.invoke('watchlist-cron-sync', { body: { category: 'TV Shows', id } })));
-    if (synced.some(({ error }) => error)) {
+    // Both parts need a refresh, and the server admits one sync at a time.
+    let incomplete = false;
+    for (const id of new Set([Number(item.id), partedId])) {
+      if (!id) continue;
+      const { error } = await supabase.functions.invoke('watchlist-cron-sync', { body: { category: 'TV Shows', id } });
+      if (error) incomplete = true;
+    }
+    if (incomplete) {
       toast({ title: 'Episodes still to come', description: 'The next sync brings them.' });
     }
     await Promise.all([

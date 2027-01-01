@@ -1,5 +1,8 @@
 import { assertEquals, assertJsonEquals } from '../_shared/test-assert.ts'
-import { omdbAllowance, omdbResponse, streamingBatch, streamingUsage } from './request-budget.ts'
+import {
+  episodeRating, omdbAllowance, omdbEpisodePatch, omdbPatch, omdbQueue, omdbResponse,
+  streamingBatch, streamingUsage, titleIdentityPatch,
+} from './request-budget.ts'
 
 Deno.test('three OMDb workers share a partial refill and cannot overspend', async () => {
   const granted = [20, 2]
@@ -24,6 +27,89 @@ Deno.test('small runs reserve only what they need and fail closed on missing or 
 
 const older = { imdb_id: 'tt1000001', platform: 'Netflix', release_date: '2022-01-01' }
 const recent = { ...older, imdb_id: 'tt1000002', release_date: '2026-01-01' }
+
+Deno.test('only one OMDb lookup per valid ID, with every due row and first checks before refreshes', () => {
+  const now = Date.parse('2026-02-01T00:00Z')
+  const due = { ...older, scores_checked_at: '2025-09-01T00:00Z' }
+  const fresh = { ...recent, scores_checked_at: '2026-01-31T00:00Z' }
+  const duplicate = { ...recent, platform: 'Other' }
+  const queued = omdbQueue([due, recent, duplicate, fresh, { ...older, imdb_id: 'bad' }], now, false, 2)
+  assertJsonEquals(queued.map(group => group.rows), [[recent, duplicate], [due]])
+  assertJsonEquals(omdbQueue([due, recent, duplicate], now, false, 1).map(group => group.rows), [[recent, duplicate]])
+  assertEquals(omdbQueue([fresh], now, true, 1).length, 1)
+})
+
+Deno.test('only an assigned due title can request a lookup, with writeback to all other due shards', () => {
+  const now = Date.parse('2026-01-05T00:00Z')
+  const assigned = (item: { shard: number }) => item.shard === 0
+  const first = { ...recent, shard: 0 }
+  const sibling = { ...recent, shard: 1 }
+  const unassigned = { ...older, shard: 2 }
+  const fresh = { ...recent, shard: 2, scores_checked_at: '2026-01-04T00:00Z' }
+  const queue = omdbQueue([unassigned, sibling, first, fresh], now, false, 1, assigned)
+  assertJsonEquals(queue.map(group => group.rows), [[sibling, first]])
+  assertJsonEquals(omdbQueue([sibling, { ...fresh, shard: 0 }], now, false, 1, assigned), [])
+  // The single-title query reads only that title, even when another row shares its identity.
+  assertJsonEquals(omdbQueue([fresh], now, true, 1)[0].rows, [fresh])
+})
+
+Deno.test('only an actual IMDb identity replacement invalidates prior scores', () => {
+  const a = older.imdb_id
+  const b = recent.imdb_id
+  assertEquals(titleIdentityPatch(a, a), null)
+  assertEquals(titleIdentityPatch(a, 'invalid'), null)
+  assertEquals(titleIdentityPatch(a, null), null)
+  assertJsonEquals(titleIdentityPatch(undefined, b), { imdb_id: b, scores_checked_at: null })
+  assertJsonEquals(titleIdentityPatch(a, b), {
+    imdb_id: b, scores_checked_at: null, imdb_rating: null, imdb_votes: null, metascore: null, rt_score: null,
+  })
+  const previous = { imdb_id: a, imdb_rating: 7 }
+  assertEquals(episodeRating(previous, { imdb_id: a, imdb_rating: null }), 7)
+  assertEquals(episodeRating(previous, { imdb_id: null, imdb_rating: null }), 7)
+  assertEquals(episodeRating({ ...previous, imdb_id: null }, { imdb_id: b, imdb_rating: null }), 7)
+  assertEquals(episodeRating(previous, { imdb_id: b, imdb_rating: null }), null)
+  assertEquals(episodeRating(previous, { imdb_id: b, imdb_rating: 5 }), 5)
+})
+
+Deno.test('unscored mature items wait 30 days, recent and scored items wait seven', () => {
+  const now = Date.parse('2026-02-01T00:00Z')
+  const ready = (age: number, release_date: string | null, imdb_rating: number | null = null) => {
+    const scores_checked_at = new Date(now - age * 86_400_000).toISOString()
+    return omdbQueue([{ ...older, release_date, imdb_rating, scores_checked_at }], now, false, 1).length
+  }
+  assertEquals(ready(8, older.release_date), 0)
+  assertEquals(ready(30, older.release_date), 0)
+  assertEquals(ready(31, older.release_date), 1)
+  assertEquals(ready(8, older.release_date, 8.4), 1)
+  assertEquals(ready(7, recent.release_date), 0)
+  assertEquals(ready(8, recent.release_date), 1)
+  assertEquals(ready(8, '2025-02-01'), 1)
+  assertEquals(ready(8, '2025-01-31'), 0)
+  assertEquals(ready(8, null), 1)
+})
+
+Deno.test('OMDb patches preserve stored ratings when a field or title is absent', () => {
+  const checked = '2026-01-01T12:00Z'
+  const patch = omdbPatch({ imdb_rating: null, imdb_votes: 0, rt_score: null, metascore: 64 }, checked)
+  assertJsonEquals(JSON.parse(JSON.stringify(patch)), { scores_checked_at: checked, imdb_votes: 0, metascore: 64 })
+  assertJsonEquals(JSON.parse(JSON.stringify(omdbPatch(null, checked))), { scores_checked_at: checked })
+})
+
+Deno.test('a season check does not delay direct fallback and a changed air date invalidates a prior miss', () => {
+  const now = Date.parse('2026-01-04T00:00Z')
+  const episode = { ...recent, imdb_checked_at: null }
+  const missed = { ...recent, imdb_checked_at: '2026-01-02T00:00Z' }
+  assertEquals(omdbQueue([episode], now, false, 1).length, 1)
+  assertEquals(omdbQueue([missed], now, false, 1).length, 0)
+  assertEquals(omdbQueue([{ ...missed, release_date: '2026-01-03' }], now, false, 1).length, 1)
+  const at = '2026-01-04T00:00Z'
+  assertEquals(omdbEpisodePatch({ kind: 'error', message: 'offline' }, at), null)
+  assertEquals(omdbEpisodePatch({ kind: 'limit' }, at), null)
+  const scores = { imdb_rating: null, imdb_votes: null, rt_score: null, metascore: null }
+  assertEquals(omdbEpisodePatch({ kind: 'not-found' }, at)?.imdb_checked_at, at)
+  assertEquals(omdbEpisodePatch({ kind: 'scores', scores }, at)?.imdb_checked_at, at)
+  assertEquals(omdbEpisodePatch({ kind: 'scores', scores: { ...scores, imdb_rating: 7 } }, at)?.imdb_rating, 7)
+})
 
 Deno.test('only claim missing links once, newest first, and honour the database selection', async () => {
   const result = await streamingBatch([
@@ -70,4 +156,15 @@ Deno.test('only an explicit OMDb daily limit closes future batches', async () =>
     assertJsonEquals(await read(response), { kind: 'limit' })
   }
   assertEquals(stopped, 2)
+})
+
+Deno.test('transient OMDb failures cannot stamp a title or episode as checked without a score', async () => {
+  const parse = () => ({ kind: 'not-found' as const })
+  for (const [status, message] of [[200, 'Error getting data.'], [503, 'Movie not found!']] as const) {
+    const response = Response.json({ Response: 'False', Error: message }, { status })
+    const result = await omdbResponse(response, parse, async () => { throw new Error('not a quota response') })
+    assertEquals(result.kind, 'error')
+  }
+  const response = Response.json({ Response: 'False', Error: 'Movie not found!' })
+  assertEquals((await omdbResponse(response, parse, async () => {})).kind, 'not-found')
 })

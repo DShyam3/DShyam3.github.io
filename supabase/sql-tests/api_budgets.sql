@@ -33,13 +33,14 @@ SELECT pg_temp.assert_true(public.reserve_api_requests('omdb', 20) =
 SELECT pg_temp.assert_true(public.reserve_api_requests('omdb', 1) = 0, 'no overspend');
 
 INSERT INTO public.api_request_budgets (provider, period_start, reserved)
-VALUES ('streaming_availability', '2024-01-05 12:34Z', 900);
-SELECT pg_temp.assert_true((SELECT reserved = 900 FROM public.api_budget_windows('2024-02-05 12:33Z')
+VALUES ('streaming_availability', '2024-01-05 12:34Z', 990);
+SELECT pg_temp.assert_true((SELECT reserved = 990 FROM public.api_budget_windows('2024-02-05 12:33Z')
   WHERE provider = 'streaming_availability'), 'no early reset');
 SELECT pg_temp.assert_true((SELECT reserved = 0 AND resets_at = '2024-03-05 12:34Z'
   FROM public.api_budget_windows('2024-02-05 12:34Z') WHERE provider = 'streaming_availability'), 'leap month');
 -- Pick a stable current window, away from the two-minute boundary guard.
-UPDATE public.api_request_budgets SET period_start = date_trunc('month', now() - interval '13 days') + interval '8 days',
+UPDATE public.api_request_budgets SET period_start = date_trunc('month', now())
+  + CASE WHEN extract(day FROM now()) <= 14 THEN -interval '12 days' ELSE interval '7 days' END,
   reserved = 10 WHERE provider = 'streaming_availability';
 INSERT INTO public.streaming_link_checks VALUES ('tt1000000', now() - interval '35 days', now() - interval '1 day');
 SELECT pg_temp.assert_true(public.claim_streaming_lookups(ARRAY['tt1000000','bad','tt1000001','tt1000001'], 1)
@@ -48,18 +49,27 @@ SELECT pg_temp.assert_true(public.claim_streaming_lookups(ARRAY['tt1000002'], 10
 UPDATE public.streaming_link_checks SET checked_at = now() - interval '2 minutes' WHERE imdb_id = 'tt1000001';
 SELECT pg_temp.assert_true(public.claim_streaming_lookups(ARRAY['tt1000001'], 10) = '{}', 'in-flight duplicate blocked');
 SELECT pg_temp.assert_true(public.claim_streaming_lookups(ARRAY['tt1000000'], 1) = ARRAY['tt1000000'], 'due retry');
-SELECT pg_temp.assert_true(public.report_streaming_usage(897, now()), 'provider reconciliation');
-SELECT pg_temp.assert_true(NOT public.report_streaming_usage(898, now() - interval '1 minute'), 'stale report rejected');
-SELECT pg_temp.assert_true(NOT public.report_streaming_usage(899, now() + interval '1 day'), 'future report rejected');
-SELECT pg_temp.assert_true(public.reserve_api_requests('streaming_availability', 10) = 3, 'provider raises floor');
+SELECT pg_temp.assert_true(public.report_streaming_usage(987, now()), 'provider reconciliation');
+SELECT pg_temp.assert_true(NOT public.report_streaming_usage(988, now() - interval '1 minute'), 'stale report rejected');
+SELECT pg_temp.assert_true(NOT public.report_streaming_usage(989, now() + interval '1 day'), 'future report rejected');
 UPDATE public.streaming_link_checks SET checked_at = now() - interval '2 minutes';
-SELECT pg_temp.assert_true(public.claim_streaming_lookups(ARRAY['tt1000002'], 1) = '{}', 'no calls beyond shared cap');
-SELECT pg_temp.assert_true(public.report_streaming_usage(898, clock_timestamp()), 'new report');
+SELECT pg_temp.assert_true(public.claim_streaming_lookups(ARRAY['tt1000002'], 1) = ARRAY['tt1000002'],
+  'paced lookups continue above the previous cap');
+SELECT pg_temp.assert_true(public.reserve_api_requests('streaming_availability', 10) = 2, 'provider raises floor');
+UPDATE public.streaming_link_checks SET checked_at = now() - interval '2 minutes';
+SELECT pg_temp.assert_true(public.claim_streaming_lookups(ARRAY['tt1000003'], 1) = '{}', 'no calls beyond shared cap');
+SELECT pg_temp.assert_true(public.report_streaming_usage(988, clock_timestamp()), 'new report');
 SELECT pg_temp.assert_true(NOT public.report_streaming_usage(880, clock_timestamp()), 'decreasing report rejected');
 RESET ROLE;
 CREATE OR REPLACE FUNCTION public.is_admin() RETURNS boolean LANGUAGE sql AS 'SELECT true';
 SET LOCAL ROLE authenticated;
 SELECT pg_temp.assert_true((SELECT count(*) = 3 FROM public.get_active_rate_limits()
-  WHERE (key, count) IN (('recorded:streaming_availability',6), ('budget:streaming_availability',900),
-    ('provider:streaming_availability',898))), 'separate actual, reserved and reported values');
+  WHERE (key, count) IN (('recorded:streaming_availability',6), ('budget:streaming_availability',990),
+    ('provider:streaming_availability',988))), 'separate actual, reserved and reported values');
+RESET ROLE;
+SET LOCAL ROLE service_role;
+SELECT pg_temp.assert_true(public.report_streaming_usage(1000, clock_timestamp()), 'full provider usage accepted');
+SELECT pg_temp.assert_true((SELECT reserved = 990 AND reported_used = 1000 FROM public.api_request_budgets
+  WHERE provider = 'streaming_availability'), 'provider total preserved above app cap');
+SELECT pg_temp.assert_true(public.reserve_api_requests('streaming_availability', 1) = 0, 'no overspend after report');
 ROLLBACK;

@@ -265,11 +265,8 @@ export function isMixtureOfExperts(config: unknown): boolean | null {
       : /(^|_)experts$/.test(key) && !key.includes('shared') && [value].flat().some((count) => (finite(count) ?? 0) > 1))
 }
 
-/**
- * How long a definitive Hugging Face answer stands before the repo is asked
- * again. Short, because a refusal is often a repo not yet public.
- */
-export const HF_RECHECK_DAYS = 1
+/** A missing or gated repo can become public, so recheck it weekly. */
+export const HF_RECHECK_DAYS = 7
 
 /** Hugging Face will not serve this repo anonymously: gated, private or gone. */
 export function isHuggingFaceRefusal(status: number | undefined): boolean {
@@ -292,8 +289,10 @@ export function needsHuggingFaceLookup(
   } | undefined,
   now: number,
 ): boolean {
-  if (!repo || (prior?.parameters_b && typeof prior.mixture_of_experts === 'boolean')) return false
-  if (!prior?.hf_checked_at || prior.hugging_face_id !== repo) return true
+  if (!repo) return false
+  if (prior?.hugging_face_id !== repo) return true
+  if (prior.parameters_b && typeof prior.mixture_of_experts === 'boolean') return false
+  if (!prior.hf_checked_at) return true
   // An unparseable stamp compares false here, so it is asked again rather than never.
   return !(now - Date.parse(prior.hf_checked_at) < HF_RECHECK_DAYS * 86_400_000)
 }

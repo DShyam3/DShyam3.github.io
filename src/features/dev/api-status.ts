@@ -202,9 +202,9 @@ export const SERVICES: ServiceDefinition[] = [
     howUsed: 'Called by watchlist-cron-sync for direct watch links.',
     whyUsed: 'TMDB lists the services but not the link to the title on each one.',
     providers: ['streaming_availability'],
-    limitLabel: '900 reservations per billing month, including requests that may never be sent',
+    limitLabel: '990 reservations per billing month, including requests that may never be sent',
     rateLimitPrefix: 'budget:streaming_availability',
-    rateLimitCap: 900,
+    rateLimitCap: 990,
     budgetPeriod: 'month',
     timeoutMs: 8_000,
     timeoutLabel: '8 s',
@@ -314,6 +314,9 @@ const formatSeconds = (ms: number) => `${Math.round(ms / 100) / 10} s`;
 export const formatDuration = (ms: number | null): string =>
   ms == null ? '' : ms < 1000 ? `${Math.round(ms)} ms` : formatSeconds(ms);
 
+const missingMetadata = (row: TimedCall) => row.provider === 'huggingface' && row.outcome === 'error'
+  && [401, 403, 404, 410].includes(row.status_code ?? 0);
+
 /** One short phrase for what a call came back with. */
 export function describeResult(row: TimedCall, timeoutMs: number | null): string {
   const outcome = outcomeOf(row);
@@ -322,6 +325,7 @@ export function describeResult(row: TimedCall, timeoutMs: number | null): string
   if (limit != null) return `Timed out after ${formatSeconds(limit)}`;
   if (outcome === 'error' && row.status_code == null) return 'No response';
   if (outcome === 'rate_limited') return `Rate limited (${row.status_code ?? 429})`;
+  if (missingMetadata(row)) return `Metadata unavailable (${row.status_code})`;
   if (outcome === 'error') return `Error ${row.status_code}`;
   return row.status_code != null ? `OK (${row.status_code})` : 'OK';
 }
@@ -332,6 +336,7 @@ export function explainError(
   timeoutMs: number | null,
 ): string {
   if (row.provider === 'item_image' && row.status_code === 403) return 'The source website refused the image or page request (HTTP 403).';
+  if (missingMetadata(row)) return `Hugging Face refused access or could not find this model file (HTTP ${row.status_code}).`;
   if (row.error_message) return row.error_message;
   const outcome = outcomeOf(row);
   const limit = timeoutReached(row, timeoutMs);
@@ -351,6 +356,7 @@ export function debugHint(
   row: TimedCall & Pick<UsageRow, 'source' | 'provider'>,
   timeoutMs: number | null,
 ): string {
+  if (missingMetadata(row)) return 'News keeps the last known details for this repository and waits a week before checking again.';
   const outcome = outcomeOf(row);
   const limit = timeoutReached(row, timeoutMs);
   if (limit === 'batch') return 'Check the next LMArena sync. The batch can include both page requests and retries.';
@@ -387,7 +393,7 @@ export function debugHint(
   return 'Call completed normally.';
 }
 
-export type ApiHealth = 'ok' | 'slow' | 'near-limit' | 'some-errors' | 'rate-limited' | 'timed-out' | 'failing' | 'idle';
+export type ApiHealth = 'ok' | 'slow' | 'near-limit' | 'some-errors' | 'rate-limited' | 'timed-out' | 'failing' | 'idle' | 'paused' | 'unconfirmed' | 'partial';
 
 export const HEALTH_LABELS: Record<ApiHealth, string> = {
   ok: 'OK',
@@ -398,6 +404,9 @@ export const HEALTH_LABELS: Record<ApiHealth, string> = {
   'timed-out': 'Timing out',
   failing: 'Failing',
   idle: 'No calls yet',
+  paused: 'Paused',
+  unconfirmed: 'Quota unknown',
+  partial: 'Missing metadata',
 };
 
 /** How each state reads at a glance: good, a warning, or a problem. */
@@ -410,6 +419,9 @@ export const HEALTH_TONE: Record<ApiHealth, 'good' | 'warning' | 'problem' | 'ne
   'timed-out': 'problem',
   failing: 'problem',
   idle: 'neutral',
+  paused: 'neutral',
+  unconfirmed: 'neutral',
+  partial: 'warning',
 };
 
 export interface LiveWindow {
@@ -446,11 +458,18 @@ export const LATEST_ACTIVITY_WINDOW_MS = 60_000;
  */
 export function serviceStatus(
   rowsNewestFirst: readonly UsageRow[],
-  service: Pick<ServiceDefinition, 'timeoutMs' | 'slowMs'>,
-  live: LiveWindow | null = null,
+  service: Pick<ServiceDefinition, 'timeoutMs' | 'slowMs' | 'budgetPeriod'>,
+  live?: LiveWindow | null,
 ): ServiceStatus {
   const lastCall = rowsNewestFirst[0] ?? null;
   const lastProblem = rowsNewestFirst.find(row => outcomeOf(row) !== 'ok') ?? null;
+
+  if (service.budgetPeriod && !live) {
+    const paused = live === null && service.budgetPeriod === 'month';
+    const reason = paused ? 'Waiting for billing period confirmation'
+      : live === null ? 'Daily count starts at the first reservation' : 'No current quota reading';
+    return { health: paused ? 'paused' : 'unconfirmed', reason, lastCall, lastProblem, latestAvgMs: null };
+  }
 
   const limitReason = live && live.count >= Math.round(live.cap * 0.75)
     ? live.budgetResetsAt
@@ -476,6 +495,7 @@ export function serviceStatus(
   let rateLimited = 0;
   let timedOut = 0;
   let failed = 0;
+  let missing = 0;
   let okDurationSum = 0;
   let okDurationN = 0;
   for (const row of burst) {
@@ -483,6 +503,7 @@ export function serviceStatus(
     total += n;
     const outcome = outcomeOf(row);
     if (outcome === 'rate_limited') rateLimited += n;
+    else if (missingMetadata(row)) missing += n;
     else if (outcome === 'error') {
       failed += n;
       if (isTimeout(row, service.timeoutMs)) timedOut += n;
@@ -506,7 +527,7 @@ export function serviceStatus(
       ? `${ofLatest(rateLimited)} refused with 429`
       : `${ofLatest(rateLimited)} reached the provider limit`);
   }
-  if (failed * 2 >= total) {
+  if (failed && failed * 2 >= total - missing) {
     if (burst.every(r => r.provider === 'item_image' && r.status_code === 403)) {
       return result('failing', 'The source website refused image access (403).');
     }
@@ -515,6 +536,7 @@ export function serviceStatus(
       : result('failing', `${ofLatest(failed)} failed`);
   }
   if (failed > 0) return result('some-errors', `${ofLatest(failed)} failed`);
+  if (missing > 0) return result('partial', `${ofLatest(missing)} could not retrieve model details`);
   if (limitReason) return result('near-limit', limitReason);
   if (latestAvgMs != null && latestAvgMs >= service.slowMs) {
     return result('slow', `Answering in ${formatDuration(latestAvgMs)}, slow above ${formatDuration(service.slowMs)}`);

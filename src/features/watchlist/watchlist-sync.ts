@@ -123,7 +123,7 @@ export function createSync({
         if (res.error) {
           const detail = await readFunctionError(res.error);
           toast({
-            title: detail.status === 429 ? 'Sync not run' : 'Error',
+            title: detail.status === 429 || detail.status === 409 ? 'Sync not run' : 'Error',
             description: detail.error ?? 'Sync failed',
             variant: 'destructive',
           });
@@ -150,9 +150,9 @@ export function createSync({
           );
           if (res.error) {
             const detail = await readFunctionError(res.error);
-            if (shard === 0) startSyncCooldown(detail.retry_after);
+            if (shard === 0 && detail.status !== 409) startSyncCooldown(detail.retry_after);
             toast({
-              title: detail.status === 429 ? 'Sync not run' : 'Error',
+              title: detail.status === 429 || detail.status === 409 ? 'Sync not run' : 'Error',
               description: detail.error ?? `Sync failed on part ${shard + 1}/${MANUAL_SYNC_SHARDS}`,
               variant: 'destructive',
             });

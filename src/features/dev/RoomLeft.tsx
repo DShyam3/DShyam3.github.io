@@ -1,10 +1,9 @@
-import { useQuery } from '@tanstack/react-query';
+import type { useRoom } from './useDevHealth';
 import { Skeleton } from '@/components/ui/skeleton';
-import { supabase } from '@/integrations/supabase/client';
 import { cn } from '@/lib/utils';
 import { Fold } from './Fold';
 import { FileReview } from './FileReview';
-import { DATABASE_LIMIT_BYTES, FILES_LIMIT_BYTES, formatBytes, summariseStorage } from './storage-usage';
+import { DATABASE_LIMIT_BYTES, FILES_LIMIT_BYTES, formatBytes } from './storage-usage';
 
 const NEARLY_FULL = 0.8;
 
@@ -38,20 +37,7 @@ function Lines({ rows }: { rows: ReadonlyArray<{ name: string; detail: string }>
   );
 }
 
-export function RoomLeft() {
-  const usage = useQuery({
-    queryKey: ['dev', 'storage-usage'],
-    staleTime: 5 * 60_000,
-    queryFn: async () => {
-      const { data, error } = await supabase.rpc('get_storage_usage');
-      if (error?.code === 'PGRST202') return null;
-      if (error) throw error;
-      return summariseStorage(data ?? []);
-    },
-  });
-
-  const fullest = usage.data ? Math.max(usage.data.databaseBytes / DATABASE_LIMIT_BYTES, usage.data.fileBytes / FILES_LIMIT_BYTES) : 0;
-
+export function RoomLeft({ usage, fullest }: ReturnType<typeof useRoom>) {
   return (
     <Fold
       id="dev-room"
