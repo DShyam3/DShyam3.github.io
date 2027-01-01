@@ -42,7 +42,7 @@ export function FindCard({ open, words, onOpenChange, onExport }: { open: boolea
         bodyClassName="gap-0 p-0 sm:p-0 [&>:first-child:not(form)]:pr-0"
       >
         <SheetTitle className="sr-only">Find or ask</SheetTitle>
-        <FindBody words={words} onLeave={() => onOpenChange(false)} onExport={onExport} />
+        <FindBody key={words} words={words} onLeave={() => onOpenChange(false)} onExport={onExport} />
       </PillCardContent>
     </Sheet>
   );

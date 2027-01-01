@@ -27,6 +27,13 @@ export function useSiteSearch(query: string, open: boolean, links: readonly { to
   );
   const lists = useQueries({
     queries: searchable.map((config) => ({ ...collectionQuery<CollectionRow>(config), enabled })),
+    // Kept between renders while no row changes, so the entries below are too.
+    combine: (results) => ({
+      rows: results.map((result) => result.data),
+      isPending: results.some((result) => result.isPending),
+      isLoading: results.some((result) => result.isLoading),
+      isError: results.some((result) => result.isError),
+    }),
   });
   const countries = useQuery({ ...visitedCountriesQuery, enabled });
   const cities = useQuery({ ...visitedCitiesQuery, enabled });
@@ -36,15 +43,19 @@ export function useSiteSearch(query: string, open: boolean, links: readonly { to
   // Every cast list is a long read, so it is used when Watchlist has loaded it and never asked for here.
   const { data: details } = useQuery({ ...titleDetailsQuery, enabled: false });
 
-  const entries = searching ? [
-    ...searchable.flatMap((config, index) => collectionEntries({ config, rows: lists[index]?.data })),
+  const entries = useMemo(() => (searching ? [
+    ...searchable.flatMap((config, index) => collectionEntries({ config, rows: lists.rows[index] })),
     ...travelEntries(countries.data, cities.data, journal.data),
     ...titleEntries(library.data?.watchlist, details, isAdmin),
-  ] : [];
-  const reads = [...lists, countries, cities, journal, library];
+  ] : []), [searching, searchable, lists.rows, countries.data, cities.data, journal.data, library.data, details, isAdmin]);
+  const groups = useMemo(() => searchEntries(entries, query), [entries, query]);
+  const reads = [lists, countries, cities, journal, library];
   return {
     searching,
-    groups: searchEntries(entries, query),
+    groups,
+    /** Something has still to be read, or is waiting for a connection: too soon to say nothing matches. */
+    pending: searching && reads.some((read) => read.isPending && !read.isError),
+    /** Being read now, so more results may yet land. */
     loading: searching && reads.some((read) => read.isLoading),
     failed: searching && reads.some((read) => read.isError),
   };

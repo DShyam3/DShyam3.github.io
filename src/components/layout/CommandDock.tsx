@@ -27,10 +27,6 @@ import { useSiteSearch } from './useSiteSearch';
 
 const appPath = (to: string) => `/${to.split(/[/?]/)[1]}`;
 
-/** Finance looks for it itself, so no figure or payee shows here. It stays on the Finance page already open. */
-const financeFind = (query: string, pathname: string) =>
-  `${pathname.startsWith('/finance') ? pathname : '/finance'}?${new URLSearchParams({ find: query.trim() })}`;
-
 /**
  * The bar above the footer and the ⌘K palette it opens: jump to a section,
  * find a record by its title, or run a quick display/theme toggle.
@@ -40,7 +36,7 @@ const financeFind = (query: string, pathname: string) =>
  * actions never animate open/close).
  */
 export function CommandDock() {
-  const { commandOpen, setCommandOpen } = useWorkspaceInspector();
+  const { commandOpen, setCommandOpen, dismissDockedDetail } = useWorkspaceInspector();
   const links = useSiteNavLinks();
   const navigate = useNavigate();
   const location = useLocation();
@@ -74,7 +70,7 @@ export function CommandDock() {
   }, [commandOpen, setCommandOpen]);
 
   const normalizedQuery = query.trim().toLowerCase();
-  const { searching, groups, loading, failed } = useSiteSearch(query, commandOpen, links);
+  const { searching, groups, pending, loading, failed } = useSiteSearch(query, commandOpen, links);
 
   const filteredLinks = useMemo(() => {
     if (!normalizedQuery) return links;
@@ -159,7 +155,17 @@ export function CommandDock() {
   const handleOpen = (to: string) => {
     returnFocus.forget();
     setCommandOpen(false);
+    // Travel holds its open city or booking itself, and would keep it over the next one.
+    if (pathname === '/travel' && to.startsWith('/travel')) dismissDockedDetail();
     navigate(to);
+  };
+
+  // Finance looks for it itself, so no figure or payee shows here. The words never go in the address,
+  // which the browser remembers, and a Finance page already open keeps its filters.
+  const openFinance = () => {
+    returnFocus.forget();
+    setCommandOpen(false);
+    navigate(pathname.startsWith('/finance') ? { pathname, search: location.search } : '/finance', { state: { find: query.trim() } });
   };
 
   const handleSelectAction = (run: () => void) => {
@@ -314,15 +320,10 @@ export function CommandDock() {
                     ))}
                   </CommandGroup>
                 ))}
-                <div role="status" className="px-1 text-xs text-muted-foreground">
-                  {failed ? <p className="text-destructive">Could not load some records.</p> : null}
-                  {loading ? <p>Loading records…</p>
-                    : searching && !groups.length && !filteredLinks.length ? <p>Nothing matches.</p> : null}
-                </div>
-
-                {searching && isAdmin ? (
+                {/* Last in, so the first result has the highlight when Enter is pressed. */}
+                {searching && isAdmin && !loading ? (
                   <CommandGroup className="mt-2">
-                    <CommandItem value="finance:find" onSelect={() => handleOpen(financeFind(query, pathname))} className="gap-3">
+                    <CommandItem value="finance:find" onSelect={openFinance} className="gap-3">
                       <span className="flex min-w-0 items-center gap-2 text-xs">
                         <AppIcon icon={getSectionIcon('/finance')} className="h-3.5 w-3.5 shrink-0" />
                         <span className="truncate">Look for “{query.trim()}” in Finance</span>
@@ -357,6 +358,12 @@ export function CommandDock() {
                   </CommandGroup>
                 ) : null}
               </CommandList>
+              {/* Outside the list, which may hold only options. Always there, or its words would not be spoken. */}
+              <div role="status" className="px-4 text-xs text-muted-foreground [&>p]:pb-4">
+                {failed ? <p className="text-destructive">Could not load some records.</p> : null}
+                {pending ? <p>Loading records…</p>
+                  : searching && !failed && !groups.length && !filteredLinks.length ? <p>Nothing matches.</p> : null}
+              </div>
 
               <p
                 aria-hidden="true"

@@ -3,7 +3,6 @@ import { toISODate } from '@/lib/finance/dates';
 import { memo, Suspense, useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, Navigate, useLocation, useMatch, useNavigate } from 'react-router-dom';
-import { putInAddress } from '@/hooks/useChoice';
 import { useAuth } from '@/contexts/AuthContext';
 import { AppShell } from '@/components/layout/AppShell';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -137,7 +136,7 @@ function FinanceView() {
   // route (docs/finance/HISTORY.md 7.C), so a view is linkable and the back button
   // works.
   const navigate = useNavigate();
-  const { pathname, search } = useLocation();
+  const { pathname, search, state } = useLocation();
   const [, surfaceSeg, sectionSeg] = pathname.split('/').slice(1);
   const activeTab = tabFromPath(surfaceSeg, sectionSeg);
   const activeSurface = surfaceForTab(activeTab);
@@ -177,14 +176,14 @@ function FinanceView() {
   // A new object, not a yes or no: the Add card closes itself, and each press has to open it again.
   const [addAsked, setAddAsked] = useState<{ day?: string } | null>(null);
   const askToAdd = () => setAddAsked({});
-  // Null is closed. The site's search hands over its words as `?find=`, which then leaves the address.
+  // Null is closed. The site's search hands over its words in the history entry, which drops them once read.
   const [finding, setFinding] = useState<string | null>(null);
-  const askedToFind = new URLSearchParams(search).get('find');
+  const askedToFind = (state as { find?: string } | null)?.find;
   useEffect(() => {
-    if (askedToFind === null) return;
+    if (askedToFind === undefined) return;
     setFinding(askedToFind);
-    putInAddress(navigate, { find: null });
-  }, [askedToFind, navigate]);
+    navigate({ search }, { replace: true, state: null });
+  }, [askedToFind, navigate, search]);
   const [exporting, setExporting] = useState(false);
   const surface = SURFACES.find(s => s.key === activeSurface)!;
   const incomeSub = incomeSubFromPath(pathname);

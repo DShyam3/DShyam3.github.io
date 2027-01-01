@@ -1,10 +1,11 @@
 import type { SearchEntry } from '@/collections/record-search';
-import { formatDayMonth } from '@/lib/format-date';
 import { cityIdentity, type CityIdentity, type TravelJournal } from './journal-types';
 import type { VisitedCity } from './useVisitedCities';
 import type { VisitedCountry } from './useVisitedCountries';
 
-const when = (date: string | null) => (date ? formatDayMonth(date, { withYear: true }) : null);
+// One formatter for a thousand bookings: making one each time is most of the work.
+const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const when = (date: string | null) => (date && !Number.isNaN(Date.parse(date)) ? DAY.format(new Date(date)) : null);
 const line = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(' · ');
 const KIND = { flight: 'Flight', train: 'Train', ferry: 'Ferry', bus: 'Bus', drive: 'Drive', stay: 'Stay', activity: 'Activity' } as const;
 
