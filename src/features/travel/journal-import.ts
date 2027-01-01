@@ -1,3 +1,5 @@
+import type { Tables } from '@/integrations/supabase/types';
+import { categories, mapLink } from './plan';
 import { parseDelimitedRows } from '@/lib/csv';
 import { FLIGHTY_NOTES } from './journal-flights';
 import { isRecordedTrack, isTransportKind } from './travel-routes';
@@ -13,7 +15,12 @@ export interface TravelImportResult {
   rows: JournalDraft<TravelItinerary>[];
   issues: { row: number; message: string }[];
 }
-export interface TravelBackup extends TravelJournal { version: 1 }
+export interface PlannerRows {
+  spots: Tables<'travel_spots'>[];
+  packing: Tables<'travel_packing'>[];
+  purposes: Tables<'travel_trip_purposes'>[];
+}
+export type TravelBackup = TravelJournal & { version: 1 } & (PlannerRows | { spots?: never; packing?: never; purposes?: never });
 
 const aliases: Record<TravelColumn, string[]> = {
   kind: ['type', 'kind', 'mode', 'transport', 'transporttype', 'transportmode'],
@@ -269,10 +276,13 @@ function booleanField(row: Record<string, unknown>, key: string): boolean {
   if (typeof row[key] !== 'boolean') throw new Error(`Invalid ${key} in backup.`);
   return row[key] as boolean;
 }
-function base(row: Record<string, unknown>) {
+function identity(row: Record<string, unknown>) {
   const created_at = stringField(row, 'created_at', 40), updated_at = stringField(row, 'updated_at', 40);
   if (![created_at, updated_at].every(value => /^\d{4}-\d{2}-\d{2}T/.test(value) && Number.isFinite(Date.parse(value)))) throw new Error('Invalid record timestamps.');
-  return { id: idField(row, 'id'), owner_id: idField(row, 'owner_id'), created_at, updated_at, is_public: booleanField(row, 'is_public') };
+  return { id: idField(row, 'id'), owner_id: idField(row, 'owner_id'), created_at, updated_at };
+}
+function base(row: Record<string, unknown>) {
+  return { ...identity(row), is_public: booleanField(row, 'is_public') };
 }
 function dates(row: Record<string, unknown>, allowEarlierEnd = false) {
   const start_date = stringField(row, 'start_date', 10, true), end_date = stringField(row, 'end_date', 10, true);
@@ -284,6 +294,12 @@ function city(row: Record<string, unknown>) {
   if (!/^[A-Z]{2}$/.test(country_code) || !city_name.trim() || !city_key.trim()) throw new Error('Invalid city identity in backup.');
   return { country_code, city_name, city_key };
 }
+function placeCoordinates({ lat, lon }: Record<string, unknown>): Pick<Tables<'travel_spots'>, 'lat' | 'lon'> {
+  if (lat === null && lon === null) return { lat: null, lon: null };
+  if (typeof lat === 'number' && Math.abs(lat) <= 90 && typeof lon === 'number' && Math.abs(lon) <= 180) return { lat, lon };
+  throw new Error('Invalid place coordinates in backup.');
+}
+
 export function validateTravelBackup(text: string): TravelBackup {
   if (new TextEncoder().encode(text).length > 8 * 1024 * 1024) throw new Error('Choose a backup smaller than 8 MB.');
   const payload = object(JSON.parse(text));
@@ -351,24 +367,50 @@ export function validateTravelBackup(text: string): TravelBackup {
     if (record.kind === 'flight' && record.status !== 'completed' && record.is_public) throw new Error('Planned or cancelled flight records must remain private.');
     return record;
   });
-  const all = [...trips, ...visits, ...memories, ...itinerary];
+  const hasPlan = 'spots' in payload || 'packing' in payload || 'purposes' in payload;
+  const spots = hasPlan ? read<Tables<'travel_spots'>>('spots', row => {
+    const name = stringField(row, 'name'), link_url = stringField(row, 'link_url', 2048, true);
+    const trip_id = idField(row, 'trip_id', true), planned_date = stringField(row, 'planned_date', 10, true);
+    if (!name.trim() || (link_url !== null && !mapLink(link_url))) throw new Error('Invalid place or map link in backup.');
+    if (planned_date !== null && (!trip_id || !validDate(planned_date))) throw new Error('Invalid planned date in backup.');
+    const { lat, lon } = placeCoordinates(row);
+    return { ...identity(row), name, link_url, trip_id, planned_date, lat, lon, city: stringField(row, 'city'),
+      category: enumField(row, 'category', Object.keys(categories)), visited: booleanField(row, 'visited') };
+  }) : [];
+  const inventoryLinks = new Set<string>();
+  const packing = hasPlan ? read<Tables<'travel_packing'>>('packing', row => {
+    const label = stringField(row, 'label'), trip_id = idField(row, 'trip_id'), inventory_id = idField(row, 'inventory_id', true);
+    if (!label.trim()) throw new Error('Invalid packing label in backup.');
+    if (inventory_id) {
+      const link = trip_id + '/' + inventory_id;
+      if (inventoryLinks.has(link)) throw new Error('Duplicate packing link in backup.');
+      inventoryLinks.add(link);
+    }
+    return { ...identity(row), label, trip_id, inventory_id, packed: booleanField(row, 'packed') };
+  }) : [];
+  const purposes = hasPlan ? read<Tables<'travel_trip_purposes'>>('purposes', row => ({
+    owner_id: idField(row, 'owner_id'), trip_id: idField(row, 'trip_id'), purpose: enumField(row, 'purpose', ['work', 'personal']),
+  })) : [];
+  if (new Set(purposes.map(row => row.trip_id)).size !== purposes.length) throw new Error('Duplicate trip purpose in backup.');
+  const all = [...trips, ...visits, ...memories, ...itinerary, ...spots, ...packing, ...purposes];
   if (all.length > TRAVEL_BACKUP_MAX_RECORDS) throw new Error(`Restore at most ${TRAVEL_BACKUP_MAX_RECORDS.toLocaleString('en-GB')} records at a time.`);
   if (all.some(row => 'title' in row && !row.title.trim())) throw new Error('Record titles must not be empty.');
   if (new Set(all.map(row => row.owner_id)).size > 1) throw new Error('A backup must belong to one owner.');
-  for (const rows of [trips, visits, memories, itinerary]) if (new Set(rows.map(row => row.id)).size !== rows.length) throw new Error('Duplicate record identity in backup.');
+  for (const rows of [trips, visits, memories, itinerary, spots, packing]) if (new Set(rows.map(row => row.id)).size !== rows.length) throw new Error('Duplicate record identity in backup.');
   const tripIds = new Set(trips.map(row => row.id)), visitById = new Map(visits.map(row => [row.id, row]));
-  for (const row of [...visits, ...memories, ...itinerary]) if (row.trip_id && !tripIds.has(row.trip_id)) throw new Error('Missing linked trip in backup.');
+  for (const row of [...visits, ...memories, ...itinerary, ...spots, ...packing, ...purposes]) if (row.trip_id && !tripIds.has(row.trip_id)) throw new Error('Missing linked trip in backup.');
   for (const row of memories) if (row.visit_id) {
     const visit = visitById.get(row.visit_id);
     if (!visit || visit.city_key !== row.city_key || visit.country_code !== row.country_code || (row.trip_id && visit.trip_id !== row.trip_id)) throw new Error('Missing or mismatched linked visit in backup.');
   }
   const sources = itinerary.map(row => row.source_key).filter(Boolean);
   if (new Set(sources).size !== sources.length) throw new Error('Duplicate imported source identity in backup.');
-  return { version: 1, trips, visits, memories, itinerary };
+  const journal = { version: 1 as const, trips, visits, memories, itinerary };
+  return hasPlan ? { ...journal, spots, packing, purposes } : journal;
 }
 
 /** Metadata export; image bytes must be downloaded separately using the manifest. */
-export function buildTravelBackup(data: TravelJournal): string {
+export function buildTravelBackup(data: TravelJournal & Partial<PlannerRows>): string {
   return JSON.stringify({ version: 1, ...data, media_manifest: data.memories.filter(row => row.photo_path).map(row => ({ memory_id: row.id, path: row.photo_path })), media_note: 'Metadata only. Download the photo files separately; this manifest does not contain image bytes.' }, null, 2);
 }
 

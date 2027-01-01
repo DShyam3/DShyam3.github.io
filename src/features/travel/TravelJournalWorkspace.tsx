@@ -6,6 +6,7 @@ import { formatDayMonth } from '@/lib/format-date';
 import { useChoice, useShown } from '@/hooks/useChoice';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { TravelDidItHappen } from './TravelDidItHappen';
+import { DaysAway } from './DaysAway';
 import { TravelJournalEditor, type JournalEdit } from './TravelJournalEditor';
 import { ItineraryLog, ItineraryRows } from './TravelItineraryList';
 import type { CityIdentity, TravelItinerary, TravelTrip } from './journal-types';
@@ -22,6 +23,7 @@ import './TravelJournalWorkspace.css';
 const HANDFUL = 5;
 
 interface Props {
+  owner: string | null;
   journal: JournalController;
   isAdmin: boolean;
   cities?: CityIdentity[];
@@ -36,7 +38,7 @@ function dateRange({ start_date, end_date }: Pick<TravelTrip, 'start_date' | 'en
   return end_date ? `${start} – ${formatDayMonth(end_date, { withYear: true })}` : start;
 }
 
-export function TravelJournalWorkspace({ journal, isAdmin, cities = [], onSelectCity, selectedItemId, onSelectItem }: Props) {
+export function TravelJournalWorkspace({ owner, journal, isAdmin, cities = [], onSelectCity, selectedItemId, onSelectItem }: Props) {
   const [query, setQuery] = useState('');
   const [logOpen, setLogOpen] = useState<boolean | null>(null);
   const heading = useRef<HTMLHeadingElement | null>(null);
@@ -111,6 +113,7 @@ export function TravelJournalWorkspace({ journal, isAdmin, cities = [], onSelect
       </div>}
       {isAdmin && <Button variant={trips.length ? 'outline' : 'default'} disabled={journal.busy || Boolean(journal.error)} onClick={() => setEdit({ table: 'trips' })}><Plus aria-hidden="true" />Add trip</Button>}
     </div>}
+    {owner && !trip && !journal.loading && !journal.error && <DaysAway trips={trips.filter(item => item.owner_id === owner)} />}
     {journal.loading && <p role="status" className="text-sm text-muted-foreground">Loading trips…</p>}
     {journal.error ? <div role="alert" className="space-y-2"><p className="text-sm">Could not load the travel journal.</p><Button size="sm" variant="outline" onClick={() => { void journal.refresh(); }}>Try again</Button></div> : null}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

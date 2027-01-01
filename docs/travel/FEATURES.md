@@ -51,3 +51,52 @@ The owner imports itinerary from a Flighty CSV, a structured itinerary CSV or an
 Backup & restore is owner-only. Journal archives include recorded tracks and exclude saved places, packing lists and local photo locations. A damaged track stops the archive and names the journey; archives made before tracks were kept have none. A complete archive includes the resized photos and checks its 60 MiB limit as each photo arrives; a metadata-only export lists photo paths without image files. Both cover up to 10,000 records. Restore adds the records with their publication settings and refuses any record whose ID already exists.
 
 Visitors receive only published trips, visits, memories and itinerary items. Completed flights may be published by the owner; planned and cancelled flights stay private at the database level, and seat numbers and source identifiers are never sent to visitors.
+
+## Proposed · Route replay and Record mode
+
+**Planning only.** Extend Replay and the private video export already proposed in [TRA-F34](PLAN.md#6-stories-photos-and-replay).
+
+- **Month headings.** Show the full month and year in bold above the exact date in both regular replay and Record mode. For example, **August 2026** above 28/08/2026. Keep the heading steady through the month and update it when playback or skipping reaches another month. Omit both labels for an undated journey.
+- **Record mode.** Play the selected routes full screen with just the map, animated aircraft or other vehicle, route, endpoints and dates. Hide the site navigation, panels, filters, controls and unrelated layers. Choose the atlas stars or a plain backdrop. Tap or press a key to bring the controls back, or press Escape to exit.
+- **Frame size.** Match the current screen or choose a frame on any device. Presets include 9:16 for Instagram Reels and Stories, 4:5 and 1:1 for feed posts, 4:3 landscape and 3:4 portrait for iPad, and 16:9 and 16:10 for laptops. Preview the whole frame before recording. Built-in video export uses the selected proportions even when the screen has a different shape.
+- **Foldable phones.** Cover book-style and flip phones, including the proposed iPhone Duo layout. Fit the preview to the cover screen or inner display and keep dates and labels clear of any visible hinge gap. Folding, unfolding or rotating the phone preserves the replay position and the selected video proportions.
+- **Automatic framing.** Adjust the camera and reposition the month, date and endpoint labels for each frame. Keep the moving vehicle in view and leave room around the edges for social app controls. Switching frames keeps the current replay position.
+- **Screen recording.** Start playback after a short countdown so a phone, tablet or desktop screen recorder can capture the journey without the replay controls.
+- **Built-in recording.** On supported devices, record the replay directly and preview, save or discard the video locally. Keep private notes, seat numbers and account details out of the recording. Saving a clip would never publish a trip or post to social media. Clean playback would remain available wherever direct recording is unavailable.
+
+## Proposed · Worldwide passport and travel hub
+
+**Planning only.** The [Global Mobility Hub](PLAN.md#3-global-mobility-and-stay-limits) would cover all issuing countries, destinations and territories as verified sources become available. It would use the same rules for private planning, hypothetical comparisons and group trips. The souvenir passport in Wrapped would stay separate.
+
+### Which rights and routes exist worldwide?
+
+- **Worldwide directory.** Browse citizenship, regional free movement, diaspora cards such as India’s OCI, Pakistan’s Origin Card and Poland’s Pole’s Card, temporary and permanent residence, visas and work permits. Include routes through descent, family, residence, naturalisation, investment, working holidays, remote work and retirement. Show conditions, evidence, fees, processing times, renewal and expiry where verified.
+- **Rights by purpose.** For each destination distinguish short visits, transit, employment, self-employment, remote work, residence, study and retirement. Show limits, registration or sponsorship requirements and any route to permanent residence or citizenship. Separate rights a person holds today from permission they could apply for.
+
+### Where can I go with the documents I hold?
+
+- **Private document profile.** The signed-in admin could save, edit, renew and remove multiple passports, including nationality, issuing country, passport type, issue date and expiry date. The profile would remember visas, residence permits, electronic travel authorisations and OCI cards separately, including validity, entry limits and links to the relevant passport. An OCI card would appear alongside a passport, never as a passport in its own right.
+- **World map and searchable list.** Reuse the atlas, country details, wishlist and trip planner. Choose Visit, Work, Live, Study, Retire or Citizenship, then filter by region, dates and length of stay. Compare documents side by side or see all valid combinations. Each destination would explain which documents to use. For visits, distinguish visa-free travel, prior electronic authorisation, visa on arrival, eVisa, advance visa, restricted entry and unverified rules.
+- **Trip check.** Check the departure country, connections, destination and return journey. Compare passport validity, transit rules, permitted activities, maximum stay, remaining entries, application steps, travel warnings and restrictions. Flag mandatory passport use and rules for dual nationals. Explain which document combination appears suitable for each leg and why. A work trip may need different permissions from a holiday.
+- **Stay limits worldwide.** Use confirmed entry and exit dates to estimate days used, days remaining, the last day of a proposed stay and the earliest return for a chosen duration. Support country and shared-area rules, including rolling limits such as Schengen. Keep geographic travel totals separate. Flag missing dates, exemptions and uncertain results. Changing passports must never be assumed to reset an allowance.
+
+### How do different passports compare?
+
+- **Global rankings.** Compare any passports, regions or combinations by distinct destinations. Use Henley as a reference for short visits only. Separate visa-free access, electronic authorisation, visa on arrival and advance applications. Offer distinct rankings for work, residence, study, retirement and retaining multiple citizenships. An optional overall comparison would show adjustable weights and how each score was calculated.
+- **Head-to-head comparison.** Show destinations both passports cover, those unique to each and places where one offers a longer stay or fewer formalities. Selecting a count would open the matching countries and territories. Show ties, which destinations were counted, the scoring rules, data coverage and the date checked.
+- **My combined access.** Count each destination once across the admin’s passports. Show what each additional passport unlocks and where a visa, permit or OCI card changes personal access. Keep these personal benefits separate from the global passport rankings.
+
+### What would a new citizenship or status change?
+
+- **Combination simulator.** Try adding or removing citizenships, diaspora cards, permits and visas without changing a saved profile. Check acquisition and retention under each country’s rules, including order, dates, exceptions, renunciation and potential loss of an existing status. Flag relevant residence, tax or service obligations for review. Show what a change adds, duplicates or puts at risk. Keep incompatible and unverified combinations out of confirmed totals.
+- **Opportunity finder.** Start with a goal such as working abroad. Use optional details about family ties, residence and existing rights to suggest routes. Separate rights already held, possible applications, conditions still to meet and cases needing official review. Show missing evidence and next steps without presuming eligibility.
+
+### Where can we go together?
+
+Friends could try anonymous profiles without an account or document numbers. For a destination, purpose and dates, check valid combinations for each traveller independently, then show where everyone qualifies, how long all could stay together and who needs another step. Keep personal details private and share only the group result by choice. A travel companion’s permissions cannot fill a gap in someone else’s profile.
+
+### Sources and privacy
+
+Each result would link to the relevant immigration authority or official travel guidance and show the rule’s effective dates where available and when it was checked. Use the same dated rules for the map, planner and rankings. Explain conflicting, stale or missing rules and exclude unknowns from confirmed access counts. Entry estimates would support planning, with a prompt to verify requirements before booking.
+
+The profile would stay private even when a trip, map or souvenir passport is shared. Comparisons would use only the details needed for the rule. Passport numbers and scans would not be required for ranking or sent to advice providers. No personal document details would appear in public pages, analytics or shared exports.

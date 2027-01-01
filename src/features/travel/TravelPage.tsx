@@ -1,6 +1,7 @@
 import { AppShell } from '@/components/layout/AppShell';
 import { buildMemberships, countMembers, assertTotals, countPlaces } from '@/features/travel/memberships';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuCheckboxItem } from '@/components/ui/dropdown-menu';
+import { EntryGuide } from './EntryGuide';
 import { TravelPlanner, SpotDialog, blankSpot, type EditingSpot } from './TravelPlanner';
 import { useTravelPlan } from './useTravelPlan';
 import { TravelPhotoMap } from './TravelPhotoMap';
@@ -80,6 +81,7 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
     const showSaved = saved === 'on';
     const [mappedId, setMappedId] = useState<string | null>(null);
     const [photos, setPhotos] = useState<PhotoPoint[]>([]);
+    const [entryCode, setEntryCode] = useState<string | null>(null);
     const [photoOpen, setPhotoOpen] = useState(false);
     const plan = useTravelPlan(owner, section === 'planner' || showSaved || previewTrip || !!editing);
     const trips = journal.data.trips.filter(trip => trip.owner_id === owner);
@@ -576,7 +578,7 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
                         </DropdownMenu>}
                     </div>
                     {owner && section === 'planner' ? (
-                        <TravelPlanner plan={plan} journal={journal} trips={trips} tripId={tripId} chooseTrip={id => {
+                        <TravelPlanner openEntryGuide={() => setEntryCode('')} plan={plan} journal={journal} trips={trips} tripId={tripId} chooseTrip={id => {
                                 clearSelection();
                                 chooseTrip(id);
                             }}
@@ -606,13 +608,14 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
                             onPublishFlights={journal.publishFlights}
                             onUnpublishFlights={journal.unpublishFlights}
                         />
-                    ) : section === 'trips' ? <TravelJournalWorkspace journal={journal} isAdmin={isAdmin} cities={journalCities} onSelectCity={selectCity} selectedItemId={selectedItem ? selectedItem.id : null} onSelectItem={selectItem} /> : <>
+                    ) : section === 'trips' ? <TravelJournalWorkspace owner={owner} journal={journal} isAdmin={isAdmin} cities={journalCities} onSelectCity={selectCity} selectedItemId={selectedItem ? selectedItem.id : null} onSelectItem={selectItem} /> : <>
                     <div className="w-full flex-1 min-h-0 flex flex-col">
                         <div className="travel-layout" data-expanded={wideMap && !stacked}>
                             <aside data-page-scroll className="travel-sidebar" aria-label="Places explorer" id="places-explorer" hidden={wideMap && !stacked}>
                                 {selectedCountry ? (
                                     <CountryCityPanel
                                         key={selectedCountry.code}
+                                        onEntryGuide={owner ? () => setEntryCode(selectedCountry.code) : undefined}
                                         countryCode={selectedCountry.code}
                                         countryName={selectedCountry.name}
                                         flagUrl={selectedCountry.flagUrl}
@@ -901,6 +904,7 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
                 }} />}
             {owner && photoOpen && <TravelPhotoMap points={photos} onChange={setPhotos} close={() => setPhotoOpen(false)} />}
             <TravelImportDialog open={importOpen} onOpenChange={setImportOpen} existing={journal.data.itinerary} trips={journal.data.trips} declined={declinedImports} onImport={journal.importItinerary} onEnrich={journal.enrichItinerary} />
+            {owner && entryCode !== null && <EntryGuide countries={allCountries} initial={entryCode} close={() => setEntryCode(null)} />}
             <TravelBackupDialog open={backupOpen} onOpenChange={setBackupOpen} journal={journal} />
             <CountryFlagsDialog open={flagsOpen} onOpenChange={setFlagsOpen} visitedCodes={visitedCodeSet} onSelectVisitedCountry={handleCountryClick} />
             {deleteDialog}

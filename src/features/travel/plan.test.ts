@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { coordinatePair, mapLink, parsePlaces, planDays, stepAnswers } from './plan';
+import { cityGuides, coordinatePair, mapLink, parsePlaces, planDays, stepAnswers } from './plan';
 
 it('keeps headings out, reviews guides without inventing a venue and skips repeated notes', () => {
   const first = parsePlaces('Europe\n• Paris – Cafe\nParis - Cafe\nParis — saved map: https://www.google.com/maps/d/u/0/viewer?mid=test&ll=48,2', []);
@@ -31,4 +31,32 @@ it('says what each folded step holds', () => {
   expect(stepAnswers(draft, '')).toEqual(['Cafe · Paris · Food & drink', 'No pin, list only', 'No trip yet']);
   expect(stepAnswers({ ...draft, visited: true }, '1.5, -2', 'Spring', '4 May')).toMatchObject({ 1: 'Pinned 1.5, -2', 2: 'Spring · 4 May · Visited' });
   expect(stepAnswers(draft, 'nonsense')[1]).toBe('Check the coordinates');
+});
+
+it('applies paste defaults before duplicate checks and preserves cities and map guides', () => {
+  const saved = parsePlaces('Paris – Café', []).rows;
+  const result = parsePlaces('Café\nMadrid – Café\nhttps://maps.apple.com/?q=Park\nhttps://maps.apple.com/guide/test', saved, ' PARIS ', 'food');
+  expect(result.duplicates).toBe(1);
+  expect(result.rows).toMatchObject([
+    { city: 'Madrid', name: 'Café', category: 'food' },
+    { city: 'PARIS', name: 'Park', category: 'food' },
+    { city: 'PARIS', category: 'guide' },
+  ]);
+  expect(parsePlaces('Café\nParis – Café', [], 'paris').duplicates).toBe(1);
+});
+
+it('groups city names case-insensitively with unsorted places last and combines filters', () => {
+  const rows = parsePlaces('Paris – Bistro\nparis – Café\nMadrid – Bistro\nhttps://maps.apple.com/?q=Park', [], '', 'food').rows;
+  rows[0].visited = true;
+  const all = { search: '', city: '', category: '', visit: '' };
+  const { options, guides } = cityGuides(rows, all);
+  expect(guides.map(g => [g.title, g.rows.map(s => s.name)])).toEqual([
+    ['Madrid', ['Bistro']], ['Paris', ['Café', 'Bistro']], ['No city assigned', ['Park']],
+  ]);
+  const filters = { city: options[1][0], search: ' BISTRO ', category: 'food', visit: 'visited' };
+  expect(cityGuides(rows, filters)).toEqual({ options, guides: [{ ...guides[1], rows: [rows[0]] }] });
+  expect(cityGuides(rows, { ...filters, visit: 'wishlist' }).guides).toEqual([]);
+  expect(cityGuides(rows, { ...filters, category: 'sight' }).guides).toEqual([]);
+  expect(cityGuides(rows, { ...all, city: options[2][0] }).guides).toEqual([guides[2]]);
+  expect(cityGuides([], all)).toEqual({ options: [], guides: [] });
 });

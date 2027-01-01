@@ -52,9 +52,10 @@ export function spotKey(spot: Pick<SpotDraft, 'city' | 'name' | 'link_url'>) {
   return [spot.city, spot.name, spot.link_url ?? ''].map(text => text.trim().toLowerCase()).join('\n');
 }
 
-export function parsePlaces(notes: string, saved: SpotDraft[]) {
+export function parsePlaces(notes: string, saved: SpotDraft[], defaultCity = '', category = 'place') {
   const seen = new Set(saved.map(spotKey));
   const rows: SpotDraft[] = [];
+  const sources: string[] = [];
   let duplicates = 0;
   let skipped = 0;
   for (const line of notes.split(/\r?\n/)) {
@@ -64,20 +65,49 @@ export function parsePlaces(notes: string, saved: SpotDraft[]) {
     const map = url && mapLink(url[0]);
     const title = (url ? text.slice(0, url.index) : text).replace(/:\s*$/, '').trim();
     const parts = title.split(/\s+[–—-]\s+/);
-    const city = parts.length > 1 ? parts.shift()!.trim() : '';
+    const city = parts.length > 1 ? parts.shift()!.trim() : defaultCity.trim();
     const name = parts.join(' – ').trim() || map?.name || (map ? 'Saved map' : '');
     if (!name || name.length > 200 || city.length > 200 || (url && !map) || (!url && !city)) {
       skipped++;
       continue;
     }
-    const row = { name, city, category: map?.guide ? 'guide' : 'place', lat: map?.point?.lat ?? null,
+    const row = { name, city, category: map?.guide ? 'guide' : category, lat: map?.point?.lat ?? null,
       lon: map?.point?.lon ?? null, link_url: map?.href ?? null, trip_id: null, planned_date: null, visited: false };
     const key = spotKey(row);
     if (seen.has(key)) { duplicates++; continue; }
     seen.add(key);
     rows.push(row);
+    sources.push(text);
   }
-  return { rows, duplicates, skipped };
+  return { rows, sources, duplicates, skipped };
+}
+
+export function cityGuides<T extends SpotDraft>(spots: T[], filters: {
+  city: string; category: string; visit: string; search: string;
+}) {
+  const cities = new Map<string, string>();
+  const groups = new Map<string, T[]>();
+  const search = filters.search.trim().toLowerCase();
+  for (const spot of spots) {
+    const city = spot.city.trim();
+    const key = 'city:' + city.toLowerCase();
+    if (!cities.has(key)) cities.set(key, city || 'No city assigned');
+    if (filters.city && filters.city !== key) continue;
+    if (filters.category && spot.category !== filters.category) continue;
+    if (filters.visit && spot.visited !== (filters.visit === 'visited')) continue;
+    const label = categories[spot.category as keyof typeof categories];
+    if (search && ![city, spot.name, label].join(' ').toLowerCase().includes(search)) continue;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.push(spot);
+  }
+  const options = [...cities].sort(([a], [b]) => Number(a === 'city:') - Number(b === 'city:') || a.localeCompare(b));
+  const guides = options.flatMap(([key, title]) => {
+    const rows = groups.get(key);
+    if (!rows) return [];
+    rows.sort((a, b) => Number(a.visited) - Number(b.visited) || a.name.localeCompare(b.name));
+    return [{ key, title, rows }];
+  });
+  return { options, guides };
 }
 
 /** The one line each step of "Save a place" folds to, in step order. */

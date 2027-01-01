@@ -3895,6 +3895,18 @@ export type Database = {
           },
         ]
       }
+      travel_trip_purposes: {
+        Row: { owner_id: string; purpose: string; trip_id: string }
+        Insert: { owner_id?: string; purpose: string; trip_id: string }
+        Update: { owner_id?: string; purpose?: string; trip_id?: string }
+        Relationships: [{
+          foreignKeyName: "travel_trip_purposes_trip_id_owner_id_fkey"
+          columns: ["trip_id", "owner_id"]
+          isOneToOne: true
+          referencedRelation: "travel_trips"
+          referencedColumns: ["id", "owner_id"]
+        }]
+      }
       travel_trips: {
         Row: {
           created_at: string
@@ -4869,6 +4881,7 @@ export type Database = {
         }
         Returns: number
       }
+      travel_restore_plan: { Args: { payload: Json }; Returns: Json }
       travel_restore: { Args: { payload: Json }; Returns: Json }
       valid_watchlist_franchise_names: {
         Args: { p_names: string[] }

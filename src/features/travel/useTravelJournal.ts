@@ -4,7 +4,9 @@ import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import type { Database, Json } from '@/integrations/supabase/types';
 import { selectAllPages } from '@/integrations/supabase/select-all-pages';
+import { purposeKey } from './useTripPurposes';
 import { flightsToPublish } from './journal-flights';
+import type { TravelBackup } from './journal-import';
 import { EMPTY_JOURNAL, type JournalDraft, type JournalRows, type JournalTable, type TravelItinerary, type TravelJournal, type TravelMemory } from './journal-types';
 
 type PublicTables = Database['public']['Tables'];
@@ -294,12 +296,16 @@ export function useTravelJournal() {
     });
   }, [mutateAsync, refresh, userId]);
 
-  const restore = useCallback(async (backup: TravelJournal & { version: 1 }) => {
+  const restore = useCallback(async (backup: TravelBackup) => {
     await mutateAsync(async () => {
-      const { error } = await supabase.rpc('travel_restore', { payload: backup as unknown as Json });
+      const { error } = await supabase.rpc(backup.spots ? 'travel_restore_plan' : 'travel_restore', { payload: backup as unknown as Json });
       if (error) throw new Error('Restore was not saved. Existing records or missing photo files may conflict with this backup.');
     });
-  }, [mutateAsync]);
+    if (backup.spots) await Promise.all([
+      client.invalidateQueries({ queryKey: ['travel-plan', userId] }),
+      client.invalidateQueries({ queryKey: purposeKey(userId) }),
+    ]);
+  }, [mutateAsync, client, userId]);
 
   return useMemo(() => ({ data: isAuthLoading ? EMPTY_JOURNAL : query.data ?? EMPTY_JOURNAL, loading: isAuthLoading || query.isLoading,
     error: query.error, busy: mutation.isPending, refresh, save, remove, importItinerary, enrichItinerary, saveTrack, publishFlights, unpublishFlights, restore }),

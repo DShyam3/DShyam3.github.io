@@ -1,8 +1,8 @@
-import { buildTravelBackup, validateTravelBackup, type TravelBackup } from './journal-import';
+import { buildTravelBackup, validateTravelBackup, type PlannerRows, type TravelBackup } from './journal-import';
 import type { TravelJournal } from './journal-types';
 
 export const MAX_ARCHIVE_BYTES = 60 * 1024 * 1024;
-export interface TravelArchive { archive_version: 1; journal: TravelBackup; photos: Record<string, string> }
+export interface TravelArchive { archive_version: 1 | 2; journal: TravelBackup; photos: Record<string, string> }
 const photoPaths = (journal: TravelJournal) => [...new Set(journal.memories.flatMap(row => row.photo_path ? [row.photo_path] : []))];
 
 function encode(bytes: Uint8Array): string {
@@ -47,10 +47,11 @@ async function mapWithConcurrency<T, R>(
 }
 
 /** Transport is injected so portability and link preservation can be tested without storage. */
-export async function buildTravelArchive(journal: TravelJournal, download: (path: string) => Promise<Uint8Array>): Promise<string> {
+export async function buildTravelArchive(journal: TravelJournal & PlannerRows, download: (path: string) => Promise<Uint8Array>): Promise<string> {
   const metadata = validateTravelBackup(buildTravelBackup(journal));
+  if (!metadata.spots) throw new Error('Missing planner data.');
   const paths = photoPaths(journal);
-  const archive: TravelArchive = { archive_version: 1, journal: metadata, photos: {} };
+  const archive: TravelArchive = { archive_version: 2, journal: metadata, photos: {} };
   const encoder = new TextEncoder();
   let size = encoder.encode(JSON.stringify(archive)).length;
   const checkBudget = () => {
@@ -73,8 +74,9 @@ export async function buildTravelArchive(journal: TravelJournal, download: (path
 export function parseTravelArchive(text: string): TravelArchive {
   if (new TextEncoder().encode(text).length > MAX_ARCHIVE_BYTES) throw new Error('Choose an archive smaller than 60 MB.');
   const source = JSON.parse(text);
-  if (source?.archive_version !== 1 || !source.photos || typeof source.photos !== 'object' || Array.isArray(source.photos)) throw new Error('Choose a complete travel archive with photos.');
+  if (![1, 2].includes(source?.archive_version) || !source.photos || typeof source.photos !== 'object' || Array.isArray(source.photos)) throw new Error('Choose a complete travel archive with photos.');
   const journal = validateTravelBackup(JSON.stringify(source.journal));
+  if ((source.archive_version === 2) !== !!journal.spots) throw new Error('Planner data does not match the archive version.');
   const photos: Record<string, string> = {};
   const paths = photoPaths(journal);
   if (Object.keys(source.photos).length !== paths.length) throw new Error('Photo manifest does not match the journal.');
@@ -84,7 +86,7 @@ export function parseTravelArchive(text: string): TravelArchive {
     decodeArchivePhoto(encoded);
     photos[path] = encoded;
   }
-  return { archive_version: 1, journal, photos };
+  return { archive_version: source.archive_version, journal, photos };
 }
 
 /** Re-upload derivatives, remap paths, and retain stable record IDs/relationships. */
@@ -95,10 +97,18 @@ export async function prepareArchiveRestore(archive: TravelArchive, ownerId: str
     return [path, newPath] as const;
   });
   const paths = new Map<string, string>(uploaded);
-  return { version: 1,
+  const journal = {
+    version: 1 as const,
     trips: archive.journal.trips.map(row => ({ ...row, owner_id: ownerId })),
     visits: archive.journal.visits.map(row => ({ ...row, owner_id: ownerId })),
     itinerary: archive.journal.itinerary.map(row => ({ ...row, owner_id: ownerId })),
     memories: archive.journal.memories.map(row => ({ ...row, owner_id: ownerId, photo_path: row.photo_path ? paths.get(row.photo_path)! : null })),
+  };
+  if (!archive.journal.spots) return journal;
+  return {
+    ...journal,
+    spots: archive.journal.spots.map(row => ({ ...row, owner_id: ownerId })),
+    packing: archive.journal.packing.map(row => ({ ...row, owner_id: ownerId })),
+    purposes: archive.journal.purposes.map(row => ({ ...row, owner_id: ownerId })),
   };
 }

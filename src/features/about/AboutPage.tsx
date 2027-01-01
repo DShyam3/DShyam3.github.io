@@ -10,6 +10,7 @@ import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { Button } from '@/components/ui/button';
 import { GraduationCap, FolderGit2, Download, Upload, Loader2, Plus, Pencil, Trash2 } from '@/components/ui/icons';
 import './AboutPage.css';
+import { LifeInDays } from '@/features/travel/DaysAway';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { uploadDocument } from '@/lib/storage';
@@ -59,7 +60,7 @@ const Index = () => {
   // `/?view=experience` opens on the CV, so other pages (a job on Payslips) can link to it.
   const [activeMode, setActiveMode] = useChoice<HomeMode>('view', ['experience', 'biography'], 'overview');
 
-  const { isAdmin } = useAuth();
+  const { isAdmin, confirmedAdmin, ownerId } = useAuth();
   const { toast } = useToast();
   const {
     target,
@@ -616,6 +617,7 @@ const Index = () => {
                 <p>{aboutText[0]}</p>
                 <p>{aboutText[1]}</p>
               </div>
+              {confirmedAdmin && ownerId && <LifeInDays key={ownerId} owner={ownerId} />}
             </div>
 
             <button

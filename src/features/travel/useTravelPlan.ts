@@ -8,6 +8,7 @@ export type Spot = Tables<'travel_spots'>;
 type Packing = Tables<'travel_packing'>;
 type Change =
   | { spots: SpotDraft[] }
+  | { assign: string[]; tripId: string }
   | { spot: Spot; patch: Partial<SpotDraft> | null }
   | { pack: Pick<Packing, 'trip_id' | 'label' | 'inventory_id'> }
   | { item: Packing; packed: boolean | null };
@@ -34,6 +35,12 @@ export function useTravelPlan(owner: string | null, enabled: boolean) {
     mutationFn: async (action: Change) => {
       if (!owner) throw new Error('Sign in to plan a trip.');
       const spots = supabase.from('travel_spots');
+      if ('assign' in action) {
+        const { data, error } = await spots.update({ trip_id: action.tripId })
+          .eq('owner_id', owner).is('trip_id', null).in('id', action.assign).select('id');
+        if (error) throw new Error('Could not assign places.');
+        return data.length;
+      }
       const packing = supabase.from('travel_packing');
       const result = 'spots' in action
         ? await spots.insert(action.spots.map(row => ({ ...row, owner_id: owner }))).select('id')

@@ -9,7 +9,7 @@ import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { formatDayMonth } from '@/lib/format-date';
 import { TravelJournalEditor, type JournalEdit } from './TravelJournalEditor';
 import { ItineraryRows } from './TravelItineraryList';
-import { categories, coordinatePair, mapLink, parsePlaces, planDays, spotKey, stepAnswers, type SpotDraft } from './plan';
+import { categories, cityGuides, coordinatePair, mapLink, parsePlaces, planDays, spotKey, stepAnswers, type SpotDraft } from './plan';
 import type { TravelItinerary, TravelTrip } from './journal-types';
 import type { JournalController } from './useTravelJournal';
 import { usePackingInventory, type Spot, type TravelPlan } from './useTravelPlan';
@@ -145,32 +145,74 @@ export function SpotDialog({ editing, plan, trips, close, pick }: {
 
 function PastePlaces({ plan, close }: { plan: TravelPlan; close: () => void }) {
   const [text, setText] = useState('');
+  const [city, setCity] = useState('');
+  const [category, setCategory] = useState('place');
   const [excluded, setExcluded] = useState(new Set<string>());
-  const { rows, duplicates, skipped } = useMemo(() => parsePlaces(text, plan.spots), [text, plan.spots]);
-  const chosen = rows.filter(row => !excluded.has(spotKey(row)));
+  const { rows, sources, duplicates, skipped } = useMemo(() => parsePlaces(text, plan.spots, city, category), [text, plan.spots, city, category]);
+  const chosen = rows.filter((_, index) => !excluded.has(sources[index]));
   const { change } = plan;
   return <Dialog open onOpenChange={open => { if (!open && !change.isPending) close(); }}>
     <DialogContent>
       <DialogTitle>Paste from Notes</DialogTitle>
-      <DialogDescription>One city and place per line, or a shared map link. Guides stay as links. Only checked entries are saved.</DialogDescription>
+      <DialogDescription>Paste one place or map link per line. Set a default city to include names on their own. Untick any headings before saving. Guides stay as links.</DialogDescription>
       <Textarea aria-label="Places from Notes" rows={5} maxLength={50000} placeholder={'Paris – Café\nMadrid – Brunch'} value={text} onChange={e => setText(e.target.value)} />
+      <div className="grid gap-3 text-sm sm:grid-cols-2">
+        <label>Default city<Input maxLength={200} placeholder="Where missing" value={city} onChange={e => setCity(e.target.value)} /></label>
+        <label>Place category<select className={field} value={category} onChange={e => setCategory(e.target.value)}>
+          {Object.entries(categories).filter(([id]) => id !== 'guide').map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+        </select></label>
+      </div>
       <p role="status" className="text-xs text-muted-foreground">{rows.length} found · {duplicates} duplicates · {skipped} headings or unreadable lines</p>
       <div className="max-h-[36dvh] divide-y divide-border overflow-auto">
-        {rows.map(row => {
-          const key = spotKey(row);
+        {rows.map((row, index) => {
+          const key = sources[index];
           return <label key={key} className="flex min-h-11 items-center gap-3 py-2 text-sm">
             <input type="checkbox" checked={!excluded.has(key)} onChange={() => {
               const next = new Set(excluded);
               if (next.has(key)) next.delete(key); else next.add(key);
               setExcluded(next);
             }} />
-            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{row.name}<span className="block text-xs text-muted-foreground">{[row.city, row.link_url && new URL(row.link_url).hostname, row.lat !== null ? 'Pinned' : 'List only'].filter(Boolean).join(' · ')}</span></span>
+            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{row.name}<span className="block text-xs text-muted-foreground">{[row.city, categories[row.category as keyof typeof categories], row.link_url && new URL(row.link_url).hostname, row.lat !== null ? 'Pinned' : 'List only'].filter(Boolean).join(' · ')}</span></span>
           </label>;
         })}
       </div>
       {change.isError && <p role="alert">{saveError}</p>}
       {chosen.length > 200 && <p>Choose up to 200 places at once.</p>}
       <Button disabled={!chosen.length || chosen.length > 200 || change.isPending} onClick={() => change.mutate({ spots: chosen }, { onSuccess: close })}>Save {chosen.length} {chosen.length === 1 ? 'place' : 'places'}</Button>
+    </DialogContent>
+  </Dialog>;
+}
+
+function AddPlacesToTrip({ title, rows, trips, change, close }: {
+  title: string; rows: Spot[]; trips: TravelTrip[]; change: TravelPlan['change']; close: () => void;
+}) {
+  const [tripId, setTripId] = useState('');
+  const [selected, setSelected] = useState(new Set<string>());
+  const eligible = rows.filter(row => !row.trip_id);
+  const assign = eligible.filter(row => selected.has(row.id)).map(row => row.id);
+  return <Dialog open onOpenChange={open => { if (!open && !change.isPending) close(); }}>
+    <DialogContent>
+      <DialogTitle className="[overflow-wrap:anywhere]">{title}</DialogTitle>
+      <DialogDescription>Choose places without a trip. You can set dates in the day-by-day plan.</DialogDescription>
+      <label className="text-sm">Trip<select disabled={change.isPending} className={field} value={tripId} onChange={e => setTripId(e.target.value)}>
+        <option value="">Choose a trip…</option>
+        {trips.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
+      </select></label>
+      <div className="max-h-[36dvh] divide-y divide-border overflow-auto">
+        {eligible.map(row => <label key={row.id} className="flex min-h-11 items-center gap-3 py-2 text-sm">
+          <input type="checkbox" checked={selected.has(row.id)} disabled={change.isPending} onChange={e => {
+            const next = new Set(selected);
+            if (e.target.checked) next.add(row.id); else next.delete(row.id);
+            setSelected(next);
+          }} />
+          <span className="min-w-0 [overflow-wrap:anywhere]">{row.name}</span>
+        </label>)}
+        {!eligible.length && <p role="status">No unassigned places left.</p>}
+      </div>
+      {change.isError && <p role="alert">{saveError}</p>}
+      {assign.length > 50 && <p role="status">Choose up to 50 places at once.</p>}
+      <Button disabled={!trips.some(t => t.id === tripId) || !assign.length || assign.length > 50 || change.isPending}
+        onClick={() => change.mutate({ assign, tripId }, { onSuccess: close })}>Add {assign.length} to trip</Button>
     </DialogContent>
   </Dialog>;
 }
@@ -213,19 +255,20 @@ function PackingList({ tripId, plan }: { tripId: string; plan: TravelPlan }) {
   </section>;
 }
 
-export function TravelPlanner({ plan, journal, trips, tripId, chooseTrip, edit, preview, locate, selectItem, selectedItemId }: {
-  plan: TravelPlan; journal: JournalController; trips: TravelTrip[]; tripId: string; chooseTrip: (id: string) => void;
+export function TravelPlanner({ openEntryGuide, plan, journal, trips, tripId, chooseTrip, edit, preview, locate, selectItem, selectedItemId }: {
+  openEntryGuide: () => void; plan: TravelPlan; journal: JournalController; trips: TravelTrip[]; tripId: string; chooseTrip: (id: string) => void;
   preview: () => void; edit: (spot: EditingSpot) => void; locate: (spot: Spot) => void; selectItem: (item: TravelItinerary) => void; selectedItemId: string | null;
 }) {
   const [paste, setPaste] = useState(false);
   const [editor, setEditor] = useState<JournalEdit | null>(null);
-  const [search, setSearch] = useState('');
+  const [filters, setFilters] = useState({ search: '', city: '', category: '', visit: '' });
+  const [assigning, setAssigning] = useState('');
   const { change, spots, query } = plan;
   const trip = trips.find(t => t.id === tripId);
   const planned = spots.filter(s => s.trip_id === trip?.id);
   const days = planDays(planned, journal.data.itinerary.filter(item => item.trip_id === trip?.id));
-  const matches = spots.filter(s => [s.city, s.name, s.category].join(' ').toLowerCase().includes(search.trim().toLowerCase()))
-    .sort((a, b) => Number(a.visited) - Number(b.visited) || a.city.localeCompare(b.city) || a.name.localeCompare(b.name));
+  const { guides, options } = useMemo(() => cityGuides(spots, filters), [spots, filters]);
+  const activeGuide = guides.find(guide => guide.key === assigning);
   const tripTitles = new Map(trips.map(t => [t.id, t.title]));
   function renderSpot(spot: Spot) {
     const href = spot.link_url && mapLink(spot.link_url)?.href;
@@ -234,7 +277,7 @@ export function TravelPlanner({ plan, journal, trips, tripId, chooseTrip, edit, 
         onClick={() => change.mutate({ spot, patch: { visited: !spot.visited } })}>{spot.visited ? <Check aria-hidden="true" /> : <Bookmark aria-hidden="true" />}</Button>
       <button className="min-h-11 min-w-0 flex-1 rounded text-left text-sm font-bold focus-visible:ring-2 focus-visible:ring-ring" onClick={() => edit({ row: spot, draft: spot })}>
         {spot.name}<span className="block text-xs font-normal text-muted-foreground">
-          {[spot.city, categories[spot.category as keyof typeof categories], !trip && spot.trip_id && tripTitles.get(spot.trip_id), spot.visited && 'Visited'].filter(Boolean).join(' · ')}
+          {[trip && spot.city, categories[spot.category as keyof typeof categories], !trip && spot.trip_id && tripTitles.get(spot.trip_id), spot.visited && 'Visited'].filter(Boolean).join(' · ')}
         </span>
       </button>
       {href && <a className={linkStyle + ' w-11 justify-center'} href={href} rel="noreferrer" target="_blank" aria-label={'Open map link for ' + spot.name}><ExternalLink size={16} aria-hidden="true" /></a>}
@@ -247,12 +290,13 @@ export function TravelPlanner({ plan, journal, trips, tripId, chooseTrip, edit, 
     <div className="flex flex-wrap items-center gap-2">
       <div className="min-w-0 flex-1 basis-52">
         <div className="readout-label">Private planner</div>
-        <h2 className="text-2xl font-bold">{trip?.title ?? 'Saved places'}</h2>
+        <h2 className="text-2xl font-bold">{trip?.title ?? 'City guides'}</h2>
       </div>
       <select aria-label="Choose a trip to plan" className={field + ' sm:max-w-64'} value={trip?.id ?? ''} onChange={e => chooseTrip(e.target.value)}>
         <option value="">All saved places</option>
         {trips.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
       </select>
+      <Button variant="outline" onClick={openEntryGuide}>Entry requirements</Button>
       <Button variant="outline" disabled={journal.loading || journal.busy || !!journal.error} onClick={() => setEditor({ table: 'trips' })}><CalendarDays aria-hidden="true" />New trip</Button>
     </div>
     {query.isLoading ? <p role="status">Loading planner…</p> : query.isError ? <p role="alert">Could not load your private planner. <Button variant="outline" onClick={() => void query.refetch()}>Try again</Button></p> : <>
@@ -260,7 +304,7 @@ export function TravelPlanner({ plan, journal, trips, tripId, chooseTrip, edit, 
       {journal.error && <p role="alert">Trips are unavailable. <Button onClick={() => void journal.refresh()}>Retry</Button></p>}
       <div className="flex flex-wrap items-center gap-2 border-y border-border py-4">
         {trip ? <Button variant="outline" onClick={() => setEditor({ table: 'itinerary', tripId: trip.id })}>Add journey or activity</Button> :
-          <Input type="search" aria-label="Find saved places" className="h-11 min-w-0 flex-1 basis-52" placeholder="Search places or cities" value={search} onChange={e => setSearch(e.target.value)} />}
+          <Input type="search" aria-label="Find saved places" className="h-11 min-w-0 flex-1 basis-52" placeholder="Search places or cities" value={filters.search} onChange={e => setFilters({ ...filters, search: e.target.value })} />}
         {trip && <Button variant="outline" onClick={preview}><MapPin aria-hidden="true" />Preview trip</Button>}
         {!trip && <Button variant="outline" onClick={() => { change.reset(); setPaste(true); }}>Paste from Notes</Button>}
         <Button onClick={() => edit(blankSpot(trip?.id))}><Plus aria-hidden="true" />Save place</Button>
@@ -284,9 +328,35 @@ export function TravelPlanner({ plan, journal, trips, tripId, chooseTrip, edit, 
         </section>
         <PackingList key={trip.id} tripId={trip.id} plan={plan} />
       </div> : <>
-        <p className="text-sm text-muted-foreground">{spots.length ? 'Choose a place to edit it or schedule it on a trip. Tick it when you’ve been.' : 'Paste your list or save a map link. Choose a trip above to plan each day and pack from Inventory.'}</p>
-        {!!spots.length && !matches.length && <p role="status">No matching places.</p>}
-        <ul className="divide-y divide-border">{matches.map(renderSpot)}</ul>
+        {!spots.length ? <p className="text-sm text-muted-foreground">Paste your list or save a map link. Choose a trip above to plan each day and pack from Inventory.</p> :
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <select aria-label="Filter by city" className={field + ' col-span-2 sm:col-span-1'} value={filters.city} onChange={e => setFilters({ ...filters, city: e.target.value })}>
+              <option value="">All cities</option>
+              {filters.city && !options.some(([key]) => key === filters.city) && <option value={filters.city}>City removed</option>}
+              {options.map(([key, title]) => <option key={key} value={key}>{title}</option>)}
+            </select>
+            <select aria-label="Filter by category" className={field} value={filters.category} onChange={e => setFilters({ ...filters, category: e.target.value })}>
+              <option value="">All categories</option>
+              {Object.entries(categories).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+            </select>
+            <select aria-label="Filter by visit status" className={field} value={filters.visit} onChange={e => setFilters({ ...filters, visit: e.target.value })}>
+              <option value="">All visits</option><option value="wishlist">Wishlist</option><option value="visited">Visited</option>
+            </select>
+          </div>}
+        {change.isSuccess && 'assign' in change.variables && <p role="status" className="text-sm">
+          Added {change.data} of {change.variables.assign.length} to {tripTitles.get(change.variables.tripId) || 'the trip'}.
+          {change.data !== change.variables.assign.length && ' The other places were already assigned or no longer available.'}
+        </p>}
+        {!!spots.length && !guides.length && <p role="status">No matching places.</p>}
+        {guides.map(({ key, title, rows }) => <section key={key} className="min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-1">
+            <h3 className="min-w-0 font-bold">{title} <span className="text-sm font-normal text-muted-foreground">{rows.length}</span></h3>
+            {!!trips.length && rows.some(row => !row.trip_id) && <Button variant="ghost" className="min-h-11" disabled={change.isPending || !!journal.error}
+              aria-label={'Add to trip from ' + title} onClick={() => { change.reset(); setAssigning(key); }}><Plus aria-hidden="true" />Add to trip</Button>}
+          </div>
+          <ul className="divide-y divide-border">{rows.map(renderSpot)}</ul>
+        </section>)}
+        {activeGuide && <AddPlacesToTrip title={activeGuide.title} rows={activeGuide.rows} trips={trips} change={change} close={() => setAssigning('')} />}
       </>}
     </>}
     {paste && <PastePlaces plan={plan} close={() => setPaste(false)} />}

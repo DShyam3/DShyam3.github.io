@@ -18,6 +18,7 @@ export interface City {
 }
 
 interface CountryCityPanelProps {
+  onEntryGuide?: () => void;
   countryCode: string;
   countryName: string;
   flagUrl: string;
@@ -41,7 +42,7 @@ interface CountryCityPanelProps {
 }
 
 export const CountryCityPanel: React.FC<CountryCityPanelProps> = ({
-  countryCode,
+  countryCode, onEntryGuide,
   countryName,
   flagUrl, capitals, continent, sovereign, flights, loading,
   cities,
@@ -88,6 +89,7 @@ export const CountryCityPanel: React.FC<CountryCityPanelProps> = ({
         {continent && <div><dt>Status</dt><dd>{status}</dd></div>}
         <div><dt>Travel history</dt><dd>{countryVisited ? 'Visited' : 'Not visited'}</dd></div>
       </dl>
+      {onEntryGuide && <Button className="mx-3 min-h-11" variant="outline" onClick={onEntryGuide}>Entry requirements</Button>}
       {countryError && <p role="alert" className="p-3 text-xs text-destructive">{countryError}</p>}
       {isAdmin && !countryVisited && <Button size="sm" variant="outline" className="m-3 max-w-[calc(100%-1.5rem)] whitespace-normal h-auto min-h-11" onClick={onMarkCountryVisited}>Mark country visited publicly</Button>}
       {isAdmin && (
