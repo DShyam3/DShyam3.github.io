@@ -73,7 +73,7 @@ export function SubscriptionCheck({ subscriptions, rises, today, formatGBP, head
       {cancelling.length > 0 && (
         <div className="flex min-w-0 flex-col gap-1">
           <h3 className="text-sm font-bold">Cancelling</h3>
-          <p className="text-xs text-muted-foreground">Cancel it with them; I'll watch for another payment.</p>
+          <p className="text-xs text-muted-foreground">Cancel it with them too. If they charge again, it shows here.</p>
           <ul aria-label="Cancelling" className="text-sm">
             {cancelling.map(({ sub, keys, markedOn, chargedOn }) => (
               <li key={sub.id} className="flex items-center gap-3 border-t border-border py-2">

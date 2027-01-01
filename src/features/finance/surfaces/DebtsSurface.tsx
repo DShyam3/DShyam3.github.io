@@ -33,6 +33,8 @@ import { pathForTab } from '../surfaces';
 import { SurfaceHero } from '../components/SurfaceHero';
 import { DebtFormDialog } from '../components/DebtFormDialog';
 import { BalanceRecords } from '../components/BalanceRecords';
+import { DebtBeatInterest } from '../components/BeatInterest';
+import { DebtWhatIf } from '../components/DebtWhatIf';
 
 interface DebtOutlook {
   debt: Debt;
@@ -180,6 +182,8 @@ export default function DebtsSurface() {
               })}
             </ul>
 
+            <DebtWhatIf debts={standard} />
+
             {selected && (
               <DebtDetail
                 outlook={selected}
@@ -256,6 +260,8 @@ function DebtDetail({ outlook, currentYear, onEdit, onDelete }: {
           </div>
         ))}
       </dl>
+
+      <DebtBeatInterest debt={debt} />
 
       {points.length > 1 ? (
         <div className="h-64 w-full">
