@@ -242,15 +242,14 @@ function MediaFace({
 }
 
 /** No image: the text is the content. Beliefs. */
-function TextFace({ title, subtitle, badge, actions, onOpen, href }: FaceProps) {
+function TextFace({ title, subtitle, badge, actions, onOpen }: FaceProps) {
   return (
     <div
       className={cn(
         'item-card p-4 sm:p-6 group relative h-full flex flex-col cursor-pointer',
       )}
-      {...(href ? {} : openableProps(title, onOpen))}
+      {...openableProps(title, onOpen)}
     >
-      {href && <PageLink href={href} title={title} />}
       <Quote className="h-5 w-5 text-primary mb-4 shrink-0" aria-hidden="true" />
       {badge && (
         <span className="absolute top-4 right-4 inline-flex min-h-5 items-center text-xs font-mono px-2 rounded bg-secondary text-muted-foreground">
@@ -260,7 +259,7 @@ function TextFace({ title, subtitle, badge, actions, onOpen, href }: FaceProps) 
       <p className="text-base font-serif leading-relaxed whitespace-pre-wrap break-words flex-1">"{title}"</p>
       {subtitle && <p className="text-sm text-muted-foreground mt-4">— {subtitle}</p>}
       <div
-        className={cn('relative z-20 flex items-center justify-end gap-1 mt-4', NOT_ON_TOUCH)}
+        className={cn('flex items-center justify-end gap-1 mt-4', NOT_ON_TOUCH)}
         onClick={(e) => e.stopPropagation()}
       >
         {actions}

@@ -68,8 +68,6 @@ export const projectsCollection: CollectionConfig<ProjectRow> = {
     fallbackIcon: FolderGit2,
     title: (project) => project.title,
     image: (project) => project.image ?? undefined,
-    // The project's page links out; the card itself opens the page.
-    href: (project) => project.url ?? undefined,
     excerpt: (project) => project.summary ?? undefined,
     badge: (project) => labelFor(project.status),
   },

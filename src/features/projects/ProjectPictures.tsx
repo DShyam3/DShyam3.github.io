@@ -21,6 +21,7 @@ interface Picture {
 /** The pictures on a project's page. The owner adds, captions, orders and removes them here. */
 export function ProjectPictures({ projectId, title, canEdit }: { projectId: string; title: string; canEdit: boolean }) {
   const { data, error, refresh, addItem, updateItem, removeItem } = useSupabaseTable<Picture>('project_pictures', {
+    columns: 'id, project_id, image_url, caption, position, created_at',
     filter: { column: 'project_id', value: projectId },
     orderBy: { column: 'position', ascending: true },
   });

@@ -26,6 +26,11 @@ names and brands on narrow screens and keeps focused controls fully visible.
 The item edit form refuses Include in Everyday Carry (EDC) set to Yes on a
 wishlist item, with the message "Wishlist items cannot be in your EDC".
 
+Beside EDC sit named kits, such as a work bag or a weekend flight, in one row that scrolls sideways. Picking one shows
+only its items, and the address keeps the kit, so it can be shared. Visitors see kits too, and a kit shows no prices. The owner makes
+a kit with New kit, naming it and ticking owned items, and can edit or delete it; the items themselves are never deleted
+with it. A kit leaves out anything no longer owned. An opened item names the kits it is in, and each name opens that kit.
+
 Each product picture, on the cards, in the details and in the EDC showcase, is
 shown from a copy the site keeps in its own storage, so it does not break when
 the shop moves or removes the original. The copy has its studio background

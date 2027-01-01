@@ -11,7 +11,6 @@ export function RecordHeading({ children }: { children: ReactNode }) {
   return (
     <h2
       ref={ref}
-      data-record-heading
       tabIndex={-1}
       className="font-mono text-2xl font-bold outline-none [overflow-wrap:anywhere] sm:text-4xl"
     >

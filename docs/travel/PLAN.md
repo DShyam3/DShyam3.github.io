@@ -33,7 +33,7 @@ App folder: `src/features/travel/`.
 | TRA-F5 | P2 | M | Undo an import | an import id on each row |
 | TRA-F6 | P2 | S | Countdown to the next trip, here and on Home | the shared countdown in the [site plan](../site/PLAN.md) |
 | TRA-F7 | P2 | S | A stay shown on every day it covers, and on the map | nothing |
-| TRA-F8 | P2 | S | Packing lists that can be used again | later filled from Inventory kits, INV-F6 |
+| TRA-F8 | P2 | S | Packing lists that can be used again | Inventory's kits exist and can fill them (INV-F12) |
 | TRA-F9 | P2 | S | Delete an uploaded photo no memory uses | a route in `travel-photo`, limited to the caller's folder, checked again just before removal |
 | TRA-F10 | P2 | M | Small versions of photos; tiles load the 2,400 px file | waits until there are photos. The storage rule matches `photo_path` exactly |
 | TRA-F11 | P3 | S | Trips as an `.ics` file | nothing |

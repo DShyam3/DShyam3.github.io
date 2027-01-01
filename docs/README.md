@@ -15,8 +15,8 @@ Proposed order for review, 2026-12-28. Confirm the next batch before implementat
 | 2 | [Recipes](recipes/PLAN.md) map pins and country search | REC-F12; the map still draws with Travel's globe. |
 | 3 | [Site](site/PLAN.md) review of what to keep, combine or remove | Pair SIT-F26 with the app's own changes and SIT-F15 phone checks. Review shared search and links once. |
 
-Other picks by size remain WAT-F3
-for rewatches and FIN-F6 for investment prices. Review [Ideas](ideas/PLAN.md) against existing apps
+Another pick by size is FIN-F6 for
+investment prices. Review [Ideas](ideas/PLAN.md) against existing apps
 before starting another one. [Finance](finance/PLAN.md#owner-decides) and
 [Watchlist](watchlist/PLAN.md#owner-decides) have decisions for the owner.
 

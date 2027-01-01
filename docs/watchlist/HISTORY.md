@@ -837,3 +837,7 @@ Episode numbers and dates can coincide across a release. Replacing a known ID re
 TMDB's 404 for a title it removed counts as an answer in usage, not an error. The nightly run still asks: the calls are free, and asking is how a restored title comes back. The opened title says so when it needs something TMDB would have supplied; a fully filled title does not ask, so it stays quiet.
 
 OMDb can refuse one episode with "Error getting data" while answering the rest. That episode is now marked checked and waits its normal turn. Nothing is marked when OMDb answered nothing else, or when the episode pass stopped after repeated errors, as that looks like an outage.
+
+### A rewatch is its own row, and the first watch stays put — 2027-01-01
+
+Counts, progress, statistics and the sync all read the first watch where it has always been. Turning it into one row per watch would have rewritten all of them to gain nothing visible. Rewatches are therefore an extra table, a plain day each, for the owner only, and are left out of hours watched because a season seen again has no reliable length.

@@ -13,6 +13,7 @@ import { resolveRouteMeta } from '@/config/route-meta';
 import { useAuth } from '@/contexts/AuthContext';
 import { applyRouteMeta } from '@/hooks/useRouteMeta';
 import { tabAddress } from '@/lib/last-address';
+import { remember } from '@/lib/remember';
 import { ProjectArticle } from './ProjectArticle';
 import { labelFor, projectAddress, projectsCollection, skillList, type ProjectRow } from './projects';
 
@@ -57,7 +58,11 @@ export function ProjectPage({ slug }: { slug: string }) {
     const path = projectAddress({ slug });
     const app = resolveRouteMeta(path);
     if (project) applyRouteMeta({ path, title: `${project.title} · Projects`, description: project.summary ?? app.description });
-    else if (missing) applyRouteMeta({ ...app, noindex: true });
+    else if (missing) {
+      applyRouteMeta({ ...app, noindex: true });
+      // Not an address for the app's menu to come back to.
+      remember('app:projects', null);
+    }
   }, [slug, project, missing]);
 
   const { confirmRemove, deleteDialog } = useConfirmRemove(project?.title ?? '', project && isAdmin ? () => removeItem(project.id) : undefined);

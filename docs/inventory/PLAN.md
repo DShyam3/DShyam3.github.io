@@ -20,12 +20,11 @@ None is open.
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
 | INV-F5 | P2 | S | Wishlist rank and "waiting for" | nothing |
-| INV-F6 | P2 | M | Named kits (work bag, desk, weekend flight, gym) | two tables |
 | INV-F7 | P2 | S | Weight per item and per kit | a `weight_g` column |
 | INV-F9 | P2 | M | A private receipt photo | a private storage folder |
 | INV-F10 | P3 | M | Specs as fields per category, not one text box | owner: which |
 | INV-F11 | P3 | M | Link to the bank payment that bought it | FIN-F18 |
-| INV-F12 | P3 | S | Kits into a trip's packing list | INV-F6, TRA-F8 |
+| INV-F12 | P3 | S | Kits into a trip's packing list | TRA-F8 |
 | INV-F15 | P3 | S | Sports gear by sport | owner: which |
 | INV-F13 | P3 | S | Quantity; CSV export | nothing |
 

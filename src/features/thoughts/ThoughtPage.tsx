@@ -12,6 +12,7 @@ import { resolveRouteMeta } from '@/config/route-meta';
 import { useAuth } from '@/contexts/AuthContext';
 import { applyRouteMeta } from '@/hooks/useRouteMeta';
 import { formatDateLong } from '@/lib/format-date';
+import { remember } from '@/lib/remember';
 import { safeImageSrc } from '@/lib/safe-url';
 import { FormattedText } from './formatted-text';
 import { londonToday, thoughtAddress } from './piece';
@@ -41,7 +42,11 @@ export function ThoughtPage({ slug }: { slug: string }) {
     const app = resolveRouteMeta(path);
     if (thought) {
       applyRouteMeta({ path, title: `${thought.title} · Thoughts`, description: thought.excerpt ?? app.description, noindex: label !== undefined });
-    } else if (gone) applyRouteMeta({ ...app, noindex: true });
+    } else if (gone) {
+      applyRouteMeta({ ...app, noindex: true });
+      // Not an address for the app's menu to come back to.
+      remember('app:thoughts', null);
+    }
     // A draft's words leave the tab with it, when the session ends under an open page too.
     return () => applyRouteMeta(app);
   }, [slug, thought, label, gone]);

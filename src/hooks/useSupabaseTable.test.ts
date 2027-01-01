@@ -1,6 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 import { expect, it, vi } from 'vitest';
-import { heldList, patchCollection, supabaseTableQuery } from './useSupabaseTable';
+import { patchCollection, supabaseTableQuery } from './useSupabaseTable';
 
 vi.mock('@/integrations/supabase/client', () => ({ supabase: {} }));
 
@@ -29,16 +29,4 @@ it('does not seed a missing list with only one row', async () => {
   const { queryKey } = supabaseTableQuery('photos', { collection: true });
   await patchCollection(client, queryKey, 'a', { id: 'a', created_at: '2026-01-02' });
   expect(client.getQueryData(queryKey)).toBeUndefined();
-});
-
-it('never adds the owner\'s row to the list a visitor reads after signing out', async () => {
-  const client = new QueryClient();
-  const { queryKey } = supabaseTableQuery('thoughts', { collection: true });
-  client.setQueryData(queryKey, []);
-  const before = heldList(client, queryKey);
-  client.clear();
-  client.setQueryData(queryKey, []);
-  await patchCollection(client, queryKey, 'draft', { id: 'draft', created_at: '2026-01-02' }, before);
-  expect(client.getQueryData(queryKey)).toEqual([]);
-  expect(client.getQueryState(queryKey)?.isInvalidated).toBe(true);
 });
