@@ -3,7 +3,7 @@
 Updated 2027-01-01 · `codex/loading-and-feature-audit` · HEAD `eee354bb` · [Site plan](PLAN.md) · [All apps](../README.md) · [Audit](../FEATURE_AUDIT.md) · [Roadmap](../ROADMAP.md)
 
 ## Search everything
-SIT-F2 is built on `claude/elegant-mccarthy-x2jil7`, not on `main`. No database or server change. It carries a fix for a bug that is live: with a city open in Travel, Back changed the address and the page stayed. Tried in Chromium at iPhone size with invented rows; not signed in, not on a real phone. Next: the owner's yes to publish. Saved planner places are not searched.
+SIT-F2 is live since 2027-01-01, `main` at `f2aa4700`; [Pages run](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53171947866) passed. No database or server change. With it went a Travel fix: with a city open, Back changed the address and the page stayed. The review's seven points are fixed and were not reviewed again. Tried in Chromium at iPhone size with invented rows; not signed in, not on a real phone. Next: TRA-F26, the Travel passport. Saved planner places are not searched.
 
 ## Episode ratings
 

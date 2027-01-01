@@ -9,7 +9,7 @@ Updated 2027-01-01. What is left is in [PLAN.md](PLAN.md).
 
 - TRA-F28 (Trips opens on its lead trip; Save a place in three steps; Map tools behind one button on a phone) is on `main` at `eee354bb` since 2027-01-01. Its [Pages run](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53133255683) passed. Map tools were pressed in Chromium at iPhone size, and `check:layout` found 0 faults.
 
-- Not live yet, with SIT-F2: a city left open made the page draw without end, so Back and the menu changed the address and not the page. The journal's cache key is now kept between draws.
+- Live since 2027-01-01 with SIT-F2, `main` at `f2aa4700`: a city left open made the page draw without end, so Back and the menu changed the address and not the page. The journal's cache key is now kept between draws.
 
 ## Next
 1. TRA-F2, then TRA-F3.
