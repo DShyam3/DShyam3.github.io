@@ -291,31 +291,6 @@ const settle = (r: PoundRates): { pence: number; parts: KeptParts } => {
 
 const sameParts = (a: KeptParts, b: KeptParts) => KEPT_PARTS.every(k => a[k] === b[k]);
 
-export interface KeptStep {
-  from: number;
-  to: number;
-  /** £ a year of the step that reaches take-home. */
-  kept: number;
-  /** Whole pounds of the step that go elsewhere. With `kept` they make the step. */
-  parts: KeptParts;
-}
-
-/** The next raises on top of this salary, a step at a time: how much of each reaches take-home, and where the rest goes. */
-export const keptSteps = (input: UkTaxInput, step = 10_000, rows = 12): KeptStep[] => {
-  const salary = salaryOf(input);
-  const stops = Array.from({ length: rows + 1 }, (_, i) => calculateUkTax({ ...input, income: salary + i * step }));
-  return stops.slice(1).map((hi, i) => {
-    const lo = stops[i]!;
-    const kept = Math.round(hi.takeHome - lo.takeHome);
-    const rise = (of: (b: UkTaxBreakdown) => number) => Math.max(0, of(hi) - of(lo));
-    const [pension, tax, ni, loan, charge] = allocate(step - kept, [
-      rise(b => b.pensionFromPay), rise(b => b.incomeTax), rise(b => b.nationalInsurance),
-      rise(b => b.studentLoan + b.postgradLoan), rise(b => b.childBenefitCharge),
-    ]);
-    return { from: salary + i * step, to: salary + (i + 1) * step, kept, parts: { pension, tax, ni, loan, charge } };
-  });
-};
-
 export interface KeptBand {
   from: number;
   to: number;
@@ -408,3 +383,57 @@ export const keptChanges = (bands: readonly KeptBand[]): KeptChange[] =>
       taxBand: b.taxBand,
     };
   });
+
+/** What one pay turns into, £ a year, each figure the engine's own. */
+export interface PayPoint {
+  pay: number;
+  /** Includes any child benefit, as the page's take-home does. */
+  takeHome: number;
+  /** Cash paid from pay. */
+  pension: number;
+  loan: number;
+  ni: number;
+  /** Income tax, with the child benefit charge. */
+  tax: number;
+  charge: number;
+  /** Not pay: the parts add up to `pay` plus this. */
+  childBenefit: number;
+}
+
+export const payPoint = (input: UkTaxInput, pay: number): PayPoint => {
+  const b = calculateUkTax({ ...input, income: pay });
+  return {
+    pay,
+    takeHome: b.takeHome,
+    pension: b.pensionFromPay,
+    loan: loansOf(b),
+    ni: b.nationalInsurance,
+    tax: b.incomeTax + b.childBenefitCharge,
+    charge: b.childBenefitCharge,
+    childBenefit: b.childBenefit,
+  };
+};
+
+/** Where the pay axis ends: a round figure well above the salary, £60k to £200k, further only for a salary past that. */
+export const payAxisMax = (salary: number): number =>
+  salary > 200_000 ? Math.ceil((salary * 1.1) / 50_000) * 50_000 : clamp(Math.ceil((salary * 1.4) / 20_000) * 20_000, 60_000, 200_000);
+
+const EVEN_SAMPLES = 48;
+
+/** The points to draw from £0 up: evenly spaced, plus the salary, every edge where the split changes and both sides of a cliff. */
+export const payPoints = (input: UkTaxInput): { max: number; points: PayPoint[]; changes: KeptChange[] } => {
+  const salary = salaryOf(input);
+  const max = payAxisMax(salary);
+  const bands = keptBands(input, max);
+  const pays = [
+    salary,
+    ...Array.from({ length: EVEN_SAMPLES + 1 }, (_, i) => (max * i) / EVEN_SAMPLES),
+    ...bands.flatMap(b => [b.from, b.to]),
+    ...ukTaxCliffs(input).flatMap(c => [c.atIncome, c.atIncome + 1]),
+  ].filter(p => p >= 0 && p <= max);
+  return {
+    max,
+    points: [...new Set(pays)].sort((a, b) => a - b).map(pay => payPoint(input, pay)),
+    changes: keptChanges(bands),
+  };
+};
