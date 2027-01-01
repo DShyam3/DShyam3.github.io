@@ -170,14 +170,14 @@ export function StopSearchInput({ id, name, label, kind, value, lat, lon, onChan
             >
               <span className="min-w-0 truncate font-medium text-foreground">{item.label}</span>
               {item.subtitle && (
-                <span className="shrink-0 truncate max-w-[45%] text-[11px] text-muted-foreground">
+                <span className="shrink-0 truncate max-w-[45%] text-xs text-muted-foreground">
                   {item.subtitle}
                 </span>
               )}
             </button>
           ))}
           {loading && (
-            <p className="px-2 py-2 text-[11px] text-muted-foreground">
+            <p className="px-2 py-2 text-xs text-muted-foreground">
               Searching OpenStreetMap…
             </p>
           )}

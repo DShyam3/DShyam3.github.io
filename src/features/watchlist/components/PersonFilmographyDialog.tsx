@@ -178,7 +178,7 @@ export function PersonFilmographyDialog({
               {credit.roles.length > 0 ? ` · ${credit.roles.slice(0, 2).join(', ')}` : ''}
             </p>
             {credit.upcoming ? (
-              <span className="mt-1 inline-flex min-h-5 items-center gap-1 rounded-full bg-secondary px-2 text-[11px] font-medium text-foreground">
+              <span className="mt-1 inline-flex min-h-5 items-center gap-1 rounded-full bg-secondary px-2 text-xs font-medium text-foreground">
                 <CalendarClock className="h-3 w-3" />
                 Upcoming ({credit.releaseDate})
               </span>
@@ -284,7 +284,7 @@ export function PersonFilmographyDialog({
                                 <p className="text-xs text-muted-foreground">
                                   {item.year ?? 'TBA'} · {isTv ? 'Series' : 'Film'}
                                 </p>
-                                <span className="mt-1 inline-flex min-h-5 items-center rounded-full bg-secondary px-2 text-[11px] font-medium text-foreground">
+                                <span className="mt-1 inline-flex min-h-5 items-center rounded-full bg-secondary px-2 text-xs font-medium text-foreground">
                                   {label}
                                 </span>
                               </div>

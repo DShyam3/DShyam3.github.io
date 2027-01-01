@@ -105,7 +105,7 @@ export function TmdbPreviewBody({
           ) : null}
 
           <div className="min-w-0 flex-1 space-y-1">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[10px] text-white/80">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-white/80">
               {detail?.platform ? (
                 <span className="inline-flex items-center drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
                   <PlatformBadge platform={detail.platform} size={15} />
@@ -125,7 +125,7 @@ export function TmdbPreviewBody({
             </h2>
 
             {detail?.genres && detail.genres.length > 0 ? (
-              <p className="truncate text-[11px] text-white/75">{detail.genres.join(' · ')}</p>
+              <p className="truncate text-xs text-white/75">{detail.genres.join(' · ')}</p>
             ) : null}
 
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1 text-xs [text-shadow:0_1px_2px_rgb(0_0_0/0.6)]">

@@ -37,7 +37,7 @@ export function EmployerMark({ employer, orgs, small = false }: { employer?: str
     );
   }
   return (
-    <span aria-hidden="true" className={cn('grid shrink-0 place-items-center bg-muted font-bold text-muted-foreground', MARK_SHAPE, small ? 'text-[10px]' : 'text-xs', size)}>
+    <span aria-hidden="true" className={cn('grid shrink-0 place-items-center bg-muted text-xs font-bold text-muted-foreground', MARK_SHAPE, size)}>
       {employerInitials(employer)}
     </span>
   );

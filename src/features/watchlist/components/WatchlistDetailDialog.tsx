@@ -361,7 +361,7 @@ export function WatchlistDetailDialog({
           <span className="inline-flex items-center gap-1 font-medium text-white/85">
             <span>{status}</span>
             {isUpcomingStatus(status) && upcomingReleaseDate ? (
-              <span className="inline-flex items-center gap-1 font-mono text-[10px] opacity-85">
+              <span className="inline-flex items-center gap-1 font-mono text-xs opacity-85">
                 · <Calendar className="h-2.5 w-2.5" aria-hidden="true" />
                 {upcomingReleaseDate.toLocaleDateString('en-GB', {
                   day: 'numeric',
@@ -433,7 +433,7 @@ export function WatchlistDetailDialog({
               ) : null}
 
               <div className="min-w-0 flex-1 space-y-1">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[10px] text-white/80">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-white/80">
                   {(() => {
                     const heroLinkClass =
                       "relative inline-flex items-center gap-1 rounded drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)] transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-80 [@media(pointer:coarse)]:before:content-[''] [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:-inset-y-3 [@media(pointer:coarse)]:before:-inset-x-2";
@@ -452,7 +452,7 @@ export function WatchlistDetailDialog({
                               className={heroLinkClass}
                             >
                               <PlatformLogo platform={availability.fallbackPlatform} size={13} maxWidth={64} muted />
-                              <span aria-hidden="true" className="text-[10px] text-white/60">↗</span>
+                              <span aria-hidden="true" className="text-xs text-white/60">↗</span>
                             </a>
                           ) : (
                             <PlatformLogo platform={availability.fallbackPlatform} size={13} maxWidth={64} muted />
@@ -476,7 +476,7 @@ export function WatchlistDetailDialog({
                               className={heroLinkClass}
                             >
                               <PlatformBadge platform={primary} size={15} />
-                              <span aria-hidden="true" className="text-[10px] text-white/70">↗</span>
+                              <span aria-hidden="true" className="text-xs text-white/70">↗</span>
                             </a>
                           ) : (
                             <span className="inline-flex items-center drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
@@ -497,7 +497,7 @@ export function WatchlistDetailDialog({
                                 className={heroLinkClass}
                               >
                                 <PlatformLogo platform={extra} size={13} maxWidth={60} />
-                                <span aria-hidden="true" className="text-[10px] text-white/70">↗</span>
+                                <span aria-hidden="true" className="text-xs text-white/70">↗</span>
                               </a>
                             );
                           })}
@@ -512,7 +512,7 @@ export function WatchlistDetailDialog({
                   })()}
                   {releaseLabel ? <span>{heroPlatform ? '· ' : ''}{releaseLabel}</span> : null}
                   {facts?.certification ? (
-                    <span className="rounded border border-white/30 px-1 text-[10px] font-semibold text-white/90">
+                    <span className="rounded border border-white/30 px-1 text-xs font-semibold text-white/90">
                       {facts.certification}
                     </span>
                   ) : null}
@@ -530,7 +530,7 @@ export function WatchlistDetailDialog({
                 </h2>
 
                 {item.genres && item.genres.length > 0 ? (
-                  <p className="flex flex-wrap gap-x-3 text-[11px] text-white/75">
+                  <p className="flex flex-wrap gap-x-3 text-xs text-white/75">
                     {item.genres.map((genre) => shelfOpens ? (
                       <Link
                         key={genre}
@@ -544,7 +544,7 @@ export function WatchlistDetailDialog({
                   </p>
                 ) : null}
                 {facts?.tagline ? (
-                  <p className="truncate text-[11px] italic text-white/70" title={facts.tagline}>
+                  <p className="truncate text-xs italic text-white/70" title={facts.tagline}>
                     “{facts.tagline}”
                   </p>
                 ) : null}
@@ -562,7 +562,7 @@ export function WatchlistDetailDialog({
                       <ImdbLogo className="h-5 w-10" />
                       <span>{item.imdb_rating.toFixed(1)}</span>
                       {formatVoteCount(item.imdb_votes) ? (
-                        <span className="font-mono text-[10px] font-normal text-white/65">
+                        <span className="font-mono text-xs font-normal text-white/65">
                           ({formatVoteCount(item.imdb_votes)})
                         </span>
                       ) : null}
@@ -603,7 +603,7 @@ export function WatchlistDetailDialog({
                       <TmdbLogo className="h-5 w-11" />
                       <span>{tmdbRating.toFixed(1)}</span>
                       {formatVoteCount(item.tmdb_votes ?? tmdbDetail?.tmdb_votes) ? (
-                        <span className="font-mono text-[10px] font-normal text-white/65">
+                        <span className="font-mono text-xs font-normal text-white/65">
                           ({formatVoteCount(item.tmdb_votes ?? tmdbDetail?.tmdb_votes)})
                         </span>
                       ) : null}
