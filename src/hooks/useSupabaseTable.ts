@@ -83,11 +83,19 @@ export function supabaseTableQuery<T>(tableName: string, options?: TableReadOpti
 
 type CollectionRecord = { id: string; created_at: string };
 
-/** Only complete, newest-first lists can be patched without guessing membership or rank. */
-export async function patchCollection(client: QueryClient, queryKey: QueryKey, id: string, saved?: CollectionRecord) {
+/** The list as a save starts, to hand to `patchCollection` when it lands. */
+export const heldList = (client: QueryClient, queryKey: QueryKey) => client.getQueryCache().find({ queryKey, exact: true });
+
+/**
+ * Only complete, newest-first lists can be patched without guessing membership or rank. Signing out throws the
+ * list away, so a save that lands after that reads again: patching would show a visitor the owner's row, draft or not.
+ */
+export async function patchCollection(
+  client: QueryClient, queryKey: QueryKey, id: string, saved?: CollectionRecord, before = heldList(client, queryKey),
+) {
   const exact = { queryKey, exact: true };
   const table = { queryKey: [queryKey[0]] };
-  if (!client.getQueryData(queryKey)) return client.invalidateQueries(table);
+  if (!client.getQueryData(queryKey) || before !== heldList(client, queryKey)) return client.invalidateQueries(table);
   await client.cancelQueries(exact);
   const updatedAt = client.getQueryState(queryKey)?.dataUpdatedAt;
   client.setQueryData<CollectionRecord[]>(queryKey, current => {
@@ -114,9 +122,10 @@ export function useSupabaseTable<T>(
 
   const read = supabaseTableQuery<T>(tableName, options);
   const query = useQuery(read);
-  const commit = async (id: string | number, row?: T) => {
+  const held = () => heldList(queryClient, read.queryKey);
+  const commit = async (before: ReturnType<typeof held>, id: string | number, row?: T) => {
     if (options?.collection && !options.filter && !options.limit && !options.orderBy) {
-      await patchCollection(queryClient, read.queryKey, String(id), row as CollectionRecord | undefined);
+      await patchCollection(queryClient, read.queryKey, String(id), row as CollectionRecord | undefined, before);
     } else {
       await queryClient.invalidateQueries({ queryKey: options?.filter ? read.queryKey : [tableName] });
     }
@@ -135,8 +144,9 @@ export function useSupabaseTable<T>(
       if (error || !data) throw error ?? new Error('Insert was not confirmed.');
       return data as T;
     },
-    onSuccess: async (row) => {
-      await commit((row as Record<string, string>)[pk], row);
+    onMutate: held,
+    onSuccess: async (row, _, before) => {
+      await commit(before, (row as Record<string, string>)[pk], row);
       toast({ title: `${tableName.replace(/_/g, ' ')} updated!` });
     },
     onError: (error) => {
@@ -157,8 +167,9 @@ export function useSupabaseTable<T>(
       if (error || !data) throw error ?? new Error('Change was not confirmed.');
       return data as T;
     },
-    onSuccess: async (row, { id }) => {
-      await commit(id, row);
+    onMutate: held,
+    onSuccess: async (row, { id }, before) => {
+      await commit(before, id, row);
       toast({ title: 'Item updated!' });
     },
     onError: (error) => {
@@ -178,8 +189,9 @@ export function useSupabaseTable<T>(
 
       if (error || !data) throw error ?? new Error('Change was not confirmed.');
     },
-    onSuccess: async (_, id) => {
-      await commit(id);
+    onMutate: held,
+    onSuccess: async (_, id, before) => {
+      await commit(before, id);
       toast({ title: 'Item removed' });
     },
     onError: (error) => {

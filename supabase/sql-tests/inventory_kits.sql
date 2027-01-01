@@ -29,10 +29,13 @@ SELECT pg_temp.assert_true((SELECT name = 'Example weekend' FROM public.inventor
 SELECT pg_temp.assert_true((SELECT array_agg(item_id ORDER BY item_id) = ARRAY['00000000-0000-4000-8000-00000000f102', '00000000-0000-4000-8000-00000000f103']::uuid[]
   FROM public.inventory_kit_items WHERE kit_id = '00000000-0000-4000-8000-00000000e001'), 'the set is replaced');
 
+SELECT public.save_inventory_kit('00000000-0000-4000-8000-00000000e001', 'Example weekend',
+  ARRAY['00000000-0000-4000-8000-00000000f102', '00000000-0000-4000-8000-00000000f103', '00000000-0000-4000-8000-00000000f999']::uuid[]);
+SELECT pg_temp.assert_true((SELECT count(*) = 2 FROM public.inventory_kit_items WHERE kit_id = '00000000-0000-4000-8000-00000000e001'), 'a deleted item is left out');
 DO $$ BEGIN
-  PERFORM public.save_inventory_kit('00000000-0000-4000-8000-00000000e001', 'Half done', ARRAY['00000000-0000-4000-8000-00000000f999']::uuid[]);
-  RAISE EXCEPTION 'Assertion failed: an unknown item';
-EXCEPTION WHEN foreign_key_violation THEN NULL; END $$;
+  PERFORM public.save_inventory_kit('00000000-0000-4000-8000-00000000e001', ' Padded', '{}');
+  RAISE EXCEPTION 'Assertion failed: a bad name';
+EXCEPTION WHEN check_violation THEN NULL; END $$;
 SELECT pg_temp.assert_true((SELECT name = 'Example weekend' FROM public.inventory_kits WHERE id = '00000000-0000-4000-8000-00000000e001')
   AND (SELECT count(*) = 2 FROM public.inventory_kit_items WHERE kit_id = '00000000-0000-4000-8000-00000000e001'), 'all or nothing');
 

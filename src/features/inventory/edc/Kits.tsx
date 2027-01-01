@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { QuietLink } from '@/collections/components/NameLink';
@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useAskToDiscard } from '@/hooks/useAskToDiscard';
-import { kitCandidates, kitItemsToSave, kitNameError, kitsOf, type Kit } from '@/features/inventory/kits';
+import { kitCandidates, kitNameError, kitsOf, type Kit } from '@/features/inventory/kits';
 import type { InventoryRow } from '@/features/inventory/types';
 import { kitsQuery, useKits } from '@/features/inventory/useKits';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
@@ -84,6 +84,9 @@ function KitEditorButton({ kit, allItems }: { kit?: Kit; allItems: InventoryRow[
   );
 }
 
+/** A save can land after the owner has gone to another page, which it must not change. */
+const onInventory = () => window.location.pathname.startsWith('/inventory');
+
 export function KitActions({ kit, allItems }: { kit: Kit; allItems: InventoryRow[] }) {
   const { remove } = useKits();
   const navigate = useNavigate();
@@ -96,7 +99,7 @@ export function KitActions({ kit, allItems }: { kit: Kit; allItems: InventoryRow
       onConfirm: async () => {
         try {
           await remove(kit.id);
-          navigate({ search: kitSearch(window.location.search) }, { replace: true });
+          if (onInventory()) navigate({ search: kitSearch(window.location.search) }, { replace: true });
         } catch {
           toast.error('Could not delete that kit', { description: 'Nothing was changed.' });
         }
@@ -105,7 +108,8 @@ export function KitActions({ kit, allItems }: { kit: Kit; allItems: InventoryRow
 
   return (
     <>
-      <KitEditorButton kit={kit} allItems={allItems} />
+      {/* Before the inventory has loaded there is nothing to choose from. */}
+      {allItems.length > 0 && <KitEditorButton kit={kit} allItems={allItems} />}
       <Button size="sm" variant="outline" className="min-h-11" onClick={confirmDelete}>
         <Trash2 className="h-4 w-4" aria-hidden="true" />
         Delete kit
@@ -117,7 +121,6 @@ export function KitActions({ kit, allItems }: { kit: Kit; allItems: InventoryRow
 
 const SAVE_ERRORS: Record<string, string> = {
   '23514': 'That name is not allowed. Use 1 to 80 characters.',
-  '23503': 'An item is no longer there. Your ticks are kept, so save again.',
   '42501': 'Only the owner can save kits. Sign in again.',
 };
 
@@ -128,7 +131,6 @@ function KitDialog({ kit, allItems, onClose, onCloseAutoFocus }: {
   onCloseAutoFocus: (event: Event) => void;
 }) {
   const { save } = useKits();
-  const client = useQueryClient();
   const navigate = useNavigate();
   // As it was when opened: a read arriving meanwhile moves nothing. A retry saves under the same id.
   const [before] = useState<Kit>(() => kit ?? { id: crypto.randomUUID(), name: '', items: [] });
@@ -155,13 +157,11 @@ function KitDialog({ kit, allItems, onClose, onCloseAutoFocus }: {
     setError('');
     setSaving(true);
     try {
-      await save({ id: before.id, name: name.trim(), items: kitItemsToSave(candidates, ticked) });
+      await save({ id: before.id, name: name.trim(), items: [...ticked] });
       onClose();
-      if (!kit) navigate({ search: kitSearch(window.location.search, before.id) });
+      if (!kit && onInventory()) navigate({ search: kitSearch(window.location.search, before.id) });
     } catch (cause) {
       const code = (cause as { code?: string }).code ?? '';
-      // The read that drops the missing item.
-      if (code === '23503') void client.invalidateQueries({ queryKey: ['inventory_items'] });
       setError(SAVE_ERRORS[code] ?? 'Could not save the kit. Nothing was changed.');
       setSaving(false);
     }

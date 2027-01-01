@@ -55,17 +55,20 @@ SELECT pg_temp.assert_true((SELECT count(*) = 5 FROM public.watchlist_rewatches 
 RESET ROLE;
 INSERT INTO public.tv_shows (id, title, platform, tmdb_id) VALUES (990003, 'Part One', 'Online', 990003), (990004, 'Part Two', 'Online', 990004);
 INSERT INTO public.tv_show_seasons (id, tv_show_id, season_number) VALUES (990003, 990003, 1), (990004, 990004, 1), (990005, 990004, 2);
+INSERT INTO public.tv_show_episodes (id, season_id, episode_number, watched) VALUES (990005, 990005, 1, true);
+UPDATE public.tv_show_episodes SET watched_at = '2026-01-01T20:00:00Z' WHERE id = 990005;
 SET LOCAL ROLE authenticated;
 INSERT INTO public.watchlist_rewatches (tv_show_id, season_number, watched_on)
-VALUES (990003, 1, '2026-01-01'), (990004, NULL, '2026-01-02'), (990004, 1, '2026-01-02'), (990004, 2, '2026-01-03');
+VALUES (990003, NULL, '2024-01-01'), (990003, NULL, '2026-01-04'), (990003, 1, '2026-01-01'), (990004, NULL, '2026-01-02'), (990004, 1, '2026-01-02'), (990004, 2, '2026-01-03');
 CREATE FUNCTION pg_temp.held(show integer) RETURNS text LANGUAGE sql AS $$
   SELECT string_agg(coalesce(season_number::text, 'all') || ' ' || watched_on, ', ' ORDER BY watched_on, season_number)
   FROM public.watchlist_rewatches WHERE tv_show_id = show $$;
 SELECT public.join_tv_show(990003, 990004, 'Part Two');
-SELECT pg_temp.assert_true(pg_temp.held(990003) = '1 2026-01-01, 2 2026-01-02, 3 2026-01-02, 3 2026-01-03', 'joined: ' || pg_temp.held(990003));
+SELECT pg_temp.assert_true(pg_temp.held(990003) = 'all 2024-01-01, 1 2026-01-01, 2 2026-01-02, 3 2026-01-02, 3 2026-01-03, all 2026-01-04', 'joined: ' || pg_temp.held(990003));
 CREATE TEMP TABLE parted AS SELECT public.part_tv_show(990003, 990004) AS id;
-SELECT pg_temp.assert_true(pg_temp.held(990003) = '1 2026-01-01', 'the first keeps its own');
-SELECT pg_temp.assert_true(pg_temp.held((SELECT id FROM parted)) = '1 2026-01-02, 2 2026-01-02, 2 2026-01-03', 'parted: ' || pg_temp.held((SELECT id FROM parted)));
+SELECT pg_temp.assert_true(pg_temp.held(990003) = 'all 2024-01-01, 1 2026-01-01, all 2026-01-04', 'the first keeps its own');
+-- Never one from before it was watched, and its first season here has no watch dates at all.
+SELECT pg_temp.assert_true(pg_temp.held((SELECT id FROM parted)) = '1 2026-01-02, 2 2026-01-02, 2 2026-01-03, 2 2026-01-04', 'parted: ' || pg_temp.held((SELECT id FROM parted)));
 RESET ROLE;
 
 CREATE OR REPLACE FUNCTION public.is_admin() RETURNS boolean LANGUAGE sql AS 'SELECT false';

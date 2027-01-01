@@ -231,7 +231,8 @@ BEGIN
     DELETE FROM public.inventory_kit_items
     WHERE kit_id = p_id AND item_id <> ALL (coalesce(p_items, '{}'));
     INSERT INTO public.inventory_kit_items (kit_id, item_id)
-    SELECT p_id, wanted FROM unnest(p_items) AS wanted
+    -- An item deleted since it was chosen is left out.
+    SELECT p_id, i.id FROM public.inventory_items i WHERE i.id = ANY (p_items)
     ON CONFLICT (kit_id, item_id) DO NOTHING;
 END $_$;
 

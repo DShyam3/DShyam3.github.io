@@ -37,10 +37,6 @@ export const kitCandidates = (items: InventoryRow[], held: string[]) =>
     .filter((item) => isHeld(item) || held.includes(item.id))
     .sort((a, b) => Number(isHeld(a)) - Number(isHeld(b)) || a.name.localeCompare(b.name));
 
-/** The set to save. An item deleted since it was ticked is left out. */
-export const kitItemsToSave = (candidates: InventoryRow[], ticked: ReadonlySet<string>) =>
-  candidates.filter((item) => ticked.has(item.id)).map((item) => item.id);
-
 /** The table's check constraint holds the same line. */
 export const kitNameError = (name: string): string | null => {
   const length = [...name.trim()].length;

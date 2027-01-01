@@ -40,7 +40,9 @@ export function ItemPicker({ candidates, isOn, marks, button }: {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="min-w-0 space-y-2 text-sm">
             <span>Search inventory</span>
-            <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Name or brand" />
+            <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Name or brand"
+              // Inside a kit's form, Enter here would save it half chosen.
+              onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault(); }} />
           </label>
           <label className="min-w-0 space-y-2 text-sm">
             <span>Category</span>

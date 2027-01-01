@@ -58,8 +58,11 @@ function RecordView<T extends CollectionRow>({ config, slug }: { config: Collect
 
   const title = record ? config.card.title(record) : missing ? 'Page Not Found' : undefined;
   useEffect(() => {
-    if (title) document.title = title;
-  }, [title]);
+    if (!title) return;
+    document.title = title;
+    // A draft's name must not outlast the draft on screen, as when signing out takes it away.
+    return () => { document.title = config.title; };
+  }, [title, config.title]);
   // An address that leads nowhere is not one for the app's menu to come back to. Runs after the shell has kept it.
   useEffect(() => {
     const app = resolveAppByPath(config.path, ALL_APP_MANIFESTS);

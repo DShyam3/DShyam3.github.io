@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { viewOf } from '@/lib/last-address';
 import { isPersistablePublicQueryKey } from '@/lib/query-cache-persistence';
 import { inventoryCollection } from './inventory';
-import { kitCandidates, kitInAddress, kitItemsToSave, kitNameError, kitsOf, kitView, toKits, withKit } from './kits';
+import { kitCandidates, kitInAddress, kitNameError, kitsOf, kitView, toKits, withKit } from './kits';
 import type { InventoryRow } from './types';
 import { kitsQuery } from './useKits';
 
@@ -57,10 +57,6 @@ describe('editing a kit', () => {
   it('lists what is owned, with what the kit holds and no longer shows first', () => {
     expect(kitCandidates(items, []).map((one) => one.id)).toEqual(['a', 'b']);
     expect(kitCandidates(items, kit.items).map((one) => one.id)).toEqual(['sold', 'wish', 'a', 'b']);
-  });
-
-  it('saves what is ticked, less anything deleted meanwhile', () => {
-    expect(kitItemsToSave(kitCandidates(items, kit.items), new Set(['sold', 'b', 'deleted']))).toEqual(['sold', 'b']);
   });
 
   it('takes a name of 1 to 80 characters, trimmed', () => {

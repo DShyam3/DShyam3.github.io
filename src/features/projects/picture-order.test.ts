@@ -17,10 +17,15 @@ describe('picture order', () => {
   it('moves one place, and not past either end', () => {
     const rows = [picture('a', 0), picture('b', 1), picture('c', 2)];
     expect(moves(rows, 'b', -1)).toEqual([{ id: 'b', position: 0 }, { id: 'a', position: 1 }]);
-    expect(moves(rows, 'b', 1)).toEqual([{ id: 'c', position: 1 }, { id: 'b', position: 2 }]);
+    expect(moves(rows, 'b', 1)).toEqual([{ id: 'b', position: 2 }, { id: 'c', position: 1 }]);
     expect(moves(rows, 'a', -1)).toEqual([]);
     expect(moves(rows, 'c', 1)).toEqual([]);
     expect(moves(rows, 'x', 1)).toEqual([]);
+  });
+
+  it('writes two pictures, whatever gap a removal left', () => {
+    const rows = [picture('a', 0), picture('b', 5), picture('c', 7), picture('d', 9)];
+    expect(moves(rows, 'c', -1)).toEqual([{ id: 'c', position: 5 }, { id: 'b', position: 7 }]);
   });
 
   it('moves past a tie and closes a gap', () => {

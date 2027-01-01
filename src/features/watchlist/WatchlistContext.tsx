@@ -42,6 +42,7 @@ import {
 } from './favourite-category';
 
 import { useAuth } from '@/contexts/AuthContext';
+import { rewatchesQuery } from './rewatch-query';
 import { scheduleQuery } from './useSchedule';
 import { useWatchlistSubscriptions } from './useWatchlistSubscriptions';
 import { isLibraryState, isValidPersonalRating, type LibraryState, statusLabel } from './library-state';
@@ -718,6 +719,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
       invalidateWatchDerived(queryClient),
       queryClient.invalidateQueries({ queryKey: watchlistRatingsQuery.queryKey }, { throwOnError: false }),
       queryClient.invalidateQueries({ queryKey: scheduleQuery.queryKey }, { throwOnError: false }),
+      queryClient.invalidateQueries({ queryKey: rewatchesQuery.queryKey }, { throwOnError: false }),
     ]);
   };
 
