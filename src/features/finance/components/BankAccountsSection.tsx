@@ -26,7 +26,7 @@ import { AccountForm } from './AccountForm';
 import { AccountInspector } from './AccountInspector';
 import { BankLogo } from './BankLogo';
 import { BankSyncStatus } from './BankSyncStatus';
-import { ArrowUpRight, Clock, Loader2, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { ArrowUpRight, Clock, Loader2, Plus, RefreshCw, Trash2 } from '@/components/ui/icons';
 
 /** Every account under its bank, the bank connections, and the forms that add and change an account. */
 export default function BankAccountsSection() {

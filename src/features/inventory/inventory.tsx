@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { ArrowDownAZ, Clock, Package } from 'lucide-react';
+import { ArrowDownAZ, Clock, Package } from '@/components/ui/icons';
 import { DetailSection } from '@/components/cards/CardDetailDialog';
 import { uploadPhoto } from '@/lib/storage';
 import { cn } from '@/lib/utils';

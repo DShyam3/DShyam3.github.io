@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { Bookmark, CalendarDays, Check, ChevronDown, ExternalLink, Luggage, MapPin, Plus, Trash2 } from 'lucide-react';
+import { Bookmark, CalendarDays, Check, ChevronDown, ExternalLink, Luggage, MapPin, Plus, Trash2 } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';

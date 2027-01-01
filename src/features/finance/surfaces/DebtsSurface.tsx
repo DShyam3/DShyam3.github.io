@@ -16,15 +16,16 @@
 
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { cellGround } from '@/components/ui/chart-cells';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { Plus } from 'lucide-react';
+import { Plus } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { toISODate } from '@/lib/finance/dates';
 import { formatDayMonth } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 import type { Debt } from '@/features/finance/finance-types';
-import { formatGBP } from '@/features/finance/utils/calculations';
+import { formatGBP, axisGBP } from '@/features/finance/utils/calculations';
 import { DEBT_TYPE_LABELS, calculateDebtDrift, clearedYearOf, projectDebtBalance, rateDeal, type DebtProjectionPoint } from '@/lib/finance';
 import { useFinanceData } from '../FinanceDataContext';
 import { useAskedToAdd } from '../next/add/useAskedToAdd';
@@ -171,8 +172,8 @@ export default function DebtsSurface() {
                           : 'Not clearing'}
                       </span>
                       <span className="flex items-center gap-2 justify-self-end sm:justify-self-stretch">
-                        <span className="h-1.5 w-16 overflow-hidden rounded-full bg-muted sm:flex-1" aria-hidden>
-                          <span className="block h-full rounded-full bg-positive" style={{ width: `${o.repaidShare * 100}%` }} />
+                        <span className={cn('h-1.5 w-16 overflow-hidden bar-track sm:flex-1', isSelected && '!bg-card')} aria-hidden>
+                          <span className="block h-full bg-positive" style={{ width: `${o.repaidShare * 100}%` }} />
                         </span>
                         <span className="whitespace-nowrap text-right text-xs tabular-nums text-muted-foreground">{Math.round(o.repaidShare * 100)}% repaid</span>
                       </span>
@@ -242,7 +243,7 @@ function DebtDetail({ outlook, currentYear, onEdit, onDelete }: {
     <section aria-label={`${debt.name} detail`} className="surface-card space-y-4 lg:space-y-6 p-4 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
         <div className="min-w-0">
-          <h3 className="text-lg font-semibold">{debt.name}</h3>
+          <h3 className="font-mono text-lg font-semibold">{debt.name}</h3>
           <p className="text-sm text-muted-foreground">{repaymentLine(debt)}</p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -267,17 +268,8 @@ function DebtDetail({ outlook, currentYear, onEdit, onDelete }: {
         <div className="h-64 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: 8 }}>
-              <defs>
-                <linearGradient id="debt-balance" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="hsl(var(--destructive))" stopOpacity={0.3} />
-                  <stop offset="100%" stopColor="hsl(var(--destructive))" stopOpacity={0} />
-                </linearGradient>
-                <linearGradient id="debt-paid" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="hsl(var(--positive))" stopOpacity={0.25} />
-                  <stop offset="100%" stopColor="hsl(var(--positive))" stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+              {cellGround('debt-owed', 'hsl(var(--destructive))')}
+              <CartesianGrid stroke="hsl(var(--border))" vertical={false} />
               <XAxis
                 dataKey="year"
                 type="number"
@@ -289,7 +281,7 @@ function DebtDetail({ outlook, currentYear, onEdit, onDelete }: {
                 axisLine={false}
               />
               <YAxis
-                tickFormatter={(v: number) => `£${Math.round(v / 1000)}k`}
+                tickFormatter={axisGBP}
                 tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }}
                 tickLine={false}
                 axisLine={false}
@@ -305,8 +297,8 @@ function DebtDetail({ outlook, currentYear, onEdit, onDelete }: {
                 labelFormatter={(y: number) => String(Math.round(y))}
                 formatter={(v: number, name: string) => [formatGBP(v), name]}
               />
-              <Area type="monotone" dataKey="balance" name="Owed" stroke="hsl(var(--destructive))" strokeWidth={2} fill="url(#debt-balance)" />
-              <Area type="monotone" dataKey="paid" name="Paid from now" stroke="hsl(var(--positive))" strokeWidth={2} fill="url(#debt-paid)" />
+              <Area type="monotone" dataKey="balance" name="Owed" stroke="hsl(var(--destructive))" strokeWidth={2} fill="url(#debt-owed)" fillOpacity={1} />
+              <Area type="monotone" dataKey="paid" name="Paid from now" stroke="hsl(var(--positive))" strokeWidth={2} fill="none" />
             </AreaChart>
           </ResponsiveContainer>
         </div>

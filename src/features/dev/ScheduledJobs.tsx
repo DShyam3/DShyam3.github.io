@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Play } from 'lucide-react';
+import { Play } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { InfoTip } from '@/components/ui/info-tip';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -51,7 +51,7 @@ export function ScheduledJobs({ nowMs, jobs, busy }: { nowMs: number; jobs: Retu
   return (
     <Fold
       id="dev-jobs"
-      title="SCHEDULED JOBS"
+      title="Scheduled jobs"
       alert={jobs.isError || attention > 0}
       note={jobs.isError ? 'Could not read them' : attention ? `${attention} need${attention === 1 ? 's' : ''} attention` : jobs.data && `${rows.length} jobs`}
     >

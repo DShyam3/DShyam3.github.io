@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
-import { CalendarDays, CalendarRange, ChevronLeft, ChevronRight, CreditCard, Gauge, Receipt, Tag, Target, Wallet } from 'lucide-react';
+import type { CSSProperties, ReactNode } from 'react';
+import { CalendarDays, CalendarRange, ChevronLeft, ChevronRight, CreditCard, Gauge, Receipt, Tag, Target, Wallet } from '@/components/ui/icons';
+import { CellColumn } from '@/components/ui/cells';
 import { addMonths } from '@/lib/finance/dates';
 import { cn } from '@/lib/utils';
 import { BankLogo } from '../../components/BankLogo';
@@ -97,7 +98,7 @@ export function MonthBars({ bars, today, onPick, tall, first }: {
           {ticks.map(tick => <span key={tick} className="absolute right-0 translate-y-1/2" style={{ bottom: `${at(tick)}%` }}>{tick < 0 && '−'}{axisMoney(Math.abs(tick))}</span>)}
         </div>
         <div role="group" aria-label={`${bars.what} by month`} className={cn('relative flex min-w-0 flex-1', height)}>
-          {ticks.map(tick => <span key={tick} aria-hidden="true" className={cn('absolute inset-x-0 border-t', tick === 0 ? 'border-input' : 'border-border')} style={{ bottom: `${at(tick)}%` }} />)}
+          <span aria-hidden="true" className="absolute inset-x-0 border-t border-input" style={{ bottom: `${at(0)}%` }} />
           {months.map(({ month, value, limit, over, expected }, i) => {
             const chosen = month === on;
             const bad = value < 0 || (over ?? (limit !== undefined && value > limit));
@@ -110,20 +111,22 @@ export function MonthBars({ bars, today, onPick, tall, first }: {
                 onClick={() => onPick(month)}
                 className={cn('group relative h-full !min-w-0 flex-1 rounded-lg', FOCUS)}
               >
-                <span
-                  className={cn(
-                    'absolute inset-x-[14%] transition-colors duration-150', value < 0 ? 'rounded-b-md' : 'rounded-t-md',
-                    // Not paid yet, so paler; striped would read as written off.
-                    expected && 'opacity-50', chosen ? (bad ? 'bg-destructive' : 'bg-chart-2') : 'bg-input [@media(hover:hover)_and_(pointer:fine)]:group-hover:bg-muted-foreground/50',
-                  )}
-                  style={{ bottom: `${at(Math.min(0, value))}%`, height: `${(Math.abs(value) / (high - low)) * 100}%` }}
-                />
-                {limit !== undefined && <span aria-hidden="true" className="absolute inset-x-0 border-t-2 border-foreground/60" style={{ bottom: `${at(at0(limit))}%` }} />}
+                <span className="absolute inset-x-[12%] inset-y-0">
+                  <CellColumn
+                    value={value} low={low} high={high} index={i}
+                    className={cn(
+                      'transition-colors duration-150',
+                      // Not paid yet, so paler; striped would read as written off.
+                      expected && 'opacity-50', chosen ? (bad ? 'bg-destructive' : 'bg-ribbon') : 'bg-input [@media(hover:hover)_and_(pointer:fine)]:group-hover:bg-muted-foreground/70',
+                    )}
+                  />
+                </span>
+                {limit !== undefined && <span aria-hidden="true" className={cn('absolute inset-x-0 border-t-2 border-foreground/60', low === 0 && 'cells-line')} style={low === 0 ? lineAt(at0(limit) / high) : { bottom: `${at(at0(limit))}%` }} />}
                 {chosen && !tall && (
                   <b
                     aria-hidden="true"
-                    className={cn('pointer-events-none absolute z-10 whitespace-nowrap rounded bg-card px-1 text-xs tabular-nums', i > 8 ? 'right-0' : i < 3 ? 'left-0' : 'left-1/2 -translate-x-1/2')}
-                    style={{ bottom: `calc(${at(Math.max(0, value))}% + 2px)` }}
+                    className={cn('pointer-events-none absolute z-10 whitespace-nowrap rounded-md px-2 text-xs leading-5 tabular-nums', bad ? 'bg-destructive text-destructive-foreground' : 'bg-ribbon text-ribbon-foreground', i > 8 ? 'right-0' : i < 3 ? 'left-0' : 'left-1/2 -translate-x-1/2')}
+                    style={{ bottom: `calc(${at(Math.max(0, value))}% + 4px)` }}
                   >{money(value)}</b>
                 )}
               </button>
@@ -145,10 +148,13 @@ export function MonthBars({ bars, today, onPick, tall, first }: {
   );
 }
 
+/** Where a line across a column of cells sits, as a share of the scale. With `cells-line` it keeps to whole cells, so a column under it never stands above it. */
+export const lineAt = (share: number) => ({ '--of': share }) as CSSProperties;
+
 /** How full something is. */
 export const ShareBar = ({ value, of, over, thin }: { value: number; of: number; over?: boolean; thin?: boolean }) => (
-  <span aria-hidden="true" className={cn('block overflow-hidden rounded-full bg-muted', thin ? 'h-2' : 'h-3')}>
-    <span className={cn('block h-full rounded-full', over ? 'bg-destructive' : 'bg-chart-2')} style={{ width: `${of > 0 ? Math.min(100, Math.max(0, (value / of) * 100)) : 0}%` }} />
+  <span aria-hidden="true" className={cn('ticks block overflow-hidden bg-muted', thin ? 'h-2' : 'h-4')}>
+    <span className={cn('block h-full', over ? 'bg-destructive' : 'bg-chart-2')} style={{ width: `${of > 0 ? Math.min(100, Math.max(0, (value / of) * 100)) : 0}%` }} />
   </span>
 );
 

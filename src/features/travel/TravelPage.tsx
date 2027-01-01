@@ -22,7 +22,7 @@ import { FlagStrip } from '@/components/shared/FlagStrip';
 import { useChoice } from '@/hooks/useChoice';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { recall, remember } from '@/lib/remember';
-import { Flag, Search, X, Maximize2, Minimize2, ChevronDown, Plane, Compass, Layers, Map as MapIcon, ChartColumn, BookOpen, Upload, Archive, Ellipsis, ChevronRight } from 'lucide-react';
+import { Flag, Search, X, Maximize2, Minimize2, ChevronDown, Plane, Compass, Layers, Map as MapIcon, ChartColumn, BookOpen, Upload, Archive, Ellipsis, ChevronRight } from '@/components/ui/icons';
 import { CountryCityPanel, type City } from '@/features/travel/CountryCityPanel';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -328,10 +328,10 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
         if (showRoutes && hoveredRoute) {
             if (hoveredRoute.type === 'route') {
                 const route = routeByKey.get(hoveredRoute.key);
-                if (route) return `${route.a.code} — ${route.b.code} · ${Math.round(route.distanceKm).toLocaleString('en-GB')} KM · ${route.count}×`;
+                if (route) return `${route.a.code} — ${route.b.code} · ${Math.round(route.distanceKm).toLocaleString('en-GB')} km · ${route.count}×`;
             } else {
                 const entry = stopByKey.get(hoveredRoute.key);
-                if (entry) return `${entry.stop.label.toUpperCase()} · ${entry.count} ${entry.count === 1 ? 'LEG' : 'LEGS'}`;
+                if (entry) return `${entry.stop.label} · ${entry.count} ${entry.count === 1 ? 'leg' : 'legs'}`;
             }
         }
         if (!hovered) return mapped?.name ?? selectedCity?.city_name ?? selectedCountry?.name ?? 'My atlas';

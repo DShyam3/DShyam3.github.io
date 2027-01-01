@@ -39,13 +39,6 @@
   --spring-push: 420 41;
 }
 
-/* Apple SF-Symbols Regular/Medium optical stroke weight (1.75px instead of 2px)
-   applied across all lucide-react icons unless explicitly overridden via strokeWidth.
-   Wrapped in :where() so inline stroke-width attributes on <svg> still win. */
-:where(svg.lucide) {
-  stroke-width: 1.75;
-}
-
 /* Origin-aware popovers, dropdowns, selects, and tooltips.
    Modals (DialogContent) are deliberately excluded and stay centered. */
 .origin-radix-popover {
@@ -225,25 +218,13 @@
   }
 }
 
-/* Sovereign Folio Gradient Metric Tile (DESIGN_SYSTEM.md section "Gradient metric cards")
-   Soft two-stop radial mesh with a dot-matrix halftone fade, never a linear progress ramp.
-   Status gradients use semantic status tokens (--positive / --destructive), not decorative palettes. */
+/* Metric tile (DESIGN_SYSTEM.md section "Metric tiles"): flat paper with a
+   printed halftone in the corner. Status picks the halftone's ink. */
 .gradient-metric-tile {
-  --tile-accent: var(--brass);
+  --tile-accent: var(--foreground);
   position: relative;
   overflow: hidden;
   background-color: hsl(var(--popover));
-  background-image:
-    radial-gradient(
-      120% 95% at 0% 0%,
-      hsl(var(--tile-accent) / 0.14) 0%,
-      transparent 68%
-    ),
-    radial-gradient(
-      90% 85% at 100% 100%,
-      hsl(var(--brass) / 0.12) 0%,
-      transparent 70%
-    );
 }
 
 .gradient-metric-tile[data-tone='positive'] {
@@ -270,7 +251,7 @@
   pointer-events: none;
   background-image: radial-gradient(
     circle,
-    hsl(var(--tile-accent) / 0.16) 1px,
+    hsl(var(--tile-accent) / 0.28) 1px,
     transparent 1px
   );
   background-size: 10px 10px;

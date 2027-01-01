@@ -22,14 +22,16 @@ export interface RatingBand {
   dotClass: string;
 }
 
+/** Teal for the best, gold for the middle, claret for the worst: each step also
+    changes in lightness, and every cell prints its score. */
 export const RATING_BANDS: readonly RatingBand[] = [
-  { id: 'absolute', label: 'Absolute Cinema', min: 9.5, cellClass: 'bg-sky-600 text-white', dotClass: 'bg-sky-600' },
-  { id: 'awesome', label: 'Awesome', min: 9.0, cellClass: 'bg-emerald-700 text-white', dotClass: 'bg-emerald-700' },
-  { id: 'great', label: 'Great', min: 8.0, cellClass: 'bg-emerald-500 text-emerald-950 dark:bg-emerald-600 dark:text-white', dotClass: 'bg-emerald-500 dark:bg-emerald-600' },
-  { id: 'good', label: 'Good', min: 7.0, cellClass: 'bg-amber-300 text-amber-950 dark:bg-amber-400 dark:text-amber-950', dotClass: 'bg-amber-400' },
-  { id: 'average', label: 'Average', min: 6.0, cellClass: 'bg-orange-400 text-orange-950 dark:bg-orange-500 dark:text-white', dotClass: 'bg-orange-400 dark:bg-orange-500' },
-  { id: 'bad', label: 'Bad', min: 5.0, cellClass: 'bg-rose-600 text-white', dotClass: 'bg-rose-600' },
-  { id: 'garbage', label: 'Garbage', min: 0, cellClass: 'bg-purple-800 text-white', dotClass: 'bg-purple-800' },
+  { id: 'absolute', label: 'Absolute Cinema', min: 9.5, cellClass: 'bg-[#17403d] text-[#f8ecd0]', dotClass: 'bg-[#17403d]' },
+  { id: 'awesome', label: 'Awesome', min: 9.0, cellClass: 'bg-[#2c5c57] text-[#f8ecd0]', dotClass: 'bg-[#2c5c57]' },
+  { id: 'great', label: 'Great', min: 8.0, cellClass: 'bg-[#85a89f] text-[#2d1d10]', dotClass: 'bg-[#85a89f]' },
+  { id: 'good', label: 'Good', min: 7.0, cellClass: 'bg-[#dcb768] text-[#2d1d10]', dotClass: 'bg-[#dcb768]' },
+  { id: 'average', label: 'Average', min: 6.0, cellClass: 'bg-[#b98532] text-[#2d1d10]', dotClass: 'bg-[#b98532]' },
+  { id: 'bad', label: 'Bad', min: 5.0, cellClass: 'bg-[#9c4035] text-[#f8ecd0]', dotClass: 'bg-[#9c4035]' },
+  { id: 'garbage', label: 'Garbage', min: 0, cellClass: 'bg-[#5c1512] text-[#f8ecd0]', dotClass: 'bg-[#5c1512]' },
 ];
 
 export const UNRATED_BAND: RatingBand = {

@@ -1,15 +1,14 @@
 # What News does
 
-AI models, benchmark scores and headlines, at `/news`. The page opens with an
-overview of three figures (the top text model with its score, how many models
-were added in the last 30 days split open and closed, and how many open models
-the owner's computers can run), then four sections: Leaderboard, Headlines beside New
-releases on a wide screen, and Run it yourself. Leaderboard, New releases and Run it yourself each fold to one line, and the leaderboard's line names the leading model.
+AI models, benchmark scores and headlines, at `/news`. The page opens on
+Headlines. Leaderboard, New releases and Run it yourself follow, each folded to
+one line: the leaderboard's names the leading model, New releases says how many
+came this week, and Run it yourself names the owner's computers.
 
-The overview says when the page was last synced, going by whichever board, feed
-or model list has waited longest. Once that is over six hours, or a source has
-never synced, it is named. When a part cannot be loaded, the page lists what is
-missing with a "Try again" button, and that section says so.
+Headlines says when it was last synced. When another board, feed or model list
+is over six hours old, or has never synced, a line at the top names it. When a
+part cannot be loaded, the page lists what is missing with a "Try again" button,
+and that section says so.
 
 **Leaderboard** compares models across four public benchmarks: LMArena Text
 (style-controlled), LMArena Code (WebDev), LMArena Vision (style-controlled) and

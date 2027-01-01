@@ -202,9 +202,9 @@ function SpendChart({ days, start, todayIndex, paceName, biggest }: {
           onPointerDown={onMove}
           onPointerLeave={() => setHover(null)}
         >
-          {ticks.map(t => <div key={t} aria-hidden="true" className="absolute inset-x-0 border-t border-dashed border-border" style={{ bottom: `${(t / top) * 100}%` }} />)}
+          {ticks.map(t => <div key={t} aria-hidden="true" className="absolute inset-x-0 border-t border-border" style={{ bottom: `${(t / top) * 100}%` }} />)}
           <svg viewBox="0 0 1000 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" aria-hidden="true">
-            {hasPace && <path d={pace} fill="none" className="stroke-muted-foreground" strokeWidth={1.5} strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />}
+            {hasPace && <path d={pace} fill="none" className="stroke-chart-4" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />}
             <path d={line} fill="none" className="stroke-positive" strokeWidth={2} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
           </svg>
           {showBig && biggest && (

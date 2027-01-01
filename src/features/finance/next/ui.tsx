@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
 import { SEG_OFF, SEG_ON } from '@/components/shared/segments';
 
@@ -69,6 +69,37 @@ export function Tile({ label, value, detail, positive, tone, ...leads }: Leads &
       <span className={cn(FIGURE, 'text-[clamp(0.875rem,13cqi,1.75rem)]', /^[-+]?£/.test(value) && 'whitespace-nowrap', tone)}>{value}</span>
       <span className={cn('text-xs', positive ? 'font-medium text-positive' : 'text-muted-foreground')}>{detail}</span>
     </Press>
+  );
+}
+
+export type Figure = Leads & {
+  label: string;
+  value: string;
+  detail: ReactNode;
+  positive?: boolean;
+  /** Set where the figure chooses what the picture under it draws. */
+  on?: boolean;
+};
+
+/** Figures side by side, cut by hairlines: the top of a card. The one the picture under them draws is marked. */
+export function FigureStrip({ label, figures }: { label: string; figures: readonly Figure[] }) {
+  return (
+    <div role="group" aria-label={label} className="grid grid-cols-2 gap-px border-b border-border bg-border [@container(min-width:56rem)]:grid-cols-4">
+      {figures.map(({ label: name, value, detail, positive, on, ...leads }) => {
+        const words = (
+          <>
+            <span className="flex items-center justify-between gap-1"><Label>{name}</Label>{on === undefined && (leads.to || leads.onOpen) && <Leading />}</span>
+            <span className={cn(FIGURE, 'text-[clamp(0.875rem,13cqi,1.75rem)]', /^[-+]?£/.test(value) && 'whitespace-nowrap')}>{value}</span>
+            <span className={cn('text-xs', positive ? 'font-medium text-positive' : 'text-muted-foreground')}>{detail}</span>
+          </>
+        );
+        const box = 'flex min-w-0 flex-col gap-1 bg-card p-4 [container-type:inline-size] sm:px-6';
+        const press = cn(box, 'text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-well');
+        return on === undefined
+          ? <Press key={name} {...leads} plain={box} className={press}>{words}</Press>
+          : <button key={name} type="button" aria-pressed={on} onClick={leads.onOpen} className={cn(press, on && 'bg-well shadow-[inset_0_3px_0_hsl(var(--ribbon))]')}>{words}</button>;
+      })}
+    </div>
   );
 }
 

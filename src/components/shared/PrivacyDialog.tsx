@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { ArrowUpRight, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowUpRight, ShieldCheck, Feather } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -17,7 +17,7 @@ type Tab = 'privacy' | 'credits';
 
 const TABS: { id: Tab; label: string; icon: typeof ShieldCheck }[] = [
   { id: 'privacy', label: 'Privacy', icon: ShieldCheck },
-  { id: 'credits', label: 'Credits', icon: Sparkles },
+  { id: 'credits', label: 'Credits', icon: Feather },
 ];
 
 const INSPIRATION_LINKS = [
@@ -150,7 +150,7 @@ export function PrivacyDialog() {
                     href={link.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="privacy-credit group flex items-center justify-between gap-4 rounded-2xl border border-border/60 bg-card/50 px-4 py-3 transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="privacy-credit group flex items-center justify-between gap-4 rounded-2xl border border-border/60 bg-card px-4 py-3 transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <span className="grid gap-2 min-w-0">
                       <DotMatrixText text={link.name} size="xs" />

@@ -1,5 +1,14 @@
 import { useRef, useEffect, useLayoutEffect, useState, useCallback, useMemo } from 'react';
-import { ChevronDown, Globe, LocateFixed, Lock, LockOpen, Map as MapIcon, Minus, Plus } from 'lucide-react';
+import {
+  ChevronDown,
+  Globe,
+  LocateFixed,
+  Lock,
+  LockOpen,
+  Map as MapIcon,
+  Minus,
+  Plus,
+} from '@/components/ui/icons';
 import { Switch } from '@/components/ui/switch';
 import { useTheme } from 'next-themes';
 import { cellToLatLng, getResolution, latLngToCell } from 'h3-js';
@@ -2162,7 +2171,7 @@ export function DotMatrixGlobe({
                         type="button"
                         onClick={locateUser}
                         disabled={locating}
-                        className={userLocation ? 'text-sky' : locationDenied ? 'text-destructive' : undefined}
+                        className={userLocation ? 'text-chart-2' : locationDenied ? 'text-destructive' : undefined}
                         aria-label={userLocation ? 'Center on your current location' : locationDenied ? 'Location access unavailable. Try again' : 'Find your current location'}
                         aria-pressed={userLocation !== null}
                         title={userLocation ? 'Refresh your current location' : locationDenied ? 'Location access was declined or unavailable' : 'Show your current location'}

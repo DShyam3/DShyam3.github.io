@@ -11,7 +11,7 @@
 
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, GraduationCap } from 'lucide-react';
+import { ArrowUpRight, GraduationCap } from '@/components/ui/icons';
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { PillCardContent } from '@/components/ui/pill-card';
 import type { Payslip } from '@/lib/finance/payslip';

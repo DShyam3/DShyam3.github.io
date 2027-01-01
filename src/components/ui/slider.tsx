@@ -56,7 +56,7 @@ const Slider = React.forwardRef<
       className={cn("relative flex w-full touch-none select-none items-center", className)}
       {...props}
     >
-      <SliderPrimitive.Track className="relative h-2 w-full grow overflow-hidden rounded-full bg-secondary">
+      <SliderPrimitive.Track className="relative h-2 w-full grow overflow-hidden bar-track">
         <SliderPrimitive.Range className="absolute h-full bg-primary" />
       </SliderPrimitive.Track>
       <SliderPrimitive.Thumb
@@ -72,7 +72,7 @@ const Slider = React.forwardRef<
             aria-hidden="true"
             style={{ "--lean": `${-lean}%` } as React.CSSProperties}
             className={cn(
-              "pointer-events-none absolute -top-9 left-1/2 translate-x-[--lean] whitespace-nowrap rounded-full bg-primary px-2 min-h-6 flex items-center font-mono text-xs font-semibold tabular-nums text-primary-foreground shadow-md transition-all duration-150",
+              "pointer-events-none absolute -top-9 left-1/2 translate-x-[--lean] whitespace-nowrap rounded-full bg-seal px-2 min-h-6 flex items-center font-mono text-xs font-semibold tabular-nums text-seal-foreground shadow-md transition-all duration-150",
               dragging ? "opacity-100 scale-100 translate-y-0" : "opacity-0 scale-75 translate-y-2",
             )}
           >

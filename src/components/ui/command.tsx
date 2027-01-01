@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Command as CommandPrimitive } from 'cmdk';
-import { SFMagnifyingglass } from './sf-symbols';
+import { Search } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
 
 const Command = React.forwardRef<
@@ -25,7 +25,7 @@ const CommandInput = React.forwardRef<
   }
 >(({ className, trailing, ...props }, ref) => (
   <div className="flex items-center gap-2 border-b border-border/50 px-4 py-3" cmdk-input-wrapper="">
-    <SFMagnifyingglass className="h-4 w-4 shrink-0 text-primary" />
+    <Search className="h-4 w-4 shrink-0 text-primary" />
     <CommandPrimitive.Input
       ref={ref}
       className={cn(
@@ -70,7 +70,7 @@ const CommandGroup = React.forwardRef<
   <CommandPrimitive.Group
     ref={ref}
     className={cn(
-      'overflow-hidden text-foreground [&_[cmdk-group-heading]]:mb-2 [&_[cmdk-group-heading]]:font-mono [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-[0.08em] [&_[cmdk-group-heading]]:text-muted-foreground',
+      'overflow-hidden text-foreground [&_[cmdk-group-heading]]:mb-2 [&_[cmdk-group-heading]]:font-mono [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:text-muted-foreground',
       className,
     )}
     {...props}
@@ -107,7 +107,7 @@ CommandItem.displayName = CommandPrimitive.Item.displayName;
 
 const CommandShortcut = ({ className, ...props }: React.HTMLAttributes<HTMLSpanElement>) => (
   <span
-    className={cn('ml-auto font-mono text-xs tracking-widest text-muted-foreground', className)}
+    className={cn('ml-auto font-mono text-xs text-muted-foreground', className)}
     {...props}
   />
 );

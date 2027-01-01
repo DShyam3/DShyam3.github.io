@@ -1,6 +1,6 @@
 import { useState, useEffect, useId, useRef, useMemo, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Trash2, Calendar, RefreshCcw, Heart, Star } from 'lucide-react';
+import { Trash2, Calendar, RefreshCcw, Heart, Star } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
 import { useWatchlist, type WatchlistItem, type Season } from '@/features/watchlist/useWatchlist';
 import { libraryShelf } from '@/features/watchlist/library-state';
@@ -360,7 +360,7 @@ export function WatchlistDetailDialog({
       node: (
         <div className="space-y-4">
           {/* 2B Atmospheric Hero Banner (`dark` ensures dark-ink wordmarks like Paramount+/Disney+/Apple TV+ invert cleanly even in light mode) */}
-          <div className="dark relative -mx-4 -mt-4 overflow-hidden bg-slate-950 px-4 pb-4 pt-4 text-white">
+          <div className="dark relative -mx-4 -mt-4 overflow-hidden bg-background px-4 pb-4 pt-4 text-white">
             {backdropUrl ? (
               <img
                 src={backdropUrl}
@@ -371,12 +371,12 @@ export function WatchlistDetailDialog({
             ) : (
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-gradient-to-br from-slate-800 via-slate-900 to-slate-950"
+                className="pointer-events-none absolute inset-0 bg-card"
               />
             )}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/92 via-black/55 to-black/25"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/70 to-black/50"
             />
 
             <div className="relative flex items-end gap-4">
@@ -397,7 +397,7 @@ export function WatchlistDetailDialog({
               ) : null}
 
               <div className="min-w-0 flex-1 space-y-1">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[10px] uppercase tracking-wider text-white/80">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[10px] text-white/80">
                   {(() => {
                     const heroLinkClass =
                       "relative inline-flex items-center gap-1 rounded drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)] transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-80 [@media(pointer:coarse)]:before:content-[''] [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:-inset-y-3 [@media(pointer:coarse)]:before:-inset-x-2";
@@ -572,7 +572,7 @@ export function WatchlistDetailDialog({
                         className={cn(HERO_ACTION, 'font-medium')}
                       >
                         <Star
-                          className={cn('h-4 w-4', item.personal_rating != null && 'fill-amber-300 text-amber-300')}
+                          className={cn('h-4 w-4', item.personal_rating != null && 'fill-current text-brass')}
                           aria-hidden="true"
                         />
                         <span className="font-mono tabular-nums">
@@ -587,7 +587,7 @@ export function WatchlistDetailDialog({
                         onClick={() => void handleToggleFavourite()}
                         className={cn(HERO_ACTION, 'w-6 justify-center [@media(pointer:coarse)]:before:-inset-x-3')}
                       >
-                        <Heart className={cn('h-4 w-4', favourite && 'fill-rose-400 text-rose-400')} aria-hidden="true" />
+                        <Heart className={cn('h-4 w-4', favourite && 'fill-current text-destructive')} aria-hidden="true" />
                       </button>
                     </>
                   ) : item.personal_rating != null ? (

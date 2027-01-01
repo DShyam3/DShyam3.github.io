@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type ComponentPropsWithoutRef, type RefObject } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { X } from 'lucide-react';
+import { X } from '@/components/ui/icons';
 import { useOpenerFocus } from '@/components/layout/useReturnFocus';
 import { cn } from '@/lib/utils';
 import { ignoreOverlayPointerDown } from './dismiss-on-release';

@@ -116,8 +116,8 @@ export function drawAtlasLabels(
         const point = kind === 'city' || kind === 'peak' || kind === 'visited';
         const small = view.width < 480;
         const size = kind === 'continent' && !small ? 15 : 12;
-        ctx.font = sea || kind === 'range' ? 'italic 600 12px Georgia, serif'
-            : `${area || kind === 'visited' ? 700 : 600} ${size}px system-ui`;
+        ctx.font = sea || kind === 'range' ? 'italic 700 12px "Space Mono", monospace'
+            : `${area || kind === 'visited' ? 700 : 600} ${size}px "Space Mono", monospace`;
         ctx.letterSpacing = area ? (small ? '1px' : '1.6px') : '0px';
         const text = area ? name.toUpperCase() : name;
         const half = ctx.measureText(text).width / 2 + 7;

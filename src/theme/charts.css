@@ -1,0 +1,208 @@
+/* One look for every Recharts chart, whichever file draws it. CSS beats the
+   SVG attributes charts pass (fontSize, fontFamily), so a new chart matches
+   without styling itself; `!important` is only for Recharts' inline styles. */
+.recharts-wrapper {
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.recharts-wrapper text {
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+}
+
+.recharts-cartesian-axis-tick text {
+  fill: hsl(var(--muted-foreground));
+  opacity: 1;
+}
+
+/* Hairlines. */
+.recharts-cartesian-grid line {
+  stroke: hsl(var(--border));
+  opacity: 1;
+}
+
+.recharts-cartesian-axis-line {
+  stroke: hsl(var(--foreground) / 0.45);
+}
+
+.recharts-line-curve,
+.recharts-area-curve {
+  stroke-width: 2;
+  stroke-linejoin: miter;
+}
+
+.recharts-default-tooltip {
+  background-color: hsl(var(--popover)) !important;
+  border: 0 !important;
+  border-radius: var(--radius) !important;
+  box-shadow: var(--shadow-card) !important;
+  color: hsl(var(--popover-foreground)) !important;
+  font-family: var(--font-body) !important;
+  font-size: 0.75rem !important;
+}
+
+.recharts-default-tooltip .recharts-tooltip-label {
+  font-weight: 700;
+}
+
+.recharts-default-tooltip .recharts-tooltip-item {
+  color: hsl(var(--popover-foreground)) !important;
+}
+
+.recharts-default-legend {
+  font-family: var(--font-body) !important;
+  font-size: 0.75rem !important;
+}
+
+/* Text wears ink; the swatch beside it carries the series. */
+.recharts-legend-item-text {
+  color: hsl(var(--foreground)) !important;
+}
+
+/* A meter is a row of ticks, inked as far as it has got. */
+/* No specificity, so a height class still wins; but never auto, or a fill at
+   height: 100% would be nothing tall. */
+:where(.bar-track) {
+  height: 0.625rem;
+}
+
+.bar-track {
+  min-height: 0.625rem;
+  background-color: hsl(var(--muted));
+  -webkit-mask: linear-gradient(90deg, #000 75%, transparent 75%) 0 0 / 8px 100% round;
+  mask: linear-gradient(90deg, #000 75%, transparent 75%) 0 0 / 8px 100% round;
+}
+
+/* A column is printed in cells, counted up from the baseline, as the lettering
+   is in dots. The cells above it are pin-pricks, so the scale shows without
+   grid lines. `round` fits whole cells across whatever width a column has, and
+   `--of` is the share of the scale the column reaches. */
+.cells,
+.cells-blank {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' preserveAspectRatio='none'%3E%3Crect x='1' y='1' width='6' height='6' rx='1.5'/%3E%3C/svg%3E") left bottom / 8px 8px round repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' preserveAspectRatio='none'%3E%3Crect x='1' y='1' width='6' height='6' rx='1.5'/%3E%3C/svg%3E") left bottom / 8px 8px round repeat;
+}
+
+.cells {
+  height: max(8px, calc(var(--of) * 100%));
+}
+
+.cells-line {
+  bottom: calc(var(--of) * 100%);
+}
+
+/* Whole cells only, and never none for something that is there. */
+@supports (height: round(10%, 8px)) {
+  .cells { height: max(8px, round(calc(var(--of) * 100%), 8px)); }
+  .cells-line { bottom: round(calc(var(--of) * 100%), 8px); }
+}
+
+.cells-blank {
+  top: 0;
+  background-color: hsl(var(--input) / 0.7);
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' preserveAspectRatio='none'%3E%3Crect x='3' y='3' width='2' height='2' rx='.5'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' preserveAspectRatio='none'%3E%3Crect x='3' y='3' width='2' height='2' rx='.5'/%3E%3C/svg%3E");
+}
+
+/* Below nought: hung from it instead. */
+.cells-under {
+  top: 0;
+  bottom: auto;
+  -webkit-mask-position: left top;
+  mask-position: left top;
+}
+
+.cells-blank.cells-under {
+  bottom: 0;
+}
+
+/* Printed left to right, once. The last of twelve is down in 260ms. */
+.cells-print {
+  animation: cells-print 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(min(var(--i, 0), 24) * 8ms);
+}
+
+@keyframes cells-print {
+  from { opacity: 0; transform: translateY(8px); }
+}
+
+/* A share of a whole, in ticks. On a track, the fill and what is left of it are
+   cut by the same ticks; on a part of a strip, each part keeps whole ones. */
+.ticks {
+  -webkit-mask: linear-gradient(90deg, #000 75%, transparent 75%) 0 0 / 8px 100% round;
+  mask: linear-gradient(90deg, #000 75%, transparent 75%) 0 0 / 8px 100% round;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cells-print { animation: none; }
+}
+
+@media (forced-colors: active) {
+  .cells, .ticks { forced-color-adjust: none; }
+}
+
+/* Rows read across like a ledger -- name, bar, figure -- once there is room. */
+.bar-list {
+  container-type: inline-size;
+}
+
+.bar-list > * {
+  border-bottom: 1px solid hsl(var(--border));
+  padding-bottom: 0.5rem;
+}
+
+@container (min-width: 32rem) {
+  .bar-list .bar-row {
+    display: grid;
+    /* Fixed, so every row's track is as long as the next one's. */
+    grid-template-columns: minmax(0, 14rem) minmax(0, 1fr) 10rem;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .bar-list .bar-row > .bar-row-head {
+    display: contents;
+  }
+
+  .bar-list .bar-row-head > :last-child {
+    justify-content: flex-end;
+  }
+
+  .bar-list .bar-row > .bar-track {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
+.ascii-art {
+  width: max-content;
+  max-width: 100%;
+  overflow: hidden;
+  color: hsl(var(--foreground));
+  font-family: var(--font-body);
+  /* Fine as an engraving, and never wider than a phone (0.62em a column). */
+  font-size: min(0.5625rem, calc((100vw - 5rem) / (var(--columns, 84) * 0.62)));
+  font-variant-ligatures: none;
+  line-height: 1;
+  text-align: left;
+  user-select: none;
+}
+
+/* The loader's ship rides in whole-pixel steps, like a sprite. */
+.ascii-bob {
+  animation: ascii-bob 1.6s steps(2, jump-none) infinite alternate;
+}
+
+@keyframes ascii-bob {
+  from { transform: translateY(0); }
+  to { transform: translateY(4px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ascii-bob { animation: none; }
+}

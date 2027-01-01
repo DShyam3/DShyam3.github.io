@@ -198,7 +198,7 @@ export const OpeningSequence = ({ onComplete }: OpeningSequenceProps) => {
             <div className="press-start-container">
                 {showPressStart && (
                     <div className={prefersReducedMotion ? 'press-start' : 'press-start blinking'}>
-                        <DotMatrixText text="PRESS TO ENTER" size="sm" className="text-muted-foreground" />
+                        <DotMatrixText text="Press to enter" size="sm" className="text-muted-foreground" />
                     </div>
                 )}
             </div>

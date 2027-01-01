@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from 'react';
-import { BarChart3, Check, ChevronDown, Play } from 'lucide-react';
+import { BarChart3, Check, ChevronDown, Play } from '@/components/ui/icons';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { Poster } from './EntryList';
@@ -120,12 +120,12 @@ export function FranchiseCard({
             {hasCounts ? (
               <span
                 aria-hidden="true"
-                className="block h-1.5 w-full overflow-hidden rounded-full bg-muted/60"
+                className="block h-1.5 w-full overflow-hidden bar-track"
               >
                 <span
                   className={cn(
                     'block h-full rounded-full transition-[width] duration-200 motion-reduce:transition-none',
-                    isComplete ? 'bg-positive' : 'bg-primary',
+                    isComplete ? 'bg-positive' : 'bg-chart-1',
                   )}
                   style={{ width: `${pct}%` }}
                 />
@@ -149,7 +149,7 @@ export function FranchiseCard({
                   >
                     <Poster src={item.poster} mediaType={item.mediaType} className="w-10 sm:w-11" />
                     {item.watched ? (
-                      <span className="absolute bottom-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
+                      <span className="absolute bottom-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-ribbon text-ribbon-foreground">
                         <Check className="h-2.5 w-2.5" />
                       </span>
                     ) : null}

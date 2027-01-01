@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { creditUse } from '@/lib/finance/alerts';
 import { bankOf, type BankGroup, type HeldAccount } from '@/lib/finance/bank-groups';

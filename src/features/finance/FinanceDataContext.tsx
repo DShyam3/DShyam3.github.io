@@ -154,6 +154,7 @@ import {
   goalRow,
   holidayFromRow,
   holidayRow,
+  inkEmoji,
   membershipFromRow,
   membershipRow,
   scoresOf,
@@ -1482,7 +1483,7 @@ function useProvideFinanceData() {
               budgeted: Number(item.budgeted) || 0,
               spent: Number(item.spent) || 0,
               linkedAccountId: item.linked_account_id || undefined,
-              emoji: item.emoji || undefined,
+              emoji: inkEmoji(item.emoji),
               provider: item.provider || undefined,
               everyWeeks: item.every_weeks ?? undefined,
             }));
@@ -1492,7 +1493,7 @@ function useProvideFinanceData() {
             budgeted: Number(cat.budgeted) || 0,
             group: asBudgetGroup(cat.group_type),
             items: catItems,
-            emoji: cat.emoji || undefined,
+            emoji: inkEmoji(cat.emoji),
             history: readHistory(cat.budget_history),
           };
         });
@@ -1524,7 +1525,7 @@ function useProvideFinanceData() {
           isPaid: r.is_paid,
           frequency: asFrequency(r.frequency),
           dueMonth: r.due_month || undefined,
-          emoji: r.emoji || undefined,
+          emoji: inkEmoji(r.emoji),
           category: r.category || undefined,
           tag: r.tag || undefined,
           linkedBudgetItemId: r.linked_budget_item_id || undefined,
@@ -1593,7 +1594,7 @@ function useProvideFinanceData() {
         const mappedTemplates: RecurringTemplate[] = activeTemplates.map(t => ({
           name: t.name,
           category: t.category,
-          emoji: t.emoji || '',
+          emoji: inkEmoji(t.emoji) ?? '',
           tag: t.tag || '',
           defaultAmount: Number(t.default_amount) || 0,
           frequency: asFrequency(t.frequency),
@@ -1613,7 +1614,7 @@ function useProvideFinanceData() {
         const mappedBureaus: CreditBureauConfig[] = activeBureaus.map(b => ({
           key: asBureauKey(b.key),
           label: b.label,
-          emoji: b.emoji || '',
+          emoji: inkEmoji(b.emoji) ?? '',
           color: b.color || '',
           maxScore: b.max_score,
           gradient: b.gradient || ''
@@ -1645,7 +1646,7 @@ function useProvideFinanceData() {
           }
           presetsObj[p.preset_type].push({
             name: p.name,
-            emoji: p.emoji || '',
+            emoji: inkEmoji(p.emoji) ?? '',
             group: asBudgetGroup(p.group_type)
           });
         });

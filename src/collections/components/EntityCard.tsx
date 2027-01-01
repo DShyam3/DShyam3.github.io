@@ -1,6 +1,5 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
-import { BookOpen, ExternalLink, Image, Quote, Trash2, X } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+import { BookOpen, ExternalLink, Image, Quote, Trash2, X, type IconComponent } from '@/components/ui/icons';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -24,7 +23,7 @@ export const CARD_LAYOUT: Record<CardVariant, { skeleton: string }> = {
 
 interface FaceProps {
   /** Shown when an item has no image. Comes from the collection's config. */
-  Fallback: LucideIcon;
+  Fallback: IconComponent;
   imageFit: ImageFit;
   aspect: string;
   title: string;
@@ -166,7 +165,7 @@ function MediaFace({
 
         {badge && (
           <div className="absolute top-2 left-2 z-10 max-w-[calc(100%-1rem)] pointer-events-none">
-            <span className="block truncate text-xs font-mono uppercase tracking-wider px-2 leading-5 rounded bg-background/80 text-muted-foreground backdrop-blur-sm shadow-sm border border-border/40">
+            <span className="block truncate text-xs font-mono px-2 leading-5 rounded bg-background/80 text-muted-foreground shadow-sm border border-border/40">
               {badge}
             </span>
           </div>
@@ -234,7 +233,7 @@ function TextFace({ title, subtitle, badge, actions, onOpen }: FaceProps) {
     >
       <Quote className="h-5 w-5 text-primary mb-4 shrink-0" aria-hidden="true" />
       {badge && (
-        <span className="absolute top-4 right-4 inline-flex min-h-5 items-center text-xs font-mono uppercase tracking-wider px-2 rounded bg-secondary text-muted-foreground">
+        <span className="absolute top-4 right-4 inline-flex min-h-5 items-center text-xs font-mono px-2 rounded bg-secondary text-muted-foreground">
           {badge}
         </span>
       )}
@@ -256,7 +255,7 @@ const FACES: Record<CardVariant, (props: FaceProps) => JSX.Element> = {
 };
 
 /** Used when a collection does not name its own fallback icon. */
-const DEFAULT_FALLBACK: Record<CardVariant, LucideIcon> = {
+const DEFAULT_FALLBACK: Record<CardVariant, IconComponent> = {
   media: Image,
   text: Quote,
 };

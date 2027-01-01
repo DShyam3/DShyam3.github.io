@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
-import { ArrowUpRight, SlidersHorizontal } from 'lucide-react';
+import { ArrowUpRight, SlidersHorizontal } from '@/components/ui/icons';
 import { AppShell } from '@/components/layout/AppShell';
 import { Button } from '@/components/ui/button';
 import { ResponsivePopover } from '@/components/ui/responsive-popover';
@@ -108,7 +108,7 @@ function Leaderboard({ benchmarks, models, pending, failed, fold }: {
   return (
     <NewsSection
       id="news-leaderboard"
-      title="LEADERBOARD"
+      title="Leaderboard"
       info={
         <div className="space-y-2">
           <p>
@@ -288,7 +288,7 @@ function Headlines({ items, sources, syncedAt, loading, failed }: {
   return (
     <NewsSection
       id="news-headlines"
-      title="HEADLINES"
+      title="Headlines"
       info={sources.length ? <p>Checked every hour across {sources.map((s) => s.name).join(', ')}.</p> : undefined}
       caption={syncedAt && <>Synced <time dateTime={syncedAt}>{formatRelativeTime(syncedAt)}</time></>}
       actions={isAdmin && <FollowSite sources={sources} />}
@@ -304,7 +304,7 @@ function Headlines({ items, sources, syncedAt, loading, failed }: {
                 className={cn(
                   'inline-flex min-h-8 shrink-0 items-center rounded-full border px-3 text-xs font-medium transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:min-h-11',
                   sourceFilter === 'all'
-                    ? 'border-primary bg-primary text-primary-foreground'
+                    ? 'border-ribbon bg-ribbon text-ribbon-foreground'
                     : 'border-border/70 bg-card text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground',
                 )}
               >
@@ -320,9 +320,9 @@ function Headlines({ items, sources, syncedAt, loading, failed }: {
                     aria-pressed={active}
                     onClick={() => { setSourceFilter(src.id); setShown(PAGE.headlines); }}
                     className={cn(
-                      'inline-flex min-h-8 shrink-0 items-center rounded-full border px-3 text-xs font-medium transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:min-h-11',
+                      'inline-flex min-h-8 shrink-0 items-center text-left sm:shrink rounded-full border px-3 text-xs font-medium transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:min-h-11',
                       active
-                        ? 'border-primary bg-primary text-primary-foreground'
+                        ? 'border-ribbon bg-ribbon text-ribbon-foreground'
                         : 'border-border/70 bg-card text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground',
                     )}
                   >
@@ -434,7 +434,7 @@ function NewModels({ recent, arenaByKey, loading, failed, fold }: {
   return (
     <NewsSection
       id="news-new-models"
-      title="NEW RELEASES"
+      title="New releases"
       fold={fold}
       note={loading ? undefined : failed && recent.length === 0 ? <NoteFailed what="the models" /> : thisWeek ? `${thisWeek} this week` : 'None this week'}
       info={<p>Models added to OpenRouter in the last {NEW_MODEL_DAYS} days, with price per million tokens (input / output).</p>}

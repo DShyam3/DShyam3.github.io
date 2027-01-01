@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Eye, EyeOff, Plane, Play, Upload } from 'lucide-react';
+import { Eye, EyeOff, Plane, Play, Upload } from '@/components/ui/icons';
 import { vehicleMarker } from '@/features/travel/globe/vehicleMarker';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';

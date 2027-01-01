@@ -1,26 +1,36 @@
 import { useCallback } from 'react';
+import { CellColumn } from '@/components/ui/cells';
 import { formatGBP, formatWholeGBP } from '@/features/finance/utils/calculations';
 import { cn } from '@/lib/utils';
 import { MONTH_NAMES } from '../../finance-defaults';
 import { axisMoney } from '../income/overview-model';
-import { CARD } from '../ui';
-import { axisTicks, type ChartColumn, type MonthCause } from './cash-flow-model';
+import { FOCUS, lineAt } from '../links/pieces';
+import { keptTicks } from '../today/today-model';
+import type { ChartColumn, MonthCause } from './cash-flow-model';
 
-/** Its heading, for what leads here. */
-export const IN_OUT = 'in-and-out';
+export type Side = 'in' | 'out' | 'kept';
 
-const SIDES = [
-  { side: 'in', label: 'In', fill: 'bg-chart-2', pick: (c: ChartColumn) => c.income },
-  { side: 'out', label: 'Out', fill: 'bg-chart-4', pick: (c: ChartColumn) => c.spend },
-] as const;
+const SIDES: Record<Side, { label: string; fill: string; pick: (c: ChartColumn) => number }> = {
+  in: { label: 'In', fill: 'bg-chart-1', pick: c => c.income },
+  out: { label: 'Out', fill: 'bg-chart-4', pick: c => c.spend },
+  kept: { label: 'Kept', fill: 'bg-chart-1', pick: c => c.net },
+};
 
 const signed = (n: number) => `${n > 0 ? '+' : ''}${formatWholeGBP(n)}`;
-const tone = (n: number) => (n > 0 ? 'text-positive' : n < 0 ? 'text-destructive' : 'text-muted-foreground');
 
-/** A pair of bars for each month (or year), with what was kept under it. */
-export function InOutChart({ columns, causes }: { columns: readonly ChartColumn[]; causes: readonly MonthCause[] }) {
-  const ticks = axisTicks(Math.max(...columns.map(c => Math.max(c.income, c.spend))));
-  const top = ticks[ticks.length - 1] || 1;
+/** What came in, went out or was kept, a column a month (or year), with its amount under it. Pressing a month opens it. */
+export function InOutChart({ side, columns, causes, onMonth }: {
+  side: Side;
+  columns: readonly ChartColumn[];
+  causes: readonly MonthCause[];
+  onMonth: (month: string) => void;
+}) {
+  const { label, fill, pick } = SIDES[side];
+  // What was spent is read against what came in, so both are on its scale.
+  const mark = side === 'out';
+  const ticks = keptTicks(columns.flatMap(c => (mark ? [c.spend, c.income] : [pick(c)])));
+  const [low, high] = [ticks[0] ?? 0, ticks[ticks.length - 1] || 1];
+  const at = (value: number) => ((value - low) / (high - low)) * 100;
   const severalYears = new Set(columns.map(c => c.year)).size > 1;
   const nameOf = (c: ChartColumn) => {
     if (c.month === null) return String(c.year);
@@ -35,100 +45,57 @@ export function InOutChart({ columns, causes }: { columns: readonly ChartColumn[
   }, []);
 
   return (
-    <section aria-label="In, out and kept" className={cn(CARD, 'flex min-w-0 flex-col gap-4 p-4 sm:p-6')}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id={IN_OUT} tabIndex={-1} className="text-base font-bold outline-none">In, out and kept</h2>
-        <div className="flex gap-4 text-xs text-muted-foreground" aria-hidden="true">
-          {SIDES.map(s => (
-            <span key={s.side} className="flex items-center gap-2"><span className={cn('size-3 rounded-sm', s.fill)} />{s.label}</span>
-          ))}
-        </div>
-      </div>
-
-      <div
-        ref={openAtLatest}
-        role="img"
-        tabIndex={0}
-        aria-label={`Money in and out by ${period}. The same figures are in the table that follows.`}
-        className="min-w-0 overflow-x-auto rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        {/* Headroom above the top gridline for the cause labels. */}
-        <div className="flex gap-2 pt-10" style={{ minWidth: `${columns.length * 4 + 3}rem` }}>
-          <div className="sticky left-0 z-10 h-60 w-10 shrink-0 bg-card shadow-[0_-2px_0_hsl(var(--card))]">
-            {ticks.map(t => (
-              <span key={t} className="absolute right-0 translate-y-1/2 text-xs tabular-nums text-muted-foreground" style={{ bottom: `${(t / top) * 100}%` }}>{axisMoney(t)}</span>
-            ))}
+    <div className="flex min-w-0 flex-col gap-2 p-4 sm:p-6">
+      {/* `relative` keeps the screen-reader words in this box; loose, they let the whole page scroll sideways. */}
+      <div ref={openAtLatest} role="group" aria-label={`${label} by ${period}`} className="relative min-w-0 overflow-x-auto">
+        {/* Headroom for the words over a column that stood out. */}
+        <div className="flex pt-10" style={{ minWidth: `${columns.length * 4 + 3}rem` }}>
+          {/* The full height of the row and its headroom, so what scrolls goes under it. */}
+          <div aria-hidden="true" className="sticky left-0 z-20 -mt-10 w-12 shrink-0 bg-card pt-10">
+            <span className="relative block h-60">
+              {ticks.map(t => (
+                <span key={t} className="absolute right-2 translate-y-1/2 text-xs tabular-nums text-muted-foreground" style={{ bottom: `${at(t)}%` }}>{t < 0 && '−'}{axisMoney(Math.abs(t))}</span>
+              ))}
+            </span>
           </div>
-          <div className="relative min-w-0 flex-1">
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-60">
-              {ticks.map(t => <div key={t} className="absolute inset-x-0 border-t border-border" style={{ bottom: `${(t / top) * 100}%` }} />)}
-            </div>
-            <div className="relative flex">
-              {columns.map(c => {
-                const labels = causes.filter(x => x.key === c.key);
-                const under = Math.max(...SIDES.filter(s => labels.some(x => x.side === s.side)).map(s => s.pick(c)), 0);
-                return (
-                  <div key={c.key} className="flex min-w-0 flex-1 basis-0 flex-col items-center">
-                    <div className="relative flex h-60 w-full items-end justify-center gap-px px-1">
-                      {SIDES.map(s => (
-                        <div
-                          key={s.side}
-                          title={`${nameOf(c)} ${s.label.toLowerCase()} ${formatGBP(s.pick(c))}`}
-                          className={cn('max-w-8 flex-1 rounded-t-sm', s.fill)}
-                          style={{ height: `${(s.pick(c) / top) * 100}%` }}
-                        />
-                      ))}
-                      {labels.length > 0 && (
-                        // Over its own bar; two in one month are stacked in the middle so they cannot collide.
-                        <div
-                          className={cn(
-                            'absolute flex w-20 -translate-x-1/2 flex-col items-center text-xs leading-tight',
-                            labels.length > 1 ? 'left-1/2' : labels[0].side === 'in' ? 'left-1/3' : 'left-2/3',
-                          )}
-                          style={{ bottom: `calc(${(under / top) * 100}% + 4px)` }}
-                        >
-                          {labels.map(x => (
-                            <span key={x.side} className="flex max-w-full flex-col items-center rounded bg-card/90 px-1" title={`${x.name}: ${formatGBP(x.excess)} more than usual`}>
-                              <span className="max-w-full truncate">{x.name}</span>
-                              <b className="tabular-nums">{formatWholeGBP(x.excess)}</b>
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                    <span className="pt-1 text-xs text-muted-foreground">{nameOf(c)}</span>
-                    {c.soFar && <span className="text-xs text-muted-foreground">so far</span>}
-                    <b className={cn('text-xs tabular-nums', tone(c.net))}>{signed(c.net)}</b>
-                  </div>
-                );
-              })}
-            </div>
+          <div className="flex min-w-0 flex-1">
+            {columns.map((c, i) => {
+              const value = pick(c);
+              const cause = causes.find(x => x.key === c.key && x.side === side);
+              const words = (
+                <>
+                  <span className="relative block h-60 w-full">
+                    <span aria-hidden="true" className="absolute inset-x-0 border-t border-input" style={{ bottom: `${at(0)}%` }} />
+                    <span className="absolute inset-x-[10%] inset-y-0">
+                      <CellColumn
+                        key={side} value={value} low={low} high={high} index={i}
+                        className={cn('transition-opacity duration-150 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-80', value < 0 ? 'bg-chart-5' : fill)}
+                      />
+                    </span>
+                    {mark && <span aria-hidden="true" className="cells-line absolute inset-x-[4%] border-t-2 border-foreground" style={lineAt(c.income / high)} />}
+                    {cause && (
+                      <span aria-hidden="true" className="absolute left-1/2 flex max-w-full -translate-x-1/2 flex-col items-center rounded-md bg-ribbon px-1 py-1 text-xs leading-tight text-ribbon-foreground" style={{ bottom: `calc(${at(Math.max(value, mark ? c.income : 0))}% + 4px)` }}>
+                        <span className="max-w-full truncate">{cause.name}</span>
+                        <b className="tabular-nums">+{formatWholeGBP(cause.excess)}</b>
+                      </span>
+                    )}
+                  </span>
+                  <span className="pt-2 text-xs text-muted-foreground">{nameOf(c)}{c.soFar && <span className="sr-only"> so far</span>}</span>
+                  <b className={cn('text-xs tabular-nums', side === 'kept' && (value > 0 ? 'text-positive' : value < 0 && 'text-destructive'))}>{side === 'kept' ? signed(value) : formatWholeGBP(value)}</b>
+                  {c.soFar && <span aria-hidden="true" className="text-xs text-muted-foreground">so far</span>}
+                  {cause && <span className="sr-only">, {cause.name} {formatGBP(cause.excess)} more than usual</span>}
+                  {mark && <span className="sr-only">, {formatGBP(c.income)} in</span>}
+                </>
+              );
+              const box = 'group flex min-w-0 flex-1 basis-0 flex-col items-center rounded-lg';
+              return c.month === null
+                ? <span key={c.key} className={box}>{words}</span>
+                : <button key={c.key} type="button" onClick={() => onMonth(c.key)} className={cn(box, FOCUS)}>{words}</button>;
+            })}
           </div>
         </div>
       </div>
-
-      {/* The box, not the table: a table ignores the width that hides it and widens the page. */}
-      <div className="sr-only">
-      <table>
-        <caption>In, out and kept by {period}</caption>
-        <thead>
-          <tr><th scope="col">{period === 'year' ? 'Year' : 'Month'}</th><th scope="col">In</th><th scope="col">Out</th><th scope="col">Kept</th><th scope="col">Stood out</th></tr>
-        </thead>
-        <tbody>
-          {columns.map(c => (
-            <tr key={c.key}>
-              <th scope="row">{nameOf(c)}{c.soFar ? ' so far' : ''}</th>
-              <td>{formatGBP(c.income)}</td>
-              <td>{formatGBP(c.spend)}</td>
-              <td>{formatGBP(c.net)}</td>
-              <td>{causes.filter(x => x.key === c.key).map(x => `${x.name} ${formatGBP(x.excess)}`).join(', ')}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      </div>
-
-      <p className="text-xs text-muted-foreground">The figure under each {period} is what you kept.</p>
-    </section>
+      {mark && <p className="text-xs text-muted-foreground">The line on each {period} is what came in.</p>}
+    </div>
   );
 }

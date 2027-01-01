@@ -11,7 +11,7 @@ export interface MetricTileDelta {
 }
 
 export interface MetricTileProps {
-  /** Short sentence-case label; rendered as the single 12px uppercase mono eyebrow. */
+  /** Short sentence-case label; rendered as the single 12px mono eyebrow. */
   label: string;
   /** Numeric value (rendered via NumberFlow) or pre-formatted string/node (e.g. masked). */
   value: number | React.ReactNode;
@@ -20,7 +20,7 @@ export interface MetricTileProps {
   prefix?: string;
   suffix?: string;
   tone?: MetricTileTone;
-  /** `default` uses `surface-card`; `gradient` uses the Sovereign Folio halftone tile. */
+  /** `default` uses `surface-card`; `gradient` uses the Voyager's Chart halftone tile. */
   variant?: 'default' | 'gradient';
   /** Optional section palette for `gradient` or tinted accent cards. */
   palette?: string;
@@ -39,7 +39,7 @@ const VALUE_TONE: Record<MetricTileTone, string> = {
   neutral: 'text-foreground',
   positive: 'text-positive',
   negative: 'text-destructive',
-  warning: 'text-warning',
+  warning: 'text-chart-4',
 };
 
 const DELTA_TONE: Record<NonNullable<MetricTileDelta['tone']>, string> = {
@@ -77,7 +77,7 @@ function InlineSparkline({
       : tone === 'negative'
         ? 'stroke-destructive'
         : tone === 'warning'
-          ? 'stroke-warning'
+          ? 'stroke-chart-4'
           : 'stroke-primary';
 
   return (
@@ -104,9 +104,9 @@ function InlineSparkline({
  * Unified KPI / metric tile shared across Finance, Watchlist Diary, Travel, and Home.
  *
  * Follows `DESIGN_SYSTEM.md`:
- * - Single 12px uppercase mono label (`tracking-[0.08em]`)
+ * - Single 12px mono label (``)
  * - Tabular numerals with value-driven `AnimatedNumber` (`NumberFlow`)
- * - Zero hardcoded hex; strictly semantic & Sovereign Folio surface tokens
+ * - Zero hardcoded hex; strictly semantic & Voyager's Chart surface tokens
  */
 export function MetricTile({
   label,
@@ -141,7 +141,7 @@ export function MetricTile({
   const content = (
     <>
       <div className="flex items-start justify-between gap-2">
-        <p className="font-mono text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
+        <p className="font-mono text-xs font-medium text-muted-foreground">
           {label}
         </p>
         {icon ? <span className="shrink-0 text-muted-foreground">{icon}</span> : null}

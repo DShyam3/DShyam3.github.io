@@ -4,7 +4,7 @@ import { Toaster as Sonner, toast } from 'sonner';
 type ToasterProps = React.ComponentProps<typeof Sonner>;
 
 /**
- * Single site-wide Sonner toaster styled for Sovereign Folio.
+ * Single site-wide Sonner toaster styled for Voyager's Chart.
  * Both `import { toast } from 'sonner'` and `useToast()` route here.
  */
 const Toaster = ({ ...props }: ToasterProps) => {
@@ -23,11 +23,11 @@ const Toaster = ({ ...props }: ToasterProps) => {
         toastOptions={{
           classNames: {
             toast:
-              'group toast data-[visible=true]:!pointer-events-auto !pr-12 !rounded-2xl !border !border-border/80 !bg-popover/95 !text-popover-foreground !shadow-xl backdrop-blur-md font-mono',
+              'group toast data-[visible=true]:!pointer-events-auto !pr-12 !rounded-2xl !border !border-border/80 !bg-popover !text-popover-foreground !shadow-xl font-mono',
             title: '!text-xs !font-semibold !text-foreground',
             description: '!text-xs !text-muted-foreground',
             actionButton:
-              '!rounded-full !bg-primary !px-3 !py-1 !text-xs !font-medium !text-primary-foreground',
+              '!rounded-full !bg-seal !px-3 !py-1 !text-xs !font-medium !text-seal-foreground',
             cancelButton:
               '!rounded-full !bg-muted !px-3 !py-1 !text-xs !text-muted-foreground',
             closeButton:

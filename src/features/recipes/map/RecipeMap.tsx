@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { ChefHat, X } from 'lucide-react';
+import { ChefHat, X } from '@/components/ui/icons';
 import { openRecord } from '@/collections/record-address';
 import type { CollectionViewContext } from '@/collections/types';
 import { Button } from '@/components/ui/button';
@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useAtlasLabels } from '@/features/travel/globe/atlasLabels';
 import { countriesNear, loadHexTier } from '@/features/travel/globe/hexMapData';
 import { safeImageSrc } from '@/lib/safe-url';
+import { cn } from '@/lib/utils';
 import { countryName, duration } from '../recipe-facts';
 import type { RecipeRow } from '../recipes';
 import { recipePlace, type RecipePlace } from './recipe-places';
@@ -107,9 +108,9 @@ export default function RecipeMap({ items, allItems, loading, isAdmin }: Collect
           {countries.map((code) => (
             <Button
               key={code}
-              variant={code === country ? 'default' : 'outline'}
+              variant="outline"
               aria-pressed={code === country}
-              className="min-h-11 shrink-0"
+              className={cn('min-h-11 shrink-0', code === country && 'border-ribbon bg-ribbon text-ribbon-foreground hover:bg-ribbon hover:text-ribbon-foreground')}
               onClick={() => {
                 setOpenPin(null);
                 setChosen(code === country ? null : code);
@@ -136,7 +137,7 @@ export default function RecipeMap({ items, allItems, loading, isAdmin }: Collect
             role="dialog"
             aria-label={`Recipes from ${heading}`}
             onKeyDown={(event) => event.key === 'Escape' && closePin()}
-            className="absolute inset-x-2 top-2 flex max-h-[calc(100%-16px)] flex-col rounded-2xl border border-border bg-popover/95 p-4 text-popover-foreground shadow-xl backdrop-blur-xl sm:left-auto sm:w-80 [@media(prefers-reduced-transparency:reduce)]:bg-popover [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none"
+            className="absolute inset-x-2 top-2 flex max-h-[calc(100%-16px)] flex-col rounded-2xl border border-border bg-popover p-4 text-popover-foreground shadow-xl sm:left-auto sm:w-80"
           >
             <div className="flex items-center justify-between gap-2">
               <h3 className="min-w-0 break-words text-base font-semibold">{heading}</h3>

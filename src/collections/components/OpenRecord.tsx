@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Pencil } from 'lucide-react';
+import { Pencil } from '@/components/ui/icons';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { CardDetailDialog } from '@/components/cards/CardDetailDialog';
 import { Button } from '@/components/ui/button';

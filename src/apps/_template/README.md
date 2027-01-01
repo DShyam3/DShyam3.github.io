@@ -1,5 +1,7 @@
 # Portable App Starter Template
 
+For how it should look, and which pieces to use, see [Adding something new](../../../DESIGN_SYSTEM.md#adding-something-new).
+
 Develop any standalone page and drop it into the suite in three steps:
 
 1. **Copy this template** to `src/features/<your-app>/<YourApp>Page.tsx`.
@@ -8,7 +10,7 @@ Develop any standalone page and drop it into the suite in three steps:
 
 ```tsx
 import { lazy } from 'react';
-import { SFSparkles } from '@/components/ui/sf-symbols';
+import { Compass } from '@/components/ui/icons';
 import { definePortableApp } from './types';
 
 const MyApp = lazy(() => import('@/features/my-app/MyAppPage'));
@@ -20,9 +22,9 @@ export const PORTABLE_APPS = [
     name: 'My App',
     tagline: 'Short Subtitle',
     description: 'One-sentence description for browser tab and link previews.',
-    icon: SFSparkles,
+    icon: Compass,
     group: 'app',
-    accentHsl: '205 82% 58%', // Optional custom accent colour (raw HSL channels)
+    accentHsl: '216 40% 39%', // Optional: a map ink from src/index.css (raw HSL channels), never a bright one
     element: <MyApp />,
   }),
 ];

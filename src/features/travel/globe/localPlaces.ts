@@ -92,7 +92,7 @@ export function drawLocalPlaces(ctx: CanvasRenderingContext2D, places: Place[], 
         const pos = mapPosition(place, view, projection);
         if (!pos || pos.x < 0 || pos.x > view.width || pos.y < 12 || pos.y > view.height - 12) continue;
         const { x } = pos;
-        ctx.font = place.rank <= 3 ? 'bold 14px system-ui' : '600 12px system-ui';
+        ctx.font = place.rank <= 3 ? '700 14px "Space Mono", monospace' : '400 12px "Space Mono", monospace';
         const half = ctx.measureText(place.name).width / 2 + 8;
         const avoidPin = location && Math.abs(location.x - x) < half && Math.abs(location.y - pos.y) < 16;
         const y = avoidPin ? location.y - 20 : pos.y;

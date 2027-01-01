@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Area, AreaChart, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { cellGround } from '@/components/ui/chart-cells';
 import { InfoTip } from '@/components/ui/info-tip';
 import { Switch } from '@/components/ui/switch';
 import { toISODate } from '@/lib/finance/dates';
@@ -116,7 +117,7 @@ export function HistoricalNetWorthCard() {
       )}
 
       <div className="flex flex-col gap-2 text-xs">
-        <h3 className="text-muted-foreground">Paid in this tax year, {allowances.taxYearLabel}</h3>
+        <h3 className="text-xs text-muted-foreground">Paid in this tax year, {allowances.taxYearLabel}</h3>
         <div className="grid grid-cols-[repeat(auto-fit,minmax(12.5rem,1fr))] items-end gap-x-4 gap-y-2">
           <Allowance name="ISA" used={allowances.isaUsed} limit={allowances.isaLimit} />
           <Allowance name="Pension" used={allowances.pensionUsed} limit={allowances.pensionLimit} note={pensionNote} />
@@ -177,6 +178,7 @@ function WorthChart({ series, range, today }: { series: readonly NetWorthHistory
             accessibilityLayer
             aria-label={`Net worth each month from ${monthYear(first.month)}, ${pounds(first.netWorth)}, to now, ${pounds(last.netWorth)}`}
           >
+            {cellGround('worth-ground', 'hsl(var(--positive))')}
             <XAxis
               dataKey="month" ticks={ticks} interval={0} tickLine={false} axisLine={false} height={22}
               tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }}
@@ -198,7 +200,7 @@ function WorthChart({ series, range, today }: { series: readonly NetWorthHistory
             {floor < 0 && whole && <ReferenceLine y={0} stroke="hsl(var(--input))" label={{ value: '£0', position: first.netWorth < 0 ? 'insideBottomLeft' : 'insideTopRight', fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} />}
             <Area
               type="monotone" dataKey="netWorth" stroke="hsl(var(--positive))" strokeWidth={2} isAnimationActive={false}
-              fill="hsl(var(--positive))" fillOpacity={whole ? 0.14 : 0}
+              fill="url(#worth-ground)" fillOpacity={whole ? 1 : 0}
               activeDot={{ r: 5, fill: 'hsl(var(--positive))', stroke: 'hsl(var(--card))', strokeWidth: 2 }}
             />
             {shown.map(m => {

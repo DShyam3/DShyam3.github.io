@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Pencil, RotateCcw } from 'lucide-react';
+import { Pencil, RotateCcw } from '@/components/ui/icons';
 import { EntityFormDialog } from '@/collections/components/EntityFormDialog';
 import type { CollectionConfig } from '@/collections/types';
 import { CardDetailDialog } from '@/components/cards/CardDetailDialog';

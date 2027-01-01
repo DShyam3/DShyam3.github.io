@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Landmark } from 'lucide-react';
+import { Landmark } from '@/components/ui/icons';
 
 export const MONEY_HUB_PATH = '/thoughts/money-hub';
 

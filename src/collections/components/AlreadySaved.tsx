@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { TriangleAlert } from 'lucide-react';
+import { TriangleAlert } from '@/components/ui/icons';
 import { collectionQuery } from '../useCollection';
 import { savedAs } from '../same-address';
 import type { CollectionConfig, CollectionRow } from '../types';

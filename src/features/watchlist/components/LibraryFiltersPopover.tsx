@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Filter } from 'lucide-react';
+import { Filter } from '@/components/ui/icons';
 import { SegmentedControl } from '@/components/shared/SegmentedControl';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';

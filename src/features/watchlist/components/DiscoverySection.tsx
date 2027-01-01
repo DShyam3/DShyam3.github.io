@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
-import { X } from 'lucide-react';
+import { X } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { HoldButton } from './hold-button';
 import { InfoTip } from '@/components/ui/info-tip';
@@ -145,7 +145,7 @@ export function DiscoverySection({ type, section }: { type: LibraryType; section
       {section === 'coming_soon' && (
         <DiscoverPart
           id="discover-coming-soon"
-          title="UPCOMING"
+          title="Upcoming"
           sectionRef={comingSoonRef}
           info={
             <InfoTip title="Upcoming">
@@ -189,7 +189,7 @@ export function DiscoverySection({ type, section }: { type: LibraryType; section
       {section === 'might_like' && (
         <DiscoverPart
           id="discover-might-like"
-          title="FOR YOU"
+          title="For you"
           sectionRef={mightLikeRef}
           info={
             <InfoTip title="For you">
@@ -217,7 +217,7 @@ export function DiscoverySection({ type, section }: { type: LibraryType; section
         {discovery.franchises.length > 0 && (
           <div className="space-y-4 pb-4">
             <div className="flex items-center gap-2 border-b border-border/50 pb-2">
-              <h3 className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
+              <h3 className="text-xs font-medium text-muted-foreground">
                 From your franchises &amp; collections
               </h3>
               <span className="text-xs tabular-nums text-muted-foreground">({discovery.franchises.length})</span>
@@ -250,7 +250,7 @@ export function DiscoverySection({ type, section }: { type: LibraryType; section
         <div className="space-y-4">
           {discovery.franchises.length > 0 && (
             <div className="flex items-center gap-2 border-b border-border/50 pb-2">
-              <h3 className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
+              <h3 className="text-xs font-medium text-muted-foreground">
                 Recommended &amp; likely seen
               </h3>
             </div>

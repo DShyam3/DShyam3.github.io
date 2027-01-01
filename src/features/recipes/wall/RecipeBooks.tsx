@@ -1,4 +1,4 @@
-import { BookPlus } from 'lucide-react';
+import { Library } from '@/components/ui/icons';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ChecklistDialog } from './ChecklistDialog';
@@ -23,7 +23,7 @@ export function RecipeBooks({ recipeId, owner }: { recipeId: string; owner: bool
           empty="No books yet."
           options={books.map((book) => ({ id: book.id, label: book.name, checked: held.has(book.id) }))}
           onChange={(id, checked) => (checked ? put : takeOut)({ recipe_id: recipeId, recipe_book_id: id })}
-          trigger={<Button variant="ghost" className="min-h-11 text-muted-foreground"><BookPlus />Choose books</Button>}
+          trigger={<Button variant="ghost" className="min-h-11 text-muted-foreground"><Library />Choose books</Button>}
         />
       )}
     </div>

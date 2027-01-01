@@ -9,6 +9,7 @@ import "./theme/surfaces.css";
 import "./theme/responsive.css";
 import "./theme/cards.css";
 import "./theme/motion.css";
+import "./theme/charts.css";
 
 installFrameGuard();
 installStaleChunkReload();

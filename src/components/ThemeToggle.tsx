@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { useTheme } from 'next-themes';
-import { DotMatrixIcon } from '@/components/dot-matrix/DotMatrixIcon';
 import { markManualOverride } from '@/hooks/useTimeBasedTheme';
 import {
   clamp,
@@ -14,488 +13,285 @@ import {
 import {
   FLICK_VELOCITY_PX_S,
   PULL_THRESHOLD_PX,
-  createSettleCurve,
-  iconBlendProps,
-  pullSpinVelocity,
-  sampleSettleCurve,
+  dialAngleForPull,
+  windUpTurns,
   type ResolvedThemeMode,
-  type SettleCurve,
 } from './theme-wheel';
+import './ThemeToggle.css';
 
 const CORD_SPRING = [190, 17] as const;
-const CORD_REST_Y = 11;
-// Must match the resting cord's `top-9` (36px) so the drag overlay starts where it hangs.
-const CORD_ANCHOR_OFFSET_Y = 36;
+const DIAL_SPRING = [120, 17] as const;
+const CORD_REST_Y = 8;
+// The rim's lower edge, where the cord is tied. Must match the resting cord's `top-10`.
+const CORD_ANCHOR_OFFSET_Y = 40;
+const BEAD_R = 3.6;
 const DRAG_CLICK_EPS_PX = 5;
 const VIEWPORT_INSET_PX = 10;
+const PEEK_DEG = 16;
+
+// Eight points, long and short by turns, like the rose on a chart.
+const SUN_RAYS = Array.from({ length: 16 }, (_, i) => {
+  const radius = i % 2 ? 6.2 : i % 4 ? 8.6 : 10.6;
+  const a = (i * Math.PI) / 8;
+  return `${(Math.sin(a) * radius).toFixed(2)},${(-Math.cos(a) * radius).toFixed(2)}`;
+}).join(' ');
+
+/** Four-pointed star centred on x, y. */
+const star = (x: number, y: number, r: number) =>
+  `M${x} ${y - r}l${r * 0.3} ${r * 0.7} ${r * 0.7} ${r * 0.3} ${-r * 0.7} ${r * 0.3} ${-r * 0.3} ${r * 0.7} ${-r * 0.3} ${-r * 0.7} ${-r * 0.7} ${-r * 0.3} ${r * 0.7} ${-r * 0.3}z`;
 
 /**
- * Unified pull-cord spinner theme toggle.
- * Drag the brass cord anywhere across the screen on the top layer: the active
- * sun/moon spins faster the farther you pull, and letting go retracts the cord
- * while the page crossfades and the icon makes one smooth transition into the
- * new mode as the spin glides upright to a stop.
+ * Sun and moon on one turning dial, seen through a porthole over the sea, as
+ * on a moon-phase watch. The cord turns the dial: pull and the sun sets as the
+ * moon comes up, let go early and it swings back. A long pull winds it up and
+ * it goes round again before it settles.
  */
 export function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
   const mode: ResolvedThemeMode = resolvedTheme === 'dark' ? 'dark' : 'light';
 
   const btnRef = useRef<HTMLButtonElement>(null);
-  const sunRef = useRef<HTMLDivElement>(null);
-  const moonRef = useRef<HTMLDivElement>(null);
-  const restCordSvgRef = useRef<SVGSVGElement>(null);
-  const overlaySvgRef = useRef<SVGSVGElement>(null);
-  const overlayPathRef = useRef<SVGPathElement>(null);
-  const overlayBeadRef = useRef<SVGCircleElement>(null);
+  const dialRef = useRef<SVGGElement>(null);
+  const raysRef = useRef<SVGPolygonElement>(null);
+  const restCordRef = useRef<SVGSVGElement>(null);
+  const overlayRef = useRef<SVGSVGElement>(null);
+  const cordRef = useRef<SVGPathElement>(null);
+  const beadRef = useRef<SVGCircleElement>(null);
 
-  const modeRef = useRef<ResolvedThemeMode>(mode);
-  modeRef.current = mode;
-  // Frozen initial mode so React never overwrites rAF-driven opacity on theme switch.
-  const initialModeRef = useRef<ResolvedThemeMode>(mode);
+  // Set once, so a re-render never writes over the angle the frame loop owns.
+  const initialAngle = useRef(mode === 'dark' ? 180 : 0);
   const pageTransition = useRef<ViewTransition | null>(null);
-  const requestedTheme = useRef<ResolvedThemeMode | null>(null);
+  const requestedTheme = useRef<ResolvedThemeMode>(mode);
   const pointerHandledClick = useRef(false);
+  const turnRef = useRef<((next: ResolvedThemeMode, turns?: number, tug?: boolean) => void) | null>(null);
 
-  const physicsRef = useRef<{
-    cordX: ReturnType<typeof createSpring>;
-    cordY: ReturnType<typeof createSpring>;
-    anchorX: number;
-    anchorY: number;
-    pointerX: number;
-    pointerY: number;
-    startX: number;
-    startY: number;
-    lastX: number;
-    lastY: number;
-    lastMoveTs: number;
-    releaseSpeed: number;
-    maxTravel: number;
-    dragging: boolean;
-    overlayActive: boolean;
-    angle: number;
-    omega: number;
-    darkMix: number;
-    targetMix: number;
-    settle: SettleCurve | null;
-    settleElapsed: number;
-    rafId: number | null;
-    lastTs: number;
-    wake: () => void;
-    render: () => void;
-    showOverlay: (show: boolean) => void;
-    measureAnchor: () => void;
-  } | null>(null);
-
-  const applyThemeToggle = useCallback(
+  const applyTheme = useCallback(
     (next: ResolvedThemeMode) => {
       markManualOverride();
       requestedTheme.current = next;
-      const applyTheme = () => flushSync(() => setTheme(requestedTheme.current ?? next));
+      const apply = () => flushSync(() => setTheme(requestedTheme.current));
 
       if (pageTransition.current) {
         pageTransition.current.skipTransition();
-        applyTheme();
+        apply();
         return;
       }
       if (!document.startViewTransition || prefersReducedMotion()) {
-        applyTheme();
-        requestedTheme.current = null;
+        apply();
         return;
       }
-      const transition = document.startViewTransition(applyTheme);
+      const transition = document.startViewTransition(apply);
       pageTransition.current = transition;
       void transition.ready.catch(() => undefined);
       void transition.finished.catch(() => undefined).finally(() => {
-        if (pageTransition.current === transition) {
-          pageTransition.current = null;
-          requestedTheme.current = null;
-        }
+        if (pageTransition.current === transition) pageTransition.current = null;
       });
     },
     [setTheme],
   );
 
-  useEffect(
-    () => () => {
-      pageTransition.current?.skipTransition();
-    },
-    [],
-  );
+  useEffect(() => () => pageTransition.current?.skipTransition(), []);
 
   useEffect(() => {
     const btn = btnRef.current;
     if (!btn) return;
 
-    const initialMix = modeRef.current === 'dark' ? 1 : 0;
     const cordX = createSpring(0, CORD_SPRING, false);
     const cordY = createSpring(0, CORD_SPRING, false);
+    const dial = createSpring(initialAngle.current, DIAL_SPRING, false);
+    const anchor = { x: 0, y: 0 };
+    const pointer = { startX: 0, startY: 0, x: 0, y: 0, at: 0, speed: 0, travel: 0 };
+    // The angle the dial rests at: even half-turns are day, odd ones night.
+    let base = initialAngle.current;
+    let dragging = false;
+    let peeking = false;
+    let overlaid = false;
+    let frame: number | null = null;
+    let lastTs = 0;
 
-    const state = {
-      cordX,
-      cordY,
-      anchorX: 0,
-      anchorY: 0,
-      pointerX: 0,
-      pointerY: 0,
-      startX: 0,
-      startY: 0,
-      lastX: 0,
-      lastY: 0,
-      lastMoveTs: 0,
-      releaseSpeed: 0,
-      maxTravel: 0,
-      dragging: false,
-      overlayActive: false,
-      angle: 0,
-      omega: 0,
-      darkMix: initialMix,
-      targetMix: initialMix,
-      settle: null as SettleCurve | null,
-      settleElapsed: 0,
-      rafId: null as number | null,
-      lastTs: 0,
-      wake: () => {},
-      render: () => {},
-      showOverlay: (_show: boolean) => {},
-      measureAnchor: () => {},
-    };
-
-    const measureAnchor = () => {
-      const rect = btn.getBoundingClientRect();
-      state.anchorX = rect.left + rect.width / 2;
-      state.anchorY = rect.top + CORD_ANCHOR_OFFSET_Y;
-    };
+    const pull = () => Math.hypot(cordX.x, cordY.x);
 
     const showOverlay = (show: boolean) => {
-      state.overlayActive = show;
-      if (overlaySvgRef.current) {
-        overlaySvgRef.current.style.display = show ? 'block' : 'none';
+      overlaid = show;
+      if (show) {
+        const rect = btn.getBoundingClientRect();
+        anchor.x = rect.left + rect.width / 2;
+        anchor.y = rect.top + CORD_ANCHOR_OFFSET_Y;
       }
-      if (restCordSvgRef.current) {
-        restCordSvgRef.current.style.opacity = show ? '0' : '1';
-      }
+      if (overlayRef.current) overlayRef.current.style.display = show ? 'block' : 'none';
+      if (restCordRef.current) restCordRef.current.style.opacity = show ? '0' : '1';
     };
 
     const render = () => {
-      if (state.overlayActive && overlayPathRef.current && overlayBeadRef.current) {
-        const ax = state.anchorX;
-        const ay = state.anchorY;
-        const bx = ax + cordX.x;
-        const by = ay + CORD_REST_Y + cordY.x;
-        const dist = Math.hypot(bx - ax, by - ay);
-        const sag = clamp(Math.abs(cordX.x) * 0.12 + (dist < 40 ? 0 : 4), 0, 26);
-        const cx = (ax + bx) * 0.5;
-        const cy = (ay + by) * 0.5 + sag;
-        overlayPathRef.current.setAttribute(
-          'd',
-          `M ${ax.toFixed(1)} ${ay.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${bx.toFixed(1)} ${by.toFixed(1)}`,
-        );
-        overlayBeadRef.current.setAttribute('cx', bx.toFixed(1));
-        overlayBeadRef.current.setAttribute('cy', by.toFixed(1));
-      }
+      dialRef.current?.setAttribute('transform', `rotate(${dial.x.toFixed(2)} 22 29)`);
+      raysRef.current?.setAttribute('transform', `rotate(${(dial.x * 1.5).toFixed(2)})`);
+      if (!overlaid || !cordRef.current || !beadRef.current) return;
 
-      const { sunOpacity, moonOpacity, sunScale, moonScale } = iconBlendProps(state.darkMix);
-      const rot = state.angle.toFixed(2);
-      if (sunRef.current) {
-        sunRef.current.style.opacity = sunOpacity.toFixed(3);
-        sunRef.current.style.transform = `rotate(${rot}deg) scale(${sunScale.toFixed(3)})`;
-      }
-      if (moonRef.current) {
-        moonRef.current.style.opacity = moonOpacity.toFixed(3);
-        moonRef.current.style.transform = `rotate(${rot}deg) scale(${moonScale.toFixed(3)})`;
-      }
+      const bx = anchor.x + cordX.x;
+      const by = anchor.y + CORD_REST_Y + cordY.x;
+      const slack = clamp(Math.abs(cordX.x) * 0.12, 0, 26);
+      cordRef.current.setAttribute(
+        'd',
+        `M${anchor.x.toFixed(1)} ${anchor.y.toFixed(1)}Q${((anchor.x + bx) / 2).toFixed(1)} ${((anchor.y + by) / 2 + slack).toFixed(1)} ${bx.toFixed(1)} ${by.toFixed(1)}`,
+      );
+      // The seal swells as the pull nears the point of no return, then turns gold.
+      const reach = clamp(pull() / PULL_THRESHOLD_PX, 0, 1);
+      beadRef.current.setAttribute('cx', bx.toFixed(1));
+      beadRef.current.setAttribute('cy', by.toFixed(1));
+      beadRef.current.setAttribute('r', (BEAD_R + reach * 2.4).toFixed(2));
+      beadRef.current.style.fill = dragging && reach === 1 ? 'hsl(var(--brass))' : '';
     };
 
     const tick = (now: number) => {
-      const dt = state.lastTs ? Math.min((now - state.lastTs) / 1000, 1 / 30) : 1 / 60;
-      state.lastTs = now;
+      const dt = Math.min((now - lastTs) / 1000, 1 / 30);
+      lastTs = now;
 
-      if (state.dragging) {
-        // 1:1 pointer tracking in rAF (clamped only to viewport edges).
-        const maxX = window.innerWidth - VIEWPORT_INSET_PX;
-        const maxY = window.innerHeight - VIEWPORT_INSET_PX;
-        const clampedX = clamp(state.pointerX, VIEWPORT_INSET_PX, maxX);
-        const clampedY = clamp(state.pointerY, VIEWPORT_INSET_PX, maxY);
-        cordX.x = clampedX - state.anchorX;
-        cordY.x = clampedY - (state.anchorY + CORD_REST_Y);
-        cordX.t = cordX.x;
-        cordY.t = cordY.x;
-        cordX.v = 0;
-        cordY.v = 0;
-
-        // Smooth flywheel ramp: farther pull = faster continuous spin of current icon.
-        const pullDist = Math.hypot(cordX.x, cordY.x);
-        const targetOmega = pullSpinVelocity(pullDist);
-        const blend = 1 - Math.exp(-7.5 * dt);
-        state.omega += (targetOmega - state.omega) * blend;
-        state.angle += state.omega * dt;
+      if (dragging) {
+        const x = clamp(pointer.x, VIEWPORT_INSET_PX, window.innerWidth - VIEWPORT_INSET_PX);
+        const y = clamp(pointer.y, VIEWPORT_INSET_PX, window.innerHeight - VIEWPORT_INSET_PX);
+        snapSpring(cordX, x - anchor.x);
+        snapSpring(cordY, y - anchor.y - CORD_REST_Y);
+        dial.t = base + dialAngleForPull(pull());
       } else {
         stepSpring(cordX, dt);
         stepSpring(cordY, dt);
-
-        if (state.settle) {
-          state.settleElapsed += dt;
-          const sample = sampleSettleCurve(state.settle, state.settleElapsed);
-          state.angle = sample.angle;
-          state.omega = sample.velocity;
-          if (sample.done) {
-            state.settle = null;
-          }
-        }
+        dial.t = base + (peeking ? PEEK_DEG : 0);
       }
+      stepSpring(dial, dt);
 
-      // Single monotonic icon crossfade synced with the 350ms page colour transition.
-      if (Math.abs(state.targetMix - state.darkMix) > 0.002) {
-        state.darkMix += (state.targetMix - state.darkMix) * (1 - Math.exp(-6.5 * dt));
-      } else {
-        state.darkMix = state.targetMix;
-      }
-
-      render();
-
-      const cordSettled =
-        !state.dragging &&
-        isSpringSettled(cordX, 0.25, 0.6) &&
-        isSpringSettled(cordY, 0.25, 0.6);
-
-      if (cordSettled && state.overlayActive) {
+      const cordStill = !dragging && isSpringSettled(cordX, 0.25, 0.6) && isSpringSettled(cordY, 0.25, 0.6);
+      if (cordStill && overlaid) {
         snapSpring(cordX, 0);
         snapSpring(cordY, 0);
         showOverlay(false);
       }
-
-      const mixSettled = state.darkMix === state.targetMix;
-
-      if (cordSettled && !state.settle && mixSettled) {
-        // Keep angle bounded at 0° when completely at rest.
-        state.angle = 0;
-        render();
-        state.rafId = null;
-        state.lastTs = 0;
+      if (cordStill && isSpringSettled(dial, 0.05, 0.5)) {
+        base %= 360;
+        snapSpring(dial, base + (peeking ? PEEK_DEG : 0));
+        frame = null;
       } else {
-        state.rafId = requestAnimationFrame(tick);
+        frame = requestAnimationFrame(tick);
       }
+      render();
     };
 
     const wake = () => {
-      if (state.rafId === null) {
-        state.lastTs = performance.now();
-        state.rafId = requestAnimationFrame(tick);
-      }
+      if (frame !== null) return;
+      lastTs = performance.now();
+      frame = requestAnimationFrame(tick);
     };
 
-    state.wake = wake;
-    state.render = render;
-    state.showOverlay = showOverlay;
-    state.measureAnchor = measureAnchor;
-    physicsRef.current = state;
+    /** Everything where it belongs, at once: for readers who asked for less motion. */
+    const settleNow = () => {
+      snapSpring(cordX, 0);
+      snapSpring(cordY, 0);
+      snapSpring(dial, base);
+      showOverlay(false);
+      render();
+    };
 
-    const launchSettleToggle = (minOmega: number, minSpinDeg: number, cordPulseVel = 0) => {
-      const current = requestedTheme.current ?? modeRef.current;
-      const next: ResolvedThemeMode = current === 'dark' ? 'light' : 'dark';
-      applyThemeToggle(next);
-
-      const nextMix = next === 'dark' ? 1 : 0;
-      state.targetMix = nextMix;
-
+    turnRef.current = (next, turns = 0, tug = false) => {
+      if ((base % 360 !== 0) === (next === 'dark')) return;
+      base += 180 + turns * 360;
       if (prefersReducedMotion()) {
-        snapSpring(cordX, 0);
-        snapSpring(cordY, 0);
-        showOverlay(false);
-        state.angle = 0;
-        state.omega = 0;
-        state.darkMix = nextMix;
-        state.settle = null;
-        render();
+        settleNow();
         return;
       }
-
-      const omega0 = Math.max(state.omega, minOmega);
-      state.settle = createSettleCurve(state.angle, omega0, minSpinDeg);
-      state.settleElapsed = 0;
-      if (cordPulseVel > 0) {
-        measureAnchor();
+      if (tug) {
         showOverlay(true);
-        cordY.v = cordPulseVel;
+        cordY.v = 260;
       }
       wake();
+    };
+
+    const toggle = (turns: number, tug: boolean) => {
+      const next = base % 360 === 0 ? 'dark' : 'light';
+      turnRef.current?.(next, turns, tug);
+      applyTheme(next);
     };
 
     const onDown = (e: PointerEvent) => {
       if (e.button !== 0) return;
       btn.setPointerCapture(e.pointerId);
-      measureAnchor();
-      state.dragging = true;
-      state.settle = null;
-      state.startX = e.clientX;
-      state.startY = e.clientY;
-      state.pointerX = state.anchorX;
-      state.pointerY = state.anchorY + CORD_REST_Y;
-      state.lastX = e.clientX;
-      state.lastY = e.clientY;
-      state.lastMoveTs = performance.now();
-      state.releaseSpeed = 0;
-      state.maxTravel = 0;
+      showOverlay(!prefersReducedMotion());
+      dragging = true;
       pointerHandledClick.current = false;
-
-      if (!prefersReducedMotion()) {
-        showOverlay(true);
-        wake();
-      }
+      Object.assign(pointer, {
+        startX: e.clientX, startY: e.clientY, x: anchor.x, y: anchor.y + CORD_REST_Y,
+        at: performance.now(), speed: 0, travel: 0,
+      });
+      if (!prefersReducedMotion()) wake();
     };
 
     const onMove = (e: PointerEvent) => {
-      if (!state.dragging) return;
+      if (!dragging) return;
       const now = performance.now();
-      const dt = Math.max((now - state.lastMoveTs) / 1000, 0.004);
-      const stepDist = Math.hypot(e.clientX - state.lastX, e.clientY - state.lastY);
-      state.releaseSpeed = stepDist / dt;
-      state.lastX = e.clientX;
-      state.lastY = e.clientY;
-      state.lastMoveTs = now;
-
-      const rawDx = e.clientX - state.startX;
-      const rawDy = e.clientY - state.startY;
-      state.maxTravel = Math.max(state.maxTravel, Math.hypot(rawDx, rawDy));
-
-      state.pointerX = state.anchorX + rawDx;
-      state.pointerY = state.anchorY + CORD_REST_Y + rawDy;
+      const dx = e.clientX - pointer.startX;
+      const dy = e.clientY - pointer.startY;
+      const x = anchor.x + dx;
+      const y = anchor.y + CORD_REST_Y + dy;
+      pointer.speed = Math.hypot(x - pointer.x, y - pointer.y) / Math.max((now - pointer.at) / 1000, 0.004);
+      pointer.travel = Math.max(pointer.travel, Math.hypot(dx, dy));
+      Object.assign(pointer, { x, y, at: now });
     };
 
-    const onUp = () => {
-      if (!state.dragging) return;
-      state.dragging = false;
-      pointerHandledClick.current = true;
-
-      const pullDist = Math.hypot(cordX.x, cordY.x);
-      const isClick = state.maxTravel < DRAG_CLICK_EPS_PX;
-      const isPulled = pullDist >= PULL_THRESHOLD_PX;
-      const isFlick = pullDist > 12 && state.releaseSpeed >= FLICK_VELOCITY_PX_S;
-
+    const release = (cancelled: boolean) => {
+      if (!dragging) return;
+      dragging = false;
+      pointerHandledClick.current = !cancelled;
       cordX.t = 0;
       cordY.t = 0;
 
-      if (isClick) {
-        launchSettleToggle(760, 360, 220);
-      } else if (isPulled || isFlick) {
-        launchSettleToggle(640, 360);
-      } else {
-        // Cancelled short pull: retract cord and coast upright with no icon swap.
-        if (prefersReducedMotion()) {
-          snapSpring(cordX, 0);
-          snapSpring(cordY, 0);
-          showOverlay(false);
-          state.angle = 0;
-          state.omega = 0;
-          render();
-        } else {
-          state.settle = createSettleCurve(state.angle, Math.max(state.omega, 320), 0);
-          state.settleElapsed = 0;
-          wake();
-        }
-      }
+      const distance = Math.hypot(pointer.x - anchor.x, pointer.y - anchor.y - CORD_REST_Y);
+      const clicked = pointer.travel < DRAG_CLICK_EPS_PX;
+      const pulled = distance >= PULL_THRESHOLD_PX || (distance > 12 && pointer.speed >= FLICK_VELOCITY_PX_S);
+      if (!cancelled && (clicked || pulled)) toggle(clicked ? 0 : windUpTurns(distance), clicked);
+      else if (prefersReducedMotion()) settleNow();
+    };
+    const onUp = () => release(false);
+    const onCancel = () => release(true);
+
+    const onEnter = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse' || prefersReducedMotion()) return;
+      peeking = true;
+      wake();
+    };
+    const onLeave = () => {
+      if (!peeking) return;
+      peeking = false;
+      wake();
     };
 
-    btn.addEventListener('pointerdown', onDown);
-    btn.addEventListener('pointermove', onMove);
-    btn.addEventListener('pointerup', onUp);
-    btn.addEventListener('pointercancel', onUp);
+    const listeners = {
+      pointerdown: onDown, pointermove: onMove, pointerup: onUp,
+      pointercancel: onCancel, pointerenter: onEnter, pointerleave: onLeave,
+    };
+    for (const [name, fn] of Object.entries(listeners)) btn.addEventListener(name, fn as EventListener);
     render();
 
     return () => {
-      if (state.rafId !== null) cancelAnimationFrame(state.rafId);
-      btn.removeEventListener('pointerdown', onDown);
-      btn.removeEventListener('pointermove', onMove);
-      btn.removeEventListener('pointerup', onUp);
-      btn.removeEventListener('pointercancel', onUp);
-      physicsRef.current = null;
+      if (frame !== null) cancelAnimationFrame(frame);
+      for (const [name, fn] of Object.entries(listeners)) btn.removeEventListener(name, fn as EventListener);
+      turnRef.current = null;
     };
-  }, [applyThemeToggle]);
+  }, [applyTheme]);
 
-  // Keep icon synced if theme changes externally (e.g. time-based switch or another tab).
+  // Follow a change made elsewhere: the time-based switch, or another tab.
   useEffect(() => {
-    const state = physicsRef.current;
-    if (!state || state.dragging) return;
-    const expectedMix = mode === 'dark' ? 1 : 0;
-    if (state.targetMix === expectedMix) return;
-
-    state.targetMix = expectedMix;
-    if (prefersReducedMotion()) {
-      state.angle = 0;
-      state.omega = 0;
-      state.darkMix = expectedMix;
-      state.settle = null;
-      state.render();
-    } else {
-      state.settle = createSettleCurve(state.angle, Math.max(state.omega, 560), 360);
-      state.settleElapsed = 0;
-      state.wake();
-    }
+    requestedTheme.current = mode;
+    turnRef.current?.(mode);
   }, [mode]);
 
-  const handleClick = () => {
-    // Pointer taps/drags are already handled in onUp; handle keyboard activation here.
-    if (pointerHandledClick.current) {
-      pointerHandledClick.current = false;
-      return;
-    }
-    const current = requestedTheme.current ?? modeRef.current;
-    const next: ResolvedThemeMode = current === 'dark' ? 'light' : 'dark';
-    applyThemeToggle(next);
-
-    const state = physicsRef.current;
-    if (!state) return;
-    const nextMix = next === 'dark' ? 1 : 0;
-    state.targetMix = nextMix;
-
-    if (prefersReducedMotion()) {
-      state.angle = 0;
-      state.omega = 0;
-      state.darkMix = nextMix;
-      state.settle = null;
-      state.render();
-    } else {
-      state.settle = createSettleCurve(state.angle, Math.max(state.omega, 760), 360);
-      state.settleElapsed = 0;
-      state.measureAnchor();
-      state.showOverlay(true);
-      state.cordY.v = 220;
-      state.wake();
-    }
+  const handleClick = (event: React.MouseEvent) => {
+    // A press on the dial was already answered on release. A touch drag sends no
+    // click to clear the flag, so a keyboard one (detail 0) is never ignored.
+    const answered = pointerHandledClick.current && event.detail !== 0;
+    pointerHandledClick.current = false;
+    if (answered) return;
+    const next = requestedTheme.current === 'dark' ? 'light' : 'dark';
+    turnRef.current?.(next, 0, true);
+    applyTheme(next);
   };
-
-  const iconClass = 'absolute inset-0 flex items-center justify-center pointer-events-none';
-
-  const cordOverlay =
-    typeof document !== 'undefined'
-      ? createPortal(
-          <svg
-            ref={overlaySvgRef}
-            aria-hidden="true"
-            className="pointer-events-none fixed inset-0 z-[9999] h-full w-full overflow-visible"
-            style={{ display: 'none' }}
-          >
-            <path
-              ref={overlayPathRef}
-              d="M 0 0 Q 0 0 0 0"
-              fill="none"
-              stroke="hsl(var(--brass))"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-            />
-            <circle
-              ref={overlayBeadRef}
-              cx="0"
-              cy="0"
-              r="3.2"
-              fill="hsl(var(--primary))"
-              stroke="hsl(var(--brass))"
-              strokeWidth="1.2"
-            />
-          </svg>,
-          document.body,
-        )
-      : null;
 
   return (
     <>
@@ -504,64 +300,59 @@ export function ThemeToggle() {
         type="button"
         onClick={handleClick}
         aria-label={mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-        className="relative z-50 inline-flex h-11 w-11 shrink-0 cursor-grab select-none items-center justify-center overflow-visible rounded-full bg-transparent p-0 touch-none transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ring-offset-background active:cursor-grabbing [@media(hover:hover)_and_(pointer:fine)]:hover:bg-secondary/50"
+        className="relative z-50 inline-flex h-11 w-11 shrink-0 cursor-grab touch-none select-none items-center justify-center overflow-visible rounded-[50%] bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
       >
-        {/* Pure dot-matrix Sun & Moon, spinning together and transitioning once on theme change */}
-        <span
-          aria-hidden="true"
-          className="pointer-events-none relative flex h-8 w-8 items-center justify-center"
-        >
-          <div
-            ref={sunRef}
-            className={iconClass}
-            style={{ opacity: initialModeRef.current === 'dark' ? 0 : 1 }}
-          >
-            <DotMatrixIcon icon="sun" />
-          </div>
-          <div
-            ref={moonRef}
-            className={iconClass}
-            style={{ opacity: initialModeRef.current === 'dark' ? 1 : 0 }}
-          >
-            <DotMatrixIcon icon="moon" />
-          </div>
-        </span>
+        <svg aria-hidden="true" viewBox="0 0 44 44" className="theme-dial pointer-events-none h-11 w-11">
+          <defs>
+            <clipPath id="theme-porthole"><circle cx="22" cy="22" r="16.5" /></clipPath>
+          </defs>
+          <g clipPath="url(#theme-porthole)">
+            <g ref={dialRef} transform={`rotate(${initialAngle.current} 22 29)`}>
+              <path d="M-8 29a30 30 0 0 1 60 0z" fill="hsl(var(--dial-day))" />
+              <path d="M-8 29a30 30 0 0 0 60 0z" fill="hsl(var(--dial-night))" />
+              <g transform="translate(22 18)">
+                <polygon ref={raysRef} points={SUN_RAYS} fill="hsl(var(--dial-sun))" />
+                <circle r="4.6" fill="hsl(var(--dial-sun))" stroke="hsl(var(--dial-day))" strokeWidth="1.2" />
+              </g>
+              {/* Drawn upside down: this half is only ever read half a turn round. */}
+              <g transform="rotate(180 22 29)" fill="hsl(var(--dial-moon))">
+                <path d="M24.5 10.5a8 8 0 1 0 5.6 12.3a6.6 6.6 0 0 1 -5.6 -12.3z" />
+                <path d={`${star(30.5, 14.5, 2.6)}${star(12, 13.5, 1.7)}${star(32.5, 21.5, 1.4)}`} />
+              </g>
+            </g>
+            <path d="M4 30q3 -3 6 0t6 0t6 0t6 0t6 0t6 0V44H4z" fill="hsl(var(--dial-sea))" />
+            <path d="M8 34.5q2 -2 4 0t4 0M23 34q2 -2 4 0t4 0" fill="none" stroke="hsl(var(--dial-moon))" strokeLinecap="round" />
+          </g>
+          <circle cx="22" cy="22" r="17" fill="none" stroke="hsl(var(--brass))" strokeWidth="2" />
+        </svg>
 
-        {/* Resting dangling brass cord directly beneath the icon */}
         <svg
-          ref={restCordSvgRef}
+          ref={restCordRef}
           aria-hidden="true"
           width="20"
           height="24"
           viewBox="0 0 20 24"
-          className="pointer-events-none absolute top-9 left-1/2 -translate-x-1/2 overflow-visible"
+          className="theme-cord pointer-events-none absolute left-1/2 top-10 -translate-x-1/2 overflow-visible"
         >
-          <line
-            x1="10"
-            y1="0"
-            x2="10"
-            y2={CORD_REST_Y}
-            stroke="hsl(var(--brass))"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-          />
-          <circle
-            cx="10"
-            cy={CORD_REST_Y}
-            r="3.2"
-            fill="hsl(var(--primary))"
-            stroke="hsl(var(--brass))"
-            strokeWidth="1.2"
-          />
+          <path d={`M10 0V${CORD_REST_Y}`} stroke="hsl(var(--brass))" strokeWidth="1.5" />
+          <circle cx="10" cy={CORD_REST_Y} r={BEAD_R} fill="hsl(var(--seal))" stroke="hsl(var(--brass))" strokeWidth="1.2" />
         </svg>
 
-        {/* Extended invisible hit area over the dangling brass bead */}
-        <span
-          aria-hidden="true"
-          className="absolute top-full left-1/2 h-4 w-8 -translate-x-1/2"
-        />
+        {/* Lets the seal itself be grabbed, not only the dial. */}
+        <span aria-hidden="true" className="absolute left-1/2 top-full h-4 w-8 -translate-x-1/2" />
       </button>
-      {cordOverlay}
+      {typeof document !== 'undefined' && createPortal(
+        <svg
+          ref={overlayRef}
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-[9999] h-full w-full overflow-visible"
+          style={{ display: 'none' }}
+        >
+          <path ref={cordRef} fill="none" stroke="hsl(var(--brass))" strokeWidth="1.5" strokeLinecap="round" />
+          <circle ref={beadRef} r={BEAD_R} fill="hsl(var(--seal))" stroke="hsl(var(--brass))" strokeWidth="1.2" />
+        </svg>,
+        document.body,
+      )}
     </>
   );
 }

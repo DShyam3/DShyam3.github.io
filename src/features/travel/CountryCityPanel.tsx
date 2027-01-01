@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { MapPin, ArrowLeft, Search, Plus, X, ChevronRight, BookOpen } from 'lucide-react';
+import { MapPin, ArrowLeft, Search, Plus, X, ChevronRight, BookOpen } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';

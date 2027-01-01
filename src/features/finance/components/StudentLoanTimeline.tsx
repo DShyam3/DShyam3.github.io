@@ -6,7 +6,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pause, Play } from 'lucide-react';
+import { Pause, Play } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { formatWholeGBP } from '@/features/finance/utils/calculations';
 import type { StudentLoanPhase, StudentLoanSimResult } from '@/lib/finance';

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, ChefHat, ListChecks, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, ChefHat, ListChecks, Pencil, Plus, Trash2 } from '@/components/ui/icons';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ALL } from '@/collections/facets';
 import { openRecord } from '@/collections/record-address';

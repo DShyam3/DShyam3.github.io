@@ -2,7 +2,7 @@ import { useMemo, type CSSProperties } from 'react';
 import { flushSync } from 'react-dom';
 import { AppShell } from '@/components/layout/AppShell';
 import { NotOwner } from '@/components/layout/NotOwner';
-import { Library, Plus } from 'lucide-react';
+import { Library, Plus } from '@/components/ui/icons';
 import { ActionButton } from '@/components/shared/ActionButton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -314,7 +314,7 @@ function CollectionPageView<T extends CollectionRow>({
                 <section key={group.key}>
                   <div className="flex items-center gap-4 mb-4">
                     <h3 className="text-lg font-semibold tracking-wide whitespace-nowrap">
-                      <DotMatrixText text={group.label.toUpperCase()} size="xs" />
+                      <DotMatrixText text={group.label} size="xs" />
                     </h3>
                     <div className="h-px bg-border flex-1" />
                     <CountLabel count={group.items.length} />

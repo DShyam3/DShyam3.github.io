@@ -46,7 +46,7 @@ export function AddEntryDialog({
       isDisabled={(r) => disabled || existingKeys.has(keyOf(r)) || pending.has(keyOf(r))}
       renderStatus={(r) =>
         existingKeys.has(keyOf(r)) ? (
-          <span className="text-xs font-bold uppercase tracking-wider text-foreground">In this order</span>
+          <span className="text-xs font-bold text-foreground">In this order</span>
         ) : pending.has(keyOf(r)) ? (
           <span className="text-xs text-muted-foreground">Adding…</span>
         ) : failures[keyOf(r)] ? (

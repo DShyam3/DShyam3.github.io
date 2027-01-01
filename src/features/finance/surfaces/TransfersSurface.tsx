@@ -9,7 +9,7 @@
 
 import { toISODate } from '@/lib/finance/dates';
 import { useMemo, useState } from 'react';
-import { ArrowRight, Trash2 } from 'lucide-react';
+import { ArrowRight, Trash2 } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';

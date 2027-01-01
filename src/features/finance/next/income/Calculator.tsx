@@ -315,7 +315,7 @@ export function Calculator() {
           {goes.map(r => (
             <div key={r.key} className="flex flex-col gap-2 text-sm">
               <div className="flex justify-between gap-2"><span>{r.label}</span><b className="tabular-nums">{formatWholeGBP(r.value)}</b></div>
-              <div className="h-2 rounded-sm bg-muted" aria-hidden="true">
+              <div className="h-2 bar-track" aria-hidden="true">
                 <div className={cn('h-full origin-left rounded-sm', BAR_TONE[r.key])} style={{ width: `${r.share * 100}%` }} />
               </div>
             </div>

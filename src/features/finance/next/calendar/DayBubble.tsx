@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type Ref
 import { createPortal } from 'react-dom';
 import * as Dialog from '@radix-ui/react-dialog';
 import { motion, useIsPresent, useReducedMotion } from 'framer-motion';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight } from '@/components/ui/icons';
 import type { MoneyDay } from '@/lib/finance/money-calendar';
 import { cn } from '@/lib/utils';
 import { EASE_OUT_STRONG } from '@/theme/motion';
@@ -166,7 +166,7 @@ export function DayBubble({ day, today, grid, byKey, paymentOf, onClose }: {
         {at && (
           <motion.span
             aria-hidden="true"
-            className={cn('pointer-events-none absolute -ml-4 -mt-4 grid size-8 place-items-center rounded-full text-sm font-bold tabular-nums', date === today ? 'bg-primary text-primary-foreground' : 'bg-foreground text-background')}
+            className={cn('pointer-events-none absolute -ml-4 -mt-4 grid size-8 place-items-center rounded-full text-sm font-bold tabular-nums', date === today ? 'bg-seal text-seal-foreground' : 'bg-foreground text-background')}
             style={{ left: at.x, top: at.y }}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1, transition: { duration: 0.08, ease: EASE_OUT_STRONG } }}

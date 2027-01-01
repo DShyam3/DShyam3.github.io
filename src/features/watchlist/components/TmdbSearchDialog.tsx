@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Plus, Search, X } from 'lucide-react';
+import { Plus, Search, X } from '@/components/ui/icons';
 import {
   Dialog,
   DialogContent,

@@ -17,7 +17,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Trash2, Plus, ArrowRight, Sparkles, Check, Edit2, X } from 'lucide-react';
+import { Trash2, Plus, ArrowRight, Check, Edit2, X, Tag } from '@/components/ui/icons';
 import type { CategoryRule } from '@/lib/finance';
 import { calculateRuleImpact } from '@/lib/finance';
 import type { MockTransaction } from '../finance-types';
@@ -126,7 +126,7 @@ export const CategoryRulesDialog: React.FC<CategoryRulesDialogProps> = ({
       <PillCardContent className="sm:max-w-2xl">
         <DialogHeader className="space-y-1 pb-2 border-b border-border">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-primary" />
+            <Tag className="h-4 w-4 text-primary" />
             <DialogTitle>
               Category rules
             </DialogTitle>

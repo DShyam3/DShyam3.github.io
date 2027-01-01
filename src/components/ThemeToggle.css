@@ -1,0 +1,21 @@
+/* The dial is the same object by day and by night, so its inks are its own
+   rather than theme tokens: only its rim and cord belong to the page. */
+.theme-dial {
+  --dial-day: 43 66% 86%;
+  --dial-night: 215 30% 20%;
+  --dial-sea: 174 35% 30%;
+  --dial-sun: 38 72% 42%;
+  --dial-moon: 43 66% 86%;
+}
+
+.theme-cord {
+  transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  button:hover > .theme-cord { transform: translate(-50%, 2px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-cord { transition: none; }
+}

@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, CircleDashed, Filter, History, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, CircleDashed, Filter, History, XCircle } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { InfoTip } from '@/components/ui/info-tip';
 import { formatRelativeTime } from '@/lib/format-date';
@@ -169,9 +169,9 @@ export function ServiceCard({ svc, rows, live, state, status, nowMs, onHistory, 
                 {formatDuration(latestAvgMs)} / {formatDuration(svc.slowMs)}
               </span>
             </div>
-            <div aria-hidden="true" className="h-2 w-full overflow-hidden rounded-full bg-muted/50">
+            <div aria-hidden="true" className="h-2 w-full ticks overflow-hidden bg-muted">
               <div
-                className="h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none"
+                className="h-full transition-[width] duration-300 motion-reduce:transition-none"
                 style={{
                   width: `${speedPct}%`,
                   backgroundColor: latestAvgMs >= svc.slowMs ? 'hsl(var(--chart-4))' : 'hsl(var(--positive))',
@@ -193,7 +193,7 @@ export function ServiceCard({ svc, rows, live, state, status, nowMs, onHistory, 
               </span>
             </div>
             <div
-              className="h-2 w-full overflow-hidden rounded-full bg-muted/50"
+              className="h-2 w-full ticks overflow-hidden bg-muted"
               role="meter"
               aria-label={`${svc.name} ${live.budgetResetsAt ? 'requests reserved' : `calls ${live.bucket ?? 'this minute'}`}`}
               aria-valuemin={0}
@@ -201,7 +201,7 @@ export function ServiceCard({ svc, rows, live, state, status, nowMs, onHistory, 
               aria-valuenow={Math.min(live.count, live.cap)}
             >
               <div
-                className={cn('h-full rounded-full transition-[width]', livePct >= 100 ? 'bg-destructive' : livePct >= 75 ? 'bg-chart-4' : 'bg-primary')}
+                className={cn('h-full transition-[width]', livePct >= 100 ? 'bg-destructive' : livePct >= 75 ? 'bg-chart-4' : 'bg-chart-1')}
                 style={{ width: `${livePct}%` }}
               />
             </div>

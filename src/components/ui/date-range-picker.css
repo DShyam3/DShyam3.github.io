@@ -194,7 +194,7 @@
 .drp-chip {
   height: 28px;
   padding: 0 12px;
-  border-radius: 9999px;
+  border-radius: var(--radius);
   background: hsl(var(--positive) / 0.1);
   color: hsl(var(--positive));
   display: grid;

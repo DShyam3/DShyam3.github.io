@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Trash2 } from '@/components/ui/icons';
+import { cellGround } from '@/components/ui/chart-cells';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -74,7 +75,7 @@ export function GoalForm({ goal, fund, cost, onSave, onDelete, onPayments }: {
               <span className="w-full text-xs text-muted-foreground">Months of needs</span>
               {MONTHS.map(months => {
                 const on = amountIn(target) === targetFor(months, cost);
-                return <button key={months} type="button" aria-pressed={on} aria-label={`${months} months`} onClick={() => { setTarget(asTyped(targetFor(months, cost))); setOther(''); }} className={cn(PILL, 'min-w-11', on ? 'bg-primary text-primary-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-primary' : 'bg-muted')}>{months}</button>;
+                return <button key={months} type="button" aria-pressed={on} aria-label={`${months} months`} onClick={() => { setTarget(asTyped(targetFor(months, cost))); setOther(''); }} className={cn(PILL, 'min-w-11', on ? 'bg-ribbon text-ribbon-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-ribbon' : 'bg-muted')}>{months}</button>;
               })}
               <Input
                 inputMode="numeric"
@@ -172,11 +173,12 @@ export function GoalPayments({ goal, accounts, onDelete }: { goal: Goal; account
         <div role="img" aria-label={`Saved over time, from ${glance(points[0]!.amount)} to ${glance(points[points.length - 1]!.amount)}`} className="h-40 min-w-0">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={points} margin={{ top: 8, right: 4, bottom: 0, left: 0 }}>
+              {cellGround('goal-saved', 'hsl(var(--chart-2))')}
               <CartesianGrid stroke="hsl(var(--border))" vertical={false} />
               <XAxis dataKey="day" type="number" domain={['dataMin', 'dataMax']} tickFormatter={(day: number) => (long ? formatMonthYear(isoOfEpochDay(day)) : formatDayMonth(isoOfEpochDay(day)))} minTickGap={32} tickLine={false} axisLine={false} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }} />
               <YAxis width={44} tickFormatter={axisMoney} tickLine={false} axisLine={false} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }} />
               <Tooltip labelFormatter={(day: number) => dated(isoOfEpochDay(day))} formatter={(value: number) => [pounds(value), 'Saved']} contentStyle={{ background: 'hsl(var(--popover))', border: '1px solid hsl(var(--border))', borderRadius: 16, fontSize: 12, color: 'hsl(var(--foreground))' }} />
-              <Area type="linear" dataKey="amount" stroke="hsl(var(--chart-2))" strokeWidth={2} fill="hsl(var(--chart-2))" fillOpacity={0.15} isAnimationActive={false} />
+              <Area type="linear" dataKey="amount" stroke="hsl(var(--chart-2))" strokeWidth={2} fill="url(#goal-saved)" fillOpacity={1} isAnimationActive={false} />
             </AreaChart>
           </ResponsiveContainer>
         </div>

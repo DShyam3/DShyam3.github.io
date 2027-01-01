@@ -19,10 +19,10 @@ function parseAnimatedFigure(raw: string): {
   if (!Number.isFinite(parsed)) return null;
   const dotIdx = digits.indexOf('.');
   const decimals = dotIdx >= 0 ? digits.length - dotIdx - 1 : 0;
-  const numeric = sign === '-' ? -parsed : parsed;
-  const prefix = `${sign === '+' ? '+' : ''}${currency ?? ''}` || undefined;
+  // The sign goes in the prefix, so a debt reads -£14 and not £-14.
+  const prefix = `${sign}${currency ?? ''}` || undefined;
   return {
-    numeric,
+    numeric: parsed,
     prefix,
     suffix: pct || undefined,
     decimals,

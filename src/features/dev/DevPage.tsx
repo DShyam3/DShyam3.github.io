@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, History, RefreshCw } from 'lucide-react';
+import { AlertTriangle, History, RefreshCw } from '@/components/ui/icons';
 import { LoadingPanel } from './LoadingPanel';
 import { BackfillPanel } from './BackfillPanel';
 import { coverageRows, isRunning } from './backfill';
@@ -401,7 +401,7 @@ export default function Dev() {
           >
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="min-w-0 space-y-2">
-                <DotMatrixText text="SYSTEM HEALTH" size="xs" />
+                <DotMatrixText text="System health" size="xs" />
                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
                   <h2 className={cn('font-mono text-2xl font-bold tracking-tight sm:text-3xl', overallTone)}>
                     {overallLabel}
@@ -461,7 +461,7 @@ export default function Dev() {
             className="space-y-4 rounded-2xl border border-destructive/40 bg-destructive/10 p-4"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.08em] text-destructive">
+              <span className="flex items-center gap-2 font-mono text-xs font-semibold text-destructive">
                 <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
                 Needs attention ({alerts.length})
               </span>
@@ -524,7 +524,7 @@ export default function Dev() {
 
         <Fold
           id="dev-services"
-          title="SERVICES"
+          title="Services"
           wanted={statusFilter !== 'all'}
           note={!anyPending && [counts.healthy + ' healthy', counts.idle + ' idle',
             cards.some(c => c.status.health === 'paused') && 'Streaming paused'].filter(Boolean).join(' · ')}
@@ -610,7 +610,7 @@ export default function Dev() {
                     className={cn(
                       'inline-flex min-h-8 items-center rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:min-h-11',
                       active
-                        ? 'border-primary bg-primary text-primary-foreground'
+                        ? 'border-ribbon bg-ribbon text-ribbon-foreground'
                         : 'border-border/70 bg-card text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground',
                     )}
                   >

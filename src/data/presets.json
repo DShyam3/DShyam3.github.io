@@ -6,15 +6,15 @@
     { "name": "Gifts & Donations", "emoji": "🎁", "group": "wants" },
     { "name": "Health & Wellness", "emoji": "🏥", "group": "needs" },
     { "name": "Housing", "emoji": "🏠", "group": "needs" },
-    { "name": "Insurance", "emoji": "☂️", "group": "needs" },
+    { "name": "Insurance", "emoji": "☂", "group": "needs" },
     { "name": "Loans", "emoji": "💰", "group": "needs" },
     { "name": "Other", "emoji": "🌀", "group": "wants" },
     { "name": "Pets", "emoji": "🐱", "group": "wants" },
     { "name": "Savings", "emoji": "🐷", "group": "savings" },
-    { "name": "Shopping", "emoji": "🛍️", "group": "wants" },
+    { "name": "Shopping", "emoji": "🛍", "group": "wants" },
     { "name": "Subscriptions", "emoji": "💳", "group": "wants" },
     { "name": "Transport", "emoji": "🚌", "group": "needs" },
-    { "name": "Travel & Holidays", "emoji": "🏖️", "group": "wants" }
+    { "name": "Travel & Holidays", "emoji": "🏖", "group": "wants" }
   ],
   "SAVINGS_PRESETS": [
     { "name": "Cash ISA", "emoji": "🏦" },
@@ -34,7 +34,7 @@
     { "name": "Long term", "emoji": "🚀" },
     { "name": "Workplace Pensions", "emoji": "💼" },
     { "name": "SIPP", "emoji": "👴" },
-    { "name": "Premium Bonds", "emoji": "✉️" },
+    { "name": "Premium Bonds", "emoji": "✉" },
     { "name": "Fixed Bonds", "emoji": "🔒" },
     { "name": "Fixed Rates", "emoji": "📈" },
     { "name": "Gilts (UK Government Bonds)", "emoji": "📜" },
@@ -42,12 +42,12 @@
   ],
   "FOOD_ENTERTAINMENT_PRESETS": [
     { "name": "Groceries", "emoji": "🥑" },
-    { "name": "Dining out", "emoji": "🍽️" },
+    { "name": "Dining out", "emoji": "🍽" },
     { "name": "Takeaways", "emoji": "🥡" },
     { "name": "Coffee / Cafes", "emoji": "☕" },
     { "name": "Work Lunches", "emoji": "🍱" },
     { "name": "Nights Out", "emoji": "🍻" },
-    { "name": "Shopping", "emoji": "🛍️" },
+    { "name": "Shopping", "emoji": "🛍" },
     { "name": "Alcohol", "emoji": "🍷" },
     { "name": "Soft Drinks", "emoji": "🥤" },
     { "name": "Cinema / Movies", "emoji": "🎬" },
@@ -56,14 +56,14 @@
     { "name": "Sports Events", "emoji": "⚽" },
     { "name": "Video Games", "emoji": "🎮" },
     { "name": "Board Games", "emoji": "🎲" },
-    { "name": "Museums & Galleries", "emoji": "🏛️" },
+    { "name": "Museums & Galleries", "emoji": "🏛" },
     { "name": "Theme Parks", "emoji": "🎢" },
     { "name": "Bowling", "emoji": "🎳" },
     { "name": "Arcade", "emoji": "👾" }
   ],
   "HOUSING_PRESETS": [
     { "name": "Rent / Mortgage", "emoji": "🏠" },
-    { "name": "Council tax", "emoji": "🏛️" },
+    { "name": "Council tax", "emoji": "🏛" },
     { "name": "Utility: Electric", "emoji": "⚡" },
     { "name": "Utility: Gas", "emoji": "🔥" },
     { "name": "Utility: Water", "emoji": "💧" },
@@ -72,15 +72,15 @@
     { "name": "Utility: TV Licence", "emoji": "📺" },
     { "name": "Utility: Service Charge", "emoji": "🏢" },
     { "name": "Utility: Ground Rent", "emoji": "🌱" },
-    { "name": "Utility: Parking Permit", "emoji": "🅿️" },
+    { "name": "Utility: Parking Permit", "emoji": "🅿" },
     { "name": "Home Essentials", "emoji": "🧺" },
-    { "name": "Ad Hoc repairs", "emoji": "🛠️" },
+    { "name": "Ad Hoc repairs", "emoji": "🛠" },
     { "name": "Routine Maintenance", "emoji": "🔧" },
     { "name": "Cleaner", "emoji": "🧹" },
     { "name": "Diy & Hardware", "emoji": "🔨" },
     { "name": "Security", "emoji": "🔒" },
     { "name": "Networking", "emoji": "📶" },
-    { "name": "Home Insurance", "emoji": "🛡️" },
+    { "name": "Home Insurance", "emoji": "🛡" },
     { "name": "Gardening & Landscaping", "emoji": "🏡" }
   ],
   "INSURANCE_PRESETS": [
@@ -91,27 +91,27 @@
     { "name": "Insurance: Car", "emoji": "🚗" },
     { "name": "Insurance: Breakdown", "emoji": "🔧" },
     { "name": "Insurance: Bike / Cycle", "emoji": "🚲" },
-    { "name": "Insurance: Life", "emoji": "❤️" },
-    { "name": "Insurance: Travel", "emoji": "✈️" },
+    { "name": "Insurance: Life", "emoji": "❤" },
+    { "name": "Insurance: Travel", "emoji": "✈" },
     { "name": "Insurance: Health", "emoji": "🏥" },
     { "name": "Insurance: Dental", "emoji": "🦷" },
     { "name": "Insurance: Pet", "emoji": "🐶" },
     { "name": "Insurance: Phone", "emoji": "📱" },
     { "name": "Insurance: Gadget", "emoji": "💻" },
-    { "name": "Insurance: Income Protection", "emoji": "🛡️" }
+    { "name": "Insurance: Income Protection", "emoji": "🛡" }
   ],
   "TRANSPORT_PRESETS": [
     { "name": "Car", "emoji": "🚗" },
-    { "name": "Motorcycle / Motorbike", "emoji": "🏍️" },
+    { "name": "Motorcycle / Motorbike", "emoji": "🏍" },
     { "name": "Moped / Scooter", "emoji": "🛵" },
     { "name": "Taxi", "emoji": "🚕" },
     { "name": "Bus", "emoji": "🚌" },
     { "name": "Trains", "emoji": "🚆" },
     { "name": "Tram", "emoji": "🚋" },
     { "name": "Underground Tube", "emoji": "🚇" },
-    { "name": "Ferry", "emoji": "⛴️" },
+    { "name": "Ferry", "emoji": "⛴" },
     { "name": "Water Taxi", "emoji": "🚤" },
-    { "name": "Planes", "emoji": "✈️" },
+    { "name": "Planes", "emoji": "✈" },
     { "name": "Helicopters", "emoji": "🚁" },
     { "name": "Cable Car", "emoji": "🚡" },
     { "name": "E-scooter", "emoji": "🛴" },
@@ -119,17 +119,17 @@
     { "name": "Skateboard / Rollerblades", "emoji": "🛹" },
     { "name": "Fuel / Petrol", "emoji": "⛽" },
     { "name": "EV Charging", "emoji": "🔌" },
-    { "name": "Parking", "emoji": "🅿️" },
-    { "name": "Congestion Charge / Tolls", "emoji": "🛣️" },
+    { "name": "Parking", "emoji": "🅿" },
+    { "name": "Congestion Charge / Tolls", "emoji": "🛣" },
     { "name": "Car Wash", "emoji": "🧽" },
     { "name": "Public Transport Pass", "emoji": "🎫" }
   ],
   "SUBSCRIPTION_PRESETS": [
-    { "name": "Cloud Storage", "emoji": "☁️" },
+    { "name": "Cloud Storage", "emoji": "☁" },
     { "name": "AI Usage", "emoji": "🤖" },
     { "name": "Productivity + Creative", "emoji": "🎨" },
-    { "name": "Security", "emoji": "🛡️" },
-    { "name": "Infrastructure & Hosting", "emoji": "🖥️" },
+    { "name": "Security", "emoji": "🛡" },
+    { "name": "Infrastructure & Hosting", "emoji": "🖥" },
     { "name": "Delivery", "emoji": "📦" },
     { "name": "Curated Boxes", "emoji": "🎁" },
     { "name": "Audiobooks", "emoji": "🎧" },
@@ -137,7 +137,7 @@
     { "name": "Creators", "emoji": "👤" },
     { "name": "Music", "emoji": "🎵" },
     { "name": "Gaming", "emoji": "🎮" },
-    { "name": "Gym", "emoji": "🏋️" },
+    { "name": "Gym", "emoji": "🏋" },
     { "name": "Video Entertainment", "emoji": "📺" }
   ],
   "LOANS_PRESETS": [
@@ -146,7 +146,7 @@
     { "name": "Student loan", "emoji": "🎓" },
     { "name": "Personal loan", "emoji": "👤" },
     { "name": "Credit Loans", "emoji": "💳" },
-    { "name": "Buy Now pay Later", "emoji": "🛍️" },
+    { "name": "Buy Now pay Later", "emoji": "🛍" },
     { "name": "Overdraft", "emoji": "📉" }
   ],
   "GIFTS_DONATIONS_PRESETS": [
@@ -157,7 +157,7 @@
     { "name": "Tips & Gratuities", "emoji": "💸" }
   ],
   "HEALTH_WELLNESS_PRESETS": [
-    { "name": "Gym & Fitness Memberships", "emoji": "🏋️" },
+    { "name": "Gym & Fitness Memberships", "emoji": "🏋" },
     { "name": "Doctor / Medical Fees", "emoji": "🩺" },
     { "name": "Prescriptions & Pharmacy", "emoji": "💊" },
     { "name": "Dental Care", "emoji": "🦷" },
@@ -167,7 +167,7 @@
   "PETS_PRESETS": [
     { "name": "Pet Food & Treats", "emoji": "🥩" },
     { "name": "Vet Bills & Medication", "emoji": "🏥" },
-    { "name": "Pet Insurance", "emoji": "🛡️" },
+    { "name": "Pet Insurance", "emoji": "🛡" },
     { "name": "Grooming & Boarding", "emoji": "🧼" },
     { "name": "Toys & Accessories", "emoji": "🧸" }
   ],
@@ -179,7 +179,7 @@
     { "name": "Beauty & Cosmetics", "emoji": "💄" }
   ],
   "TRAVEL_HOLIDAYS_PRESETS": [
-    { "name": "Flights & Trains", "emoji": "✈️" },
+    { "name": "Flights & Trains", "emoji": "✈" },
     { "name": "Accommodation / Hotels / Airbnbs", "emoji": "🏨" },
     { "name": "Spending Money / Dining Out Abroad", "emoji": "🍹" },
     { "name": "Car Rental & Transfers", "emoji": "🚕" },
@@ -189,7 +189,7 @@
     { "name": "Unplanned / Emergency Expenses", "emoji": "🚨" },
     { "name": "Cash Withdrawals (ATM)", "emoji": "🏧" },
     { "name": "Bank Fees & Interest", "emoji": "🏦" },
-    { "name": "Fines / Penalties", "emoji": "⚠️" }
+    { "name": "Fines / Penalties", "emoji": "⚠" }
   ],
   "FAMILY_KIDS_PRESETS": [
     { "name": "Childcare / Nursery", "emoji": "👶" },

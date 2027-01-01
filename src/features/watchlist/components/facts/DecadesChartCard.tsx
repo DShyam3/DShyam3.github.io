@@ -43,9 +43,9 @@ export function DecadesChartCard({ rows }: { rows: LabelCount[] }) {
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-x-0 bottom-0 top-6 flex flex-col justify-between"
               >
-                <div className="border-t border-dashed border-border/40" />
-                <div className="border-t border-dashed border-border/40" />
-                <div className="border-t border-dashed border-border/40" />
+                <div className="border-t border-border/40" />
+                <div className="border-t border-border/40" />
+                <div className="border-t border-border/40" />
                 <div />
               </div>
               <div

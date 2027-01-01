@@ -2245,3 +2245,9 @@ Reason: against minimums alone, the effect of the order chosen would be counted 
 Decision: a PCP's final payment stays out of the plan, but interest on the balance is still charged until its deal ends, and counted.
 
 Reason: the deal runs to its end date, and the lender charges interest on the balance until then.
+
+### Cash flow's totals choose its chart — 2027-01-01
+
+Decision: In, Out and Kept sit on the chart as one card, and pressing one draws it. They no longer jump to the tables, which are below. Each chart shows one of the three.
+
+Reason: the chart drew money in and money out together beside four tiles that repeated its totals, so the page asked two questions in one picture. The owner's references for how a dashboard should be structured all join the totals to the chart. The rule that a figure opens where it is totalled still holds: the chart adds up to the figure pressed.

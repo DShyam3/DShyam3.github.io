@@ -1,4 +1,4 @@
-import { Clock } from 'lucide-react';
+import { Clock } from '@/components/ui/icons';
 import { Link, useLocation } from 'react-router-dom';
 import { recordAddress } from '@/collections/record-address';
 import { Button } from '@/components/ui/button';

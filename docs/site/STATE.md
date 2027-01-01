@@ -14,6 +14,14 @@ Most of it was pressed in Chromium at iPhone size with invented rows. Next: the 
 ## Database housekeeping
 SIT-C10 is done on hosted, 2027-01-01: the 109 indexes in `public` and `supabase_migrations` were rebuilt and the recorded collation version refreshed to 2.40. Supabase's own indexes were checked and were in order. Warnings for this database stopped at 12:08 UTC; `template1` still logs one a minute, belongs to Supabase and is harmless. No separate backup was taken first.
 
+## Voyager's Chart theme
+
+Updated 2027-01-01 · pushed to `main` from `claude/voyagers-chart` at the owner's word. Check its Pages run before calling it live. No database change.
+Done here: one map theme over every page, one icon set, one chart style, lighter paper, and the dashboard structure on Finance's Today and Cash flow. It closes SIT-F14 and SIT-F21. Rules and the owner's ten references are in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#charts).
+Seen only with invented data in Chrome. Not seen: real rows, a signed-in session, a real phone, Safari.
+Joined with the January batch: its folded pages keep their structure and take this look. Its style guide is in DESIGN_SYSTEM.md except layered glass, which is an open question there. A branch started before this one may still import `lucide-react`, which is gone: use `src/components/ui/icons.tsx`.
+Next: the owner looks at the live site.
+
 ## Hosted backfill follow-up
 WAT-F27, NEW-F12 and DEV-F12 are committed in `140e38dd`. Hosted migration `20261231090000` is verified. `watchlist-cron-sync` v66 and `news-sync` v14 are active with JWT verification enabled.
 The first overnight snapshot recorded all 16 measures and OMDb reservations matched logged calls before these worker updates. Streaming remains paused with no recorded calls since the pause.

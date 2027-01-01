@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Calendar, Tv } from 'lucide-react';
+import { Calendar, Tv } from '@/components/ui/icons';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { AppShell } from '@/components/layout/AppShell';
@@ -262,7 +262,7 @@ function FeaturedCard({ featured, run, onOpen }: { featured: FeaturedRow; run: S
         </>
       )}
       <div className="relative">
-        <p className="text-xs uppercase tracking-[0.08em] text-muted-foreground">Worth your attention</p>
+        <p className="text-xs text-muted-foreground">Worth your attention</p>
         <div className="mt-4 flex items-start gap-4 sm:gap-6">
           <button type="button" onClick={onOpen} aria-label={`${featured.title} — open details`} className="aspect-[2/3] w-24 shrink-0 overflow-hidden rounded-2xl bg-muted shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-32">
             {featured.poster && !broken
@@ -276,7 +276,7 @@ function FeaturedCard({ featured, run, onOpen }: { featured: FeaturedRow; run: S
               {featured.platform && <PlatformBadge platform={featured.platform} />}
             </p>
             {run && <p className="text-xs text-muted-foreground">{seasonRunLine(run)}</p>}
-            {overview && <p className="hidden text-sm leading-relaxed text-foreground/80 sm:line-clamp-3">{overview}</p>}
+            {overview && <p className="hidden text-sm leading-relaxed text-foreground sm:line-clamp-3">{overview}</p>}
             <div className="pt-1">
               <Button variant="outline" onClick={onOpen}>View details</Button>
             </div>
@@ -316,7 +316,7 @@ function UpdatesList({
 }) {
   return (
     <section className="news-pane news-pane-updates flex min-h-0 flex-1 flex-col min-w-0 rounded-2xl bg-card shadow-card p-4 sm:p-6 space-y-4" aria-label="Updates">
-      <h2 className="news-pane-heading shrink-0"><DotMatrixText text="UPDATES" size="sm" /></h2>
+      <h2 className="news-pane-heading shrink-0"><DotMatrixText text="Updates" size="sm" /></h2>
       {failed && (
         <SectionFailure>
           {rows.length === 0 ? 'Could not load updates' : 'Some updates could not load'}
@@ -394,7 +394,7 @@ function UpcomingGrid({
 }) {
   return (
     <section className="news-pane news-pane-upcoming min-w-0 space-y-4">
-      <h2 className="news-pane-heading"><DotMatrixText text="UPCOMING" size="sm" /></h2>
+      <h2 className="news-pane-heading"><DotMatrixText text="Upcoming" size="sm" /></h2>
       {failed && (
         <SectionFailure>
           {items.length === 0 ? 'Could not load upcoming releases' : 'Some upcoming releases could not load'}
@@ -466,7 +466,7 @@ const WatchlistNews = ({ panel = 'today' }: { panel?: WatchlistPanel }) => {
         <div className="shrink-0">
           <div className="grid grid-cols-2 gap-2 sm:hidden">
             <Select value={newsType} onValueChange={(value) => setNewsType(value as LibraryType)}>
-              <SelectTrigger aria-label="Show films, series or both" className="h-11 min-w-0 rounded-full border-border/70 bg-card/60 pl-3 text-base text-foreground">
+              <SelectTrigger aria-label="Show films, series or both" className="h-11 min-w-0 rounded-full border-border/70 bg-card pl-3 text-base text-foreground">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -477,7 +477,7 @@ const WatchlistNews = ({ panel = 'today' }: { panel?: WatchlistPanel }) => {
             </Select>
             {panel === 'today' ? (
               <Select value={newsWindow} onValueChange={(value) => setNewsWindow(value as UpdatesWindow)}>
-                <SelectTrigger aria-label="Today time range" className="h-11 min-w-0 rounded-full border-border/70 bg-card/60 pl-3 text-base text-foreground">
+                <SelectTrigger aria-label="Today time range" className="h-11 min-w-0 rounded-full border-border/70 bg-card pl-3 text-base text-foreground">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -488,7 +488,7 @@ const WatchlistNews = ({ panel = 'today' }: { panel?: WatchlistPanel }) => {
               </Select>
             ) : (
               <Select value={discoverSection} onValueChange={(value) => setDiscoverSection(value as DiscoverSection)}>
-                <SelectTrigger aria-label="Discover section" className="h-11 min-w-0 rounded-full border-border/70 bg-card/60 pl-3 text-base text-foreground">
+                <SelectTrigger aria-label="Discover section" className="h-11 min-w-0 rounded-full border-border/70 bg-card pl-3 text-base text-foreground">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -799,7 +799,7 @@ function TodayPanel({ newsType, newsWindow }: { newsType: LibraryType; newsWindo
           {featured && <div className="shrink-0"><FeaturedCard key={`${featured.entityType}:${featured.entityId}`} featured={featured} run={featuredRun} onOpen={() => openDetail(featured)} /></div>}
           {!pinnedLoading && pinnedFailed && <SectionFailure>Could not load the countdown.</SectionFailure>}
           {showOutNow && <section className="shrink-0 space-y-4" aria-labelledby="news-out-now">
-            <h2 id="news-out-now" className="news-pane-heading"><DotMatrixText text="OUT NOW" size="sm" /></h2>
+            <h2 id="news-out-now" className="news-pane-heading"><DotMatrixText text="Out now" size="sm" /></h2>
             {outNowLoading && <p role="status" className="text-sm text-muted-foreground">Loading new releases…</p>}
             {outNowFailed && <SectionFailure>Some new releases could not load.</SectionFailure>}
             {visibleOutNow.length > 0 && (

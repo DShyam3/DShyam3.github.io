@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, ChevronDown } from 'lucide-react';
+import { ArrowRight, ChevronDown } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { detectBudgetDrift } from '@/lib/finance/budget-drift';
 import { toISODate } from '@/lib/finance/dates';

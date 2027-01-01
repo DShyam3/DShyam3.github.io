@@ -1,4 +1,4 @@
-import { Info } from 'lucide-react';
+import { Info } from '@/components/ui/icons';
 import type { ReactNode } from 'react';
 import { ResponsivePopover } from '@/components/ui/responsive-popover';
 import { cn } from '@/lib/utils';

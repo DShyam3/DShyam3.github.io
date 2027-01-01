@@ -13,7 +13,7 @@ import {
   Tv,
   Users,
   X,
-} from 'lucide-react';
+} from '@/components/ui/icons';
 import { AppShell } from '@/components/layout/AppShell';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { AnimatedNumber } from '@/components/ui/animated-number';
@@ -45,9 +45,9 @@ import { cn } from '@/lib/utils';
 
 type DiarySubTab = 'diary' | 'year' | 'stats';
 const DIARY_SUB_TABS: { key: DiarySubTab; label: string }[] = [
-  { key: 'diary', label: 'DIARY' },
-  { key: 'year', label: 'YEAR IN REVIEW' },
-  { key: 'stats', label: 'STATS' },
+  { key: 'diary', label: 'Diary' },
+  { key: 'year', label: 'Year in review' },
+  { key: 'stats', label: 'Stats' },
 ];
 
 type PeopleTab = 'all' | 'cast' | 'directors' | 'creators';
@@ -209,7 +209,7 @@ export default function WatchlistFacts() {
                         {
                           label: 'Films',
                           value: facts.movieWatchedMinutes,
-                          color: 'hsl(var(--primary))',
+                          color: 'hsl(var(--chart-1))',
                         },
                         {
                           label: 'Series',
@@ -294,7 +294,7 @@ export default function WatchlistFacts() {
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border/50 pb-4">
                 <div className="flex min-w-0 items-center gap-2">
                   <h2 id="facts-people-heading" className="text-[1.4rem] leading-tight">
-                    <DotMatrixText text="PEOPLE & COLLABORATORS" size="sm" />
+                    <DotMatrixText text="People & collaborators" size="sm" />
                   </h2>
                   <InfoTip title="People and collaborators">
                     <p>Select a row to open that person’s library titles and TMDB filmography.</p>
@@ -390,7 +390,7 @@ export default function WatchlistFacts() {
             <section aria-labelledby="facts-taste-heading" className="space-y-4">
               <div className="border-b border-border/50 pb-4">
                 <h2 id="facts-taste-heading" className="text-[1.4rem] leading-tight">
-                  <DotMatrixText text="TASTE, PLATFORMS & ERAS" size="sm" />
+                  <DotMatrixText text="Taste, platforms & eras" size="sm" />
                 </h2>
               </div>
 
@@ -402,6 +402,7 @@ export default function WatchlistFacts() {
                   <CardContent>
                     <BarList
                       emptyLabel="No watched data yet."
+                      maxValue={totalWatchedTitles}
                       data={facts.topGenres.map((row) => {
                         const share =
                           totalWatchedTitles > 0
@@ -412,7 +413,7 @@ export default function WatchlistFacts() {
                           name: row.label,
                           value: row.count,
                           meta: share > 0 ? `${share}%` : undefined,
-                          color: 'hsl(var(--primary))',
+                          color: 'hsl(var(--chart-1))',
                         };
                       })}
                     />
@@ -426,6 +427,7 @@ export default function WatchlistFacts() {
                   <CardContent>
                     <BarList
                       emptyLabel="No watched data yet."
+                      maxValue={totalWatchedTitles}
                       data={facts.topPlatforms.map((row) => {
                         const share =
                           totalWatchedTitles > 0

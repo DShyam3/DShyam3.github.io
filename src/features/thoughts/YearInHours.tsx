@@ -8,10 +8,10 @@ import { Fold } from './Fold';
 import { Slider } from '@/components/ui/slider';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { SPRING_PILL } from '@/theme/motion';
-import { AlertTriangle, ChevronDown, Clock } from 'lucide-react';
-import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip as RechartsTooltip } from 'recharts';
+import { AlertTriangle, ChevronDown, Clock } from '@/components/ui/icons';
 import { useChoice } from '@/hooks/useChoice';
 import { cn } from '@/lib/utils';
+import { SEG_BAR } from '@/components/shared/segments';
 import {
   AVERAGE_YEAR_HOURS_INPUT,
   changeYearInput,
@@ -39,7 +39,7 @@ const ACTIVITY: Record<YearActivityKey, { label: string; emoji: string }> = {
   work: { label: 'Work', emoji: '💼' },
   commute: { label: 'Commute', emoji: '🚗' },
   gettingReady: { label: 'Personal care', emoji: '🧼' },
-  eating: { label: 'Eating', emoji: '🍽️' },
+  eating: { label: 'Eating', emoji: '🍽' },
   housework: { label: 'Housework and errands', emoji: '🧺' },
   caring: { label: 'Caring for others', emoji: '🤲' },
   exercise: { label: 'Exercise', emoji: '🏃' },
@@ -171,7 +171,8 @@ function PillGroup<T extends string>({ label, options, isSelected, onSelect, cla
       role="group"
       aria-label={label}
       className={cn(
-        'flex flex-wrap items-center gap-1 p-1 bg-background/80 rounded-lg border border-border/40 w-fit max-w-full',
+        SEG_BAR,
+        'w-fit max-w-full flex-wrap items-center rounded-3xl',
         className,
       )}
     >
@@ -184,9 +185,9 @@ function PillGroup<T extends string>({ label, options, isSelected, onSelect, cla
             aria-pressed={selected}
             onClick={() => onSelect(option.value)}
             className={cn(
-              't-press relative isolate px-3 py-1 [@media(pointer:coarse)]:min-h-11 rounded text-xs font-mono font-medium whitespace-nowrap transition-colors border',
+              't-press relative isolate min-h-9 rounded-full px-3 py-1 text-xs [@media(pointer:coarse)]:min-h-11 font-mono font-medium whitespace-nowrap transition-colors border',
               selected
-                ? 'text-primary border-transparent font-semibold'
+                ? 'text-ribbon-foreground border-transparent font-semibold'
                 : 'border-transparent text-muted-foreground hover:text-foreground',
             )}
           >
@@ -194,14 +195,14 @@ function PillGroup<T extends string>({ label, options, isSelected, onSelect, cla
               prefersReducedMotion ? (
                 <span
                   aria-hidden="true"
-                  className="absolute inset-0 -z-10 rounded bg-primary/20 border border-primary/40 shadow-xs"
+                  className="absolute inset-0 -z-10 rounded-full bg-ribbon"
                 />
               ) : (
                 <motion.span
                   layoutId={`${pillId}-pill`}
                   transition={SPRING_PILL}
                   aria-hidden="true"
-                  className="absolute inset-0 -z-10 rounded bg-primary/20 border border-primary/40 shadow-xs"
+                  className="absolute inset-0 -z-10 rounded-full bg-ribbon"
                 />
               )
             ) : null}
@@ -351,7 +352,7 @@ export function YearInHours() {
       {/* Header Section */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-border/50 pb-4">
         <div className="min-w-0">
-          <h3 className="text-sm uppercase tracking-wider font-mono font-semibold text-foreground flex items-center gap-2">
+          <h3 className="text-sm font-mono font-semibold text-foreground flex items-center gap-2">
             <Clock aria-hidden="true" className="h-4 w-4 text-primary shrink-0" /> A year in hours
             <InfoTip title="A year in hours">
               <p>A year has {wholeHours(HOURS_IN_YEAR)} hours. The needs come first; what they leave is your free time. It opens on mine; move the sliders to see where yours go.</p>
@@ -385,74 +386,13 @@ export function YearInHours() {
       )}
 
       <Card className="p-4 sm:p-6 space-y-4 [container-type:inline-size]">
-        <div className="flex flex-col items-center gap-4 lg:gap-6 [@container(min-width:36rem)]:flex-row">
-          <div className="w-full min-w-0 flex-1 space-y-2 font-mono">
-            <p className="text-sm text-muted-foreground">Free time a year</p>
-            <p className="break-words text-4xl font-bold tracking-tight tabular-nums">
-              <AnimatedNumber value={hoursIn(result.freeTimeHours, unit)} format={amountFormat(hoursIn(result.freeTimeHours, unit))} />{' '}
-              <span className="text-sm text-muted-foreground">{unit}</span>
-            </p>
-            <p className="text-xs text-muted-foreground tabular-nums">{percent(yearTotal(result.freeTimeHours).share)} of the year</p>
-          </div>
-          {/* Donut Chart */}
-          <div className="w-52 h-52 flex items-center justify-center relative shrink-0">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={drawnSlices}
-                  nameKey="label"
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={70}
-                  outerRadius={88}
-                  paddingAngle={3}
-                  dataKey="hoursPerYear"
-                  stroke="hsl(var(--card))"
-                  strokeWidth={1.5}
-                >
-                  {drawnSlices.map((slice) => (
-                    <Cell key={slice.key} fill={slice.color} />
-                  ))}
-                </Pie>
-                <RechartsTooltip
-                  content={({ active, payload }) => {
-                    if (active && payload && payload.length) {
-                      const slice = payload[0].payload as (typeof slices)[number];
-                      return (
-                        <div className="bg-popover text-popover-foreground border border-border/40 rounded-lg p-3 shadow-md font-mono text-xs space-y-1 max-w-56">
-                          <div className="font-bold">{slice.label}</div>
-                          <div className="text-muted-foreground">
-                            <span className="text-foreground font-semibold tabular-nums">{inUnit(slice.hoursPerYear)}</span>{' '}
-                            ({percent(slice.share)})
-                          </div>
-                          {slice.members.length > 1 && (
-                            <div className="text-muted-foreground">
-                              {slice.members.map((key) => ACTIVITY[key].label).join(', ')}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    }
-                    return null;
-                  }}
-                />
-              </PieChart>
-            </ResponsiveContainer>
-            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none select-none">
-              <span
-                className="font-mono font-bold tracking-tight text-foreground tabular-nums text-lg"
-              >
-                <AnimatedNumber
-                  value={hoursIn(result.totalHours, unit)}
-                  format={amountFormat(hoursIn(result.totalHours, unit))}
-                />
-              </span>
-              <span className="text-xs text-muted-foreground font-mono font-semibold">
-                {unit} {result.overAllocatedHours > 0 ? 'entered' : 'in a year'}
-              </span>
-            </div>
-          </div>
-
+        <div className="min-w-0 space-y-2 font-mono">
+          <p className="text-sm text-muted-foreground">Free time a year</p>
+          <p className="break-words text-4xl font-bold tracking-tight tabular-nums">
+            <AnimatedNumber value={hoursIn(result.freeTimeHours, unit)} format={amountFormat(hoursIn(result.freeTimeHours, unit))} />{' '}
+            <span className="text-sm text-muted-foreground">{unit}</span>
+          </p>
+          <p className="text-xs text-muted-foreground tabular-nums">{percent(yearTotal(result.freeTimeHours).share)} of the year</p>
         </div>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           {tiles.map((tile) => {
@@ -479,6 +419,20 @@ export function YearInHours() {
           />
         </div>
       </Card>
+
+      <BreakdownMeter
+        title={result.overAllocatedHours > 0 ? 'Hours entered' : 'Year breakdown'}
+        totalLabel={inUnit(result.totalHours)}
+        capacity={result.totalHours}
+        segments={drawnSlices.map(slice => ({
+          id: slice.key,
+          label: slice.label,
+          value: slice.hoursPerYear,
+          formatted: inUnit(slice.hoursPerYear),
+          color: slice.color,
+          detail: percent(slice.share),
+        }))}
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6">
         {/* Left Column: Sliders */}
@@ -507,7 +461,7 @@ export function YearInHours() {
               />
               <SliderRow
                 label="Eating"
-                emoji="🍽️"
+                emoji="🍽"
                 hint="Meals outside work hours"
                 display={perDay(input.eatingHoursPerDay)}
                 value={input.eatingHoursPerDay}
@@ -716,20 +670,6 @@ export function YearInHours() {
 
         {/* Right Column: Visualization & Table */}
         <div className="lg:col-span-7 flex flex-col gap-4 lg:gap-6">
-          <BreakdownMeter
-            title="Year breakdown"
-            totalLabel={inUnit(result.totalHours)}
-            capacity={result.totalHours}
-            segments={drawnSlices.map(slice => ({
-              id: slice.key,
-              label: slice.label,
-              value: slice.hoursPerYear,
-              formatted: inUnit(slice.hoursPerYear),
-              color: slice.color,
-              detail: percent(slice.share),
-            }))}
-          />
-
           <Card className="p-4 sm:p-6 space-y-4">
             {/* 24h Day Timeline Bar */}
             <div className="space-y-4">
@@ -740,7 +680,7 @@ export function YearInHours() {
                 <span className="tabular-nums">{total.hoursPerDay.toFixed(1)} hrs accounted for</span>
               </div>
 
-              <div className="w-full h-3 rounded-full overflow-hidden flex bg-muted/20 border border-border/30 gap-1 p-px">
+              <div className="w-full h-3 overflow-hidden flex bar-track gap-1 p-px">
                 {drawnSlices.map((slice) => (
                   <TooltipProvider key={slice.key}>
                     <Tooltip>
@@ -779,7 +719,7 @@ export function YearInHours() {
           {/* Free time, and what fills it */}
           <Card className="p-4 sm:p-6 space-y-4 font-mono">
             <div className="space-y-1">
-              <h4 className="text-xs uppercase tracking-wider font-semibold text-foreground">Your free time</h4>
+              <h4 className="text-xs font-semibold text-foreground">Your free time</h4>
               <p className="text-xs text-muted-foreground leading-relaxed">
                 {result.freeTimeHours > 0 ? (
                   <>
@@ -806,7 +746,7 @@ export function YearInHours() {
                       {result.freeTimeHours > 0 && ` · ${percent(a.shareOfFreeTime)}`}
                     </span>
                   </div>
-                  <div className="h-2 rounded-full bg-muted/20 border border-border/30 overflow-hidden">
+                  <div className="h-2 bar-track overflow-hidden">
                     <div
                       className="h-full rounded-full"
                       style={{
@@ -822,7 +762,7 @@ export function YearInHours() {
 
           {/* Detailed Statistics Table */}
           <Card className="p-4 sm:p-6 font-mono">
-            <h4 className="text-xs uppercase tracking-wider font-semibold text-foreground mb-4 flex items-center gap-2">
+            <h4 className="text-xs font-semibold text-foreground mb-4 flex items-center gap-2">
               The full breakdown
             </h4>
             <div className="overflow-x-auto -mx-4 sm:mx-0">

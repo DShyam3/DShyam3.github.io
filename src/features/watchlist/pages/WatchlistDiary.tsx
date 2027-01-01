@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarDays, List } from 'lucide-react';
+import { CalendarDays, List } from '@/components/ui/icons';
 import { AppShell } from '@/components/layout/AppShell';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -23,9 +23,9 @@ import { buildYearReview, yearsWithData, type RatedThing } from '@/features/watc
 
 type Tab = 'diary' | 'year' | 'stats';
 const TABS: { key: Tab; label: string }[] = [
-  { key: 'diary', label: 'DIARY' },
-  { key: 'year', label: 'YEAR IN REVIEW' },
-  { key: 'stats', label: 'STATS' },
+  { key: 'diary', label: 'Diary' },
+  { key: 'year', label: 'Year in review' },
+  { key: 'stats', label: 'Stats' },
 ];
 
 type DiaryMode = 'calendar' | 'list';

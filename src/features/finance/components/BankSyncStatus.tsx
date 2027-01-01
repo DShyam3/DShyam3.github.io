@@ -10,7 +10,7 @@
  */
 
 import { useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, RefreshCw, Timer, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, RefreshCw, Timer, XCircle } from '@/components/ui/icons';
 import { SyncHistoryIcon } from '@/components/shared/SyncHistoryIcon';
 import { Button } from '@/components/ui/button';
 import { PillCardContent } from '@/components/ui/pill-card';

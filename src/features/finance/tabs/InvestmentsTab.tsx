@@ -1,3 +1,7 @@
+import { cellGround } from '@/components/ui/chart-cells';
+import { AsciiArt } from '@/components/ui/ascii-art';
+import { BarList } from '@/components/ui/bar-list';
+import { axisGBP } from '@/features/finance/utils/calculations';
 import React, { useState, useMemo } from 'react';
 import { InvestmentActivity, InvestmentHolding, BankAccount } from '@/features/finance/finance-types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -15,19 +19,15 @@ import {
   Plus,
   Edit2,
   Trash2,
-  PieChart as PieIcon,
   LineChart as LineIcon,
   Coins,
   DollarSign,
   ArrowUpRight,
   Info,
   Upload,
-} from 'lucide-react';
+} from '@/components/ui/icons';
 import {
   ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
   Tooltip as RechartsTooltip,
   AreaChart,
   Area,
@@ -65,7 +65,7 @@ const CATEGORY_COLORS: Record<InvestmentHolding['category'], string> = {
   Crypto: 'hsl(var(--chart-5))',
   'Mutual Fund': 'hsl(var(--chart-2))',
   'Real Estate': 'hsl(var(--chart-4))',
-  Cash: 'hsl(var(--primary))',
+  Cash: 'hsl(var(--chart-1))',
   Other: 'hsl(var(--muted-foreground))'
 };
 
@@ -367,7 +367,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
           </div>
         </Card>
 
-        {/* Right Column: Asset Allocation (Option B: Treasury Donut) */}
+        {/* Right Column: Asset allocation */}
         <Card className="p-4 sm:p-6 flex flex-col justify-between">
           <div className="space-y-4 flex-1 flex flex-col justify-between">
             <div className="space-y-1">
@@ -381,76 +381,21 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
 
             {sortedAllocationData.length === 0 ? (
               <div className="flex-1 flex flex-col items-center justify-center py-12 text-center text-muted-foreground">
-                <PieIcon className="h-8 w-8 text-muted-foreground/30 mb-2" />
+                <AsciiArt name="chest" className="mb-4" />
                 <span className="text-xs">Add holding assets or cash to view allocation</span>
               </div>
             ) : (
-              <div className="flex-1 flex flex-col justify-center items-center gap-4 py-2">
-                <div className="h-[180px] w-full relative flex items-center justify-center">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={sortedAllocationData}
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={54}
-                        outerRadius={74}
-                        paddingAngle={2}
-                        dataKey="value"
-                        stroke="hsl(var(--background))"
-                        strokeWidth={2}
-                      >
-                        {sortedAllocationData.map((entry, index) => (
-                          <Cell key={`cell-${index}`} fill={entry.color} />
-                        ))}
-                      </Pie>
-                      <RechartsTooltip
-                        formatter={(val: number) => [formatGBP(val), 'Value']}
-                        contentStyle={{
-                          backgroundColor: 'hsl(var(--popover))',
-                          borderColor: 'hsl(var(--border))',
-                          color: 'hsl(var(--foreground))',
-                          borderRadius: '8px',
-                          fontSize: '12px'
-                        }}
-                      />
-                    </PieChart>
-                  </ResponsiveContainer>
-                  {/* Clean total indicator inside donut with ZERO overflow */}
-                  <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                    <span className="text-xs text-muted-foreground">
-                      Total
-                    </span>
-                    <span className="text-xs font-bold tabular-nums text-foreground mt-1">
-                      {formatGBP(totalAllocated)}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Legend list: one row each */}
-                <div className="w-full space-y-2 pt-1">
-                  {sortedAllocationData.map((item, idx) => {
-                    const pct = totalAllocated > 0 ? (item.value / totalAllocated) * 100 : 0;
-                    return (
-                      <div key={idx} className="flex items-center justify-between text-xs">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span
-                            className="h-2 w-2 rounded-full shrink-0"
-                            style={{ backgroundColor: item.color }}
-                          />
-                          <span className="text-foreground truncate">{item.name}</span>
-                        </div>
-                        <div className="flex items-center gap-3 shrink-0">
-                          <span className="text-muted-foreground tabular-nums">{formatGBP(item.value)}</span>
-                          <span className="font-semibold text-foreground tabular-nums w-12 text-right">
-                            {pct.toFixed(1)}%
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
+              <BarList
+                className="flex-1 py-2"
+                data={sortedAllocationData.map((item) => ({
+                  name: item.name,
+                  value: item.value,
+                  color: item.color,
+                  meta: totalAllocated > 0 ? `${((item.value / totalAllocated) * 100).toFixed(1)}%` : undefined,
+                }))}
+                maxValue={totalAllocated}
+                valueFormatter={formatGBP}
+              />
             )}
           </div>
         </Card>
@@ -611,17 +556,8 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
                   data={projectionData}
                   margin={{ top: 10, right: 10, left: 10, bottom: 0 }}
                 >
-                  <defs>
-                    <linearGradient id="colorFV" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="hsl(var(--positive))" stopOpacity={0.25} />
-                      <stop offset="95%" stopColor="hsl(var(--positive))" stopOpacity={0} />
-                    </linearGradient>
-                    <linearGradient id="colorTC" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="hsl(var(--chart-3))" stopOpacity={0.2} />
-                      <stop offset="95%" stopColor="hsl(var(--chart-3))" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                  {cellGround('future-value', 'hsl(var(--positive))')}
+                  <CartesianGrid stroke="hsl(var(--border))" vertical={false} />
                   <XAxis
                     dataKey="year"
                     stroke="hsl(var(--muted-foreground))"
@@ -632,7 +568,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
                   <YAxis
                     stroke="hsl(var(--muted-foreground))"
                     fontSize={12}
-                    tickFormatter={(val) => `£${(val / 1000).toFixed(0)}k`}
+                    tickFormatter={axisGBP}
                     dx={-5}
                   />
                   <RechartsTooltip
@@ -658,8 +594,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
                     dataKey="Future Value"
                     stroke="hsl(var(--positive))"
                     strokeWidth={2}
-                    fillOpacity={1}
-                    fill="url(#colorFV)"
+                    fill="url(#future-value)" fillOpacity={1}
                   />
                   <Area
                     type="monotone"
@@ -667,8 +602,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
                     dataKey="Total Contributions"
                     stroke="hsl(var(--chart-3))"
                     strokeWidth={2}
-                    fillOpacity={1}
-                    fill="url(#colorTC)"
+                    fill="none"
                   />
                 </AreaChart>
               </ResponsiveContainer>

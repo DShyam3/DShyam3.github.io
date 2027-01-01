@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { Check, X } from 'lucide-react';
+import { Check, X } from '@/components/ui/icons';
 import { Sheet, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { PillCardContent } from '@/components/ui/pill-card';
 import { useToast } from '@/hooks/use-toast';
@@ -90,7 +90,7 @@ function Notices({ groups, open, nameOf }: { groups: SuggestionGroup[]; open: Op
               </div>
             </div>
             <div className="ml-auto flex gap-3">
-              <button type="button" aria-label="That's right" disabled={busy === g.parentId} onClick={() => void confirm(g)} className={cn(ICON_BTN, 'bg-primary text-primary-foreground disabled:opacity-50')}>
+              <button type="button" aria-label="That's right" disabled={busy === g.parentId} onClick={() => void confirm(g)} className={cn(ICON_BTN, 'bg-seal text-seal-foreground disabled:opacity-50')}>
                 <Check className="size-4" aria-hidden="true" />
               </button>
               <button type="button" aria-label="Not this" disabled={busy === g.parentId} onClick={() => void reject(g)} className={cn(ICON_BTN, 'border border-border disabled:opacity-50')}>
@@ -181,7 +181,7 @@ function PersonPanel({ person, onLink, panelRef }: { person: Person; onLink: (p:
   return (
     <aside ref={panelRef} aria-label={person.name} className={cn(CARD, 'flex min-w-0 scroll-mt-4 flex-col gap-2 p-4 sm:p-6 [@container(min-width:58rem)]:col-start-2 [@container(min-width:58rem)]:row-start-1')}>
       <div className="flex items-baseline justify-between gap-2">
-        <h3 className="min-w-0 truncate text-base font-bold">{person.name}</h3>
+        <h3 className="min-w-0 truncate font-mono text-base font-bold">{person.name}</h3>
         <span className="flex shrink-0 items-baseline gap-3 text-sm text-muted-foreground">
           {person.medianDaysToRepay !== null && <span>{person.medianDaysToRepay} days avg</span>}
           <button type="button" onClick={() => void dismissSuggestion(hideFingerprint(person.key))} className={cn('inline-flex min-h-11 items-center rounded-full underline-offset-4 hover:underline', FOCUS)}>

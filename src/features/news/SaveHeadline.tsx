@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bookmark, BookmarkCheck, Loader2 } from 'lucide-react';
+import { Bookmark, BookmarkCheck, Loader2 } from '@/components/ui/icons';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { recordAddress } from '@/collections/record-address';

@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { ClipboardList, Minus, Plus } from 'lucide-react';
+import { ClipboardList, Minus, Plus } from '@/components/ui/icons';
 import { DetailSection } from '@/components/cards/CardDetailDialog';
 import { PillSwitch } from '@/components/shared/PillSwitch';
 import { Badge } from '@/components/ui/badge';

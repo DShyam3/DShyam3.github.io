@@ -16,15 +16,16 @@ For the design direction, component recipes and future page work, see
 
 ## Fonts
 
-Two families, and they do different jobs:
+Three families, and they do different jobs:
 
 - **Doto** — the dot-matrix display face. Headings, nav, buttons, anything
   rendered through `DotMatrixText`. This is the site's signature.
 - **Space Mono** — everything you read: body copy, card text, form fields.
+- **Noto Emoji** — emoji the owner picks, printed in the ink around them.
 
 `src/theme/cards.css` changes the shape of things, never a font or a colour.
 
-Both are self-hosted: `src/theme/fonts.ts` imports the `@fontsource` files and
+All are self-hosted: `src/theme/fonts.ts` imports the `@fontsource` files and
 Vite bundles them, so nothing is fetched from Google Fonts.
 
 A font is named once, in `src/index.css` (`--font-matrix`, `--font-body`);
@@ -70,29 +71,29 @@ with no overflow and 82px of clearance between the two.
 ## Colour and surfaces
 
 `src/index.css` owns the light/dark HSL tokens. `src/theme/surfaces.css`
-composes them into the ambient page backgrounds, cards, navigation and dialogs.
-The original Doto and Space Mono font families are retained.
+composes them into the paper page, cards, navigation and dialogs.
+`src/theme/charts.css` gives every Recharts chart the same look.
 
-The palette uses **Sovereign Folio**: warm rag parchment or obsidian-plum
-foundations, antique brass trim (`--brass`), Tudor claret / burnished brass
-primary controls, parchment active ribbons (`--ribbon`), and five matte enamel
-route pigments (Indicolite, Gulf Blue, Tyrian Purple, Saffron Orange, and Tudor
-Crimson, retaining the internal CSS token names `sage`, `sky`, `lavender`,
-`peach`, and `rose` for compatibility). `AppShell` publishes `data-section`
-from the route, giving related pages a consistent enamel accent:
+The palette is **Voyager's Chart**: coffee paper and sepia ink by day, the same
+chart by candlelight at night. `--ribbon` (ink) marks what is selected, `--seal`
+(wax red) the button that acts, `--brass` (gold) rules and marks. The five
+section pigments keep their old token names (`sage`, `sky`, `lavender`, `peach`,
+`rose`). `AppShell` publishes `data-section` from the route, and the pigment
+shows as the line along the top edge of a collection card:
 
-| Slot / Pigment | Pages |
+| Token | Pages |
 |---|---|
-| `sage` (Indicolite) | About, Finance, Recipes |
-| `sky` (Gulf Blue) | Travel, Links, Inventory |
-| `lavender` (Tyrian Purple) | Books, Articles, Watchlist, Auth |
-| `peach` (Saffron Orange) | Inspiration, Thoughts, Projects |
-| `rose` (Tudor Crimson) | Photos, Beliefs |
+| `sage` | About, Finance, Recipes |
+| `sky` | Travel, Links, Inventory |
+| `lavender` | Books, Articles, Watchlist, Auth |
+| `peach` | Inspiration, Thoughts, Projects |
+| `rose` | Photos, Beliefs |
 
-Shared `Card` and collection `item-card` surfaces use matte opaque fills and a
-solid enamel accent stripe rather than translucent radial colour washes. Focal
-panels (`ambient-card` / `data-palette`) receive a double-framed antique brass
-border. Ordinary rows stay quieter.
+Every surface is a solid fill: no glass, no gradient wash. `ambient-card` and
+`data-palette` are kept as names for the palest paper.
+
+Words in gold or map blue use `text-brass`, `text-chart-4` and `text-chart-2`,
+which Tailwind points at darker inks than the marks.
 
 Decorative palette tokens are separate from `positive`, `destructive` and
 `chart-1..5`; colours never replace a status label or calculation. Text, inputs
@@ -101,7 +102,7 @@ disables decorative card movement.
 
 ## Radii
 
-`--radius` is 0.375rem (6px), with Tailwind `lg`, `md` and `sm` derived from it.
-Shared panels and collection cards use crisp 6px corners (4px on mobile) and
-ruled controls. The card grid sizing and scroll ownership remain in
-`src/index.css` and `CardGrid`.
+`--radius` is 0.75rem, with `xl`, `2xl` and `3xl` set beside it in
+`src/index.css`. What each is for is in *Card look* in
+[DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#card-look). The card grid sizing and
+scroll ownership remain in `src/index.css` and `CardGrid`.

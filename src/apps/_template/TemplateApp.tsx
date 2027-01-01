@@ -16,7 +16,7 @@ export default function TemplateApp() {
   return (
     <div className="space-y-4 lg:space-y-6 py-4">
       <header className="space-y-2">
-        <DotMatrixText text="TEMPLATE APP" size="lg" className="text-foreground" />
+        <DotMatrixText text="Template app" size="lg" className="text-foreground" />
         <p className="text-sm text-muted-foreground max-w-2xl">
           Replace this component with your own page. It automatically inherits the
           shared Header, Apps sidebar, middle scrollable frame, and Footer.

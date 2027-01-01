@@ -54,8 +54,8 @@
   min-height: 2rem;
   padding: 0 0.75rem;
   border-radius: 999px;
-  border: 1px solid hsl(var(--border) / 0.55);
-  background: hsl(var(--card) / 0.45);
+  border: 1px solid transparent;
+  background: hsl(var(--card));
   color: hsl(var(--muted-foreground));
   font-size: 0.75rem;
   font-weight: 600;
@@ -68,15 +68,14 @@
     border-color 0.15s ease;
 }
 
-.home-mode-tab:hover {
+.home-mode-tab:not(.home-mode-tab--active):hover {
   color: hsl(var(--foreground));
   border-color: hsl(var(--primary) / 0.45);
 }
 
 .home-mode-tab--active {
-  background: hsl(var(--primary) / 0.16);
-  color: hsl(var(--foreground));
-  border-color: hsl(var(--primary) / 0.65);
+  color: hsl(var(--ribbon-foreground));
+  border-color: transparent;
 }
 
 .home-mode-actions {
@@ -135,8 +134,7 @@
 .home-eyebrow-text {
   font-size: 0.75rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.02em;
   color: hsl(var(--muted-foreground));
 }
 
@@ -172,9 +170,7 @@
   padding: clamp(1rem, round(2vw, 4px), 1.5rem);
   border-radius: var(--radius-2xl);
   box-shadow: var(--shadow-card);
-  background:
-    radial-gradient(ellipse at 50% 45%, hsl(var(--primary) / 0.1), transparent 70%),
-    hsl(var(--card) / 0.75);
+  background: hsl(var(--card));
   gap: 1rem;
   overflow: hidden;
 }
@@ -198,8 +194,7 @@
   background: hsl(var(--background) / 0.65);
   color: hsl(var(--muted-foreground));
   font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.02em;
   cursor: pointer;
   transition:
     color 0.15s ease,
@@ -284,8 +279,7 @@
 .home-section-eyebrow {
   font-size: 0.75rem;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.02em;
   color: hsl(var(--muted-foreground));
 }
 

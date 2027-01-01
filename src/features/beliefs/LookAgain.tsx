@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { History } from 'lucide-react';
+import { History } from '@/components/ui/icons';
 import { EntityFormDialog } from '@/collections/components/EntityFormDialog';
 import type { CollectionConfig } from '@/collections/types';
 import { useCollection } from '@/collections/useCollection';

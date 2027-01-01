@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Film, History, RotateCcw, Tv } from 'lucide-react';
+import { Film, History, RotateCcw, Tv } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,

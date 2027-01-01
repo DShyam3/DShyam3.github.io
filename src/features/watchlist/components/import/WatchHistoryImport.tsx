@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { Loader2, Upload } from 'lucide-react';
+import { Loader2, Upload } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -19,8 +19,8 @@ function ProgressBar({ label, done, total }: { label: string; done: number; tota
   return (
     <div className="space-y-1">
       <p className="text-sm [overflow-wrap:anywhere]">{label}</p>
-      <div role="progressbar" aria-label="Import progress" aria-valuetext={`${done} of ${total}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="h-2 w-full overflow-hidden rounded-full bg-muted">
-        <div className="h-full bg-primary transition-[width]" style={{ width: `${percent}%` }} />
+      <div role="progressbar" aria-label="Import progress" aria-valuetext={`${done} of ${total}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="h-2 w-full overflow-hidden bar-track">
+        <div className="h-full bg-chart-1 transition-[width]" style={{ width: `${percent}%` }} />
       </div>
       <p className="text-xs text-muted-foreground">{done} of {total}</p>
     </div>

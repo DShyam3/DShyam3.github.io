@@ -1,21 +1,21 @@
 import {
-  SFBanknoteFill,
-  SFBooksVerticalFill,
-  SFCompassDrawing,
-  SFCpuFill,
-  SFForkKnife,
-  SFGlobeEuropeAfricaFill,
-  SFHammerFill,
-  SFLightbulbFill,
-  SFLinkCircleFill,
-  SFNewspaperFill,
-  SFPersonCropCircleFill,
-  SFPhotoFill,
-  SFShippingboxFill,
-  SFSparkles,
-  SFTvFill,
-  SFWaveformPathEcg,
-} from '@/components/ui/sf-symbols';
+  Coins,
+  Library,
+  Compass,
+  Radio,
+  Mug,
+  Globe,
+  ToolCase,
+  Feather,
+  Link2,
+  Script,
+  User,
+  Camera,
+  Backpack,
+  DiamondGem,
+  Clapperboard,
+  Terminal,
+} from '@/components/ui/icons';
 import { SITE } from '@/config/site';
 import { defineApp, type AppManifest } from './types';
 
@@ -36,7 +36,7 @@ export const CORE_APP_MANIFESTS: readonly AppManifest[] = [
     name: 'About',
     tagline: SITE.tagline,
     description: SITE.description,
-    icon: SFPersonCropCircleFill,
+    icon: User,
     group: 'hub',
   }),
   defineApp({
@@ -45,7 +45,7 @@ export const CORE_APP_MANIFESTS: readonly AppManifest[] = [
     name: 'Projects',
     tagline: 'Builds & Experiments',
     description: 'Engineering, robotics, and software projects.',
-    icon: SFHammerFill,
+    icon: ToolCase,
     group: 'collection',
   }),
   defineApp({
@@ -54,7 +54,7 @@ export const CORE_APP_MANIFESTS: readonly AppManifest[] = [
     name: 'Finance',
     tagline: 'Personal Ledger',
     description: 'Personal finance dashboard for accounts, budgets, cash flow, tax, and forecasts.',
-    icon: SFBanknoteFill,
+    icon: Coins,
     group: 'app',
     requiresAuth: true,
     noindex: true,
@@ -66,7 +66,7 @@ export const CORE_APP_MANIFESTS: readonly AppManifest[] = [
     name: 'Travel',
     tagline: 'World Atlas',
     description: 'Interactive dot-matrix globe and log of visited countries, territories, and cities.',
-    icon: SFGlobeEuropeAfricaFill,
+    icon: Globe,
     group: 'app',
   }),
   defineApp({
@@ -75,7 +75,7 @@ export const CORE_APP_MANIFESTS: readonly AppManifest[] = [
     name: 'News',
     tagline: 'AI Models & Headlines',
     description: 'New AI models, leaderboard scores and prices, open-model sizes against my own hardware, and the latest AI headlines.',
-    icon: SFCpuFill,
+    icon: Radio,
     group: 'app',
   }),
   defineApp({
@@ -84,7 +84,7 @@ export const CORE_APP_MANIFESTS: readonly AppManifest[] = [
     name: 'Inventory',
     tagline: 'Gear & Everyday Carry',
     description: 'Everyday carry, hardware, wardrobe, and kitchen gear.',
-    icon: SFShippingboxFill,
+    icon: Backpack,
     group: 'collection',
   }),
   defineApp({
@@ -93,7 +93,7 @@ export const CORE_APP_MANIFESTS: readonly AppManifest[] = [
     name: 'Links',
     tagline: 'Web Bookmarks',
     description: 'Curated bookmarks, tools, and useful corners of the web.',
-    icon: SFLinkCircleFill,
+    icon: Link2,
     group: 'collection',
   }),
   defineApp({
@@ -102,7 +102,7 @@ export const CORE_APP_MANIFESTS: readonly AppManifest[] = [
     name: 'Books',
     tagline: 'Reading Library',
     description: 'Reading list, notes, and favourite books.',
-    icon: SFBooksVerticalFill,
+    icon: Library,
     group: 'collection',
   }),
   defineApp({
@@ -111,7 +111,7 @@ export const CORE_APP_MANIFESTS: readonly AppManifest[] = [
     name: 'Articles',
     tagline: 'Saved Reading',
     description: 'Long-form reads, essays, and papers.',
-    icon: SFNewspaperFill,
+    icon: Script,
     group: 'collection',
   }),
   defineApp({
@@ -120,7 +120,7 @@ export const CORE_APP_MANIFESTS: readonly AppManifest[] = [
     name: 'Inspiration',
     tagline: 'Visual Archive',
     description: 'Design, art, photography, and creative references.',
-    icon: SFSparkles,
+    icon: DiamondGem,
     group: 'collection',
   }),
   defineApp({
@@ -129,7 +129,7 @@ export const CORE_APP_MANIFESTS: readonly AppManifest[] = [
     name: 'Photos',
     tagline: 'Photography Archive',
     description: 'Photography archive and favourite frames.',
-    icon: SFPhotoFill,
+    icon: Camera,
     group: 'collection',
   }),
   defineApp({
@@ -138,7 +138,7 @@ export const CORE_APP_MANIFESTS: readonly AppManifest[] = [
     name: 'Recipes',
     tagline: 'Kitchen Notes',
     description: 'Home-cooked recipes and kitchen notes.',
-    icon: SFForkKnife,
+    icon: Mug,
     group: 'collection',
   }),
   defineApp({
@@ -147,7 +147,7 @@ export const CORE_APP_MANIFESTS: readonly AppManifest[] = [
     name: 'Beliefs',
     tagline: 'Principles & Models',
     description: 'Core principles, ideas, and mental models.',
-    icon: SFCompassDrawing,
+    icon: Compass,
     group: 'collection',
     noindex: true,
   }),
@@ -157,7 +157,7 @@ export const CORE_APP_MANIFESTS: readonly AppManifest[] = [
     name: 'Thoughts',
     tagline: 'Essays & Notes',
     description: 'Short essays, reflections, and working notes.',
-    icon: SFLightbulbFill,
+    icon: Feather,
     group: 'collection',
     subRoutes: [
       {
@@ -178,7 +178,7 @@ export const CORE_APP_MANIFESTS: readonly AppManifest[] = [
     name: 'Watchlist',
     tagline: 'Film & TV Tracker',
     description: 'Upcoming film and TV releases, watch library, franchises, and viewing stats.',
-    icon: SFTvFill,
+    icon: Clapperboard,
     group: 'app',
     redirects: ['/watchlist/news'],
     subRoutes: [
@@ -227,7 +227,7 @@ export const CORE_APP_MANIFESTS: readonly AppManifest[] = [
     name: 'Dev Status',
     tagline: 'Service Diagnostics',
     description: 'Internal service health, telemetry, and diagnostics.',
-    icon: SFWaveformPathEcg,
+    icon: Terminal,
     group: 'system',
     requiresAuth: true,
     noindex: true,

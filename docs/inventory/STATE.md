@@ -10,7 +10,7 @@ Updated 2027-01-01. What is left is in [PLAN.md](PLAN.md).
 - The cost a month (first part of INV-F3) is live since 2026-12-27, `main` at `4580e69`. No database change.
 - Search across every category (INV-F8) is live since 2026-12-27, `main` at `08486fcc`. No database change.
 - "Used today" (INV-F3) and gone things (INV-F4) are live since 2026-12-27, `main` at `139ed2fb`, with `20261227231000_inventory_uses_and_gone` on hosted. Not tried signed in.
-- INV-F14 (name and picture from a product link) is committed on `claude/elegant-mccarthy-x2jil7` at `f94cca34`. Live since 2027-01-01, `main` at `eee354bb`. Nothing is next in PLAN.
+- INV-F14 (name and picture from a product link) is on `main` at `eee354bb` since 2027-01-01. Its [Pages run](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53133255683) passed. Nothing is next in PLAN.
 
 ## Not checked
 - INV-F14: not pressed on a real shop link, not signed in, not checked on a phone. Some shops refuse to be read.

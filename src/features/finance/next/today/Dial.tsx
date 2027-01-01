@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { dialMarks } from '@/lib/finance/month-money';
 import type { SafeToSpendUntilPayday } from '@/lib/finance/pacing';
 import { cn } from '@/lib/utils';
@@ -10,16 +11,23 @@ import { CARD, FIGURE, Leading, Press } from '../ui';
 import { untilLabel } from './today-model';
 
 const TICKS = 45;
-const LINE = 'flex min-h-11 items-center justify-between gap-3 px-2';
+const LINE = 'flex min-h-11 w-full items-center justify-between gap-3 px-2';
 
 /** What the current accounts hold as a ring, shared between what is needed before payday and what is left. Pressing it opens the sums, and a line under it what the line is made of. */
-export function Dial({ safe, why, today }: { safe: SafeToSpendUntilPayday | null; why: string | null; today: string }) {
+export function Dial({ safe, why, today, children }: {
+  safe: SafeToSpendUntilPayday | null;
+  why: string | null;
+  today: string;
+  /** Under the sums, whether or not there are any. */
+  children?: ReactNode;
+}) {
   const { openThing } = useThings();
   if (!safe) {
     return (
       <section aria-label="Safe to spend" className={cn(CARD, 'flex flex-col gap-1 p-4 sm:p-6')}>
         <h2 className="text-base font-bold">Safe to spend</h2>
         <p className="text-sm text-muted-foreground">{why}</p>
+        {children}
       </section>
     );
   }
@@ -38,7 +46,7 @@ export function Dial({ safe, why, today }: { safe: SafeToSpendUntilPayday | null
   return (
     <section aria-label="Safe to spend" className={cn(CARD, 'flex w-full flex-1 flex-col justify-between gap-2 p-4 sm:p-6')}>
     <button type="button" onClick={sums} className={cn('flex w-full flex-1 flex-col justify-between gap-4 rounded-xl text-left', FOCUS)}>
-      <span className="text-base font-bold">{short ? 'Short' : 'Safe to spend'} until {until}</span>
+      <span className="readout-label text-foreground">{short ? 'Short' : 'Safe to spend'} until {until}</span>
       <span className="relative m-auto block w-full max-w-60 [@container(min-width:56rem)]:max-w-72">
         <svg viewBox="0 0 200 162" className="block w-full" aria-hidden="true">
           {Array.from({ length: TICKS }, (_, i) => {
@@ -71,6 +79,7 @@ export function Dial({ safe, why, today }: { safe: SafeToSpendUntilPayday | null
           </Press></li>
         ))}
       </ul>
+      {children}
     </section>
   );
 }

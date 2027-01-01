@@ -722,8 +722,8 @@ export function drawRoutesOverlay(
     const label = codes.length <= 2 ? codes.join('·') : `${codes[0]}+${codes.length - 1}`;
 
     ctx.font = highlighted
-      ? '700 11px ui-monospace, SFMono-Regular, Menlo, monospace'
-      : '700 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ? '700 11px "Space Mono", ui-monospace, SFMono-Regular, Menlo, monospace'
+      : '700 10px "Space Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
     const tw = ctx.measureText(label).width;
     const padX = highlighted ? 6 : 5;
     const boxW = tw + padX * 2;
@@ -952,7 +952,7 @@ export function drawWorldHubsOverlay(
   // When zoomed in closely, show crisp collision-avoided hub labels anchored above each hex.
   if (zoomedIn) {
     const placed: { x1: number; y1: number; x2: number; y2: number }[] = [];
-    ctx.font = '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.font = '600 9.5px "Space Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const labelCandidates = [

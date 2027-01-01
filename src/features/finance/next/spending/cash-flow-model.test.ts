@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { monthlyCashFlow, summariseCashFlow, type CashFlowTransaction } from '@/lib/finance/cash-flow';
 import {
-  axisTicks, bestMonth, cashRange, changePercent, chartColumns, foldPayers, monthCauses,
+  bestMonth, cashRange, changePercent, chartColumns, foldPayers, monthCauses,
   netWorthStepPassed, ownMoneyMoved, payerShares, spendBetween, spendRows, yearBefore,
 } from './cash-flow-model';
 
@@ -108,8 +108,6 @@ describe('chart and year', () => {
     expect(chartColumns(long, summariseCashFlow(long).byYear).map(c => c.key)).toEqual(['2025', '2026']);
     expect(bestMonth(list)?.key).toBe('2026-01');
     expect(bestMonth([])).toBeNull();
-    expect(axisTicks(3419)).toEqual([0, 1000, 2000, 3000, 4000]);
-    expect(axisTicks(0)).toEqual([0]);
   });
   it('finds the highest step first crossed', () => {
     const at = (month: string, netWorth: number) => ({ month, netWorth, assets: netWorth, liabilities: 0, source: 'snapshot' as const });

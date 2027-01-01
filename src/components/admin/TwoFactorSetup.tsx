@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Loader2 } from '@/components/ui/icons';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -189,7 +189,7 @@ export const TwoFactorSetup = () => {
         <Button
           type="submit"
           disabled={busy || code.length !== 6}
-          className="w-full h-12 rounded-lg bg-primary hover:bg-primary/90"
+          className="w-full h-12 rounded-lg"
         >
           {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Confirm'}
         </Button>

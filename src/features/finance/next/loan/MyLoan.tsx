@@ -1,6 +1,6 @@
 import { useRef, type ReactNode, type RefObject } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight, Clock, GraduationCap, Layers, ListChecks, Percent, SlidersHorizontal, Table2 } from 'lucide-react';
+import { ChevronRight, Clock, GraduationCap, Layers, ListChecks, Percent, SlidersHorizontal, Table2 } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import type { Debt } from '@/features/finance/finance-types';
 import { formatGBP, formatWholeGBP } from '@/features/finance/utils/calculations';

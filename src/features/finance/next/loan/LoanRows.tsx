@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { TriangleAlert, type LucideIcon } from 'lucide-react';
+import { TriangleAlert, type IconComponent } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { goTo } from '../plan/bits';
@@ -9,7 +9,7 @@ import type { RatesTab } from './Rates';
 
 export interface LoanRow {
   key: string;
-  icon: LucideIcon;
+  icon: IconComponent;
   name: string;
   /** A quiet second line under the name. */
   detail?: string;

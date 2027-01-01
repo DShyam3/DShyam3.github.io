@@ -1,4 +1,4 @@
-import { FolderGit2 } from 'lucide-react';
+import { FolderGit2 } from '@/components/ui/icons';
 import { DetailSection } from '@/components/cards/CardDetailDialog';
 import { uploadPhoto } from '@/lib/storage';
 import type { CollectionConfig, CollectionRow } from '@/collections/types';

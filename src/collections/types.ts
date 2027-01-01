@@ -1,4 +1,4 @@
-import type { LucideIcon } from 'lucide-react';
+import type { IconComponent } from '@/components/ui/icons';
 import type { ReactNode } from 'react';
 
 /**
@@ -87,7 +87,7 @@ export interface GroupByDef<T> {
 export interface SortOptionDef<T> {
   key: string;
   label: string;
-  icon?: LucideIcon;
+  icon?: IconComponent;
   compare: (a: T, b: T) => number;
   /** Hide the toggle while these filter values are active. */
   hiddenWhen?: (filters: Record<string, string>) => boolean;
@@ -224,7 +224,7 @@ export interface CollectionConfig<T extends CollectionRow> {
      */
     imageIsContent?: boolean;
     /** Shown when an item has no image. Defaults per variant. */
-    fallbackIcon?: LucideIcon;
+    fallbackIcon?: IconComponent;
     /**
      * `cover` fills the box and crops; `contain` fits the whole image in, for
      * covers and product shots that would look wrong cropped. `logo` is

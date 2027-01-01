@@ -153,7 +153,7 @@ export function Payslips({ onOpenPayslip, onNewPayslip }: { onOpenPayslip: (p: P
           <button type="button" onClick={onNewPayslip} className={cn('inline-flex min-h-11 items-center rounded-full px-4 text-sm text-muted-foreground hover:text-foreground', focus)}>
             Type one in
           </button>
-          <button type="button" onClick={() => setImportOpen(true)} className={cn('inline-flex min-h-11 items-center rounded-full bg-primary px-4 text-sm font-bold text-primary-foreground', focus)}>
+          <button type="button" onClick={() => setImportOpen(true)} className={cn('inline-flex min-h-11 items-center rounded-full bg-seal px-4 text-sm font-bold text-seal-foreground', focus)}>
             + Add payslip
           </button>
         </div>}
@@ -191,7 +191,7 @@ export function Payslips({ onOpenPayslip, onNewPayslip }: { onOpenPayslip: (p: P
                   ? 'One payslip has exactly one deposit of its take-home on its pay date.'
                   : `${clearMatches.length} payslips each have exactly one deposit of their take-home on their pay date.`}
               </span>
-              <button type="button" disabled={confirming} onClick={() => void confirmClear()} className={cn('inline-flex min-h-11 items-center rounded-full bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50', focus)}>
+              <button type="button" disabled={confirming} onClick={() => void confirmClear()} className={cn('inline-flex min-h-11 items-center rounded-full bg-seal px-4 text-sm font-bold text-seal-foreground disabled:opacity-50', focus)}>
                 {clearMatches.length === 1 ? 'Match it' : `Match all ${clearMatches.length}`}
               </button>
             </div>

@@ -294,7 +294,7 @@ export default defineConfig(({ mode }) => {
            * Group node_modules into a few stable chunks.
            *
            * Vite's default splitting produced ~20 chunks of 4 kB each -- one
-           * per lucide icon, one per Radix primitive -- and a route pulled
+           * per icon, one per Radix primitive -- and a route pulled
            * about twenty of them before it could render. On the dev server
            * that is free; on GitHub Pages it is twenty cold round trips every
            * time you open a section you have not visited yet, which is why
@@ -315,7 +315,7 @@ export default defineConfig(({ mode }) => {
             if (id.includes("@supabase")) return "vendor-supabase";
             if (id.includes("@tanstack")) return "vendor-query";
             if (
-              id.includes("lucide-react") ||
+              id.includes("pixelarticons") ||
               id.includes("class-variance-authority") ||
               id.includes("clsx") ||
               id.includes("tailwind-merge")

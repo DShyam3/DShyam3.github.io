@@ -43,7 +43,7 @@ export function PillSwitch<T extends string>({ label, options, value, onChange, 
       <span
         ref={pillRef}
         aria-hidden="true"
-        className="pointer-events-none absolute left-0 top-0 -z-10 rounded-full bg-primary opacity-0 will-change-transform"
+        className="pointer-events-none absolute left-0 top-0 -z-10 rounded-full bg-ribbon opacity-0 will-change-transform"
       />
       {options.map(opt => {
         const isActive = value === opt.key;
@@ -55,7 +55,7 @@ export function PillSwitch<T extends string>({ label, options, value, onChange, 
             onClick={() => onChange(opt.key)}
             className={cn(
               't-press relative z-10 min-h-9 flex-auto rounded-full px-4 text-center text-sm font-medium transition-colors [@media(pointer:coarse)]:min-h-11',
-              isActive ? 'text-primary-foreground' : SEG_OFF,
+              isActive ? 'text-ribbon-foreground' : SEG_OFF,
             )}
           >
             {opt.label}

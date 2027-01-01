@@ -33,6 +33,12 @@ export default tseslint.config(
       "@typescript-eslint/no-empty-object-type": "off",
       "@typescript-eslint/no-require-imports": "off",
       "no-empty": "warn",
+      // One icon set: src/components/ui/icons.tsx. A second one is how the UI
+      // drifted out of step before.
+      "no-restricted-imports": ["error", {
+        patterns: [{ group: ["lucide-react", "@radix-ui/react-icons", "react-icons*", "pixelarticons*"], message: "Import icons from @/components/ui/icons." }],
+      }],
     },
   },
+  { files: ["src/components/ui/icons.tsx"], rules: { "no-restricted-imports": "off" } },
 );

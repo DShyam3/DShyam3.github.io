@@ -7,14 +7,7 @@ import { useDisplayMode } from '@/contexts/DisplayModeContext';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { AppIcon, getSectionIcon } from '@/components/ui/icon';
 import { ThinkingSphere } from '@/components/ui/thinking-sphere';
-import {
-  SFAppleTerminalFill,
-  SFArrowLeft,
-  SFDisplay,
-  SFRectangleSplit3x1,
-  SFTextformatSize,
-  SFWaveformPathEcg,
-} from '@/components/ui/sf-symbols';
+import { Terminal, ArrowLeft, Monitor, Layout, TextSize, Search } from '@/components/ui/icons';
 import { startAfresh } from '@/hooks/useScrollPlace';
 import { appAddress } from '@/lib/last-address';
 import { useStretchyIndicator } from '@/lib/motion/useStretchyIndicator';
@@ -62,22 +55,19 @@ export function WorkspaceRail() {
         aria-label={railCompact ? link.label : undefined}
         aria-current={active ? 'page' : undefined}
         className={cn(
-          't-press group relative z-10 flex items-center rounded-xl border border-transparent h-8 [@media(pointer:coarse)]:h-11 text-xs transition-colors',
+          't-press group relative z-10 flex items-center rounded-lg border border-transparent h-8 [@media(pointer:coarse)]:h-11 text-xs transition-colors',
           railCompact ? 'justify-center px-0' : 'justify-between gap-2 px-3',
           active
-            ? 'text-foreground font-medium'
+            ? 'text-ribbon-foreground font-medium'
             : 'text-muted-foreground hover:bg-secondary/50 hover:text-foreground',
         )}
       >
         <span className={cn('flex items-center min-w-0', railCompact ? 'justify-center' : 'gap-2')}>
           <AppIcon
             icon={SectionIcon}
-            active={active}
             className={cn(
-              'h-3.5 w-3.5 shrink-0',
-              active
-                ? 'text-primary'
-                : 'text-[hsl(var(--section-colour))] opacity-80 group-hover:opacity-100',
+              'h-4 w-4 shrink-0',
+              active ? 'text-ribbon-foreground' : 'text-current',
             )}
           />
           {!railCompact && (
@@ -92,7 +82,7 @@ export function WorkspaceRail() {
         {active && !railCompact ? (
           <span
             aria-hidden="true"
-            className="h-1.5 w-1.5 rounded-full bg-primary shrink-0"
+            className="h-2 w-2 bg-seal shrink-0"
           />
         ) : null}
       </Link>
@@ -103,7 +93,7 @@ export function WorkspaceRail() {
     <aside
       aria-label="App switcher"
       data-compact={railCompact ? 'true' : 'false'}
-      className="workspace-left-rail flex-col rounded-2xl border border-border/60 bg-card/65 overflow-hidden min-h-0"
+      className="workspace-left-rail flex-col rounded-3xl border border-border/60 overflow-hidden min-h-0"
     >
       <div className={cn('flex-1 min-h-0 overflow-y-auto app-scroll flex flex-col justify-between', railCompact ? 'p-2' : 'p-3')}>
         <div className="space-y-1">
@@ -118,7 +108,7 @@ export function WorkspaceRail() {
               className="t-press flex h-8 w-8 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary/60 hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <AppIcon
-                icon={SFArrowLeft}
+                icon={ArrowLeft}
                 className={cn('h-3.5 w-3.5 transition-transform duration-200', railCompact && 'rotate-180')}
               />
             </button>
@@ -128,7 +118,7 @@ export function WorkspaceRail() {
             <span
               ref={pillRef}
               aria-hidden="true"
-              className="pointer-events-none absolute left-0 top-0 -z-10 rounded-xl border border-primary/35 bg-primary/10 opacity-0 will-change-transform"
+              className="pointer-events-none absolute left-0 top-0 -z-10 rounded-lg bg-ribbon opacity-0 will-change-transform"
             />
             {links.map(renderLink)}
           </nav>
@@ -144,19 +134,19 @@ export function WorkspaceRail() {
               aria-label={railCompact ? 'Dev' : undefined}
               aria-current={devActive ? 'page' : undefined}
               className={cn(
-                't-press w-full flex items-center rounded-xl border h-8 [@media(pointer:coarse)]:h-11 text-xs transition-colors',
+                't-press w-full flex items-center rounded-lg border h-8 [@media(pointer:coarse)]:h-11 text-xs transition-colors',
                 railCompact ? 'justify-center px-0' : 'justify-between gap-2 px-3',
                 devActive
-                  ? 'border-primary/40 bg-primary/10 text-foreground font-medium'
-                  : 'border-border/60 bg-background/60 text-muted-foreground hover:text-foreground hover:border-primary/40',
+                  ? 'border-transparent bg-ribbon text-ribbon-foreground font-medium'
+                  : 'border-border/60 bg-background/60 text-muted-foreground hover:text-foreground hover:border-border',
               )}
             >
               <span className={cn('flex items-center min-w-0 truncate', railCompact ? 'justify-center' : 'gap-2')}>
-                <AppIcon icon={SFWaveformPathEcg} className="h-3.5 w-3.5 text-primary shrink-0" />
+                <AppIcon icon={Terminal} className="h-4 w-4 shrink-0" />
                 {!railCompact && <DotMatrixText text="Dev" size="ui" wrap={false} />}
               </span>
               {devActive && !railCompact ? (
-                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-primary shrink-0" />
+                <span aria-hidden="true" className="h-2 w-2 bg-seal shrink-0" />
               ) : null}
             </Link>
           )}
@@ -168,15 +158,15 @@ export function WorkspaceRail() {
             title={largerDisplay ? 'Text: Large' : 'Text: Standard'}
             aria-label={largerDisplay ? 'Display: Larger. Switch to Standard.' : 'Display: Standard. Switch to Larger.'}
             className={cn(
-              't-press w-full flex items-center rounded-xl border h-8 text-xs transition-colors',
+              't-press w-full flex items-center rounded-lg border h-8 text-xs transition-colors',
               railCompact ? 'justify-center px-0' : 'justify-between gap-2 px-3',
               largerDisplay
-                ? 'border-primary/40 bg-primary/10 text-foreground font-medium'
-                : 'border-border/60 bg-background/60 text-muted-foreground hover:text-foreground hover:border-primary/40',
+                ? 'border-transparent bg-ribbon text-ribbon-foreground font-medium'
+                : 'border-border/60 bg-background/60 text-muted-foreground hover:text-foreground hover:border-border',
             )}
           >
             <span className={cn('flex items-center min-w-0 truncate', railCompact ? 'justify-center' : 'gap-2')}>
-              <AppIcon icon={SFTextformatSize} className="h-3.5 w-3.5 text-primary shrink-0" />
+              <AppIcon icon={TextSize} className="h-4 w-4 shrink-0" />
               {!railCompact && (
                 <span className="truncate">
                   <DotMatrixText
@@ -196,17 +186,17 @@ export function WorkspaceRail() {
             aria-label={wideMode === 'centered' ? 'Layout: Centered. Switch to Ultrawide.' : 'Layout: Ultrawide. Switch to Centered.'}
             title={wideMode === 'auto' ? 'Using full ultrawide cockpit when screen is wide. Click to center.' : 'Centered at standard wide width. Click for automatic ultrawide cockpit.'}
             className={cn(
-              't-press hidden min-[1920px]:flex w-full items-center rounded-xl border h-8 text-xs transition-colors',
+              't-press hidden min-[1920px]:flex w-full items-center rounded-lg border h-8 text-xs transition-colors',
               railCompact ? 'justify-center px-0' : 'justify-between gap-2 px-3',
               wideMode === 'centered'
-                ? 'border-primary/40 bg-primary/10 text-foreground font-medium'
-                : 'border-border/60 bg-background/60 text-muted-foreground hover:text-foreground hover:border-primary/40',
+                ? 'border-transparent bg-ribbon text-ribbon-foreground font-medium'
+                : 'border-border/60 bg-background/60 text-muted-foreground hover:text-foreground hover:border-border',
             )}
           >
             <span className={cn('flex items-center min-w-0 truncate', railCompact ? 'justify-center' : 'gap-2')}>
               {wideMode === 'centered'
-                ? <AppIcon icon={SFDisplay} className="h-3.5 w-3.5 text-primary shrink-0" />
-                : <AppIcon icon={SFRectangleSplit3x1} className="h-3.5 w-3.5 text-primary shrink-0" />}
+                ? <AppIcon icon={Monitor} className="h-4 w-4 shrink-0" />
+                : <AppIcon icon={Layout} className="h-4 w-4 shrink-0" />}
               {!railCompact && (
                 <span className="truncate">
                   <DotMatrixText
@@ -231,13 +221,13 @@ export function WorkspaceRail() {
                 type="button"
                 onClick={() => setCommandOpen(true)}
                 aria-label="Search apps and records"
-                className="t-press flex-1 min-w-0 flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-background/60 h-8 px-3 text-xs text-muted-foreground hover:text-foreground hover:border-primary/40 transition-colors"
+                className="t-press flex-1 min-w-0 flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-background/60 h-8 px-3 text-xs text-muted-foreground hover:text-foreground hover:border-border transition-colors"
               >
                 <span className="flex items-center gap-2 min-w-0 truncate">
-                  <AppIcon icon={SFAppleTerminalFill} className="h-3.5 w-3.5 text-primary shrink-0" />
+                  <AppIcon icon={Search} className="h-4 w-4 shrink-0" />
                   <DotMatrixText text="Search" size="ui" wrap={false} />
                 </span>
-                <kbd className="inline-flex h-5 items-center rounded border border-border/70 bg-card/80 px-1 text-xs font-mono text-muted-foreground">
+                <kbd className="inline-flex h-5 items-center rounded border border-border/70 bg-card px-1 text-xs font-mono text-muted-foreground">
                   ⌘K
                 </kbd>
               </button>

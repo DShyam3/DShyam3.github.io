@@ -82,6 +82,9 @@ export const transactionRow = (t: MockTransaction, profileId: string) => ({
 
 // ─── Bank accounts ──────────────────────────────────────────────────────────
 
+/** Without the mark that asks for colour, so the page's one-ink emoji are used. */
+export const inkEmoji = (emoji: string | null | undefined): string | undefined => emoji?.replace(/\uFE0F/g, '') || undefined;
+
 export const bankAccountFromRow = (a: Pick<Tables<'finance_bank_accounts'>,
   'id' | 'name' | 'type' | 'issuer' | 'balance' | 'annual_fee' | 'credit_limit' | 'opened_on' | 'use_case' | 'emoji' | 'color'>
   & Partial<Pick<Tables<'finance_bank_accounts'>, 'closed_on' | 'sort_code' | 'account_number_last4' | 'interest_rate' | 'balance_typed' | 'balance_typed_on'>>): BankAccount => ({
@@ -100,7 +103,7 @@ export const bankAccountFromRow = (a: Pick<Tables<'finance_bank_accounts'>,
   balanceTyped: a.balance_typed === null || a.balance_typed === undefined ? null : Number(a.balance_typed),
   balanceTypedOn: a.balance_typed_on || null,
   useCase: a.use_case || undefined,
-  emoji: a.emoji || undefined,
+  emoji: inkEmoji(a.emoji),
   color: a.color || undefined,
 });
 
@@ -170,7 +173,7 @@ export const goalFromRow = (g: Pick<Tables<'finance_goals'>,
   monthlyContribution: Number(g.monthly_contribution ?? 0),
   startDate: g.start_date || undefined,
   status: (g.status as 'active' | 'archived') || 'active',
-  emoji: g.emoji || undefined,
+  emoji: inkEmoji(g.emoji),
   contributions,
 });
 
@@ -242,7 +245,7 @@ export const debtFromRow = (d: Pick<Tables<'finance_debts'>,
   finalPayment: Number(d.final_payment) || 0,
   observations: [],
   notes: d.notes || undefined,
-  emoji: d.emoji || undefined,
+  emoji: inkEmoji(d.emoji),
   color: d.color || undefined,
 });
 

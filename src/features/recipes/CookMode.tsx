@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChefHat } from 'lucide-react';
+import { ChefHat } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -336,7 +336,7 @@ export function CookMode({ recipe, scaled, note, reminder }: CookModeProps) {
             {/* Always in the page, so that what arrives in it is read out. */}
             <ul className="space-y-2 empty:-mt-4" aria-live="assertive">
               {finished.map((timer) => (
-                <li key={`${timer.step}-${timer.seconds}`} className="flex items-center gap-2 rounded-xl bg-primary p-2 pl-4 text-primary-foreground">
+                <li key={`${timer.step}-${timer.seconds}`} className="flex items-center gap-2 rounded-xl bg-seal p-2 pl-4 text-seal-foreground">
                   <span className="min-w-0 flex-1 text-base font-semibold">Time is up: step {timer.step + 1}, {timer.label}</span>
                   <Button variant="secondary" onClick={() => stop(timer)}>OK</Button>
                 </li>

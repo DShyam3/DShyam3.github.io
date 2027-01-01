@@ -7,17 +7,7 @@ import { useWorkspaceInspector } from '@/contexts/WorkspaceInspectorContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useDisplayMode } from '@/contexts/DisplayModeContext';
 import { AppIcon, getSectionIcon } from '@/components/ui/icon';
-import {
-  SFAppleTerminalFill,
-  SFArrowUpRight,
-  SFDisplay,
-  SFMoonStarsFill,
-  SFPersonCropCircleFill,
-  SFSquareGrid2x2Fill,
-  SFSunMaxFill,
-  SFWaveformPathEcg,
-  SFXmark,
-} from '@/components/ui/sf-symbols';
+import { ArrowUpRight, Monitor, Moon, User, LayoutGrid, Sun, Activity, X, Search } from '@/components/ui/icons';
 import { recordAddress } from '@/collections/record-address';
 import { collections } from '@/collections/registry';
 import { collectionQuery } from '@/collections/useCollection';
@@ -135,7 +125,7 @@ export function CommandDock() {
         label: isDark ? 'Switch to Light theme' : 'Switch to Dark theme',
         hint: 'Theme',
         keywords: 'theme dark light mode appearance colour color',
-        Icon: isDark ? SFSunMaxFill : SFMoonStarsFill,
+        Icon: isDark ? Sun : Moon,
         run: () => {
           markManualOverride();
           setTheme(isDark ? 'light' : 'dark');
@@ -146,7 +136,7 @@ export function CommandDock() {
         label: largerDisplay ? 'Standard reading size' : 'Larger reading size',
         hint: largerDisplay ? 'Standard' : 'Larger',
         keywords: 'display size zoom text font larger standard reading',
-        Icon: SFDisplay,
+        Icon: Monitor,
         run: () => toggleDisplaySize(),
       },
       {
@@ -154,7 +144,7 @@ export function CommandDock() {
         label: railCollapsed ? 'Show apps sidebar' : 'Hide apps sidebar',
         hint: railCollapsed ? 'Sidebar' : 'Standalone',
         keywords: 'sidebar rail focus standalone mode apps switcher',
-        Icon: SFSquareGrid2x2Fill,
+        Icon: LayoutGrid,
         run: () => toggleRail(),
       },
       ...(isAdmin ? [{
@@ -162,7 +152,7 @@ export function CommandDock() {
         label: 'Dev Status',
         hint: '/dev',
         keywords: 'dev status service diagnostics health',
-        Icon: SFWaveformPathEcg,
+        Icon: Activity,
         run: () => {
           returnFocus.forget();
           navigate('/dev');
@@ -173,7 +163,7 @@ export function CommandDock() {
         label: session ? 'Sign out' : 'Sign in',
         hint: 'Owner',
         keywords: 'sign in out log login logout auth admin owner',
-        Icon: SFPersonCropCircleFill,
+        Icon: User,
         run: openAuth,
       },
     ];
@@ -208,14 +198,14 @@ export function CommandDock() {
       {/* From md only: below it the header's search button opens the same
           palette, and a second bar would cost a phone 56px. */}
       <div className="hidden md:block shrink-0 wide-container relative z-30 pb-2 pt-1">
-        <div className="flex items-center rounded-2xl border border-border/60 bg-card/75 min-h-11 px-3 backdrop-blur-md">
+        <div className="flex items-center rounded-2xl border border-border/60 bg-card min-h-11 px-3">
           <button
             type="button"
             onClick={() => setCommandOpen(true)}
             className="t-press flex flex-1 min-w-0 items-center justify-between gap-2 rounded-xl px-2 py-1 text-left text-xs text-muted-foreground hover:text-foreground transition-colors"
           >
             <span className="flex items-center gap-2 min-w-0 truncate">
-              <AppIcon icon={SFAppleTerminalFill} className="h-3.5 w-3.5 text-primary shrink-0" />
+              <AppIcon icon={Search} className="h-3.5 w-3.5 text-primary shrink-0" />
               <span className="truncate">
                 <DotMatrixText text="Search apps and records" size="ui" wrap={false} />
               </span>
@@ -240,7 +230,7 @@ export function CommandDock() {
             }}
             onCloseAutoFocus={returnFocus.restore}
             onPointerDownOutside={ignoreOverlayPointerDown()}
-            className="!fixed left-1/2 top-3 z-50 flex max-h-[82dvh] w-[calc(100%-1.5rem)] max-w-2xl -translate-x-1/2 flex-col overflow-hidden rounded-2xl border border-border/75 bg-popover/95 shadow-2xl focus:outline-none sm:top-6 sm:w-[calc(100%-3rem)] md:top-16"
+            className="!fixed left-1/2 top-3 z-50 flex max-h-[82dvh] w-[calc(100%-1.5rem)] max-w-2xl -translate-x-1/2 flex-col overflow-hidden rounded-2xl border border-border/75 bg-popover shadow-2xl focus:outline-none sm:top-6 sm:w-[calc(100%-3rem)] md:top-16"
           >
             <DialogPrimitive.Title className="sr-only">
               Search apps and records
@@ -282,7 +272,7 @@ export function CommandDock() {
                       aria-label="Close search"
                       className="t-press inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border/60 bg-background/60 text-muted-foreground hover:text-foreground transition-colors"
                     >
-                      <AppIcon icon={SFXmark} className="h-3.5 w-3.5" />
+                      <AppIcon icon={X} className="h-3.5 w-3.5" />
                     </button>
                   </>
                 }
@@ -368,7 +358,7 @@ export function CommandDock() {
                             <span className="flex items-center gap-2 shrink-0 text-xs text-muted-foreground">
                               <span>{hit.collectionTitle}</span>
                               <AppIcon
-                                icon={SFArrowUpRight}
+                                icon={ArrowUpRight}
                                 className={cn('h-3.5 w-3.5', isSelected && 'text-primary')}
                               />
                             </span>

@@ -14,7 +14,7 @@ export function LoadingPanel() {
     ['Query errors', loads.errors], ['Finance ledger', loads.finance], ['First Finance visit', loads.financeEntry],
   ];
   return (
-    <Fold id="dev-loading" title="LOADING & SAVES" alert={loads.writeErrors > 0} note={loads.writeErrors > 0 && `${loads.writeErrors} failed`}>
+    <Fold id="dev-loading" title="Loading & saves" alert={loads.writeErrors > 0} note={loads.writeErrors > 0 && `${loads.writeErrors} failed`}>
       <p className="text-sm text-muted-foreground">
         Each completed preload counts once when a view uses it in this tab. One query can make several requests.
         Finance tracks the ledger separately.

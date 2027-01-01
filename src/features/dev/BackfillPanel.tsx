@@ -63,7 +63,7 @@ export function BackfillPanel({ query, metrics, now, stalled }: Props) {
   const summary = [...running, stalled && stalled + ' stalled', paused && 'Streaming paused',
     work?.episode_shared && formatCount(work.episode_shared) + ' episodes held'].filter(Boolean).join(' · ');
   return (
-    <Fold id="dev-backfill" title="BACKFILLS" alert={query.isError || stalled > 0}
+    <Fold id="dev-backfill" title="Backfills" alert={query.isError || stalled > 0}
       note={query.isPending ? 'Checking…' : query.isError ? 'Could not load' : !query.data ? 'Not set up' : summary || 'Coverage and recent runs'}>
       {query.isPending ? <p role="status">Reading progress…</p> : query.isError ? (
         <p role="alert">Could not read progress. Try Refresh.</p>
@@ -114,8 +114,8 @@ export function BackfillPanel({ query, metrics, now, stalled }: Props) {
                             <span className="text-sm font-medium">{name}</span>
                             <span className="font-mono font-semibold">{percent(filled, total)} <span aria-hidden="true" className="group-open/metric:hidden">+</span><span aria-hidden="true" className="hidden group-open/metric:inline">−</span></span>
                           </span>
-                          <span className="block h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-                            <span className="block h-full rounded-full bg-primary" style={{ width: (total ? filled * 100 / total : 0) + '%' }} />
+                          <span className="block h-1.5 ticks overflow-hidden bg-muted" aria-hidden="true">
+                            <span className="block h-full bg-chart-1" style={{ width: (total ? filled * 100 / total : 0) + '%' }} />
                           </span>
                           <span className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-muted-foreground">
                             <span>{total ? formatCount(filled) + ' of ' + formatCount(total) + ' · ' + formatCount(total - filled) + ' missing' : 'No eligible records'}</span>

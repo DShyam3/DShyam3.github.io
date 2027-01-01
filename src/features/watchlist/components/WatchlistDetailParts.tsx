@@ -1,6 +1,6 @@
 import { Fragment, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronDown, Clock } from 'lucide-react';
+import { ChevronDown, Clock } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatMoneyCompact, languageAndCountryLabel } from '@/features/watchlist/detail-facts';
@@ -214,7 +214,7 @@ export function CreditsList({
         <div className={cn('space-y-4 text-xs', className)}>
           {hasLeads && leads ? (
             <div className="space-y-1">
-              <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+              <div className="font-mono text-[10px] text-muted-foreground">
                 {kind === 'tv' ? 'Created by' : 'Directed by'}
               </div>
               <ul className={NAME_ROW}>
@@ -234,7 +234,7 @@ export function CreditsList({
           ) : null}
           {hasCast && cast ? (
             <div className="space-y-1">
-              <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+              <div className="font-mono text-[10px] text-muted-foreground">
                 Starring
               </div>
               <ul className={NAME_ROW}>
@@ -360,13 +360,13 @@ export function TitleFactsStrip({
       <dl className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
         {originLabel ? (
           <div className="min-w-0">
-            <dt className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Origin</dt>
+            <dt className="font-mono text-[10px] text-muted-foreground">Origin</dt>
             <dd className="truncate text-foreground">{originLabel}</dd>
           </div>
         ) : null}
         {studios && studios.length > 0 ? (
           <div className="min-w-0">
-            <dt className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+            <dt className="font-mono text-[10px] text-muted-foreground">
               {kind === 'tv' ? 'Network' : 'Studio'}
             </dt>
             <dd className="truncate text-foreground">{studios.join(', ')}</dd>
@@ -374,13 +374,13 @@ export function TitleFactsStrip({
         ) : null}
         {financeLabel ? (
           <div className="min-w-0">
-            <dt className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Box office</dt>
+            <dt className="font-mono text-[10px] text-muted-foreground">Box office</dt>
             <dd className="truncate font-mono text-[11px] tabular-nums text-foreground">{financeLabel}</dd>
           </div>
         ) : null}
         {collectionName ? (
           <div className="min-w-0">
-            <dt className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Collection</dt>
+            <dt className="font-mono text-[10px] text-muted-foreground">Collection</dt>
             <dd className="truncate">
               <Link
                 to="/watchlist/franchises"
@@ -393,7 +393,7 @@ export function TitleFactsStrip({
         ) : null}
         {writers && writers.length > 0 ? (
           <div className="min-w-0">
-            <dt className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Written by</dt>
+            <dt className="font-mono text-[10px] text-muted-foreground">Written by</dt>
             <dd className="text-foreground">
               <ClickableNameList names={[...writers]} onSelect={setSelectedPerson} />
             </dd>
@@ -401,7 +401,7 @@ export function TitleFactsStrip({
         ) : null}
         {composers && composers.length > 0 ? (
           <div className="min-w-0">
-            <dt className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Music</dt>
+            <dt className="font-mono text-[10px] text-muted-foreground">Music</dt>
             <dd className="text-foreground">
               <ClickableNameList names={[...composers]} onSelect={setSelectedPerson} max={2} />
             </dd>
@@ -409,7 +409,7 @@ export function TitleFactsStrip({
         ) : null}
         {ukDetails.map(([label, value]) => (
           <div key={label} className="min-w-0">
-            <dt className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{label}</dt>
+            <dt className="font-mono text-[10px] text-muted-foreground">{label}</dt>
             <dd className="break-words text-foreground">{value}</dd>
           </div>
         ))}

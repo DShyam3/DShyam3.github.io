@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { BookOpen, Check, Loader2, Plus, Search, X } from 'lucide-react';
+import { BookOpen, Check, Loader2, Plus, Search, X } from '@/components/ui/icons';
 import { toast } from 'sonner';
 import { ActionButton } from '@/components/shared/ActionButton';
 import { Button } from '@/components/ui/button';

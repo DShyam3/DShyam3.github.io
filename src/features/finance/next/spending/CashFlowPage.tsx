@@ -16,13 +16,13 @@ import { keyOf } from '../links/things';
 import { PageHead } from '../PageHead';
 import { goTo } from '../plan/bits';
 import { paymentMonths } from './activity-model';
-import { CARD, LineFace, OpenRow, Seg, Tile } from '../ui';
+import { CARD, FigureStrip, LineFace, OpenRow, Seg } from '../ui';
 import { SEG_BAR, SEG_BOX, SEG_ON } from '@/components/shared/segments';
 import {
   cashRange, changePercent, chartColumns, foldPayers, monthCauses, ownMoneyMoved, payerShares,
   spendBetween, spendRows, toCashRows, yearBefore, type RangeMode, type SpendRow,
 } from './cash-flow-model';
-import { IN_OUT, InOutChart } from './InOutChart';
+import { InOutChart, type Side } from './InOutChart';
 import { SoFar } from './SoFar';
 import { YearCard } from './YearCard';
 
@@ -72,8 +72,8 @@ function SpendTableRow({ row, href, compare, onExpand }: { row: SpendRow; href?:
       <td className="py-1 pl-2 text-right">{formatGBP(row.amount)}</td>
       <td className={cn(WIDE, 'py-1 pl-6')}>
         <span className="flex items-center gap-3">
-          <span className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-            <span className="block h-full rounded-full bg-chart-4" style={{ width: `${Math.min(100, Math.max(0, row.share))}%` }} />
+          <span className="h-2 min-w-0 flex-1 ticks overflow-hidden bg-muted" aria-hidden="true">
+            <span className="block h-full bg-chart-4" style={{ width: `${Math.min(100, Math.max(0, row.share))}%` }} />
           </span>
           <span className="w-12 text-right">{percent(row.share)}</span>
         </span>
@@ -111,6 +111,8 @@ export default function CashFlowPage() {
   );
   const [view, setView] = useState<'table' | 'flow'>('table');
   const [allShown, setAllShown] = useState(false);
+  /** What the chart draws: pressing its figure changes it. */
+  const [side, setSide] = useState<Side>('out');
   // The bar scrolls on a phone, and the page opens on the year, which is past its edge.
   const showYear = useCallback((bar: HTMLDivElement | null) => {
     if (bar) bar.scrollLeft = bar.querySelector<HTMLElement>('[role=combobox]')?.offsetLeft ?? 0;
@@ -118,12 +120,12 @@ export default function CashFlowPage() {
 
   const { startMonth, endMonth, from, to } = cashRange(mode, today, year, custom);
   const rows = useMemo(() => toCashRows(categoryLedger), [categoryLedger]);
-  const months = useMemo(() => monthlyCashFlow(rows, startMonth, endMonth, today.slice(0, 7)), [rows, startMonth, endMonth, today]);
-  // Averages are over the months there are records for, as on Spending.
-  const summary = useMemo(() => {
+  // Only the months there are records for, as on Spending: one before them is no £0 month, and has no card to open.
+  const months = useMemo(() => {
     const first = paymentMonths(mockTransactions).pop() ?? '';
-    return summariseCashFlow(months.filter(m => m.key >= first));
-  }, [months, mockTransactions]);
+    return monthlyCashFlow(rows, startMonth, endMonth, today.slice(0, 7)).filter(m => m.key >= first);
+  }, [rows, startMonth, endMonth, today, mockTransactions]);
+  const summary = useMemo(() => summariseCashFlow(months), [months]);
   const years = useMemo(() => {
     const found = new Set([thisYear, year]);
     for (const tx of ledger) {
@@ -140,6 +142,8 @@ export default function CashFlowPage() {
     [transferLinks, autoTransferLinks],
   );
   const columns = useMemo(() => chartColumns(months, summary.byYear), [months, summary]);
+  const drawn = columns.length > 1;
+  const draws = (key: Side) => ({ on: side === key, onOpen: () => setSide(key) });
   /** The one month there is to show, when a range has no more. */
   const begun = months.filter(m => !m.isFuture)[0]?.key;
   const causes = useMemo(() => (columns[0]?.month == null ? [] : monthCauses(months, rows)), [columns, months, rows]);
@@ -148,7 +152,8 @@ export default function CashFlowPage() {
   const before = yearBefore(from, to);
   const earlier = useMemo(() => spendBetween(rows, before.from, before.to), [rows, before.from, before.to]);
   const spent = spendRows(summary.categories, summary.spend, summary.months, earlier);
-  const moved = ownMoneyMoved(mockTransactions, transferExcludedIds, pairs, from, to);
+  const moved = useMemo(() => ownMoneyMoved(mockTransactions, transferExcludedIds, pairs, from, to), [mockTransactions, transferExcludedIds, pairs, from, to]);
+  const sankey = useMemo(() => (view === 'flow' ? cashFlowSankey(months, rows) : null), [view, months, rows]);
 
   const failed = unloaded.includes('transactions');
   const empty = summary.income === 0 && summary.spend === 0;
@@ -174,7 +179,7 @@ export default function CashFlowPage() {
           <Select value={mode === 'year' ? String(year) : ''} onValueChange={v => show(v)}>
             <SelectTrigger
               aria-label="Year"
-              className={cn('h-11 w-auto shrink-0 rounded-full border-0 px-4 py-0 text-sm font-medium', mode === 'year' ? SEG_ON : 'bg-transparent text-muted-foreground')}
+              className={cn('min-h-11 w-auto shrink-0 rounded-full border-0 px-4 py-0 text-sm font-medium', mode === 'year' ? cn(SEG_ON, '[&>svg]:text-current') : 'bg-transparent text-muted-foreground')}
             >
               <SelectValue placeholder={String(thisYear)} />
             </SelectTrigger>
@@ -216,82 +221,82 @@ export default function CashFlowPage() {
         </p>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-4 lg:gap-6 [@container(min-width:56rem)]:grid-cols-4">
-            <Tile label="In" value={formatGBP(summary.income)} detail={`${formatGBP(summary.avgMonthlyIncome)} a month`} onOpen={summary.income > 0 ? toCameFrom : undefined} />
-            <Tile label="Out" value={formatGBP(summary.spend)} detail={`${formatGBP(summary.avgMonthlySpend)} a month`} onOpen={() => goTo(WENT)} />
-            <Tile
-              label="Kept"
-              onOpen={columns.length > 1 ? () => goTo(IN_OUT) : begun ? () => openThing(keyOf('month', begun)) : undefined}
-              value={formatGBP(summary.net)}
-              positive={summary.net >= 0}
-              detail={summary.net < 0
-                ? `${formatGBP(-summary.net)} more out than in`
-                : `${percent(summary.savingsRatePercent ?? 0)} of what came in`}
+          <section aria-label="In, out and kept" className={cn(CARD, 'flex min-w-0 flex-col overflow-hidden')}>
+            <FigureStrip
+              label={drawn ? 'What the chart shows' : 'Totals'}
+              figures={[
+                { label: 'In', value: formatGBP(summary.income), detail: `${formatGBP(summary.avgMonthlyIncome)} a month`, ...(drawn ? draws('in') : { onOpen: summary.income > 0 ? toCameFrom : undefined }) },
+                { label: 'Out', value: formatGBP(summary.spend), detail: `${formatGBP(summary.avgMonthlySpend)} a month`, ...(drawn ? draws('out') : { onOpen: () => goTo(WENT) }) },
+                {
+                  label: 'Kept', value: formatGBP(summary.net), positive: summary.net >= 0,
+                  detail: summary.net < 0 ? `${formatGBP(-summary.net)} more out than in` : `${percent(summary.savingsRatePercent ?? 0)} of what came in`,
+                  ...(drawn ? draws('kept') : { onOpen: begun ? () => openThing(keyOf('month', begun)) : undefined }),
+                },
+                {
+                  label: 'Own money moved', value: exclusionsUnreliable ? 'did not load' : formatGBP(moved), detail: 'left out: transfers',
+                  to: exclusionsUnreliable ? undefined : activityLink({ kind: 'own', ...span }),
+                },
+              ]}
             />
-            <Tile
-              label="Own money moved"
-              to={exclusionsUnreliable ? undefined : activityLink({ kind: 'own', ...span })}
-              value={exclusionsUnreliable ? 'did not load' : formatGBP(moved)}
-              detail="left out: transfers"
-            />
-          </div>
-
-          {columns.length > 1 && <InOutChart columns={columns} causes={causes} />}
+            {drawn && <InOutChart side={side} columns={columns} causes={causes} onMonth={month => openThing(keyOf('month', month))} />}
+          </section>
 
           <div className="grid grid-cols-1 items-start gap-4 lg:gap-6 [@container(min-width:60rem)]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-            {/* The flow draws its own card and heading. */}
-            <section aria-label="Where it went" className={cn('flex min-w-0 flex-col gap-2 [container-type:inline-size]', view === 'table' && cn(CARD, 'p-4 sm:p-6'))}>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 id={WENT} tabIndex={-1} className={cn('text-base font-bold outline-none', view === 'flow' && 'sr-only')}>Where it went</h2>
-                <div className={cn(SEG_BOX, SCROLL, 'ml-auto')} role="group" aria-label="Show as">
-                  <Seg on={view === 'table'} onClick={() => setView('table')}>Table</Seg>
-                  <Seg on={view === 'flow'} onClick={() => setView('flow')}>Flow</Seg>
+            <div className="flex min-w-0 flex-col gap-4 lg:gap-6">
+              {/* The flow draws its own card and heading. */}
+              <section aria-label="Where it went" className={cn('flex min-w-0 flex-col gap-2 [container-type:inline-size]', view === 'table' && cn(CARD, 'p-4 sm:p-6'))}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 id={WENT} tabIndex={-1} className={cn('text-base font-bold outline-none', view === 'flow' && 'sr-only')}>Where it went</h2>
+                  <div className={cn(SEG_BOX, SCROLL, 'ml-auto')} role="group" aria-label="Show as">
+                    <Seg on={view === 'table'} onClick={() => setView('table')}>Table</Seg>
+                    <Seg on={view === 'flow'} onClick={() => setView('flow')}>Flow</Seg>
+                  </div>
                 </div>
-              </div>
-              {view === 'flow' ? (
-                <Suspense fallback={<Skeleton className="h-64 w-full rounded-2xl" />}>
-                  <CashFlowSankey sankey={cashFlowSankey(months, rows)} />
-                </Suspense>
-              ) : summary.spend === 0 ? (
-                <p className="text-sm text-muted-foreground">Nothing spent in this period.</p>
-              ) : (
-                <table className="w-full table-fixed text-sm tabular-nums">
-                  <thead>
-                    <tr className="text-right text-xs text-muted-foreground">
-                      <th scope="col" className="py-2 text-left font-normal">Category</th>
-                      <th scope="col" className="w-[6.25rem] py-2 pl-2 font-normal [@container(min-width:34rem)]:w-28">Spent</th>
-                      <th scope="col" className={cn(WIDE, 'py-2 pl-6 text-left font-normal')}>Share</th>
-                      <th scope="col" className={cn(WIDE, 'w-28 py-2 pl-3 font-normal')}>A month</th>
-                      {compare && <th scope="col" className="w-[4.5rem] py-2 pl-1 font-normal [@container(min-width:34rem)]:w-20">On {earlierName}</th>}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {spent.top.map(row => (
-                      <SpendTableRow key={row.name} row={row} compare={compare} href={activityLink({ category: row.name, kind: 'out', ...span })} />
-                    ))}
-                    {spent.rest && (allShown ? spent.others.map(row => (
-                      <SpendTableRow key={row.name} row={row} compare={compare} href={activityLink({ category: row.name, kind: 'out', ...span })} />
-                    )) : <SpendTableRow row={spent.rest} compare={compare} onExpand={() => setAllShown(true)} />)}
-                    {spent.rest && allShown && (
-                      <tr className="border-t border-border">
-                        <td colSpan={compare ? 5 : 4}>
-                          <button type="button" aria-expanded onClick={() => setAllShown(false)} className={cn(ROW_LINK, 'text-primary')}>
-                            Show fewer
-                          </button>
-                        </td>
+                {sankey ? (
+                  <Suspense fallback={<Skeleton className="h-64 w-full rounded-2xl" />}>
+                    <CashFlowSankey sankey={sankey} />
+                  </Suspense>
+                ) : summary.spend === 0 ? (
+                  <p className="text-sm text-muted-foreground">Nothing spent in this period.</p>
+                ) : (
+                  <table className="w-full table-fixed text-sm tabular-nums">
+                    <thead>
+                      <tr className="text-right text-xs text-muted-foreground">
+                        <th scope="col" className="py-2 text-left font-normal">Category</th>
+                        <th scope="col" className="w-[6.25rem] py-2 pl-2 font-normal [@container(min-width:34rem)]:w-28">Spent</th>
+                        <th scope="col" className={cn(WIDE, 'py-2 pl-6 text-left font-normal')}>Share</th>
+                        <th scope="col" className={cn(WIDE, 'w-28 py-2 pl-3 font-normal')}>A month</th>
+                        {compare && <th scope="col" className="w-[4.5rem] py-2 pl-1 font-normal [@container(min-width:34rem)]:w-20">On {earlierName}</th>}
                       </tr>
-                    )}
-                    <tr className="border-t-2 border-border font-bold">
-                      <th scope="row" className="py-3 text-left">Total</th>
-                      <td className="py-3 pl-3 text-right">{formatGBP(summary.spend)}</td>
-                      <td className={WIDE} />
-                      <td className={cn(WIDE, 'py-3 pl-3 text-right')}>{formatGBP(summary.avgMonthlySpend)}</td>
-                      {compare && <td className="py-3 pl-1 text-right"><Change now={summary.spend} earlier={earlier.total} /></td>}
-                    </tr>
-                  </tbody>
-                </table>
-              )}
-            </section>
+                    </thead>
+                    <tbody>
+                      {spent.top.map(row => (
+                        <SpendTableRow key={row.name} row={row} compare={compare} href={activityLink({ category: row.name, kind: 'out', ...span })} />
+                      ))}
+                      {spent.rest && (allShown ? spent.others.map(row => (
+                        <SpendTableRow key={row.name} row={row} compare={compare} href={activityLink({ category: row.name, kind: 'out', ...span })} />
+                      )) : <SpendTableRow row={spent.rest} compare={compare} onExpand={() => setAllShown(true)} />)}
+                      {spent.rest && allShown && (
+                        <tr className="border-t border-border">
+                          <td colSpan={compare ? 5 : 4}>
+                            <button type="button" aria-expanded onClick={() => setAllShown(false)} className={cn(ROW_LINK, 'text-primary')}>
+                              Show fewer
+                            </button>
+                          </td>
+                        </tr>
+                      )}
+                      <tr className="border-t-2 border-border font-bold">
+                        <th scope="row" className="py-3 text-left">Total</th>
+                        <td className="py-3 pl-3 text-right">{formatGBP(summary.spend)}</td>
+                        <td className={WIDE} />
+                        <td className={cn(WIDE, 'py-3 pl-3 text-right')}>{formatGBP(summary.avgMonthlySpend)}</td>
+                        {compare && <td className="py-3 pl-1 text-right"><Change now={summary.spend} earlier={earlier.total} /></td>}
+                      </tr>
+                    </tbody>
+                  </table>
+                )}
+              </section>
+            </div>
 
             {(summary.income > 0 || mode === 'year') && (
               <section aria-label="More" className={cn(CARD, 'min-w-0 px-4 py-1 sm:px-6')}>

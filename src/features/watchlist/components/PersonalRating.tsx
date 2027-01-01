@@ -91,7 +91,7 @@ export function PersonalRating({ label, value, onChange, prompt, onSkip, autoFoc
                     onClick={() => void pick(score)}
                     className={cn(
                       'min-h-11 rounded-md text-sm tabular-nums',
-                      value === score ? 'bg-primary text-primary-foreground' : 'hover:bg-secondary',
+                      value === score ? 'bg-ribbon text-ribbon-foreground' : 'hover:bg-secondary',
                     )}
                   >
                     {score}

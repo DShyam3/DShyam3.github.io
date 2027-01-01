@@ -104,7 +104,12 @@ export default function TodayPage({ review, connections }: { review: ReviewLists
       )}
       <div className="grid grid-cols-1 gap-4 lg:gap-6 [@container(min-width:56rem)]:grid-cols-[20rem_minmax(0,1fr)]">
         {/* The dial is the tall one, so the other two stack beside it. */}
-        <div className="flex min-w-0 flex-col [@container(min-width:56rem)]:row-span-2"><Dial safe={safe} why={why} today={today} /></div>
+        <div className="flex min-w-0 flex-col [@container(min-width:56rem)]:row-span-2">
+          <Dial safe={safe} why={why} today={today}>
+            {/* Own money counted as spending would eat into the budget. An account list that did not load would hide a card. */}
+            <Limits rows={limitRows(noMonth || exclusionsUnreliable ? null : spendingBudget, cardLimits(unloaded.includes('bank_accounts') ? [] : bankAccounts))} />
+          </Dial>
+        </div>
         <NeedsYou
           items={needsYou({ alerts, dates, dismissed: dismissedSuggestions, fixes: transactionFixes, rebalance, insights, asksBills, today, behind: banksBehind(connections, bankAccounts, Date.now()), forecast: notReady === null ? forecast : null })}
           bills={asks}
@@ -112,10 +117,7 @@ export default function TodayPage({ review, connections }: { review: ReviewLists
           today={today}
           incomplete={unloaded.length > 0}
         />
-        <MonthFlow money={flow.money} faces={flow.faces} today={today} unavailable={noMonth}>
-          {/* Own money counted as spending would eat into the budget. An account list that did not load would hide a card. */}
-          <Limits rows={limitRows(noMonth || exclusionsUnreliable ? null : spendingBudget, cardLimits(unloaded.includes('bank_accounts') ? [] : bankAccounts))} />
-        </MonthFlow>
+        <MonthFlow money={flow.money} faces={flow.faces} today={today} unavailable={noMonth} />
       </div>
       <MoneyCalendar today={today} unavailable={notReady} />
     </div>

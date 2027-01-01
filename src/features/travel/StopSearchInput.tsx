@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { MapPin, X } from 'lucide-react';
+import { MapPin, X } from '@/components/ui/icons';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { TravelItineraryKind } from './journal-types';
@@ -116,7 +116,7 @@ export function StopSearchInput({ id, name, label, kind, value, lat, lon, onChan
         <Label htmlFor={id}>{label}</Label>
         {pinned && (
           <span
-            className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0 text-[10px] font-mono text-emerald-700 dark:text-emerald-300"
+            className="inline-flex items-center gap-1 rounded-full border border-positive px-2 py-0 text-xs font-mono text-positive"
             title={`${lat.toFixed(4)}, ${lon.toFixed(4)}`}
           >
             <MapPin className="h-3 w-3" aria-hidden="true" />

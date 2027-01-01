@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Paperclip, X } from 'lucide-react';
+import { Paperclip, X } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PillCardContent } from '@/components/ui/pill-card';

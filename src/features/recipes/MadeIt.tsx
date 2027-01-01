@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent, type MouseEvent } from 'react';
-import { Check, Star, Trash2 } from 'lucide-react';
+import { Check, Star, Trash2 } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';

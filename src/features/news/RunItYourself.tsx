@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Cpu } from 'lucide-react';
+import { Cpu } from '@/components/ui/icons';
 import { PillSwitch } from '@/components/shared/PillSwitch';
 import { useChoice, useShown } from '@/hooks/useChoice';
 import { cn } from '@/lib/utils';
@@ -45,9 +45,9 @@ const VERDICT_TONE: Record<Verdict, string> = {
 };
 
 const VERDICT_BAR: Record<Verdict, string> = {
-  great: 'hsl(var(--positive))',
-  usable: 'hsl(var(--peach))',
-  fits: 'hsl(var(--sky))',
+  great: 'hsl(var(--chart-1))',
+  usable: 'hsl(var(--chart-4))',
+  fits: 'hsl(var(--chart-2))',
   slow: 'hsl(var(--muted-foreground))',
   no: 'hsl(var(--border))',
 };
@@ -110,7 +110,7 @@ function MachineGaugeCard({
       <div className="space-y-1">
         <div
           aria-hidden="true"
-          className="flex h-2 w-full overflow-hidden rounded-full bg-muted/50"
+          className="flex h-2 w-full overflow-hidden bar-track"
         >
           <div
             className="h-full rounded-l-full"
@@ -119,7 +119,7 @@ function MachineGaugeCard({
           {machine.slowGb > 0 && (
             <div
               className="h-full rounded-r-full"
-              style={{ width: `${100 - fastPct}%`, backgroundColor: 'hsl(var(--peach))' }}
+              style={{ width: `${100 - fastPct}%`, backgroundColor: 'hsl(var(--chart-4))' }}
             />
           )}
         </div>
@@ -244,7 +244,7 @@ export function RunItYourself({ models, arenaByKey, devices, loading, failed, fo
   return (
     <NewsSection
       id="news-run-it-yourself"
-      title="RUN IT YOURSELF"
+      title="Run it yourself"
       fold={fold}
       note={loading ? undefined
         : failed.devices ? <NoteFailed what="Inventory" />
@@ -363,12 +363,12 @@ export function RunItYourself({ models, arenaByKey, devices, loading, failed, fo
                               {gb(fit.needGb)} / {spills ? `${totalCapGb} GB total` : `${activeMachine.fastGb} GB fast`}
                             </span>
                           </div>
-                          <div aria-hidden="true" className="h-2 w-full overflow-hidden rounded-full bg-muted/50">
+                          <div aria-hidden="true" className="h-2 w-full overflow-hidden bar-track">
                             <div
                               className="h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none"
                               style={{
                                 width: `${memPct}%`,
-                                backgroundColor: spills ? 'hsl(var(--chart-4))' : 'hsl(var(--sky))',
+                                backgroundColor: spills ? 'hsl(var(--chart-4))' : 'hsl(var(--chart-2))',
                               }}
                             />
                           </div>
@@ -381,7 +381,7 @@ export function RunItYourself({ models, arenaByKey, devices, loading, failed, fo
                               {fit.tokensPerSecond !== null ? `≈${tokens(fit.tokensPerSecond)} tok/s` : 'Unknown'}
                             </span>
                           </div>
-                          <div aria-hidden="true" className="h-2 w-full overflow-hidden rounded-full bg-muted/50">
+                          <div aria-hidden="true" className="h-2 w-full overflow-hidden bar-track">
                             <div
                               className="h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none"
                               style={{

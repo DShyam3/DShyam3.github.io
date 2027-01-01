@@ -1,9 +1,9 @@
 /**
- * lucide's History icon, with only its arrow turning while a sync runs.
+ * A clock with a return arrow, and only the arrow turns while a sync runs.
  *
  * Spinning the whole icon turns the clock hands too, which reads as a broken
- * clock rather than work in progress. Same paths as lucide-react's History, so
- * at rest it is indistinguishable from it.
+ * clock rather than work in progress. Square-cut to
+ * sit beside the pixel icons.
  */
 
 import { cn } from '@/lib/utils';
@@ -16,8 +16,8 @@ export function SyncHistoryIcon({ spinning = false, className }: { spinning?: bo
       fill="none"
       stroke="currentColor"
       strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      strokeLinecap="square"
+      strokeLinejoin="miter"
       className={cn('shrink-0', className)}
       aria-hidden
     >
@@ -26,10 +26,10 @@ export function SyncHistoryIcon({ spinning = false, className }: { spinning?: bo
         className={cn(spinning && 'animate-spin')}
         style={{ transformBox: 'view-box', transformOrigin: '12px 12px' }}
       >
-        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+        <path d="M3 12v4h2v3h3v2h8v-2h3v-3h2V8h-2V5h-3V3H8v2H5v3H3" />
         <path d="M3 3v5h5" />
       </g>
-      <path d="M12 7v5l4 2" />
+      <path d="M12 7v6h4" />
     </svg>
   );
 }

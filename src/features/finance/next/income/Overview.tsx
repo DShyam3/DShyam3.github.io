@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown } from '@/components/ui/icons';
 import { useChoice } from '@/hooks/useChoice';
 import { cn } from '@/lib/utils';
 import { toISODate } from '@/lib/finance/dates';
@@ -187,8 +187,8 @@ export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => vo
                       <b>{formatGBPNoPence(row.amount)}</b>
                     </span>
                   </span>
-                  <span aria-hidden="true" className="block h-2 rounded-full bg-muted">
-                    <span className={cn('block h-full rounded-full', SHARE_COLOUR[row.key])} style={{ width: `${row.pct}%` }} />
+                  <span aria-hidden="true" className="ticks block h-2 bg-muted">
+                    <span className={cn('block h-full', SHARE_COLOUR[row.key])} style={{ width: `${row.pct}%` }} />
                   </span>
                 </Press></li>
               ))}

@@ -44,7 +44,7 @@ import {
   Timer,
   X,
   XCircle,
-} from 'lucide-react';
+} from '@/components/ui/icons';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { formatRelativeTime } from '@/lib/format-date';
@@ -558,16 +558,16 @@ const Watchlist = () => {
             renderStatus={(r) => {
               const key = `${r.media_type}-${r.id}`;
               return pendingResultIds.has(key) ? (
-                <span className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                <span className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xs font-bold text-muted-foreground">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   Adding...
                 </span>
               ) : addedItems.has(key) ? (
-                <span className="shrink-0 whitespace-nowrap text-xs font-bold text-foreground uppercase tracking-wider">
+                <span className="shrink-0 whitespace-nowrap text-xs font-bold text-foreground">
                   Item Added
                 </span>
               ) : existingFor(r) ? (
-                <span className="shrink-0 whitespace-nowrap text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                <span className="shrink-0 whitespace-nowrap text-xs font-bold text-muted-foreground">
                   Already in watchlist
                 </span>
               ) : null;
@@ -600,7 +600,7 @@ const Watchlist = () => {
           <div className="flex shrink-0 items-center justify-between gap-2">
             <h3 className="text-xs font-semibold flex items-center gap-2 text-muted-foreground">
               <History className="h-3 w-3" />
-              <DotMatrixText text="SYNC HISTORY" size="xs" />
+              <DotMatrixText text="Sync history" size="xs" />
             </h3>
             <div className="flex items-center gap-1">
               <Button

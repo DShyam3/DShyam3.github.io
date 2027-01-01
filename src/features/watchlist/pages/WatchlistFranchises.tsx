@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { keepPreviousData, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronsDownUp, ChevronsUpDown } from 'lucide-react';
+import { ChevronsDownUp, ChevronsUpDown } from '@/components/ui/icons';
 import { collectionPartsQuery } from '@/features/watchlist/collection-parts-query';
 import { createCallPacer } from '@/features/watchlist/call-pacer';
 import { AppShell } from '@/components/layout/AppShell';
@@ -598,7 +598,7 @@ export default function WatchlistFranchises() {
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div className="space-y-1">
                   <h2 id="custom-franchises-heading" className="flex items-center gap-2">
-                    <DotMatrixText text="LIBRARY FRANCHISES" size="xs" />
+                    <DotMatrixText text="Library franchises" size="xs" />
                     <span className="inline-flex min-h-5 items-center rounded-full bg-muted px-2 font-mono text-xs tabular-nums text-muted-foreground">
                       {filteredCustomFranchises.length}
                     </span>
@@ -651,7 +651,7 @@ export default function WatchlistFranchises() {
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                 <div className="space-y-1">
                   <h2 id="orders-heading" className="flex items-center gap-2">
-                    <DotMatrixText text="YOUR VIEWING ORDERS" size="xs" />
+                    <DotMatrixText text="Your viewing orders" size="xs" />
                     <span className="inline-flex min-h-5 items-center rounded-full bg-muted px-2 font-mono text-xs tabular-nums text-muted-foreground">
                       {filteredOrders.length}
                     </span>
@@ -700,7 +700,7 @@ export default function WatchlistFranchises() {
               <div className="space-y-1">
                 <div className="flex min-w-0 items-center gap-2">
                   <h2 id="tv-spinoffs-heading" className="flex items-center gap-2">
-                    <DotMatrixText text="TV SERIES & SPIN-OFFS IN YOUR LIBRARY" size="xs" />
+                    <DotMatrixText text="TV series & spin-offs in your library" size="xs" />
                     <span className="inline-flex min-h-5 items-center rounded-full bg-muted px-2 font-mono text-xs tabular-nums text-muted-foreground">
                       {filteredTvFranchises.length}
                     </span>
@@ -760,7 +760,7 @@ export default function WatchlistFranchises() {
               <div className="space-y-1">
                 <div className="flex min-w-0 items-center gap-2">
                   <h2 id="series-heading" className="flex items-center gap-2">
-                    <DotMatrixText text="FILM SERIES IN YOUR LIBRARY" size="xs" />
+                    <DotMatrixText text="Film series in your library" size="xs" />
                     <span className="inline-flex min-h-5 items-center rounded-full bg-muted px-2 font-mono text-xs tabular-nums text-muted-foreground">
                       {filteredFilmUniverses.length + filteredCollections.length}
                     </span>

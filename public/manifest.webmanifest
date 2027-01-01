@@ -4,8 +4,8 @@
   "description": "Personal index, spatial atlas, reading library, and deterministic ledger.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#151218",
-  "theme_color": "#151218",
+  "background_color": "#1c140d",
+  "theme_color": "#1c140d",
   "icons": [
     {
       "src": "/favicon.ico",

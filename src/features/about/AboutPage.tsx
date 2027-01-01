@@ -5,18 +5,10 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { toast as sonnerToast } from 'sonner';
 import { AppShell } from '@/components/layout/AppShell';
 import { SPRING_PILL } from '@/theme/motion';
+import { AsciiArt } from '@/components/ui/ascii-art';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { Button } from '@/components/ui/button';
-import {
-  GraduationCap,
-  FolderGit2,
-  Download,
-  Upload,
-  Loader2,
-  Plus,
-  Pencil,
-  Trash2,
-} from 'lucide-react';
+import { GraduationCap, FolderGit2, Download, Upload, Loader2, Plus, Pencil, Trash2 } from '@/components/ui/icons';
 import './AboutPage.css';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
@@ -251,7 +243,7 @@ const Index = () => {
                       layoutId="home-mode-pill"
                       transition={prefersReducedMotion ? { duration: 0 } : SPRING_PILL}
                       aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 rounded-full bg-primary/15 ring-1 ring-primary/40"
+                      className="pointer-events-none absolute inset-0 rounded-full bg-ribbon"
                     />
                   )}
                   <span className="relative z-10">{label}</span>
@@ -298,9 +290,10 @@ const Index = () => {
           >
             <section
               aria-label="Introduction"
-              className="home-hero-card ambient-card"
+              className="home-hero-card ambient-card relative"
               data-palette="sage"
             >
+              <AsciiArt name="ship" className="pointer-events-none absolute right-6 top-1/2 hidden -translate-y-1/2 lg:block" />
               <div className="home-eyebrow-row">
                 <span className="home-status-dot" aria-hidden="true" />
                 <span className="home-eyebrow-text">{SITE.eyebrow}</span>
@@ -310,7 +303,7 @@ const Index = () => {
                 <DotMatrixText
                   text={SITE.name.toUpperCase()}
                   size="lg"
-                  className="text-foreground tracking-widest"
+                  className="text-foreground"
                 />
               </div>
 
@@ -339,7 +332,7 @@ const Index = () => {
             {/* Fact cards: one fact each, opening the section it comes from */}
             <section aria-label="A few facts">
               <div className="home-section-header">
-                <span className="home-section-eyebrow">A FEW FACTS</span>
+                <span className="home-section-eyebrow">A few facts</span>
               </div>
               <FactCards
                 onOpenExperience={() => {
@@ -371,9 +364,9 @@ const Index = () => {
             <div className="about-experience-heading flex flex-wrap items-center justify-between gap-2 mb-4 w-full shrink-0">
               <div className="min-w-0">
                 <DotMatrixText
-                  text="EXPERIENCE & EDUCATION"
+                  text="Experience & education"
                   size="sm"
-                  className="text-foreground tracking-widest pl-1 font-semibold"
+                  className="text-foreground pl-1 font-semibold"
                 />
               </div>
               <div className="flex flex-wrap gap-2 justify-end">
@@ -382,7 +375,7 @@ const Index = () => {
                     <Button
                       variant="outline"
                       size="icon"
-                      className="h-8 w-8 rounded-full border-primary/20 hover:bg-primary hover:text-primary-foreground transition-all duration-200 flex-shrink-0"
+                      className="h-8 w-8 rounded-full border-primary/20 transition-all duration-200 flex-shrink-0"
                       onClick={() => {
                         setEditingExp(undefined);
                         setExpDialogOpen(true);
@@ -395,7 +388,7 @@ const Index = () => {
                     <Button
                       variant="outline"
                       size="icon"
-                      className="h-8 w-8 rounded-full border-primary/20 hover:bg-primary hover:text-primary-foreground transition-all duration-200 flex-shrink-0"
+                      className="h-8 w-8 rounded-full border-primary/20 transition-all duration-200 flex-shrink-0"
                       onClick={() => {
                         setEditingEdu(undefined);
                         setEduDialogOpen(true);
@@ -526,7 +519,7 @@ const Index = () => {
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="h-7 w-7 rounded-lg hover:bg-primary/10"
+                              className="h-7 w-7 rounded-lg"
                               aria-label={`Edit ${org}`}
                               onClick={() => {
                                 if (entry.kind === 'experience') {
@@ -580,14 +573,14 @@ const Index = () => {
               role="region"
               aria-label="About me"
               data-palette="sage"
-              className="about-pane ambient-card about-intro bg-card/40 backdrop-blur-sm rounded-[1.5rem] p-4 sm:p-6 transition-[background-color] duration-200 hover:bg-card/50"
+              className="about-pane ambient-card about-intro bg-card rounded-[1.5rem] p-4 sm:p-6 transition-[background-color] duration-200 hover:bg-card/50"
               style={{ boxShadow: 'var(--shadow-border)' }}
             >
               <div className="mb-4 flex w-full items-center justify-between gap-2 overflow-hidden p-1">
                 <DotMatrixText
-                  text="ABOUT ME"
+                  text="About me"
                   size="lg"
-                  className="text-foreground tracking-widest"
+                  className="text-foreground"
                 />
                 {isAdmin && (
                   <Button
@@ -630,14 +623,14 @@ const Index = () => {
               id="about-projects"
               onClick={() => navigate('/projects')}
               data-palette="peach"
-              className="about-pane about-projects ambient-card bg-card/40 backdrop-blur-sm rounded-[1.5rem] p-4 sm:p-6 flex flex-col items-center justify-center text-center transition-[background-color] duration-200 hover:bg-card/50 group"
+              className="about-pane about-projects ambient-card bg-card rounded-[1.5rem] p-4 sm:p-6 flex flex-col items-center justify-center text-center transition-[background-color] duration-200 hover:bg-card/50 group"
               style={{ boxShadow: 'var(--shadow-border)' }}
             >
               <span className="block bg-background/50 p-4 rounded-full mb-4 group-hover:scale-110 transition-transform duration-500">
                 <FolderGit2 className="w-8 h-8 text-primary/70" />
               </span>
               <DotMatrixText
-                text="PROJECTS"
+                text="Projects"
                 size="md"
                 className="text-foreground mb-4 font-bold"
               />

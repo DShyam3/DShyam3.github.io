@@ -179,7 +179,7 @@ files.
 
 The pixel/LED-style headings and labels ("DHYAN SHYAM", nav links, etc.) render as real text set in [Doto](https://fonts.google.com/specimen/Doto), a Google Font self-hosted from `@fontsource/doto` (imported in `src/theme/fonts.ts`, applied through `--font-matrix` in `src/index.css`) — `DotMatrixText` is just a `<span>` with that font applied, no per-character data or generation step involved. Doto is a variable font where the "dots" are literally circles that grow and fuse together as weight increases, so low weights (400-600, see `DotMatrixText.css`) read as distinct dots and heavy weights read as solid strokes — reach for weight, not font-size, if the dot-matrix look isn't obvious enough.
 
-The flip-style footer clock uses the hand-authored dot-grid approach (`DotMatrixClock` → `DotMatrixGlyph`, backed by `src/data/dot-matrix.json`'s `charPatterns` for `0-9`/`:`), while shell and card icons render genuine Apple SF Symbols (`src/components/ui/sf-symbols.tsx` and `src/components/ui/icon.tsx`).
+The footer clock (`DotMatrixClock`) flips its digits, set in the site's own fonts. Every icon comes from one Pixelarticons set (`src/components/ui/icons.tsx`).
 
 ## 🧠 Codebase knowledge graph (graphify)
 

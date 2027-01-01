@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Search, X } from 'lucide-react';
+import { Search, X } from '@/components/ui/icons';
 import { AppShell } from '@/components/layout/AppShell';
 import { CountLabel } from '@/components/shared/CountLabel';
 import { CardGrid } from '@/components/shared/CardGrid';

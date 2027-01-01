@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Calendar, Clock, Film, Flame, Sparkles, Star, Tv } from 'lucide-react';
+import { Calendar, Clock, Film, Flame, Trophy, Star, Tv } from '@/components/ui/icons';
 import type { YearReview } from '@/features/watchlist/year-review';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { MetricTile } from '@/features/watchlist/components/metric-tile';
@@ -71,9 +71,9 @@ function MonthChart({ months }: { months: YearReview['months'] }) {
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 bottom-0 top-6 flex flex-col justify-between"
           >
-            <div className="border-t border-dashed border-border/40" />
-            <div className="border-t border-dashed border-border/40" />
-            <div className="border-t border-dashed border-border/40" />
+            <div className="border-t border-border/40" />
+            <div className="border-t border-border/40" />
+            <div className="border-t border-border/40" />
             <div />
           </div>
           <div
@@ -228,7 +228,7 @@ export function YearReviewView({ review }: { review: YearReview }) {
           <div className="flex items-start justify-between gap-2">
             <h2
               id="year-review-hero-label"
-              className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground"
+              className="text-xs font-medium text-muted-foreground"
             >
               {review.year} watch time
             </h2>
@@ -259,7 +259,7 @@ export function YearReviewView({ review }: { review: YearReview }) {
             <CategoryBar
               ariaLabel="Screen-time split between films and series"
               segments={[
-                { label: 'Films', value: totals.filmMinutes, color: 'hsl(var(--primary))' },
+                { label: 'Films', value: totals.filmMinutes, color: 'hsl(var(--chart-1))' },
                 { label: 'Series', value: totals.episodeMinutes, color: 'hsl(var(--chart-2))' },
               ]}
               valueFormatter={(val, pct) => `${formatMinutes(val)} (${pct.toFixed(0)}%)`}
@@ -294,7 +294,7 @@ export function YearReviewView({ review }: { review: YearReview }) {
             <Card className="surface-card">
               <CardContent className="flex items-start justify-between gap-4 p-4 sm:p-6">
                 <div className="space-y-1">
-                  <p className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
+                  <p className="text-xs font-medium text-muted-foreground">
                     Busiest day
                   </p>
                   <p className="font-matrix text-3xl font-black tabular-nums text-foreground">
@@ -305,7 +305,7 @@ export function YearReviewView({ review }: { review: YearReview }) {
                     {review.busiestDay.records === 1 ? '' : 'es'}
                   </p>
                 </div>
-                <Sparkles className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+                <Trophy className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
               </CardContent>
             </Card>
           )}
@@ -313,7 +313,7 @@ export function YearReviewView({ review }: { review: YearReview }) {
             <Card className="surface-card">
               <CardContent className="flex items-start justify-between gap-4 p-4 sm:p-6">
                 <div className="space-y-1">
-                  <p className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
+                  <p className="text-xs font-medium text-muted-foreground">
                     Longest streak
                   </p>
                   <p className="font-matrix text-3xl font-black tabular-nums text-foreground">
@@ -341,7 +341,7 @@ export function YearReviewView({ review }: { review: YearReview }) {
             resetKey={review.year}
             headerStart={
               <h2 id="year-top-shows" className="leading-tight">
-                <DotMatrixText text="TOP SHOWS" size="sm" />
+                <DotMatrixText text="Top shows" size="sm" />
               </h2>
             }
           >
@@ -398,7 +398,7 @@ export function YearReviewView({ review }: { review: YearReview }) {
                       name: g.genre,
                       value: percent,
                       valueLabel: `${percent}%`,
-                      color: 'hsl(var(--primary))',
+                      color: 'hsl(var(--chart-1))',
                     };
                   })}
                   maxValue={100}

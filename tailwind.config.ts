@@ -25,7 +25,6 @@ export default {
         mono: ['var(--font-body)'],
         matrix: ['var(--font-matrix)'],
       },
-      boxShadow: { card: 'var(--shadow-card)', 'card-hover': 'var(--shadow-card-hover)', raised: 'var(--shadow-raised)' },
       colors: {
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',
@@ -65,6 +64,15 @@ export default {
           DEFAULT: 'hsl(var(--positive))',
           foreground: 'hsl(var(--positive-foreground))',
         },
+        brass: 'hsl(var(--brass))',
+        seal: {
+          DEFAULT: 'hsl(var(--seal))',
+          foreground: 'hsl(var(--seal-foreground))',
+        },
+        ribbon: {
+          DEFAULT: 'hsl(var(--ribbon))',
+          foreground: 'hsl(var(--ribbon-foreground))',
+        },
         chart: {
           1: 'hsl(var(--chart-1))',
           2: 'hsl(var(--chart-2))',
@@ -72,6 +80,23 @@ export default {
           4: 'hsl(var(--chart-4))',
           5: 'hsl(var(--chart-5))',
         },
+      },
+      // Gold and blue are pale enough to fill a bar but not to read as words.
+      textColor: {
+        brass: 'hsl(var(--brass-ink))',
+        chart: { 2: 'hsl(var(--blue-ink))', 4: 'hsl(var(--brass-ink))' },
+      },
+      // Paper lies flat. Only a sheet that floats over the page casts a shadow.
+      boxShadow: {
+        card: 'var(--shadow-card)',
+        'card-hover': 'var(--shadow-card-hover)',
+        raised: 'var(--shadow-raised)',
+        sm: 'none',
+        DEFAULT: 'none',
+        md: '0 8px 20px -14px hsl(28 40% 4% / 0.5)',
+        lg: '0 8px 20px -14px hsl(28 40% 4% / 0.5)',
+        xl: '0 12px 28px -14px hsl(28 40% 4% / 0.55)',
+        '2xl': '0 12px 28px -14px hsl(28 40% 4% / 0.55)',
       },
       borderRadius: {
         lg: 'var(--radius)',
