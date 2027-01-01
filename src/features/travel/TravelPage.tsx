@@ -593,7 +593,7 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
                                 setFocusTrigger(value => value + 1);
                             }} />
                     ) : section === 'passport' && completedTransportCount > 0 ? (
-                        <TravelPassport itinerary={journal.data.itinerary} airports={airportCoords} onSelectItem={selectItem} />
+                        <TravelPassport itinerary={journal.data.itinerary} trips={journal.data.trips} airports={airportCoords} onSelectItem={selectItem} />
                     ) : section === 'wrapped' || section === 'passport' ? (
                         <TravelWrappedView
                             itinerary={journal.data.itinerary}

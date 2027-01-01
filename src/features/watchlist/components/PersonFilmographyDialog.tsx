@@ -280,7 +280,7 @@ export function PersonFilmographyDialog({
                                 </div>
                               )}
                               <div className="min-w-0 flex-1">
-                                <p className="text-sm font-medium truncate"><TitleLink item={item}>{item.title}</TitleLink></p>
+                                <p className="text-sm font-medium [overflow-wrap:anywhere]"><TitleLink item={item}>{item.title}</TitleLink></p>
                                 <p className="text-xs text-muted-foreground">
                                   {item.year ?? 'TBA'} · {isTv ? 'Series' : 'Film'}
                                 </p>

@@ -38,7 +38,6 @@ async function flagData(url: string): Promise<string> {
 export async function pagePicture(page: SVGSVGElement, leaveOut: ReadonlySet<string>): Promise<Blob> {
   const copy = page.cloneNode(true) as SVGSVGElement;
   for (const sticker of copy.querySelectorAll<SVGElement>('[data-journey]')) if (leaveOut.has(sticker.dataset.journey!)) sticker.remove();
-  copy.querySelectorAll('.passport-ring').forEach(ring => ring.remove());
 
   const style = getComputedStyle(page);
   const named = new Set([...copy.outerHTML.matchAll(/var\((--[\w-]+)\)/g)].map(match => match[1]!));

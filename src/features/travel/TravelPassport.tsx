@@ -9,8 +9,8 @@ import { useChoice } from '@/hooks/useChoice';
 import { toast } from '@/hooks/use-toast';
 import { saveFile } from '@/lib/download';
 import { prefersReducedMotion } from '@/lib/motion/springs';
-import type { TravelItinerary } from './journal-types';
-import { passportPages, type PassportPage } from './passport-model';
+import type { TravelItinerary, TravelTrip } from './journal-types';
+import { passportPages, privateIds, type PassportPage } from './passport-model';
 import { pagePicture } from './passport-picture';
 import { PassportSheet } from './PassportSheet';
 import type { AirportCoordsMap } from './travel-routes';
@@ -18,6 +18,7 @@ import './TravelPassport.css';
 
 interface TravelPassportProps {
   itinerary: TravelItinerary[];
+  trips: TravelTrip[];
   airports: AirportCoordsMap | null;
   onSelectItem: (item: TravelItinerary) => void;
 }
@@ -25,7 +26,7 @@ interface TravelPassportProps {
 const yearName = (page: PassportPage) => page.year ?? 'No date';
 
 /** A booklet with a sticker for every journey taken. It opens at the newest page. */
-export function TravelPassport({ itinerary, airports, onSelectItem }: TravelPassportProps) {
+export function TravelPassport({ itinerary, trips, airports, onSelectItem }: TravelPassportProps) {
   const pages = useMemo(() => passportPages(itinerary, airports), [itinerary, airports]);
   const strip = useRef<HTMLDivElement>(null);
   const [asked, ask] = useChoice<string>('page', /^[1-9]\d{0,3}$/, '');
@@ -33,7 +34,10 @@ export function TravelPassport({ itinerary, airports, onSelectItem }: TravelPass
   const [spread, setSpread] = useState(1);
   const [sharing, setSharing] = useState<number | null>(null);
 
+  // Where the last press sent it, so a second quick press goes on from there and not from where it has got to.
+  const heading = useRef<number | null>(null);
   const goTo = (number: number, behavior: ScrollBehavior = prefersReducedMotion() ? 'auto' : 'smooth') => {
+    heading.current = number;
     const el = strip.current;
     const page = el?.children[number - 1] as HTMLElement | undefined;
     if (el && page) el.scrollTo({ left: page.offsetLeft - el.offsetLeft, behavior });
@@ -52,12 +56,16 @@ export function TravelPassport({ itinerary, airports, onSelectItem }: TravelPass
     return () => fitted.disconnect();
   }, []);
 
+  // A journey added, or moved to another year, changes which page this one is.
+  useLayoutEffect(() => goTo(place.current, 'instant'), [pages.length]);
+
   const resting = useRef(0);
   useEffect(() => () => window.clearTimeout(resting.current), []);
   const settle = () => {
     window.clearTimeout(resting.current);
     // Once it has come to rest, not on every frame of a swipe.
     resting.current = window.setTimeout(() => {
+      heading.current = null;
       const el = strip.current;
       const width = el?.children[0]?.clientWidth;
       if (!el || !width) return;
@@ -68,13 +76,17 @@ export function TravelPassport({ itinerary, airports, onSelectItem }: TravelPass
 
   const first = spread > 1 ? at - (at - 1) % 2 : at;
   const last = Math.min(pages.length, first + spread - 1);
+  const turn = (by: 1 | -1) => {
+    const from = heading.current ?? first;
+    goTo(Math.min(Math.max(1, from - (from - 1) % spread + by * spread), pages.length));
+  };
   const page = pages[at - 1]!;
   const years = [...new Set(pages.map(yearName))].reverse();
 
   return (
     <section aria-label="Passport" className="passport space-y-4 pb-6">
       <div className="flex items-center justify-between gap-2">
-        <Button variant="ghost" size="icon" aria-label="Earlier page" disabled={first <= 1} onClick={() => goTo(first - spread)} className="[@media(pointer:coarse)]:size-11"><ChevronLeft aria-hidden="true" /></Button>
+        <Button variant="ghost" size="icon" aria-label="Earlier page" disabled={first <= 1} onClick={() => turn(-1)} className="[@media(pointer:coarse)]:size-11"><ChevronLeft aria-hidden="true" /></Button>
         <div className="flex items-center gap-2">
           <Select value={yearName(page)} onValueChange={year => goTo(pages.findIndex(one => yearName(one) === year) + 1)}>
             <SelectTrigger aria-label="Year" className="h-9 w-auto min-w-24 font-bold [@media(pointer:coarse)]:min-h-11"><SelectValue /></SelectTrigger>
@@ -82,7 +94,7 @@ export function TravelPassport({ itinerary, airports, onSelectItem }: TravelPass
           </Select>
           <Button variant="ghost" size="icon" aria-label={`Share page ${at}`} onClick={() => setSharing(at)} className="[@media(pointer:coarse)]:size-11"><Share aria-hidden="true" /></Button>
         </div>
-        <Button variant="ghost" size="icon" aria-label="Later page" disabled={last >= pages.length} onClick={() => goTo(first + spread)} className="[@media(pointer:coarse)]:size-11"><ChevronRight aria-hidden="true" /></Button>
+        <Button variant="ghost" size="icon" aria-label="Later page" disabled={last >= pages.length} onClick={() => turn(1)} className="[@media(pointer:coarse)]:size-11"><ChevronRight aria-hidden="true" /></Button>
       </div>
       <p role="status" className="sr-only">{last > first ? `Pages ${first} and ${last}` : `Page ${first}`} of {pages.length}</p>
 
@@ -96,15 +108,15 @@ export function TravelPassport({ itinerary, airports, onSelectItem }: TravelPass
         {pages.length % 2 === 1 && <div className="passport-page passport-blank" aria-hidden="true" />}
       </div>
 
-      {sharing !== null && <SharePage page={pages[sharing - 1]!} drawing={() => strip.current?.children[sharing - 1]?.querySelector('svg') ?? null} onClose={() => setSharing(null)} />}
+      {sharing !== null && <SharePage page={pages[sharing - 1]!} trips={trips} drawing={() => strip.current?.children[sharing - 1]?.querySelector('svg') ?? null} onClose={() => setSharing(null)} />}
     </section>
   );
 }
 
 /** The picture is made before it is asked for: a phone shares only in the same moment as the press. */
-function SharePage({ page, drawing, onClose }: { page: PassportPage; drawing: () => SVGSVGElement | null; onClose: () => void }) {
+function SharePage({ page, trips, drawing, onClose }: { page: PassportPage; trips: TravelTrip[]; drawing: () => SVGSVGElement | null; onClose: () => void }) {
   const toggle = useId();
-  const mine = useMemo(() => page.stickers.filter(({ item }) => !item.is_public).map(({ item }) => item.id), [page]);
+  const mine = useMemo(() => privateIds(page.stickers.map(({ item }) => item), trips), [page, trips]);
   const [withMine, setWithMine] = useState(false);
   const [picture, setPicture] = useState<{ file: File; url: string } | null>(null);
   const draw = useRef(drawing);

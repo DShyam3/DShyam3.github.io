@@ -1,4 +1,4 @@
-import type { TravelItinerary, TravelTransportKind } from './journal-types';
+import type { TravelItinerary, TravelTransportKind, TravelTrip } from './journal-types';
 import { filterTransportItems, isTransportKind, resolveLeg, type AirportCoordsMap } from './travel-routes';
 
 /** A page's own units, the size of a page on a phone. */
@@ -75,6 +75,12 @@ function stickerOf(item: TravelItinerary, kind: TravelTransportKind, slot: numbe
     airline: kind === 'flight' ? /^([A-Z]{2,3}|[A-Z]\d|\d[A-Z])\s?\d/i.exec(service ?? '')?.[1]?.toUpperCase() ?? null : null,
     country: leg?.destination.country ?? null,
   };
+}
+
+/** The journeys a visitor does not see: their own switch is off, or they sit in a trip that is private. */
+export function privateIds(items: TravelItinerary[], trips: TravelTrip[]): string[] {
+  const publicTrips = new Set(trips.filter(trip => trip.is_public).map(trip => trip.id));
+  return items.filter(item => !item.is_public || (item.trip_id !== null && !publicTrips.has(item.trip_id))).map(item => item.id);
 }
 
 /** Every journey taken, oldest first, six to a page, each year on a page of its own. Undated ones come first. */

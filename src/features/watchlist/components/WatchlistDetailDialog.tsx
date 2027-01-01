@@ -1,4 +1,4 @@
-import { useState, useEffect, useId, useRef, useMemo, useCallback } from 'react';
+import { useState, useEffect, useId, useRef, useMemo, useCallback, type MouseEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Trash2, Calendar, RefreshCcw, Heart, Star } from '@/components/ui/icons';
@@ -349,7 +349,10 @@ export function WatchlistDetailDialog({
     }
 
     // After the link has moved the address, so closing takes no Back step of its own.
-    const leave = () => queueMicrotask(() => onOpenChange(false));
+    const leave = (event: MouseEvent) => {
+      // Opened in a tab of its own, so this one stays.
+      if (!event.metaKey && !event.ctrlKey && !event.shiftKey) queueMicrotask(() => onOpenChange(false));
+    };
     // The set-aside shelves are the owner's: nothing there for a visitor.
     const shelfOpens = isAdmin || !(MORE_SHELVES as readonly string[]).includes(shelf);
     const statusAndShelf = (

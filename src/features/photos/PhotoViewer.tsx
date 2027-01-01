@@ -89,6 +89,8 @@ export function PhotoViewer({ photo, shown, canEdit, onClose }: {
               if (event.pointerType === 'mouse' || zoomed) return;
               // A second finger is a pinch, not a swipe.
               if (!event.isPrimary) return drop();
+              // The phone's own swipe back starts at the edge.
+              if (event.clientX < 24 || event.clientX > window.innerWidth - 24) return;
               start.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
               event.currentTarget.setPointerCapture(event.pointerId);
             }}

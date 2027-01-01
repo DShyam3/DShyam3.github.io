@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { TravelItinerary } from './journal-types';
-import { inLines, PAGE, passportPages, PER_PAGE, SHAPES } from './passport-model';
+import type { TravelItinerary, TravelTrip } from './journal-types';
+import { inLines, PAGE, passportPages, PER_PAGE, privateIds, SHAPES } from './passport-model';
 import type { AirportCoordsMap } from './travel-routes';
 
 const journey = (id: string, more: Partial<TravelItinerary> = {}) => ({
@@ -27,6 +27,12 @@ describe('passportPages', () => {
     };
     const own = journey('b', { start_date: '2025-06-01', origin: 'CCC' });
     expect(looks([journey('a'), own])).toEqual(looks([own]));
+  });
+
+  it('counts a published journey in a private trip as private', () => {
+    const trips = [{ id: 'open', is_public: true }, { id: 'mine', is_public: false }] as TravelTrip[];
+    const rows = [journey('1'), journey('2', { is_public: false }), journey('3', { trip_id: 'mine' }), journey('4', { trip_id: 'open' }), journey('5', { trip_id: 'gone' })];
+    expect(privateIds(rows, trips)).toEqual(['2', '3', '5']);
   });
 
   it('uses every shape, and keeps each sticker on its page', () => {

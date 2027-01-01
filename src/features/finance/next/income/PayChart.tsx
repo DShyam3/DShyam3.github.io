@@ -82,8 +82,12 @@ export function PayChart({ input }: { input: UkTaxInput }) {
   const onKey = (e: KeyboardEvent) => {
     const by: Record<string, number> = {
       ArrowLeft: -KEY_STEP, ArrowDown: -KEY_STEP, ArrowRight: KEY_STEP, ArrowUp: KEY_STEP,
-      PageDown: -10 * KEY_STEP, PageUp: 10 * KEY_STEP, Home: -max, End: max,
+      PageDown: -10 * KEY_STEP, PageUp: 10 * KEY_STEP,
     };
+    if (e.key === 'Home' || e.key === 'End') {
+      e.preventDefault();
+      return set(e.key === 'Home' ? 0 : max);
+    }
     const move = by[e.key];
     if (move === undefined) return;
     e.preventDefault();

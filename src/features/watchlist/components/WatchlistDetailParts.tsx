@@ -300,7 +300,7 @@ export function TitleFactsStrip({
   collectionName?: string | null;
   franchiseKey?: string | null;
   /** Called when a link leaves this title. */
-  onLeave?: () => void;
+  onLeave?: (event: React.MouseEvent) => void;
   studios?: readonly string[];
   budget?: number | null;
   revenue?: number | null;

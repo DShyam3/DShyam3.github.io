@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { keepPreviousData, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { ChevronsDownUp, ChevronsUpDown } from '@/components/ui/icons';
@@ -436,16 +436,18 @@ export default function WatchlistFranchises() {
         ...filteredCollections.map(({ collection }) => ({ cardKey: `collection:${collection.collectionId}`, name: collection.name, section: 'series-heading', collectionId: collection.collectionId })),
       ], (id) => collections.find((c) => c.collectionId === id)?.films.map((f) => `movie:${f.tmdbId}`) ?? [])
     : null;
+  const answered = useRef('');
   useEffect(() => {
-    if (!target) return;
+    if (!target || answered.current === asked) return;
+    answered.current = asked ?? '';
     setOpenCards((prev) => new Set(prev).add(target.cardKey));
     // After the card has opened and taken its full width.
     const frame = requestAnimationFrame(() => document
       .querySelector(`[aria-labelledby="${target.section}"] [data-franchise="${CSS.escape(target.name)}"]`)
       ?.scrollIntoView({ block: 'start' }));
     return () => cancelAnimationFrame(frame);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per card asked for, not on every render of it.
-  }, [target?.cardKey]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each franchise asked for: a search that hides the card and brings it back does not move the page.
+  }, [asked, target?.cardKey]);
   // Every film collection and shared universe in the library counts, loaded or not.
   const filmSeriesCount = openFilmUniverses.length + openCollections.length;
   const totalCount =

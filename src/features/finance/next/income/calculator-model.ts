@@ -259,9 +259,6 @@ export const watchNotes = (input: UkTaxInput): Watch[] => {
   return out;
 };
 
-/** Everything the engine takes off a salary; take-home and pension both count as kept. */
-const lostOf = (b: UkTaxBreakdown) => b.incomeTax + b.childBenefitCharge + b.nationalInsurance + b.studentLoan + b.postgradLoan;
-
 const salaryOf = (input: UkTaxInput) => (Number.isFinite(input.income) && input.income > 0 ? input.income : 0);
 
 /** Where the rest of each extra £1 goes: whole pence that add up to 100 with the pence kept. */

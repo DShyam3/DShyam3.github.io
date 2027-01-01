@@ -29,7 +29,7 @@ function Place({ lines, y, size, ...more }: { lines: string[]; y: number; size: 
 }
 
 function Round({ x, y, children }: { x: number; y: number; children: React.ReactNode }) {
-  return <g transform={`translate(${x} ${y})`}><circle r="13" fill={PAPER} stroke={INK} strokeWidth="1.5" />{children}</g>;
+  return <g transform={`translate(${x} ${y})`}><circle r="14" fill={PAPER} stroke={INK} strokeWidth="1.5" />{children}</g>;
 }
 
 /** The airline or the vehicle, and the country it arrived in. */
@@ -38,13 +38,13 @@ function Badges({ sticker, x, y }: { sticker: Sticker; x: number; y: number }) {
   return <>
     <Round x={x} y={y}>
       {airline
-        ? <text textAnchor="middle" y="4" fontSize={airline.length > 2 ? 9 : 11} fontWeight="700" fill={INK}>{airline}</text>
+        ? <text textAnchor="middle" y="4" fontSize="12" fontWeight="700" fill={INK}>{airline}</text>
         : <path d={vehicleMarker(kind, item.vehicle_type).path} transform="scale(.75) translate(-12 -12)" fill={INK} />}
     </Round>
-    {country && <Round x={x + 22} y={y}>
+    {country && <Round x={x + 24} y={y}>
       {/* The letters show until the flag is here, or if it never comes. */}
-      <text textAnchor="middle" y="4" fontSize="11" fontWeight="700" fill={INK}>{country}</text>
-      <image href={`https://flagcdn.com/w80/${country.toLowerCase()}.png`} x="-18" y="-12" width="36" height="24" preserveAspectRatio="xMidYMid slice" clipPath="url(#passport-round)"
+      <text textAnchor="middle" y="4" fontSize="12" fontWeight="700" fill={INK}>{country}</text>
+      <image href={`https://flagcdn.com/w80/${country.toLowerCase()}.png`} x="-20" y="-13" width="40" height="26" preserveAspectRatio="xMidYMid slice" clipPath="url(#passport-round)"
         onError={event => { event.currentTarget.style.display = 'none'; }} />
     </Round>}
   </>;
@@ -63,7 +63,7 @@ function StickerFace({ sticker, id }: { sticker: Sticker; id: string }) {
     <Place lines={place} y={-16} size={fit(place, w - 16, 58)} fontWeight="700" fill={PAPER} />
     <text x={-w / 2 + 10} y={h / 2 - 24} fontSize="12" fontWeight="700" fill={PAPER}>{service}</text>
     <text x={-w / 2 + 10} y={h / 2 - 10} fontSize="12" fill={PAPER}>{date}</text>
-    <Badges sticker={sticker} x={w / 2 - 40} y={h / 2 - 18} />
+    <Badges sticker={sticker} x={w / 2 - 42} y={h / 2 - 18} />
   </>;
 
   if (shape === 'oval') return <>
@@ -75,7 +75,7 @@ function StickerFace({ sticker, id }: { sticker: Sticker; id: string }) {
     <text {...middle} fontSize="12" fontWeight="700" fill={tone}><textPath href={`#${id}-top`} startOffset="50%">{service ?? `By ${kind === 'drive' ? 'car' : kind}`}</textPath></text>
     <text {...middle} fontSize="12" fontWeight="700" fill={tone}><textPath href={`#${id}-foot`} startOffset="50%">{date}</textPath></text>
     <Place lines={place} y={-11} size={fit(place, w - 52, 40)} fontWeight="700" fill={tone} />
-    <g transform="translate(0 18) scale(.8)"><Badges sticker={sticker} x={sticker.country ? -11 : 0} y={0} /></g>
+    <Badges sticker={sticker} x={sticker.country ? -12 : 0} y={19} />
   </>;
 
   if (shape === 'badge') return <>
@@ -96,7 +96,7 @@ function StickerFace({ sticker, id }: { sticker: Sticker; id: string }) {
       <Place lines={place} y={-14} size={big} strokeWidth="12" />
       <text y={foot} strokeWidth="9" fontSize="13">{[service, date].filter(Boolean).join(' · ')}</text>
     </g>
-    <Badges sticker={sticker} x={sticker.country ? -11 : 0} y={foot + 20} />
+    <Badges sticker={sticker} x={sticker.country ? -12 : 0} y={foot + 21} />
   </>;
 }
 
@@ -106,7 +106,7 @@ export const PassportSheet = memo(function PassportSheet({ page, number, onOpen 
 }) {
   return (
     <svg viewBox={`0 0 ${PAGE.width} ${PAGE.height}`} role="group" aria-label={`Page ${number}${page.year ? `, ${page.year}` : ''}`} style={{ fontFamily: 'var(--font-body)' }}>
-      <clipPath id="passport-round"><circle r="12" /></clipPath>
+      <clipPath id="passport-round"><circle r="13" /></clipPath>
       <g fill="none" stroke={INK} aria-hidden="true">
         <path d={WAVES} strokeOpacity=".07" />
         <path d={LANDMARKS[number % LANDMARKS.length]} strokeOpacity=".16" strokeWidth="1.5" strokeLinejoin="round" />
@@ -114,8 +114,7 @@ export const PassportSheet = memo(function PassportSheet({ page, number, onOpen 
       <text x={PAGE.width / 2} y="36" textAnchor="middle" fontSize="20" fontWeight="700" fill={INK} aria-hidden="true">{page.year}</text>
       <text x={PAGE.width / 2} y={PAGE.height - 14} textAnchor="middle" fontSize="12" fill={INK} aria-hidden="true">{number}</text>
       {page.stickers.map(sticker => {
-        const { item, x, y, tilt, shape } = sticker;
-        const [w, h] = SIZES[shape];
+        const { item, x, y, tilt } = sticker;
         const open = () => onOpen?.(item);
         return (
           <g key={item.id} className="passport-sticker" transform={`translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${tilt.toFixed(1)})`}
@@ -126,7 +125,6 @@ export const PassportSheet = memo(function PassportSheet({ page, number, onOpen 
               open();
             }}>
             <StickerFace sticker={sticker} id={`sticker-${item.id}`} />
-            <rect className="passport-ring" x={-w / 2 - 5} y={-h / 2 - 5} width={w + 10} height={h + 10} rx="12" fill="none" stroke="hsl(var(--ring))" strokeWidth="3" />
           </g>
         );
       })}
