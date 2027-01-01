@@ -1,9 +1,12 @@
 import { useState } from 'react';
-import { ChevronDown, Tv } from '@/components/ui/icons';
+import { ChevronDown, Repeat, Tv } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { isCalendarDate, isOnOrBefore, localNoonIso, todayLocal } from '@/features/watchlist/watched-when';
 import type { Diary, DiaryDay, DiaryRow } from '@/features/watchlist/diary';
+import { isUntimed } from '@/features/watchlist/rewatch';
+import { useOnline } from '@/features/watchlist/rewatch-query';
+import { calendarDateKey } from '@/features/watchlist/calendar';
 import { useChoice } from '@/hooks/useChoice';
 import { cn } from '@/lib/utils';
 import { formatDayHeading, formatMinutes, formatTotal, groupWeeks, isWeekOpen, toggleWeek } from './format';
@@ -28,10 +31,13 @@ function EditDate({
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
+  const online = useOnline();
+  // A rewatch is a plain day: it always has one, and is not queued offline.
+  const again = row.rewatch;
   const today = todayLocal();
   const valid = isCalendarDate(date) && isOnOrBefore(date, today);
   const validReleaseDate =
-    releaseDate && isCalendarDate(releaseDate) && isOnOrBefore(releaseDate, today)
+    !again && releaseDate && isCalendarDate(releaseDate) && isOnOrBefore(releaseDate, today)
       ? releaseDate
       : null;
 
@@ -39,7 +45,9 @@ function EditDate({
     setOpen(next);
     if (next) {
       setFailed(false);
-      const current = row.records[0]?.watchedAt?.slice(0, 10) ?? '';
+      const current = again
+        ? again.watchedOn
+        : row.records[0]?.watchedAt ? calendarDateKey(new Date(row.records[0].watchedAt)) : '';
       setDate(isCalendarDate(current) ? current : '');
     }
   };
@@ -60,7 +68,7 @@ function EditDate({
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="sm" className="min-h-11 shrink-0 text-xs" aria-label={`Edit date for ${row.title}`}>Edit date</Button>
+        <Button variant="ghost" size="sm" disabled={!!again && !online} className="min-h-11 shrink-0 text-xs" aria-label={`Edit date for ${row.title}`}>Edit date</Button>
       </PopoverTrigger>
       <PopoverContent
         side="top"
@@ -95,16 +103,18 @@ function EditDate({
                 Release day
               </Button>
             )}
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="min-h-9 text-xs"
-              disabled={busy}
-              onClick={() => void save(null)}
-            >
-              Date unknown
-            </Button>
+            {!again && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="min-h-9 text-xs"
+                disabled={busy}
+                onClick={() => void save(null)}
+              >
+                Date unknown
+              </Button>
+            )}
           </div>
         </div>
 
@@ -151,10 +161,18 @@ function Row({
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate font-serif text-sm font-medium sm:text-base">{row.title}</span>
-        <span className="block text-xs text-muted-foreground">{row.kind === 'movie' ? 'Film' : row.label}</span>
+        <span className="flex items-center gap-1 text-xs text-muted-foreground">
+          {row.rewatch && (
+            <>
+              <Repeat className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="sr-only">Watched again</span>
+            </>
+          )}
+          {row.kind === 'movie' ? 'Film' : row.label}
+        </span>
       </span>
       <span className="shrink-0 text-right text-xs tabular-nums text-muted-foreground sm:text-sm">
-        {row.minutes > 0 || row.unknownRuntime === 0 ? formatMinutes(row.minutes) : 'Unknown length'}
+        {isUntimed(row) ? null : row.minutes > 0 || row.unknownRuntime === 0 ? formatMinutes(row.minutes) : 'Unknown length'}
       </span>
     </>
   );
@@ -210,7 +228,9 @@ export function DiaryList({
     <section key={day.day} aria-label={formatDayHeading(day.day)} className="space-y-1">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-border/60 pb-1">
         <DayHeading className="font-serif text-base font-semibold">{formatDayHeading(day.day)}</DayHeading>
-        <span className="text-xs tabular-nums text-muted-foreground">{formatTotal(day.minutes, day.unknownRuntime)}</span>
+        {!day.rows.every(isUntimed) && (
+          <span className="text-xs tabular-nums text-muted-foreground">{formatTotal(day.minutes, day.unknownRuntime)}</span>
+        )}
       </div>
       <ul className="divide-y divide-border/50">
         {day.rows.map((row) => (

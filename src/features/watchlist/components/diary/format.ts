@@ -1,5 +1,6 @@
 import { calendarDateKey, calendarWeekStart } from '@/features/watchlist/calendar';
 import type { DiaryDay } from '@/features/watchlist/diary';
+import { rowWatches } from '@/features/watchlist/rewatch';
 
 /** Days (newest first) under the Monday of their week, each week with its count of watches. */
 export function groupWeeks(days: DiaryDay[]): { week: string; days: DiaryDay[]; watches: number }[] {
@@ -8,7 +9,7 @@ export function groupWeeks(days: DiaryDay[]): { week: string; days: DiaryDay[]; 
     const week = calendarDateKey(calendarWeekStart(new Date(`${day.day}T12:00:00`)));
     const group = weeks.get(week) ?? { week, days: [], watches: 0 };
     group.days.push(day);
-    group.watches += day.rows.reduce((sum, row) => sum + row.records.length, 0);
+    group.watches += day.rows.reduce((sum, row) => sum + rowWatches(row), 0);
     weeks.set(week, group);
   }
   return [...weeks.values()];
