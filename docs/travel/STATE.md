@@ -8,22 +8,20 @@ Updated 2027-01-02. The [Travel plan](PLAN.md) has 27 open features in six group
 - The site backup uses the trip ID for purpose records. Deleting a trip refreshes packing and purpose data before a new export.
 
 ## Built, not published
-**What is named opens** (TRA-F29) is committed on the local branch `claude/travel-everything-opens-02459f`, cut from `main` at `62bd2143`. It is not pushed, merged or live. No migration or Edge Function changed.
+**What is named opens** (TRA-F29) is committed on the local branch `claude/travel-everything-opens-02459f`, cut from `main` at `62bd2143`. It includes `city` and `item` in the shared `src/lib/last-address.ts`. It is not pushed, merged or live. No migration or Edge Function changed.
 
 | Check, 2027-01-02 | Result |
 |---|---|
 | Lint, typecheck, build | Passed, no lint warnings |
 | Tests | 5,591 application tests passed. Edge Function tests not run, as none changed |
 | Travel layout | Both display sizes passed at five widths |
-| Browser, invented rows | Chrome at 430px and 1440px, as owner and visitor: opening, Back, Forward, reload, closing, missing and private links, signing out |
+| Browser, invented rows | Chrome at 430px and 1440px, as owner and visitor: opening, Back, Forward, reload, closing, missing and private links, signing out. Reloading with a city or booking open keeps the scroll place, and did not without the fix |
 | Impeccable | Source clean but for two advisory notes on `src/theme/motion.css`, which this work does not touch |
 | Review | One pass. Its bug and the faults inside Travel are fixed; the fixes had no second review |
 | Floorplan | Not refreshed: this checkout has no map |
 
 Still open, outside the Travel folder:
-- `src/lib/last-address.ts` does not know `city` and `item`, so reloading with one open loses the scroll place beneath it. Add both to `OVER`.
 - `CommandDock.tsx` still closes the open record before a search result. Travel no longer needs it to.
-- A link to a private city shows a visitor nothing, but its text holds the country code and coordinates. The owner decides whether that is acceptable.
 
 ## Next
 Confirm the next step with the owner before development or fixes. Private trip purpose records and Schengen calculations exist, but neither has a user interface. Record mode and the worldwide mobility hub remain proposals.

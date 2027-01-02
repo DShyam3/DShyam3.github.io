@@ -38,8 +38,8 @@ export const viewOf = (pathname: string, search: string): string => {
   return view && `?${view}`;
 };
 
-/** An open title, person or record, and a search, stand over the page as it was. Anything else that is not kept is a link asking for something. */
-const OVER = new Set(['title', 'person', 'name', 'open', 'q', 'in']);
+/** An open title, person, city or record, and a search, stand over the page as it was. Anything else that is not kept is a link asking for something. */
+const OVER = new Set(['title', 'person', 'name', 'open', 'city', 'item', 'q', 'in']);
 
 /** A link that asks for more than a view: a shop's payments, a goal, a dialog. */
 export const asksForMore = (pathname: string, search: string): boolean =>
