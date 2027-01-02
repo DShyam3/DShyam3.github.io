@@ -7,6 +7,7 @@ import {
   Library,
   CheckCircle,
   Heart,
+  Layers,
   List,
   Compass,
   Sun,
@@ -14,12 +15,13 @@ import {
 } from '@/components/ui/icons';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { tabLink } from '@/hooks/useScrollPlace';
+import { useAuth } from '@/contexts/AuthContext';
 import { useStretchyIndicator } from '@/lib/motion/useStretchyIndicator';
 import { cn } from '@/lib/utils';
 import { SEG_BAR } from '@/components/shared/segments';
 
 export type WatchlistView = 'today' | 'library' | 'discover' | 'diary';
-export type LibrarySubView = 'active' | 'finished' | 'favourites' | 'franchises';
+export type LibrarySubView = 'active' | 'finished' | 'favourites' | 'franchises' | 'lists';
 
 const RUBBER_DOCK_LEAD = [640, 38] as const;
 const RUBBER_DOCK_TRAIL = [150, 16] as const;
@@ -40,7 +42,8 @@ const LIBRARY_SUB_VIEWS: {
   { view: 'active', to: '/watchlist/library', label: 'Active', Icon: Library },
   { view: 'finished', to: '/watchlist/finished', label: 'Finished', Icon: CheckCircle },
   { view: 'favourites', to: '/watchlist/favourites', label: 'Favourites', Icon: Heart },
-  { view: 'franchises', to: '/watchlist/franchises', label: 'Franchises', Icon: List },
+  { view: 'franchises', to: '/watchlist/franchises', label: 'Franchises', Icon: Layers },
+  { view: 'lists', to: '/watchlist/lists', label: 'Lists', Icon: List },
 ];
 
 /**
@@ -103,11 +106,13 @@ export function WatchlistNav({ current, className }: { current: WatchlistView; c
 }
 
 /**
- * 1-click view switcher inside Library (`Active · Finished · Favourites · Franchises`).
+ * 1-click view switcher inside Library (`Active · Finished · Favourites · Franchises`),
+ * and the owner's `Lists`, which nobody else can read.
  * Keeps each view's dedicated URL working while keeping the top nav to four hubs.
  */
 export function LibrarySubNav({ current, className }: { current: LibrarySubView; className?: string }) {
   const { pathname } = useLocation();
+  const { isAdmin } = useAuth();
   return (
     <nav
       aria-label="Library views"
@@ -117,7 +122,7 @@ export function LibrarySubNav({ current, className }: { current: LibrarySubView;
         className,
       )}
     >
-      {LIBRARY_SUB_VIEWS.map(({ view, to, label, Icon }) => {
+      {LIBRARY_SUB_VIEWS.filter(({ view }) => view !== 'lists' || isAdmin).map(({ view, to, label, Icon }) => {
         const active = view === current;
         return (
           <Link

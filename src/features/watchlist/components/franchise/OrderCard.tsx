@@ -56,14 +56,16 @@ export function OrderCard({
   const [renameError, setRenameError] = useState<string | null>(null);
   const [renameBusy, setRenameBusy] = useState(false);
   const entryIds = order.entries.map((e) => e.entryId);
+  // Old favourites are all watched: a list counts its titles, not progress through them.
+  const isList = order.kind === 'list';
 
   return (
     <FranchiseCard
       name={order.name}
-      kindLabel="Viewing Order"
-      summary={`${view.watched} of ${view.total} watched`}
-      watchedCount={view.watched}
-      totalCount={view.total}
+      kindLabel={isList ? 'List' : 'Viewing Order'}
+      summary={isList ? `${view.total} ${view.total === 1 ? 'title' : 'titles'}` : `${view.watched} of ${view.total} watched`}
+      watchedCount={isList ? undefined : view.watched}
+      totalCount={isList ? undefined : view.total}
       nextUp={view.nextUp?.title}
       nextUpYear={view.nextUp?.releaseDate?.slice(0, 4) ?? null}
       strip={view.entries.map((e) => ({
@@ -97,7 +99,7 @@ export function OrderCard({
                 }
               }}
             >
-              <label className="sr-only" htmlFor={`rename-${order.id}`}>Order name</label>
+              <label className="sr-only" htmlFor={`rename-${order.id}`}>{isList ? 'List' : 'Order'} name</label>
               <Input id={`rename-${order.id}`} value={draft} maxLength={120} required onChange={(e) => setDraft(e.target.value)} className="min-w-0 flex-1 basis-40" />
               <Button type="submit" disabled={renameBusy || busy}>Save</Button>
               <Button type="button" variant="ghost" onClick={() => setRenaming(false)}>Cancel</Button>
@@ -108,7 +110,7 @@ export function OrderCard({
               <Button type="button" variant="outline" disabled={busy} onClick={() => { setDraft(order.name); setRenameError(null); setRenaming(true); }}>
                 <Pencil className="h-4 w-4" aria-hidden="true" />Rename
               </Button>
-              <AddEntryDialog existingKeys={new Set(order.entries.map((e) => e.key))} onAdd={actions.onAdd} disabled={busy} />
+              <AddEntryDialog noun={order.kind} existingKeys={new Set(order.entries.map((e) => e.key))} onAdd={actions.onAdd} disabled={busy} />
               <Button type="button" variant="outline" className="text-destructive" disabled={busy} onClick={actions.onDelete}>
                 <Trash2 className="h-4 w-4" aria-hidden="true" />Delete
               </Button>
@@ -118,6 +120,7 @@ export function OrderCard({
       )}
       <EntryList
         view={view}
+        noun={order.kind}
         onOpen={onOpen}
         onAddToLibrary={onAddToLibrary}
         onSeenIt={onSeenIt}

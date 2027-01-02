@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { keepPreviousData, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { ChevronsDownUp, ChevronsUpDown } from '@/components/ui/icons';
 import { collectionPartsQuery } from '@/features/watchlist/collection-parts-query';
@@ -27,9 +27,10 @@ import {
 } from '@/features/watchlist/components/franchise/FranchiseRatingsInspector';
 import { EntryList, POSTER_BASE } from '@/features/watchlist/components/franchise/EntryList';
 import { EntryPreviewDialog } from '@/features/watchlist/components/franchise/EntryPreviewDialog';
-import { OrderCard, type OrderActions } from '@/features/watchlist/components/franchise/OrderCard';
+import { OrderCard } from '@/features/watchlist/components/franchise/OrderCard';
 import { TvFranchiseCard } from '@/features/watchlist/components/franchise/TvFranchiseCard';
 import { useAddToLibrary } from '@/features/watchlist/components/franchise/useAddToLibrary';
+import { useOrderActions } from '@/features/watchlist/components/franchise/useOrderActions';
 import {
   buildOrderView,
   collectionsFromLibrary,
@@ -46,26 +47,13 @@ import type { TMDBCollection } from '@/features/watchlist/tmdb-types';
 import { useTMDB } from '@/features/watchlist/useTMDB';
 import { useWatchlist } from '@/features/watchlist/useWatchlist';
 import { DismissedContext, useDismissedSuggestions } from '@/features/watchlist/useDismissedSuggestions';
-import {
-  addEntry,
-  createOrder,
-  deleteOrder,
-  moveEntry,
-  removeEntry,
-  renameOrder,
-  updateEntryNote,
-  viewingOrdersQueryOptions,
-} from '@/features/watchlist/viewing-orders-query';
+import { createOrder, viewingOrdersQueryOptions } from '@/features/watchlist/viewing-orders-query';
 import { useAuth } from '@/contexts/AuthContext';
 import { visibleLibraryFor } from '@/features/watchlist/library-state';
 import { tvSeedIdsOf } from '@/features/watchlist/wikidata-cache-query';
 import { useChoice, useSearchText, useShown } from '@/hooks/useChoice';
-import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
-import { useToast } from '@/hooks/use-toast';
 import { recall, remember } from '@/lib/remember';
 
-/** Postgres unique_violation: the film or show is already in this order. */
-const UNIQUE_VIOLATION = '23505';
 const COLLECTIONS_PER_BATCH = 20;
 
 const OPEN_KEY = 'franchises:open';
@@ -84,9 +72,6 @@ export default function WatchlistFranchises() {
   const { addToLibrary, toggleStopped, isAdding } = useAddToLibrary();
   // Discover's "Not interested" marks: dimmed here rather than dropped.
   const { notInterested } = useDismissedSuggestions();
-  const { askDelete, deleteDialog } = useDeleteConfirm();
-  const { toast } = useToast();
-  const queryClient = useQueryClient();
   const orders = useQuery(viewingOrdersQueryOptions);
   const [selected, setSelected] = useState<{ id: string; category: 'Movies' | 'TV Shows' } | null>(null);
   const [previewEntry, setPreviewEntry] = useState<OrderEntryView | null>(null);
@@ -269,51 +254,7 @@ export default function WatchlistFranchises() {
     [tvFranchises, savedTvOrderNames],
   );
 
-  /** Runs a change, then refreshes the orders. Resolves to an error message, or null on success. */
-  const run = async (action: () => Promise<unknown>, failure: string): Promise<string | null> => {
-    try {
-      await action();
-      await queryClient.invalidateQueries({ queryKey: viewingOrdersQueryOptions.queryKey });
-      return null;
-    } catch (error) {
-      console.error(failure, error);
-      return (error as { code?: string } | null)?.code === UNIQUE_VIOLATION ? 'Already in this order' : failure;
-    }
-  };
-
-  const runWithToast = async (action: () => Promise<unknown>, failure: string) => {
-    const message = await run(action, failure);
-    if (message) toast({ title: message, variant: 'destructive' });
-  };
-
-  /** Orders with a change, or the read that follows it, in flight. */
-  const [busyOrders, setBusyOrders] = useState<ReadonlySet<number>>(new Set());
-  const inOrder = async <T,>(orderId: number, work: () => Promise<T>): Promise<T> => {
-    setBusyOrders((current) => new Set(current).add(orderId));
-    try {
-      return await work();
-    } finally {
-      setBusyOrders((current) => {
-        const next = new Set(current);
-        next.delete(orderId);
-        return next;
-      });
-    }
-  };
-
-  const actionsFor = (order: { id: number; name: string }): OrderActions => ({
-    onRename: (name) => inOrder(order.id, () => run(() => renameOrder(order.id, name), 'Could not rename the order')),
-    onDelete: () =>
-      askDelete({
-        name: order.name,
-        onConfirm: () => inOrder(order.id, () => runWithToast(() => deleteOrder(order.id), 'Could not delete the order')),
-      }),
-    onAdd: (entry) => inOrder(order.id, () => run(() => addEntry(order.id, entry), 'Could not add to the order')),
-    onRemove: (entryId) => void inOrder(order.id, () => runWithToast(() => removeEntry(entryId), 'Could not remove the entry')),
-    onNote: (entryId, note) => inOrder(order.id, () => run(() => updateEntryNote(entryId, note), 'Could not save the note')),
-    onMove: (entryIds, from, to) =>
-      void inOrder(order.id, () => runWithToast(() => moveEntry(order.id, entryIds, from, to), 'Could not move the entry')),
-  });
+  const { run, runWithToast, busyOrders, actionsFor, deleteDialog } = useOrderActions('order');
 
   const openEntry = (entry: OrderEntryView) => {
     if (entry.libraryId) setSelected({ id: entry.libraryId, category: entry.mediaType === 'movie' ? 'Movies' : 'TV Shows' });

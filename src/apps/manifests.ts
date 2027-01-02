@@ -229,6 +229,12 @@ export const CORE_APP_MANIFESTS: readonly AppManifest[] = [
         description: 'Film and television franchises and shared universes.',
       },
       {
+        path: '/watchlist/lists',
+        title: 'Lists · Watchlist',
+        description: 'The owner’s own lists of films and series.',
+        noindex: true,
+      },
+      {
         path: '/watchlist/facts',
         title: 'Stats · Watchlist',
         description: 'Viewing statistics, runtime totals, and genre breakdowns.',

@@ -229,7 +229,7 @@ export interface TvFranchiseSummary {
   entries: OrderEntryInput[];
 }
 
-const stripTrailingYear = (title: string): string =>
+export const stripTrailingYear = (title: string): string =>
   title.replace(/\s*\((?:19|20)\d{2}\)\s*$/, '').trim();
 
 /**

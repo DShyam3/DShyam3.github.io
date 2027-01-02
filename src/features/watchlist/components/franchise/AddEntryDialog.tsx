@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { Plus } from '@/components/ui/icons';
+import { Button } from '@/components/ui/button';
 import { TmdbSearchDialog } from '@/features/watchlist/components/TmdbSearchDialog';
 import { useTMDB, type TMDBResult } from '@/features/watchlist/useTMDB';
 import type { OrderEntryInput } from '@/features/watchlist/franchise';
@@ -9,11 +11,13 @@ export function AddEntryDialog({
   existingKeys,
   onAdd,
   disabled = false,
+  noun = 'order',
 }: {
   existingKeys: Set<string>;
   /** Resolves to an error message, or null once added. */
   onAdd: (entry: OrderEntryInput) => Promise<string | null>;
   disabled?: boolean;
+  noun?: 'order' | 'list';
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -34,8 +38,14 @@ export function AddEntryDialog({
       open={open}
       onOpenChange={setOpen}
       triggerLabel="Add film or show"
-      title="Add to this order"
-      description="Search TMDB to add to the end of this order."
+      trigger={
+        // Beside Rename and Delete, and dressed like them.
+        <Button type="button" variant="outline" disabled={disabled} aria-label="Add film or show">
+          <Plus className="h-4 w-4" aria-hidden="true" />Add
+        </Button>
+      }
+      title={`Add to this ${noun}`}
+      description={`Search TMDB to add to the end of this ${noun}.`}
       searchLabel="Film or series"
       placeholder="Search films and series"
       query={query}
@@ -46,7 +56,7 @@ export function AddEntryDialog({
       isDisabled={(r) => disabled || existingKeys.has(keyOf(r)) || pending.has(keyOf(r))}
       renderStatus={(r) =>
         existingKeys.has(keyOf(r)) ? (
-          <span className="text-xs font-bold text-foreground">In this order</span>
+          <span className="text-xs font-bold text-foreground">In this {noun}</span>
         ) : pending.has(keyOf(r)) ? (
           <span className="text-xs text-muted-foreground">Adding…</span>
         ) : failures[keyOf(r)] ? (

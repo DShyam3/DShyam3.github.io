@@ -20,8 +20,6 @@ App folder: `src/features/watchlist/`.
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
-| WAT-F5 | P2 | S | Pin a countdown. The reading side exists; nothing sets it | nothing |
-| WAT-F7 | P2 | M | Custom lists, such as "Comfort rewatches" | two tables |
 | WAT-F9 | P3 | M | Edit several titles at once | nothing |
 | WAT-F10 | P3 | M | Releases as a calendar feed | share the mechanism with the Finance calendar link |
 | WAT-F11 | P3 | S | A yearly goal | nothing |

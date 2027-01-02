@@ -35,7 +35,9 @@ export function plainRows(table, count = 7) {
 }
 
 const title = i => i % 3 ? `Example Title ${i}` : `Example Title ${i} ${LONG}`;
-const film = i => ({ ...plainRows('movies', 1)[0], id: 100 + i, title: title(i), genre: 'Drama', genre_ids: [18], platform: 'Netflix', platforms: ['Netflix'], watch_links: {}, original_language: 'en', origin_country: ['GB'], release_date: day(i * 40), release_year: NOW.getFullYear() - i, runtime: 110, library_state: 'active', watched: i % 2 === 0, watched_at: i % 2 ? null : new Date(NOW.getTime() - i * 864e5).toISOString(), franchise: i < 6 ? 'Example Saga' : null, additional_franchises: [], tmdb_id: null, collection_id: null, collection_name: null, imdb_rating: 7.8, cinema_facts: null, pinned: false });
+const film = i => ({ ...plainRows('movies', 1)[0], id: 100 + i, title: title(i), genre: 'Drama', genre_ids: [18], platform: 'Netflix', platforms: ['Netflix'], watch_links: {}, original_language: 'en', origin_country: ['GB'], release_date: day(i * 40), release_year: NOW.getFullYear() - i, runtime: 110, library_state: 'active', watched: i % 2 === 0, watched_at: i % 2 ? null : new Date(NOW.getTime() - i * 864e5).toISOString(), franchise: i < 6 ? 'Example Saga' : null, additional_franchises: [], tmdb_id: null, collection_id: null, collection_name: null, imdb_rating: 7.8, cinema_facts: null, pinned: false,
+  // The last is still to come, so Today has a countdown to draw.
+  ...(i === 11 && { release_date: day(-20), tmdb_id: 30, pinned: true }) });
 const show = i => {
   const seasons = [1, 2, 6, 15][i % 4];
   const row = { ...plainRows('tv_shows', 1)[0], id: i + 1, title: title(i), genre: 'Drama', genre_ids: [18], platform: 'Netflix', platforms: ['Netflix'], watch_links: {}, original_language: 'en', origin_country: ['GB'], release_date: day(900), library_state: 'watching', status: 'Ended', franchise: null, additional_franchises: [], tmdb_id: null, creators: ['Ann Example'], top_cast: ['Alexandra Examplehaugh', 'Cy Example'], cinema_facts: null, imdb_rating: 8.1, pinned: false };
@@ -167,6 +169,11 @@ const ROWS = {
   tv_show_seasons: shows.flatMap(row => row.tv_show_seasons.map(season => ({ ...season, tv_shows: row }))),
   watchlist_rewatches: rewatches,
   watchlist_notes: [{ id: 1, movie_id: null, tv_show_id: 1, note: `An invented note ${LONG}.`, updated_at: NOW.toISOString() }],
+  viewing_orders: [['order', 'Example saga', 3], ['list', `Example rewatches ${LONG} Anextremelylongwordthatdoesnotbreakanywhereatall`, 12], ['list', 'Sunday films', 1], ['list', 'Nothing yet', 0]].map(([kind, name, count], i) => ({
+    id: i + 1, kind, name, description: null, tmdb_collection_id: null, created_at: NOW.toISOString(),
+    // The second and third are in the library: a joined show, and the film still to come.
+    entries: times(count, e => ({ id: i * 100 + e + 1, position: e + 1, media_type: e === 1 ? 'tv' : 'movie', tmdb_id: [1000, 20, 30][e] ?? 1000 + e, title: `Example Title ${e ? e : LONG}`, release_date: day(e === 2 ? -20 : e * 300), poster: null, note: e === 1 ? `An invented note ${LONG}.` : null })),
+  })),
   watchlist_subscriptions: [{ platform: 'Netflix' }],
   watchlist_events: [101, 103, 105, 107, 109].map((entity_id, i) => ({ id: i + 1, entity_type: 'movie', entity_id, kind: 'platform_change', occurred_at: new Date(NOW.getTime() - (i + 1) * 864e5).toISOString(), payload: { from: null, to: 'Netflix' } })),
   inventory_items: inventory,

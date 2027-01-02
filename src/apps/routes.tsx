@@ -39,6 +39,7 @@ const Watchlist = lazy(() => import('@/features/watchlist/WatchlistPage'));
 const WatchlistFavourites = lazy(() => import('@/features/watchlist/pages/WatchlistFavourites'));
 const WatchlistFinished = lazy(() => import('@/features/watchlist/pages/WatchlistFinished'));
 const WatchlistDiary = lazy(() => import('@/features/watchlist/pages/WatchlistDiary'));
+const WatchlistLists = lazy(() => import('@/features/watchlist/pages/WatchlistLists'));
 const WatchlistFranchises = lazy(() => import('@/features/watchlist/pages/WatchlistFranchises'));
 const Dev = lazy(() => import('@/features/dev/DevPage'));
 const News = lazy(() => import('@/features/news/NewsPage'));
@@ -87,6 +88,7 @@ const CORE_ROUTE_BINDINGS: Record<string, AppRouteBinding> = {
       '/watchlist/finished': <WatchlistFinished />,
       '/watchlist/diary': <WatchlistDiary />,
       '/watchlist/franchises': <WatchlistFranchises />,
+      '/watchlist/lists': <WatchlistLists />,
       '/watchlist/facts': <WatchlistFacts />,
     },
   },

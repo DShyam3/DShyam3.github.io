@@ -127,6 +127,7 @@ export function EntryList({
   onToggleStopped,
   isAdding,
   edits,
+  noun = 'order',
 }: {
   view: OrderView;
   onOpen: (entry: OrderEntryView) => void;
@@ -139,6 +140,7 @@ export function EntryList({
   onToggleStopped?: (entry: OrderEntryView) => void;
   isAdding?: (key: string) => boolean;
   edits?: EntryEdits;
+  noun?: 'order' | 'list';
 }) {
   const [editing, setEditing] = useState<number | null>(null);
   const [filterMode, setFilterMode] = useState<'all' | 'remaining'>('all');
@@ -148,7 +150,7 @@ export function EntryList({
   const started = franchiseStarted(view);
 
   if (view.entries.length === 0) {
-    return <p className="text-sm text-muted-foreground">Nothing in this order yet.</p>;
+    return <p className="text-sm text-muted-foreground">Nothing in this {noun} yet.</p>;
   }
 
   const remainingCount = view.total - view.watched;

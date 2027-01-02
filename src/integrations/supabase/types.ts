@@ -4460,6 +4460,7 @@ export type Database = {
           created_at: string
           description: string | null
           id: number
+          kind: string
           name: string
           tmdb_collection_id: number | null
         }
@@ -4468,6 +4469,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           id?: never
+          kind?: string
           name: string
           tmdb_collection_id?: number | null
         }
@@ -4475,6 +4477,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           id?: never
+          kind?: string
           name?: string
           tmdb_collection_id?: number | null
         }
@@ -5038,6 +5041,10 @@ export type Database = {
       part_tv_show: {
         Args: { p_id: number; p_tmdb_id: number }
         Returns: number | null
+      }
+      pin_title: {
+        Args: { p_movie_id?: number; p_tv_show_id?: number }
+        Returns: undefined
       }
       prune_unowned_tv_episodes: {
         Args: { p_ids: number[] }

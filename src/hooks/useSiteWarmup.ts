@@ -30,7 +30,7 @@ import {
   upcomingMoviesQuery,
   watchlistEventsQuery,
 } from '@/features/watchlist/useWatchlistNews';
-import { viewingOrdersQueryOptions } from '@/features/watchlist/viewing-orders-query';
+import { listsQuery, viewingOrdersQueryOptions } from '@/features/watchlist/viewing-orders-query';
 import { prefersSavedData } from '@/lib/idle';
 import { financeReading, promoteFinanceReads } from '@/integrations/supabase/write-tracking-fetch';
 import { imageCacheQuery, type ImageCacheRow } from '@/lib/images/image-cache';
@@ -48,7 +48,7 @@ import { frequentPages, recordVisit } from './warm-visits';
 
 const optionalPages = [
   '/watchlist', '/watchlist/discover', '/watchlist/diary', '/watchlist/franchises',
-  '/watchlist/favourites', '/watchlist/finished', '/watchlist/facts', '/',
+  '/watchlist/favourites', '/watchlist/finished', '/watchlist/facts', '/watchlist/lists', '/',
   ...collections.map(c => c.path).filter(path => path !== '/inventory'), '/news',
 ];
 
@@ -97,6 +97,7 @@ export function useSiteWarmup(requestFinance: (requested: boolean) => void) {
       '/watchlist/finished': [() => import('@/features/watchlist/pages/WatchlistFinished')],
       '/watchlist/diary': [() => import('@/features/watchlist/pages/WatchlistDiary')],
       '/watchlist/franchises': [() => import('@/features/watchlist/pages/WatchlistFranchises')],
+      '/watchlist/lists': [() => import('@/features/watchlist/pages/WatchlistLists')],
       '/watchlist/facts': [() => import('@/features/watchlist/pages/WatchlistFacts')],
       '/thoughts/year-in-hours': [() => import('@/features/thoughts/YearInHoursPage'), () => import('@/features/thoughts/YearInHours')],
       '/thoughts/money-hub': [() => import('@/features/thoughts/MoneyHubPage'), () => import('@/features/thoughts/MoneyHub')],
@@ -145,6 +146,7 @@ export function useSiteWarmup(requestFinance: (requested: boolean) => void) {
         read(merchantLogosQuery),
       ];
       tasks['/links'].push(read(linkChecksQuery));
+      tasks['/watchlist/lists'] = [...library, read(listsQuery)];
       const answers = read(dismissedSuggestionsQuery);
       tasks['/watchlist/franchises'].push(answers);
       tasks['/watchlist/discover'].push(answers, read(notSeenQuery), async () => {

@@ -5,7 +5,11 @@ import { Input } from '@/components/ui/input';
 
 /** "New viewing order": a button that opens a one-field form. `onCreate`
  *  resolves to an error message, or null once saved; the form closes only then. */
-export function NewOrderForm({ onCreate }: { onCreate: (name: string) => Promise<string | null> }) {
+export function NewOrderForm({ onCreate, noun = 'viewing order', example = 'Marvel in release order' }: {
+  onCreate: (name: string) => Promise<string | null>;
+  noun?: string;
+  example?: string;
+}) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -14,7 +18,7 @@ export function NewOrderForm({ onCreate }: { onCreate: (name: string) => Promise
   if (!open) {
     return (
       <Button type="button" variant="outline" className="gap-2" onClick={() => setOpen(true)}>
-        <Plus className="h-4 w-4" aria-hidden="true" />New viewing order
+        <Plus className="h-4 w-4" aria-hidden="true" />New {noun}
       </Button>
     );
   }
@@ -39,8 +43,8 @@ export function NewOrderForm({ onCreate }: { onCreate: (name: string) => Promise
         }
       }}
     >
-      <label className="sr-only" htmlFor="new-order-name">Viewing order name</label>
-      <Input id="new-order-name" value={name} maxLength={120} required onChange={(e) => setName(e.target.value)} placeholder="Name, e.g. Marvel in release order" className="min-w-0 flex-1 basis-64" />
+      <label className="sr-only" htmlFor="new-order-name">Name of the new {noun}</label>
+      <Input id="new-order-name" value={name} maxLength={120} required onChange={(e) => setName(e.target.value)} placeholder={`Name, e.g. ${example}`} className="min-w-0 flex-1 basis-64" />
       <Button type="submit" disabled={busy}>Create</Button>
       <Button type="button" variant="ghost" onClick={() => { setError(null); setOpen(false); }}>Cancel</Button>
       {error && <p role="alert" className="basis-full text-sm text-destructive">{error}</p>}

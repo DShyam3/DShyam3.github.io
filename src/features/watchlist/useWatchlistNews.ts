@@ -53,9 +53,9 @@ export interface PinnedTitle {
 }
 
 /**
- * The pinned title for the countdown widget (docs/watchlist/HISTORY.md 8.A-C). Nothing in
- * the app sets `pinned` yet and nothing enforces a single one, so this takes
- * one row from each table and prefers the show.
+ * The pinned title for the countdown widget (docs/watchlist/HISTORY.md 8.A-C). `pinTitle`
+ * keeps it to one, but parting two shows can bring an old pin back, so this
+ * takes one row from each table and prefers the show.
  */
 export const pinnedTitleQuery = queryOptions({
   queryKey: ['watchlist', 'news', 'pinned-title'],
@@ -117,6 +117,12 @@ export const pinnedTitleQuery = queryOptions({
   },
   retry: false,
 });
+
+/** Counts down to this title instead of the last one; null takes the pin off. */
+export async function pinTitle(title: { kind: 'movie' | 'show'; id: string } | null): Promise<void> {
+  const { error } = await supabase.rpc('pin_title', !title ? {} : title.kind === 'movie' ? { p_movie_id: Number(title.id) } : { p_tv_show_id: Number(title.id) });
+  if (error) throw error;
+}
 
 export function usePinnedTitle() {
   const { data, isPending, isError } = useQuery(pinnedTitleQuery);

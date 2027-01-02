@@ -40,7 +40,7 @@ The first link in each row opens the implemented feature list. The last link ope
 ## What changed in the plans
 
 - **Added** SIT-F31 for prioritising reads, DEV-F9 for timings, FIN-F54 for the reference lists and WAT-F26 for TV delays. The [comparison](ROADMAP.md#first-comparison) tests their value separately.
-- **Narrowed** SIT-F3, SIT-F4, FIN-F12 and NEW-C4 to the remaining work shown above. These stay open. The other partial items, including DEV-F6 and WAT-F5, already describe the gap.
+- **Narrowed** SIT-F3, SIT-F4, FIN-F12 and NEW-C4 to the remaining work shown above. These stay open. The other partial items, including DEV-F6, already describe the gap.
 - **Kept separate** server job progress and browser loading, a downloadable backup and a tested restore, a calendar feed and a list of dates, and navigation to a record and permission to read it.
 
 ## In the tree, deployment unverified
@@ -65,7 +65,7 @@ Each ID appears once in this table. A row shows where to review related work tog
 | Find and open records | SIT-F3 SIT-F4 NEW-F11 PRO-F4 | Reuse addresses and filters. Check private results, Back and direct entry. |
 | Access and publishing | SIT-F5 SIT-F11 BEL-C2 THO-F1 THO-F2 THO-F3 | Test guest, owner and draft visibility. Keep authentication changes separate from editing. |
 | Record links | SIT-F9 REC-F7 BEL-F4 FIN-F18 INV-F11 INS-F4 PHO-F5 PHO-F6 TRA-F14 THO-F6 | Try a cookbook first. Require permission on both ends of every link. |
-| Calendar and dates | SIT-F8 SIT-F22 TRA-F6 TRA-F11 TRA-F25 WAT-F5 WAT-F10 IDE-7 IDE-4 | Read dates once per app. Preserve local days and private calendars. Decide if Today covers Life Admin. |
+| Calendar and dates | SIT-F8 SIT-F22 TRA-F6 TRA-F11 TRA-F25 WAT-F10 IDE-7 IDE-4 | Read dates once per app. Preserve local days and private calendars. Decide if Today covers Life Admin. |
 | Recovery and offline use | TRA-F3 SIT-F30 SIT-F10 SIT-F16 SIT-F17 | Prove a round trip with invented data. Decide what may persist before private offline access. |
 | Files and previews | SIT-F7 SIT-F12 BOO-C4 PHO-F3 TRA-F9 TRA-F10 TRA-F13 TRA-F16 | Reuse display sizes and file checks. Verify references before deletion. Keep local originals distinct. |
 | URL capture and reading | LIN-F6 LIN-F7 LIN-F8 ART-F3 ART-F4 ART-F6 THO-F4 THO-F5 THO-F12 BOO-F6 | Share safe fetch and word counts. Preserve private text, attribution and source-specific notes. |
@@ -78,7 +78,7 @@ Each ID appears once in this table. A row shows where to review related work tog
 | Travel journals and import | TRA-F20 TRA-F4 TRA-F5 TRA-F15 TRA-F17 TRA-C5 | Check re-import and undo together. Stickers and favourite places have no effect on country counts. |
 | Watch history | WAT-F9 WAT-F11 WAT-F17 WAT-F13 WAT-C2 | Preserve the first watch, extra watches and unknown dates through import and export. |
 | Discover ranking and reasons | WAT-F24 WAT-F25 | Reuse the trend feeds and film and series scores to explain a match. Keep the current exclusions. |
-| Watchlist sources and lists | WAT-F7 WAT-F15 WAT-F18 WAT-F12 | Use existing service data first. Check source availability before new integrations. |
+| Watchlist sources and lists | WAT-F15 WAT-F18 WAT-F12 | Use existing service data first. Check source availability before new integrations. |
 | News catalogue and feeds | NEW-F2 NEW-F3 NEW-F4 NEW-F5 NEW-F6 NEW-F8 NEW-F9 NEW-C3 NEW-C4 | Reuse stored scores. Separate changed values, price history and feed freshness. |
 | Finance files and sources | FIN-B5 FIN-F8 FIN-F31 FIN-F36 FIN-F38 INV-F9 | Use private files and explicit review. A page preload must never trigger a bank refresh. |
 | Payments and reconciliation | FIN-F19 FIN-F20 FIN-F29 FIN-F30 FIN-F39 FIN-F42 FIN-F43 | Undo keeps a payment's identity, split and matches; anything new must too. Review the other parts of F20 separately. |

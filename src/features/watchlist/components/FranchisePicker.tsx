@@ -11,7 +11,7 @@ const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
  * Picks a franchise from the library's names, or names a new one, in the
  * site's own menu: a `<datalist>` opens the browser's unthemed one.
  */
-export function FranchisePicker({ label, placeholder, options, taken = [], current, note, searchPlaceholder, disabled, onPick, className }: {
+export function FranchisePicker({ label, placeholder, options, taken = [], current, note, searchPlaceholder, disabled, onPick, className, noun = 'franchise' }: {
   /** Accessible name of the trigger. */
   label: string;
   /** Shown on the trigger when nothing is picked. */
@@ -28,6 +28,8 @@ export function FranchisePicker({ label, placeholder, options, taken = [], curre
   disabled?: boolean;
   onPick: (name: string) => void;
   className?: string;
+  /** What a name stands for. */
+  noun?: 'franchise' | 'list';
 }) {
   const [open, setOpen] = useState(false);
   const noteId = useId();
@@ -61,19 +63,19 @@ export function FranchisePicker({ label, placeholder, options, taken = [], curre
           <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 opacity-50" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[max(var(--radix-popover-trigger-width),16rem)] max-w-[calc(100vw-2rem)] p-0">
+      <PopoverContent align="start" collisionPadding={16} className="w-[max(var(--radix-popover-trigger-width),16rem)] max-w-[calc(100vw-2rem)] p-0">
         <Command className="rounded-md">
           <CommandInput
             value={search}
             onValueChange={(value) => setSearch(value.slice(0, MAX_NAME))}
-            placeholder={searchPlaceholder ?? (current ? 'Move to another franchise…' : 'Find or name a franchise…')}
-            aria-label={`${label}: find or name a franchise`}
+            placeholder={searchPlaceholder ?? (current ? `Move to another ${noun}…` : `Find or name a ${noun}…`)}
+            aria-label={`${label}: find or name a ${noun}`}
             aria-describedby={note ? noteId : undefined}
             className="text-base sm:text-sm"
           />
           {note && <p id={noteId} className="border-b border-border/50 px-3 py-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">{note}</p>}
           <CommandList className="max-h-64 space-y-0 p-1">
-            {!canCreate && <CommandEmpty>{isTaken ? 'Already on this title.' : 'No franchises yet. Type a name to add one.'}</CommandEmpty>}
+            {!canCreate && <CommandEmpty>{isTaken ? 'Already on this title.' : `No ${noun}s yet. Type a name to add one.`}</CommandEmpty>}
             {canCreate && (
               // Valued as typed, so it outranks longer names it prefixes:
               // Enter saves what was typed, as the old field did.

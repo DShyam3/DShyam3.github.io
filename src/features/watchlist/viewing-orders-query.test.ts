@@ -1,8 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient } from '@tanstack/react-query';
+import type { WatchlistItem } from './watchlist-types';
 import {
   addEntry,
   createOrder,
+  entryForItem,
+  entriesHolding,
+  listsQuery,
   moveEntry,
   reorderedIds,
   updateEntryNote,
@@ -141,5 +145,39 @@ describe('viewing orders', () => {
   it('throws when the RPC fails', async () => {
     db.results.rpc = { data: null, error: new Error('rpc failed') };
     await expect(moveEntry(5, [10, 11], 0, 1)).rejects.toThrow('rpc failed');
+  });
+
+  it('asks for the two kinds apart', async () => {
+    db.results['viewing_orders.select'] = { data: [], error: null };
+    const client = new QueryClient();
+    await client.fetchQuery(viewingOrdersQueryOptions);
+    await client.fetchQuery(listsQuery);
+    expect(callsTo('viewing_orders', 'eq').map((c) => c.args)).toEqual([['kind', 'order'], ['kind', 'list']]);
+  });
+
+  it('makes an order unless told to make a list', async () => {
+    db.results['viewing_orders.insert'] = { data: { id: 7 }, error: null };
+    await createOrder({ name: 'Saga' });
+    await createOrder({ name: 'Comfort rewatches', kind: 'list' });
+    expect(callsTo('viewing_orders', 'insert').map((c) => (c.args[0] as { kind: string }).kind)).toEqual(['order', 'list']);
+  });
+});
+
+describe('a library title on a list', () => {
+  const show = { id: '5', category: 'TV Shows', title: 'Example Series (2020)', tmdb_id: 10, release_date: '2020-01-02T00:00:00Z', joined_shows: [{ tmdb_id: 11, title: 'Later', first_season: 2 }] } as unknown as WatchlistItem;
+  const list = (...entries: ReturnType<typeof entry>[]) => ({
+    id: 1, kind: 'list' as const, name: 'Example', description: null, tmdbCollectionId: null,
+    entries: entries.map((e, i) => ({ ...e, entryId: i + 1 })),
+  });
+
+  it('becomes an entry, unless TMDB does not know it', () => {
+    expect(entryForItem(show)).toEqual({ key: 'tv:10', mediaType: 'tv', tmdbId: 10, title: 'Example Series', releaseDate: '2020-01-02', poster: null });
+    expect(entryForItem({ ...show, tmdb_id: undefined })).toBeNull();
+  });
+
+  it('is found under a show joined to it, and not under a film with the same number', () => {
+    expect(entriesHolding(list(entry(11, 'tv'), entry(12, 'tv')), show).map((e) => e.entryId)).toEqual([1]);
+    expect(entriesHolding(list(entry(10, 'tv'), entry(11, 'tv')), show)).toHaveLength(2);
+    expect(entriesHolding(list(entry(10, 'movie')), show)).toEqual([]);
   });
 });

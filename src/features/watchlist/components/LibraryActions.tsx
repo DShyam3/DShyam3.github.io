@@ -1,21 +1,23 @@
 import { useMemo, useRef, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { CalendarDays } from '@/components/ui/icons';
+import { CalendarDays, Timer } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuth } from '@/contexts/AuthContext';
 import { useWatchlist, type WatchlistItem } from '../useWatchlist';
-import { visibleLibraryFor, type LibraryState } from '../library-state';
+import { isFollowedState, nextRelease, visibleLibraryFor, type LibraryState } from '../library-state';
 import { describeWatchedAt, todayLocal } from '../watched-when';
 import { newestFirst, rewatchChoices, type Rewatch } from '../rewatch';
 import { deleteRewatch, logRewatch, rewatchesQuery, useOnline } from '../rewatch-query';
 import { filmUniversesFromMembers, recognisedFranchise, tvFranchisesFromLinks, type UniverseLibraryFilm } from '../franchise';
 import { useTMDB } from '../useTMDB';
+import { pinnedTitleQuery, pinTitle } from '../useWatchlistNews';
 import { tvSeedIdsOf } from '../wikidata-cache-query';
 import { WatchedWhenMenu } from './WatchedWhenMenu';
 import { FranchisePicker } from './FranchisePicker';
 import { RewatchDates, WatchedAgainMenu } from './Rewatches';
+import { TitleLists } from './TitleLists';
 import { TitleNote } from './TitleNote';
 
 interface LibraryActionsProps {
@@ -123,6 +125,13 @@ export function LibraryActions({
     : undefined;
   const canRewatch = isAdmin && (isShow ? againChoices!.length > 0 : isFilm && Boolean(item.watched));
 
+  const { data: pinned } = useQuery({ ...pinnedTitleQuery, enabled: isAdmin });
+  const isPinned = pinned?.media_type === (isShow ? 'tv' : 'movie') && String(pinned.id) === item.id;
+  // A pin stays after its day; Today stops showing it then.
+  const counting = isPinned && (pinned.release_date ?? '').slice(0, 10) >= todayLocal();
+  // Only what Today would count down to: something followed, with a date still to come.
+  const canPin = isPinned || (isFollowedState(item.library_state) && !(isFilm && item.watched) && nextRelease(item) !== null);
+
   if (!isAdmin && !onSchedule) return null;
 
   const taken = [ownFranchise, recognised?.name, ...(item.additional_franchises ?? [])].filter((name): name is string => Boolean(name));
@@ -161,6 +170,11 @@ export function LibraryActions({
     await reread();
   };
 
+  const togglePin = async () => {
+    await pinTitle(isPinned ? null : { kind: isShow ? 'show' : 'movie', id: item.id });
+    await client.invalidateQueries({ queryKey: pinnedTitleQuery.queryKey });
+  };
+
   const removeRewatch = async (rewatch: Rewatch) => {
     await deleteRewatch(rewatch.id);
     await reread();
@@ -189,6 +203,20 @@ export function LibraryActions({
             {isScheduled ? 'Scheduled' : 'Schedule'}
           </Button>
         ) : null}
+
+        {isAdmin && canPin && (
+          <Button
+            type="button"
+            variant={isPinned ? 'secondary' : 'outline'}
+            size="sm"
+            disabled={saving || !online}
+            onClick={() => void save(togglePin)}
+            className="h-8 gap-2 px-3 text-xs"
+          >
+            <Timer className="h-3.5 w-3.5" aria-hidden="true" />
+            {counting ? 'Counting down' : isPinned ? 'Unpin countdown' : 'Count down'}
+          </Button>
+        )}
 
         {isAdmin && item.category === 'Movies' ? (
           item.watched ? (
@@ -340,6 +368,8 @@ export function LibraryActions({
           ))}
         </div>
       )}
+
+      {isAdmin && (isFilm || isShow) && <TitleLists item={item} disabled={!online || saving} save={save} />}
 
       {isAdmin && (
         <RewatchDates
