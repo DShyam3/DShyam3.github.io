@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import type { RecurringBill } from '@/features/finance/finance-types';
+import { billFace, byCompany } from '@/lib/finance/bill-face';
 import { evidenceOf, scheduleBills, settledBillIdsForCurrentMonth, weeksThisMonth } from '@/lib/finance/bill-schedule';
 import { atThisMonthsPrice, priceOn } from '@/lib/finance/bill-plan';
 import { toISODate } from '@/lib/finance/dates';
@@ -17,8 +18,10 @@ import { earlyPaymentTarget, HOW_OFTEN, joinCandidates, type RecurringCandidate 
 import { yearTotals, type Subscription } from '@/lib/finance/subscriptions';
 import { formatDate, formatDayMonth, formatMonthYear } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
+import { MerchantAvatar } from '../../components/MerchantAvatar';
 import { useFinanceData } from '../../FinanceDataContext';
 import { billsThisMonth } from '../../finance-defaults';
+import { formatGBP } from '../../utils/calculations';
 import { pathForTab } from '../../surfaces';
 import { useSpendingLedger } from '../../useSpendingLedger';
 import { MoneyCalendar } from '../calendar/MoneyCalendar';
@@ -74,6 +77,39 @@ function StatusPill({ status }: { status: BillRowStatus }) {
       {status === 'paid' && <Check className="size-3" aria-hidden="true" />}
       {PILL[status].label}
     </span>
+  );
+}
+
+/** Its logo, or the same room left empty under the company's own. */
+const BillMark = ({ bill, inside }: { bill: RecurringBill; inside: boolean }) => (inside
+  ? <span aria-hidden="true" className="w-8 shrink-0 [@container(min-width:26rem)]:w-9" />
+  : <ThingFace thing={keyOf('bill', bill.id)} className="mt-1 size-8 [@container(min-width:26rem)]:size-9" />);
+
+/** Heads several bills of one company with what they come to. Later bills have no amount together: one may be yearly and the next quarterly. */
+function CompanyRow({ company, count, amount, spent, spentWords, later }: { company: string; count: number; amount?: number; spent: number | null; spentWords: string; later?: boolean }) {
+  const [middle, wide] = later
+    ? ['hidden [@container(min-width:34rem)]:table-cell', 'hidden [@container(min-width:42rem)]:table-cell']
+    : ['hidden [@container(min-width:44rem)]:table-cell', 'hidden [@container(min-width:54rem)]:table-cell'];
+  return (
+    <tr className="border-t border-border">
+      <th scope="row" className="py-3 pr-4 text-left font-normal">
+        <span className="flex min-w-0 items-center gap-2 [@container(min-width:26rem)]:gap-3">
+          <MerchantAvatar merchant={company} className="size-8 [@container(min-width:26rem)]:size-9" />
+          <span className="flex min-w-0 flex-1 flex-col gap-1">
+            <b className="line-clamp-2 [overflow-wrap:anywhere]">{company}</b>
+            <span className="text-xs text-muted-foreground">
+              {count} bills
+              {spent !== null && <span className={later ? '[@container(min-width:42rem)]:hidden' : '[@container(min-width:54rem)]:hidden'}> · {formatGBP(spent)} {spentWords}</span>}
+            </span>
+          </span>
+        </span>
+      </th>
+      <td className={middle} />
+      <td className="whitespace-nowrap py-3 pl-2 text-right font-bold tabular-nums [@container(min-width:44rem)]:pl-4">{amount === undefined ? '' : formatGBP(amount)}</td>
+      <td className={cn(wide, 'whitespace-nowrap py-3 pl-6 text-right tabular-nums text-muted-foreground')}>{spent !== null ? formatGBP(spent) : '–'}</td>
+      {!later && <td className={middle} />}
+      <td />
+    </tr>
   );
 }
 
@@ -198,6 +234,11 @@ export default function BillsPage({
   const laterSpentTotal = sumSpent(shownLater.map(l => l.bill));
   const usedToSpentTotal = sumSpent(usedTo);
 
+  const monthAmount = ({ bill, date }: BillRow): number => {
+    const times = weeks.get(bill.id);
+    return Math.round(priceOn(bill, date ?? today) * 100) * (times ? times.paid + times.left : 1) / 100;
+  };
+
   const menu = (bill: RecurringBill, row?: BillRow) => {
     const paidOn = lastPaid(bill);
     const early = onPayEarly ? earlyPaymentTarget(bill, today) : undefined;
@@ -275,17 +316,21 @@ export default function BillsPage({
         </tr>
       </thead>
       <tbody>
-        {items.map(({ bill, when, detail }) => {
+        {byCompany(items, item => billFace(item.bill).company).flatMap(({ company, rows: own }) => [own.length > 1 && (
+          <CompanyRow key={`company-${own[0]!.bill.id}`} company={company} count={own.length} spent={sumSpent(own.map(item => item.bill))} spentWords={spentLabel.toLowerCase()} later />
+        ), ...own.map(({ bill, when, detail }) => {
           const spent = spentOn(bill.id);
+          const { what } = billFace(bill);
+          const inside = own.length > 1;
           return (
             <tr key={bill.id} className="border-t border-border">
               <th scope="row" className="py-3 pr-4 text-left font-normal">
                 <div className="flex w-full min-w-0 items-start gap-2 [@container(min-width:26rem)]:gap-3">
-                  <ThingFace thing={keyOf('bill', bill.id)} className="mt-1 size-8 [@container(min-width:26rem)]:size-9" />
+                  <BillMark bill={bill} inside={inside} />
                   <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
-                    <ThingName thing={keyOf('bill', bill.id)} className="max-w-full font-bold"><span className="line-clamp-2 [overflow-wrap:anywhere]">{bill.name}</span></ThingName>
+                    <ThingName thing={keyOf('bill', bill.id)} className="max-w-full font-bold"><span className="line-clamp-2 [overflow-wrap:anywhere]">{inside && what || company}</span></ThingName>
                     <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                      <span>{detail}</span>
+                      <span>{!inside && what ? `${what} · ` : ''}{detail}</span>
                       <span className="[@container(min-width:34rem)]:hidden">{detail ? ' · ' : ''}{when}</span>
                       {spent !== null && <span className="[@container(min-width:42rem)]:hidden"> · {formatGBP(spent)} {spentLabel.toLowerCase()}</span>}
                     </span>
@@ -299,7 +344,7 @@ export default function BillsPage({
               <td className="py-1 pl-1 text-right">{menu(bill)}</td>
             </tr>
           );
-        })}
+        })])}
       </tbody>
       {spentTotal !== null && (
         <tfoot className="hidden [@container(min-width:42rem)]:table-footer-group">
@@ -387,8 +432,16 @@ export default function BillsPage({
                     </tr>
                   </thead>
                   <tbody>
-                    {shownRows.map(row => {
+                    {byCompany(shownRows, row => billFace(row.bill).company).flatMap(({ company, rows: own }) => [own.length > 1 && (
+                      <CompanyRow
+                        key={`company-${own[0]!.bill.id}`} company={company} count={own.length}
+                        amount={own.reduce((sum, row) => sum + Math.round(monthAmount(row) * 100), 0) / 100}
+                        spent={sumSpent(own.map(row => row.bill))} spentWords="spent so far"
+                      />
+                    ), ...own.map(row => {
                       const { bill, date, status } = row;
+                      const { what } = billFace(bill);
+                      const inside = own.length > 1;
                       const canPay = (status === 'due' || status === 'late') && !row.noTick;
                       const day = date ? formatDayMonth(date) : '–';
                       const times = weeks.get(bill.id);
@@ -399,11 +452,11 @@ export default function BillsPage({
                           <th scope="row" className="py-3 pr-4 text-left font-normal">
                             <div className="flex min-w-0 flex-col items-start gap-1">
                               <div className="flex w-full min-w-0 items-start gap-2 [@container(min-width:26rem)]:gap-3">
-                                <ThingFace thing={keyOf('bill', bill.id)} className="mt-1 size-8 [@container(min-width:26rem)]:size-9" />
+                                <BillMark bill={bill} inside={inside} />
                                 <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
-                                  <ThingName thing={keyOf('bill', bill.id)} className="max-w-full font-bold"><span className="line-clamp-2 [overflow-wrap:anywhere]">{bill.name}</span></ThingName>
+                                  <ThingName thing={keyOf('bill', bill.id)} className="max-w-full font-bold"><span className="line-clamp-2 [overflow-wrap:anywhere]">{inside && what || company}</span></ThingName>
                                   <span className="line-clamp-2 max-w-full text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                                    {bill.category || 'Other'}{bill.provider ? ` · ${bill.provider}` : ''}{times ? ` · ${times.paid} of ${times.paid + times.left} weeks paid` : bill.frequency === 'weekly' ? ' · weekly' : ''}
+                                    {!inside && what ? `${what} · ` : ''}{bill.category || 'Other'}{bill.provider && bill.provider !== company ? ` · ${bill.provider}` : ''}{times ? ` · ${times.paid} of ${times.paid + times.left} weeks paid` : bill.frequency === 'weekly' ? ' · weekly' : ''}
                                     {spent !== null && <span className="[@container(min-width:54rem)]:hidden"> · {formatGBP(spent)} spent so far</span>}
                                   </span>
                                   <PayingAccountBadge account={account} showMissing />
@@ -416,7 +469,7 @@ export default function BillsPage({
                             </div>
                           </th>
                           <td className="hidden whitespace-nowrap py-3 pl-4 [@container(min-width:44rem)]:table-cell">{day}</td>
-                          <td className="whitespace-nowrap py-3 pl-2 text-right tabular-nums [@container(min-width:44rem)]:pl-4">{formatGBP(priceOn(bill, date ?? today) * (times ? times.paid + times.left : 1))}</td>
+                          <td className="whitespace-nowrap py-3 pl-2 text-right tabular-nums [@container(min-width:44rem)]:pl-4">{formatGBP(monthAmount(row))}</td>
                           <td className="hidden whitespace-nowrap py-3 pl-6 text-right tabular-nums text-muted-foreground [@container(min-width:54rem)]:table-cell">{spent !== null ? formatGBP(spent) : '–'}</td>
                           <td className="hidden py-3 pl-6 [@container(min-width:44rem)]:table-cell"><StatusPill status={status} /></td>
                           <td className="py-1 pl-1 text-right [@container(min-width:44rem)]:pl-4">
@@ -427,7 +480,7 @@ export default function BillsPage({
                           </td>
                         </tr>
                       );
-                    })}
+                    })])}
                   </tbody>
                   <tfoot>
                     <tr className="border-t-2 border-border font-bold">

@@ -72,6 +72,8 @@ const subscriptions = [
   ['Example Cloud', 8.99, 'monthly', { id: 'icloud', next: { amount: 1234.5, from: day(-60) }, readings: [{ on: day(90), gb: 1550 }, { on: day(2), gb: 1930 }], extra: [`Perk ${LONG}`] }],
   ['Google AI Pro', 18.99, 'monthly', { id: 'google-ai-pro' }], ['Example Assistant', 20, 'monthly', { id: 'chatgpt' }], ['YouTube Premium', 12.99, 'monthly', null],
   ['Example Bank Account', 5, 'monthly', { id: 'club-lloyds', pick: 'vue', tickets: [{ left: 1, of: 6, until: day(-40) }, { left: 6, of: 6, until: day(-400) }] }], ['Disney+', 99.9, 'annually', null],
+  // One company with several, which are listed under it, one by a long name.
+  ['Apple Music', 10.99, 'monthly', null], [`Apple - Example ${LONG}`, 1234.5, 'monthly', null], ['Apple - Example Stream', 90, 'annually', null], ['Apple Arcade', 60, 'annually', null],
 ].map(([name, amount, frequency, plan]) => ({ ...money(), name, amount, frequency, plan, due_date: 9, due_month: 4, category: 'Subscriptions', detection_key: null, is_paid: false, last_paid_date: null, linked_account_id: accounts[0].id, linked_budget_item_id: null, paid_for_due_date: null, pays_account_id: null, provider: null, status: 'active', tag: null }));
 const hiding = [...times(5, i => payment('Example Dental Plan', 'Health', 14.2, day(i * 30 + 2), i * 3)), payment('Cashback Reward', 'Income', -12.34, day(3), 0),
   // A phone network that took over from another, and three that ended: one known, one a brand, one an app store's.

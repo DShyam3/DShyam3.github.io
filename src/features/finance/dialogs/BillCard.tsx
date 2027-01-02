@@ -1,4 +1,4 @@
-import { useEffect, useRef, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { BankAccount, BudgetCategory, RecurringBill, RecurringTemplate } from '@/features/finance/finance-types';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { PillCardContent } from '@/components/ui/pill-card';
 import { Sheet, SheetTitle } from '@/components/ui/sheet';
 import { resolveBudgetItemLink } from '@/features/finance/save-safety';
+import { billFace, withFace } from '@/lib/finance/bill-face';
 import { toISODate } from '@/lib/finance/dates';
 import { billNameFrom, detectionKeys, HOW_OFTEN, type BankName } from '@/lib/finance/recurring-detection';
 import { cn } from '@/lib/utils';
@@ -47,6 +48,8 @@ export function BillCard({ draft, names, sameShop, onEdit, templates, budgetCate
   const ready = draft.name.trim() !== '' && draft.amount !== '' && draft.amount > 0 && (draft.frequency === 'weekly' || (draft.dueDate >= 1 && draft.dueDate <= 31));
   const set = (change: Partial<BillDraft>) => onChange({ ...draft, ...change });
 
+  // As typed, since the saved name is trimmed. Another bill in the same card starts from its own.
+  const [typed, setTyped] = useState<{ id?: string; company: string; what: string }>();
   const title = useRef<HTMLHeadingElement>(null);
   const shown = useRef(draft.id);
   const pressed = useRef<string>();
@@ -54,20 +57,25 @@ export function BillCard({ draft, names, sameShop, onEdit, templates, budgetCate
   useEffect(() => {
     if (shown.current === draft.id) return;
     shown.current = draft.id;
+    setTyped(undefined); // Typing that was cancelled must not come back with its bill.
     const edit = pressed.current && pressed.current !== draft.id ? document.getElementById(`same-shop-${pressed.current}`) : null;
     if (edit) pressed.current = undefined;
     (edit ?? title.current)?.focus();
   }, [draft.id]);
 
-  const rename = (name: string) => {
-    const template = adding && !found ? templates.find(known => known.name.toLowerCase() === name.trim().toLowerCase()) : undefined;
-    set(template ? {
-      name,
+  const saved = billFace(draft);
+  const face = typed && typed.id === draft.id ? typed : { company: draft.name && saved.company, what: saved.what ?? '' };
+  const call = (company: string, what: string) => {
+    setTyped({ id: draft.id, company, what });
+    const named = withFace(draft, company, what);
+    const template = adding && !found ? templates.find(known => known.name.toLowerCase() === named.name.toLowerCase()) : undefined;
+    onChange(template ? {
+      ...named,
       category: template.category,
       frequency: template.frequency,
       amount: draft.amount === '' ? template.defaultAmount || '' : draft.amount,
       linkedBudgetItemId: resolveBudgetItemLink(template.linkedBudgetItemId, budgetCategories) || '',
-    } : { name });
+    } : named);
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -105,13 +113,17 @@ export function BillCard({ draft, names, sameShop, onEdit, templates, budgetCate
           <div className="flex items-end gap-3">
             <MerchantAvatar merchant={names[0]?.name ?? draft.name} className="size-11" />
             <label className={cn(FIELD, 'flex-1')}>
-              Name it anything
+              Name
               <Input
-                value={draft.name} onChange={event => rename(event.target.value)}
-                maxLength={120} autoComplete="off" required className={BOX}
+                value={face.company} onChange={event => call(event.target.value, face.what)}
+                maxLength={60} autoComplete="off" required className={BOX}
               />
             </label>
           </div>
+          <label className={FIELD}>
+            What it is, such as Music or iCloud
+            <Input value={face.what} onChange={event => call(face.company, event.target.value)} maxLength={60} autoComplete="off" className={BOX} />
+          </label>
 
           {names.length === 1 && names[0]!.name.toLowerCase() !== draft.name.trim().toLowerCase() && (
             <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">The bank calls it {names[0]!.name}</p>

@@ -198,6 +198,8 @@ export interface TicketBatch {
 export interface BillPlan {
   /** A known plan, by its id in `subscription-plans.ts`; `none` when the owner said it is none of them. */
   id?: string;
+  /** Who takes the money, in the owner's words, where that is not the brand the bank's name gives. */
+  company?: string;
   /** The price from a day on. */
   next?: { amount: number; from: string };
   /** Which of a plan's yearly choices was taken. */

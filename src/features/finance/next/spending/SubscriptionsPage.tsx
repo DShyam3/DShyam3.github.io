@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { Plus } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { bankOf } from '@/lib/finance/bank-groups';
+import { billFace, byCompany, type BillFace } from '@/lib/finance/bill-face';
 import { latestCashback } from '@/lib/finance/cashback';
 import { toISODate } from '@/lib/finance/dates';
 import { auditSubscriptions } from '@/lib/finance/subscription-audit';
@@ -56,6 +57,7 @@ interface SubscriptionsPageProps {
 
 const HEADING = 'subscriptions-all';
 const AND = new Intl.ListFormat('en-GB');
+const yearlyOf = (subs: readonly Subscription[]) => subs.reduce((sum, sub) => sum + Math.round(sub.yearly * 100), 0) / 100;
 const paidWith = (sub: Subscription) => sub.payments[0]?.merchant?.trim() || sub.payments[0]?.name.trim();
 
 /** Why one is thought to be what it is called. */
@@ -112,7 +114,11 @@ export default function SubscriptionsPage({
     () => (activeAccount === 'all' ? subs : subs.filter(sub => matchesAccountFilter(payingAccountOf(accountsById, sub.bill.linkedAccountId, sub.payments[0]), activeAccount))),
     [subs, activeAccount, accountsById],
   );
-  const shownYearly = useMemo(() => shownSubs.reduce((sum, sub) => sum + Math.round(sub.yearly * 100), 0) / 100, [shownSubs]);
+  const shownYearly = yearlyOf(shownSubs);
+  /** Dearest first, a company by all it takes. */
+  const companies = useMemo(() => byCompany(shownSubs.map(sub => ({ sub, ...billFace({ ...sub.bill, name: sub.name }) })), row => row.company)
+    .map(group => ({ ...group, yearly: yearlyOf(group.rows.map(row => row.sub)) }))
+    .sort((a, b) => b.yearly - a.yearly), [shownSubs]);
   const facts = (sub: Subscription): [string, string][] => {
     const [bank, size, last] = [paidWith(sub), sub.plan?.storage ? storageSize(sub.bill, sub.plan) : undefined, sub.payments[0]];
     const same = (Object.keys(KIND_LABEL) as Kind[]).flatMap(kind => {
@@ -136,6 +142,36 @@ export default function SubscriptionsPage({
     act(asked);
     foundHeading.current?.focus({ preventScroll: true });
   };
+  const subRow = ({ sub, company, what }: { sub: Subscription } & BillFace, inside = false) => (
+    <OpenRow key={sub.id} open={open.has(sub.id)} onToggle={() => setOpen(was => { const next = new Set(was); if (!next.delete(sub.id)) next.add(sub.id); return next; })} face={(
+      <span className="flex items-center gap-3 text-sm">
+        {!inside && <MerchantAvatar merchant={company} />}
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <b className="line-clamp-2 [overflow-wrap:anywhere]">{inside && what || company}</b>
+          <span className="text-muted-foreground [overflow-wrap:anywhere]">{!inside && what ? `${what} · ` : ''}{priceText(sub, today)}</span>
+          <PayingAccountBadge account={payingAccount(sub)} showMissing />
+        </span>
+        <span className="flex shrink-0 flex-col items-end">
+          <b className={cn('tabular-nums', sub.free && 'text-positive')}>{sub.free ? 'Free' : formatGBP(sub.yearly)}</b>
+          {sub.found && <span className="flex items-center gap-1 text-xs text-muted-foreground"><span aria-hidden="true" className="size-2 rounded-full bg-chart-4" />found</span>}
+        </span>
+      </span>
+    )}>
+      <div className="flex flex-col gap-2 text-sm">
+        <dl className="flex flex-col gap-2">
+          {facts(sub).map(([term, fact]) => (
+            <div key={term} className="flex justify-between gap-3"><dt className="shrink-0 text-muted-foreground">{term}</dt><dd className="min-w-0 text-right [overflow-wrap:anywhere]">{fact}</dd></div>
+          ))}
+        </dl>
+        {!sub.found && (
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" className="h-11 bg-card" disabled={busy} aria-label={`Edit ${sub.name}`} onClick={() => setEditing(sub.id)}>Edit</Button>
+            <Button type="button" variant="outline" className="h-11 bg-card" disabled={busy} aria-label={`I stopped ${sub.name}`} onClick={() => { onStop(sub); document.getElementById(HEADING)?.focus({ preventScroll: true }); }}>I stopped it</Button>
+          </div>
+        )}
+      </div>
+    </OpenRow>
+  );
   const choice = 'h-auto min-h-11 whitespace-normal bg-card aria-disabled:opacity-50';
   const head = (
     <PageHead subtitle={null}>
@@ -229,36 +265,20 @@ export default function SubscriptionsPage({
             <AccountFilterBar buckets={subBuckets} total={subs.length} value={activeAccount} onChange={setPickedAccount} />
             <SubscriptionCheck subscriptions={radar.all} rises={radar.rises} today={today} formatGBP={formatGBP} headingId={HEADING} />
             <ul>
-              {shownSubs.map(sub => (
-                <OpenRow key={sub.id} open={open.has(sub.id)} onToggle={() => setOpen(was => { const next = new Set(was); if (!next.delete(sub.id)) next.add(sub.id); return next; })} face={(
-                  <span className="flex items-center gap-3 text-sm">
-                    <MerchantAvatar merchant={sub.name} />
+              {companies.map(({ company, rows, yearly }) => (rows.length > 1 ? (
+                <li key={rows[0]!.sub.id} className="border-t border-border first:border-t-0">
+                  {/* Room on the right for the arrow its rows have, so the amounts stay in one column. */}
+                  <div className="flex min-h-14 items-center gap-3 pr-7 pt-3 text-sm">
+                    <MerchantAvatar merchant={company} />
                     <span className="flex min-w-0 flex-1 flex-col gap-1">
-                      <b className="line-clamp-2 [overflow-wrap:anywhere]">{sub.name}</b>
-                      <span className="text-muted-foreground">{priceText(sub, today)}</span>
-                      <PayingAccountBadge account={payingAccount(sub)} showMissing />
+                      <b className="line-clamp-2 [overflow-wrap:anywhere]">{company}</b>
+                      <span className="text-muted-foreground">{rows.length} subscriptions</span>
                     </span>
-                    <span className="flex shrink-0 flex-col items-end">
-                      <b className={cn('tabular-nums', sub.free && 'text-positive')}>{sub.free ? 'Free' : formatGBP(sub.yearly)}</b>
-                      {sub.found && <span className="flex items-center gap-1 text-xs text-muted-foreground"><span aria-hidden="true" className="size-2 rounded-full bg-chart-4" />found</span>}
-                    </span>
-                  </span>
-                )}>
-                  <div className="flex flex-col gap-2 text-sm">
-                    <dl className="flex flex-col gap-2">
-                      {facts(sub).map(([term, fact]) => (
-                        <div key={term} className="flex justify-between gap-3"><dt className="shrink-0 text-muted-foreground">{term}</dt><dd className="min-w-0 text-right [overflow-wrap:anywhere]">{fact}</dd></div>
-                      ))}
-                    </dl>
-                    {!sub.found && (
-                      <div className="flex flex-wrap gap-2">
-                        <Button type="button" variant="outline" className="h-11 bg-card" disabled={busy} aria-label={`Edit ${sub.name}`} onClick={() => setEditing(sub.id)}>Edit</Button>
-                        <Button type="button" variant="outline" className="h-11 bg-card" disabled={busy} aria-label={`I stopped ${sub.name}`} onClick={() => { onStop(sub); document.getElementById(HEADING)?.focus({ preventScroll: true }); }}>I stopped it</Button>
-                      </div>
-                    )}
+                    <b className="shrink-0 tabular-nums">{formatGBP(yearly)}</b>
                   </div>
-                </OpenRow>
-              ))}
+                  <ul className="pl-4">{rows.map(row => subRow(row, true))}</ul>
+                </li>
+              ) : subRow(rows[0]!)))}
             </ul>
           </section>
 

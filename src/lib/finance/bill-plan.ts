@@ -34,6 +34,7 @@ export const asBillPlan = (value: unknown): BillPlan | undefined => {
   }));
   const plan: BillPlan = {
     id: text(raw.id),
+    company: text(raw.company),
     next: amount !== undefined && from ? { amount, from } : undefined,
     pick: text(raw.pick),
     tickets: tickets.length ? tickets : undefined,

@@ -7,6 +7,7 @@
  */
 
 import { forecastBalance, type BalanceForecastInput } from '@/lib/finance/balance-forecast';
+import { billFace } from '@/lib/finance/bill-face';
 import { atThisMonthsPrice, priceOn } from '@/lib/finance/bill-plan';
 import { scheduleBills, settledBillIdsForCurrentMonth, weeksThisMonth } from '@/lib/finance/bill-schedule';
 import { countsUnder, type Budgets } from '@/lib/finance/budget-carry';
@@ -285,7 +286,7 @@ export function buildLinks(data: LinkData): Links {
     const picked = [bill.provider, bill.name].find(candidate => candidate && payeeMark(candidate).kind === 'brand');
     const latest = !picked && data.billsReady ? recurringPayments(data.ledger, bill, today)[0] : undefined;
     const fromPayment = latest ? shopNameOf(latest) : '';
-    const resolved = picked ?? (fromPayment && payeeMark(fromPayment).kind === 'brand' ? fromPayment : (bill.provider || bill.name));
+    const resolved = picked ?? (fromPayment && payeeMark(fromPayment).kind === 'brand' ? fromPayment : (bill.provider || billFace(bill).company));
     billMarks.set(bill.id, resolved);
     return resolved;
   };

@@ -112,11 +112,18 @@ export const namesAtBank = (bill: Pick<RecurringBill, 'detectionKey'>): string[]
   try { const [name] = JSON.parse(key) as unknown[]; return typeof name === 'string' ? [name] : []; } catch { return []; }
 });
 
-/** The plan a bill is: the one the owner said, else the one its name, its bank names or its price gives away. */
-export const planOf = (bill: RecurringBill): SubscriptionPlan | undefined => {
+/** The plan the owner said a bill is, else the one its name, its bank names or its company gives away. */
+export const planSaid = (bill: Pick<RecurringBill, 'name' | 'detectionKey' | 'plan'>): SubscriptionPlan | undefined => {
   if (bill.plan?.id) return planById(bill.plan.id);
+  for (const name of [bill.name, ...namesAtBank(bill), bill.plan?.company ?? '']) { const plan = planNamed(name); if (plan) return plan; }
+  return undefined;
+};
+
+/** The plan a bill is: the one said, else the one its price gives away. */
+export const planOf = (bill: RecurringBill): SubscriptionPlan | undefined => {
+  const said = planSaid(bill);
+  if (said || bill.plan?.id) return said;
   const names = [bill.name, ...namesAtBank(bill)];
-  for (const name of names) { const plan = planNamed(name); if (plan) return plan; }
   // A store's prices are known by the month only.
   for (const name of bill.frequency === 'monthly' ? names : []) { const plan = planAtPrice(name, bill.amount); if (plan) return plan; }
   return undefined;

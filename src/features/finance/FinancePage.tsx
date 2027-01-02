@@ -699,7 +699,9 @@ function FinanceView() {
         : scheduled.frequency !== previous?.frequency
           ? activeRecurring.isPaid && isRecurringPaidForPeriod({ ...scheduled, paidForDueDate }, todayISO)
           : activeRecurring.isPaid,
-      provider: activeRecurring.provider?.trim() || undefined,
+      // Without a bank name of its own a bill finds its payments by name, so a new name must not lose them.
+      provider: activeRecurring.provider?.trim()
+        || (previous && !activeRecurring.detectionKey && previous.name !== activeRecurring.name && paymentEvidence.get(previous.id)?.length ? previous.name : undefined),
     };
     if (!(await persistRecurringReview(recurrings.map(r => r.id === activeRecurring.id ? normalizedRecurring : r)))) return;
     closeBillCard();
