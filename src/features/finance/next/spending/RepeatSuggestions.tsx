@@ -62,7 +62,7 @@ export function RepeatSuggestions({ candidates, likeBill, bills, unavailable, bu
     const open = history === candidate.key;
     return (
       <li key={candidate.key} className="border-t border-border py-3 first:border-t-0">
-        <div className="flex flex-wrap items-center gap-3 [@container(min-width:26rem)]:flex-nowrap">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 [@container(min-width:26rem)]:flex-nowrap">
           <MerchantAvatar merchant={candidate.name} />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="line-clamp-2 font-bold [overflow-wrap:anywhere]">{name}</span>

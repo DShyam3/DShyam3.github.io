@@ -190,7 +190,7 @@ function AccountEdits({ id }: { id: string }) {
   };
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       {!fromBank && (
         <MoneyField
           label={card ? 'Owed now' : 'Balance now'}
