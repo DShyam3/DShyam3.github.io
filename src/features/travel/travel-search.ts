@@ -7,7 +7,7 @@ import type { VisitedCountry } from './useVisitedCountries';
 const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const when = (date: string | null) => (date && !Number.isNaN(Date.parse(date)) ? DAY.format(new Date(date)) : null);
 const line = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(' · ');
-const KIND = { flight: 'Flight', train: 'Train', ferry: 'Ferry', bus: 'Bus', drive: 'Drive', stay: 'Stay', activity: 'Activity' } as const;
+export const KIND = { flight: 'Flight', train: 'Train', ferry: 'Ferry', bus: 'Bus', drive: 'Drive', stay: 'Stay', activity: 'Activity' } as const;
 
 /**
  * Countries, cities, trips and bookings for the site search. A visit's or a memory's words find the city

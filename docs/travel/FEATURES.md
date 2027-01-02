@@ -6,6 +6,10 @@
 
 Stars surround the globe. Outlines trace visited countries and hexes mark visited cities. **Layers** lets you add capitals, airports and ports. The legend, sources and map controls sit below the map.
 
+**What is named opens.** A country, city, trip or booking named in Travel opens when pressed: the country at each end of a journey, the trip on a boarding pass, the places in a visit, the longest and shortest journeys and the leading stops in Wrapped. The count of cities in Places, and of countries in Wrapped, opens a list of them, and each one in the list opens. Every country in World flags opens, visited or not. Airports, routes, airlines and aircraft have no page of their own.
+
+An open country, city, trip or booking has its own address, so Back, Forward, reload and a copied link all work. A city or booking opens over the page beneath it, and Back or closing it returns to that page, whatever was opened from it in between. A link to something deleted, misspelt or private opens Travel without it and says nothing about it. Signing out takes what was open out of the address.
+
 **Planner** keeps the owner’s saved places and packing lists private even when a trip is published. Save a place goes in three steps, Place, Pin and Trip. An answered step folds to one line, a step's fields show when it is reached, and later steps wait. **Paste from Notes** reviews lines like “Paris – Café” and shared Apple Maps or Google Maps links, skips duplicates and saves only checked entries. Set a default city for lines with just a name and choose a category for the batch. A guide stays a link. Places without coordinates stay on the list until you enter coordinates or pick a point on the atlas. **Layers → Wishlist** shows unvisited pins on the globe and flat map. **Drop a pin** starts a new place.
 
 In **City guides**, saved places are grouped by city. Search by place or city and filter by city, category, Wishlist or Visited. **Add to trip** assigns up to 50 places from one guide to a trip at once. Only places without a trip are available. Set dates in the day plan.

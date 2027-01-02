@@ -20,7 +20,7 @@ import { useContinentMap, loadCountriesJson } from '@/features/travel/useContine
 import { toast } from '@/hooks/use-toast';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { FlagStrip } from '@/components/shared/FlagStrip';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { putInAddress, useChoice } from '@/hooks/useChoice';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { recall, remember } from '@/lib/remember';
@@ -39,8 +39,11 @@ import { searchPlaces } from './place-search';
 import { CountryFlagsDialog } from './CountryFlagsDialog';
 import { TravelItineraryDetail } from './TravelItineraryDetail';
 import { TravelPassport } from './TravelPassport';
+import { KIND } from './travel-search';
+import { entryKey, forgetOwner, namedInAddress, travelHistory, type Changes } from './travel-address';
+import { OpenName, PlacesDialog } from './OpenName';
 import { TravelWrappedView } from './TravelWrappedView';
-import { countryFlightRows, countryFlightSummary, useAirportCountries } from './journal-flights';
+import { countryFlightRows, countryFlightSummary, countryName as nameOf, useAirportCountries } from './journal-flights';
 import {
     availableModes,
     availablePeriods,
@@ -59,6 +62,8 @@ interface RestCountry {
 }
 
 const SEARCH_BATCH = 8;
+/** What scrolls: the page, or beside a wide map, the list of places. */
+const scrollers = () => [...document.querySelectorAll<HTMLElement>('#main, #main [data-page-scroll]')];
 const OPEN_KEY = 'travel:open';
 /** A layer or a section is either on, or left out of the address. */
 const ON = ['on'] as const;
@@ -70,7 +75,7 @@ let cachedAllCountries: CachedCountryItem[] | null = null;
 
 const TravelContent = ({ owner }: { owner: string | null }) => {
     const canHover = useMediaQuery('(hover: hover) and (pointer: fine)');
-    const { isAdmin } = useAuth();
+    const { isAdmin, ownerCheck } = useAuth();
     const { selectTarget, resetTarget, setDockedDetail } = useWorkspaceInspector();
     const journal = useTravelJournal();
     const [section, setSection] = useChoice<'places' | 'wrapped' | 'passport' | 'trips' | 'planner'>('view', owner ? ['wrapped', 'passport', 'trips', 'planner'] : ['wrapped', 'passport', 'trips'], 'places');
@@ -121,20 +126,18 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
     );
     const routeByKey = useMemo(() => new Map(activeRouteData.routes.map(r => [r.key, r])), [activeRouteData.routes]);
     const stopByKey = useMemo(() => new Map(activeRouteData.stops.map(s => [s.stop.key, s])), [activeRouteData.stops]);
-    const [citySelection, setCitySelection] = useState<{ city: CityIdentity; journalOpen: boolean } | null>(null);
-    const selectedCity = citySelection?.city;
-    const journalCity = citySelection?.journalOpen ? selectedCity : null;
-    // The inspector shows one journal record at a time: a city or an itinerary item.
-    const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
-    const selectedItem = selectedItemId ? journal.data.itinerary.find(item => item.id === selectedItemId) : undefined;
+    const navigate = useNavigate();
+    const { search, key: entry } = useLocation();
+    const travel = useMemo(() => travelHistory(navigate), [navigate]);
+    // The city the map is on. It outlives its journal.
+    const [mapCity, setMapCity] = useState<CityIdentity | null>(null);
     // Bumped on every pick, so choosing the same country or city again turns back to it after a drag.
     const [focusTrigger, setFocusTrigger] = useState(0);
     const clearSelection = useCallback(() => {
         setMappedId(null);
         setSelectedRoute(null);
         setHoveredRoute(null);
-        setCitySelection(null);
-        setSelectedItemId(null);
+        setMapCity(null);
         resetTarget();
     }, [resetTarget]);
 
@@ -156,12 +159,27 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
         if (pickFrom === 'planner') changeSection('planner');
         setPickFrom(null);
     };
+    // Where each page was read to, so Back from what it opened returns there.
+    const readTo = useRef(new Map<string, number[]>());
+    const go = useCallback((changes: Changes, step: boolean) => {
+        if (step) readTo.current.set(entryKey(), scrollers().map(pane => pane.scrollTop));
+        travel.go(changes, step);
+    }, [travel]);
+    const byBack = useNavigationType() === 'POP';
+    // Not a layout effect: a country's panel takes the focus as it appears, and scrolls to itself.
+    useEffect(() => {
+        const tops = byBack ? readTo.current.get(entry) : undefined;
+        if (tops) scrollers().forEach((pane, index) => pane.scrollTo(0, tops[index] ?? 0));
+    }, [byBack, entry]);
     const selectCity = useCallback((city: CityIdentity) => {
         clearSelection();
-        setCitySelection({ city, journalOpen: true });
+        go({ city: city.city_key }, true);
         setFocusTrigger(prev => prev + 1);
-    }, [clearSelection]);
-    const selectItem = useCallback((item: TravelItinerary) => { setCitySelection(null); setSelectedItemId(item.id); }, []);
+    }, [clearSelection, go]);
+    const selectItem = useCallback((item: TravelItinerary) => go({ item: item.id }, true), [go]);
+    const [citiesOpen, setCitiesOpen] = useState(false);
+    // Back can leave Places with the list still up.
+    useEffect(() => setCitiesOpen(false), [section]);
     const [importOpen, setImportOpen] = useState(false);
     const declinedImports = useTravelImportDeclined(importOpen);
     const [backupOpen, setBackupOpen] = useState(false);
@@ -192,17 +210,8 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
     const { byCode: continentByCode, totals: continentTotals, sovereignCodes, loading: continentLoading } = useContinentMap();
 
     // City tracking
-    const { visitedCities, citiesByCountry, loading: citiesLoading, addCity, removeCity } = useVisitedCities();
+    const { visitedCities, citiesByCountry, loading: citiesLoading, checked: citiesRead, recheck: recheckCities, addCity, removeCity } = useVisitedCities();
     const { loaded: cityMapLoaded, loading: cityMapLoading, loadCityMap, getCitiesForCountry } = useCityMap();
-    // Closing the journal leaves the map on the city, even when the journal covered it.
-    const focusedCity = useMemo(() => {
-        if (!selectedCity) return null;
-        const visited = visitedCities.find(city => cityIdentity(city).city_key === selectedCity.city_key);
-        if (visited) return { lat: visited.lat, lon: visited.lon, countryCode: visited.country_code, dotKey: `${visited.dot_col},${visited.dot_row}` };
-        const point = cityKeyPoint(selectedCity.city_key);
-        return point && { ...point, countryCode: selectedCity.country_code };
-    }, [selectedCity, visitedCities]);
-
     // Keep a usable map when the shell is wide but short. Matches TravelPage.css.
     const stacked = !useMediaQuery('(min-width: 1024px) and (min-height: 720px)');
     const [mapSize, setMapSize] = useChoice('map', ['wide'], '');
@@ -222,6 +231,16 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
     const selectedCountry = useMemo(() => countryName
         ? { code: countryCode, name: countryName, flagUrl: `https://flagcdn.com/w80/${countryCode.toLowerCase()}.png` }
         : null, [countryCode, countryName]);
+
+    // Closing the journal leaves the map on the city, until another country is opened.
+    const shownCity = mapCity && (!countryCode || countryCode === mapCity.country_code) ? mapCity : null;
+    const focusedCity = useMemo(() => {
+        if (!shownCity) return null;
+        const visited = visitedCities.find(city => cityIdentity(city).city_key === shownCity.city_key);
+        if (visited) return { lat: visited.lat, lon: visited.lon, countryCode: visited.country_code, dotKey: `${visited.dot_col},${visited.dot_row}` };
+        const point = cityKeyPoint(shownCity.city_key);
+        return point && { ...point, countryCode: shownCity.country_code };
+    }, [shownCity, visitedCities]);
 
     // The search field stays mounted while matches replace the continent index.
     const [countrySearch, setCountrySearch] = useState('');
@@ -261,11 +280,12 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
     }, [selectedCountry, getCitiesForCountry]);
 
     // City markers come from visited rows. Load the place catalogue for country drill-down.
+    const needTowns = Boolean(selectedCountry) || (isAdmin && new URLSearchParams(search).has('city'));
     useEffect(() => {
-        if (selectedCountry && !cityMapLoaded) {
+        if (needTowns && !cityMapLoaded) {
             loadCityMap();
         }
-    }, [selectedCountry, cityMapLoaded, loadCityMap]);
+    }, [needTowns, cityMapLoaded, loadCityMap]);
 
     const catalogueCities = useMemo(() => {
         if (!isAdmin || !cityMapLoaded || !selectedCountry) return [];
@@ -274,6 +294,18 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
             dot_col: c.dot[0], dot_row: c.dot[1], lat: c.lat, lon: c.lon,
         }));
     }, [isAdmin, cityMapLoaded, selectedCountry, getCitiesForCountry]);
+
+    const journalCities = useMemo(() => [...new Map([
+        ...visitedCities.map(cityIdentity), ...journal.data.visits, ...journal.data.memories,
+    ].map(city => [city.city_key, { city_key: city.city_key, city_name: city.city_name, country_code: city.country_code }])).values()], [visitedCities, journal.data.visits, journal.data.memories]);
+
+    // Until it is known who is reading, the owner's own rows look missing.
+    const journalRead = ownerCheck === 'answered' && journal.checked;
+    const { city: journalCity, item: selectedItem, missing, gone } = useMemo(() => {
+        const code = new URLSearchParams(search).get('city')?.slice(0, 2) ?? '';
+        const towns = !isAdmin ? [] : cityMapLoaded ? getCitiesForCountry(code).map(town => ({ country_code: code, city_name: town.name, lat: town.lat, lon: town.lon })) : null;
+        return namedInAddress(search, { journal: journal.data, journalRead, cities: journalCities, citiesRead, towns });
+    }, [search, journal.data, journalRead, journalCities, citiesRead, isAdmin, cityMapLoaded, getCitiesForCountry]);
 
     // The airport table is wanted only where a flight's airports or a country's flights are shown.
     const airports = useAirportCountries(Boolean(selectedCountry || selectedItem?.kind === 'flight') && journal.data.itinerary.some(item => item.kind === 'flight'));
@@ -338,14 +370,26 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
                 if (entry) return `${entry.stop.label} · ${entry.count} ${entry.count === 1 ? 'leg' : 'legs'}`;
             }
         }
-        if (!hovered) return mapped?.name ?? selectedCity?.city_name ?? selectedCountry?.name ?? 'My atlas';
+        if (!hovered) return mapped?.name ?? shownCity?.city_name ?? selectedCountry?.name ?? 'My atlas';
         return hovered.name;
-    }, [showRoutes, hoveredRoute, routeByKey, stopByKey, hovered, mapped, selectedCountry, selectedCity]);
+    }, [showRoutes, hoveredRoute, routeByKey, stopByKey, hovered, mapped, selectedCountry, shownCity]);
+
+    /** The countries a route or an airport is in, as the inspector's own links. */
+    const countryActions = useCallback((...codes: (string | null)[]) => {
+        const [primaryAction, secondaryAction] = [...new Set(codes)].flatMap(code => {
+            if (!code) return [];
+            const params = new URLSearchParams(window.location.search);
+            params.set('country', code);
+            // Wide, the map hides the country it was asked for.
+            params.delete('map');
+            return [{ label: nameOf(code), to: `/travel?${params}` }];
+        });
+        return { primaryAction, secondaryAction };
+    }, []);
 
     const handleRouteClick = useCallback((hit: RouteHit) => {
         setSelectedRoute(hit);
-        setCitySelection(null);
-        setSelectedItemId(null);
+        setMapCity(null);
         if (hit.type === 'route') {
             const route = routeByKey.get(hit.key);
             if (!route) return;
@@ -356,6 +400,7 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
                 eyebrow: 'Selected Route',
                 title: `${route.a.code} — ${route.b.code}`,
                 summary: `${route.a.label} ↔ ${route.b.label}`,
+                ...countryActions(route.a.country, route.b.country),
                 rows: [
                     { label: 'Journeys', value: `${route.count}`, tone: 'sky' },
                     { label: 'Distance (one way)', value: `${Math.round(route.distanceKm).toLocaleString('en-GB')} km` },
@@ -373,6 +418,7 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
                 eyebrow: 'Airport / Stop',
                 title: entry.stop.label,
                 summary: `${entry.count} departures & arrivals recorded.`,
+                ...countryActions(entry.stop.country),
                 rows: [
                     { label: 'Code', value: entry.stop.code, tone: 'accent' },
                     { label: 'Departures & arrivals', value: `${entry.count}`, tone: 'sky' },
@@ -380,7 +426,7 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
                 ],
             });
         }
-    }, [routeByKey, stopByKey, selectTarget]);
+    }, [routeByKey, stopByKey, selectTarget, countryActions]);
 
     // Group SOVEREIGN visited countries by continent
     const byContinent = useMemo(() => {
@@ -445,17 +491,36 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
         }
     }, [addCountry, visitedCodes]);
 
-    // Handle clicking a country row to drill into cities
-    const handleCountryClick = useCallback((code: string) => {
+    /** Another page of Travel. `step` when it is another view, which Back leaves again. */
+    const openPage = useCallback((changes: Changes, step: boolean) => {
         clearSelection();
+        setCitiesOpen(false);
+        if (step) {
+            setHovered(null);
+            setPickFrom(null);
+            setPreviewTrip(false);
+        }
+        go(changes, step);
+    }, [clearSelection, go]);
+
+    const handleCountryClick = useCallback((code: string) => {
         setCountrySearch('');
-        setMapSize('');
-        setStats('');
         setCountryError('');
         setSearchLimit(SEARCH_BATCH);
-        setCountryCode(code);
+        openPage({ view: null, country: code, trip: null, map: null, memberships: null }, section !== 'places');
         setFocusTrigger(prev => prev + 1);
-    }, [clearSelection, setCountryCode, setMapSize, setStats]);
+    }, [openPage, section]);
+
+    const toHeading = useRef(false);
+    const openTrip = useCallback((id: string) => {
+        openPage({ view: 'trips', trip: id }, true);
+        toHeading.current = true;
+    }, [openPage]);
+    useEffect(() => {
+        if (!toHeading.current) return;
+        toHeading.current = false;
+        document.querySelector<HTMLElement>('[data-travel-heading]')?.focus();
+    }, [entry]);
 
     const handleCityPanelBack = useCallback(() => {
         const code = selectedCountry?.code;
@@ -470,53 +535,57 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
         requestAnimationFrame(() => (document.querySelector<HTMLElement>(`[data-country="${code}"]`) ?? searchRef.current)?.focus());
     }, [selectedCountry, clearSelection, sovereignCodes, continentByCode, setCountryCode]);
 
-    const journalCities = useMemo(() => [...new Map([
-        ...visitedCities.map(cityIdentity), ...journal.data.visits, ...journal.data.memories,
-    ].map(city => [city.city_key, { city_key: city.city_key, city_name: city.city_name, country_code: city.country_code }])).values()], [visitedCities, journal.data.visits, journal.data.memories]);
-
-    // A search result names one city or booking. It opens once, and leaves the address as it was.
-    const navigate = useNavigate();
-    const askedFor = new URLSearchParams(useLocation().search);
-    const askedCity = askedFor.get('city');
-    const askedItem = askedFor.get('item');
-    useEffect(() => {
-        if ((!askedCity && !askedItem) || journal.loading || citiesLoading) return;
-        const city = journalCities.find(row => row.city_key === askedCity);
-        const item = journal.data.itinerary.find(row => row.id === askedItem);
-        if (city) selectCity(city);
-        else if (item) selectItem(item);
-        putInAddress(navigate, { city: null, item: null });
-    }, [askedCity, askedItem, journal.loading, citiesLoading, journalCities, journal.data.itinerary, selectCity, selectItem, navigate]);
-
     const matches = useMemo(() => searchPlaces(countrySearch, allCountries, journalCities, visitedCodeSet),
         [countrySearch, allCountries, journalCities, visitedCodeSet]);
 
+    useEffect(() => { if (journalCity) setMapCity(journalCity); }, [journalCity]);
+    // The address says what is open, and the inspector follows it: a press, a link, Back and Forward are all one.
+    const docked = useRef(false);
     useEffect(() => {
-        if (!journalCity) return;
-        setDockedDetail({
+        if (!journalCity && !selectedItem) {
+            if (docked.current) setDockedDetail(null);
+            docked.current = false;
+            return;
+        }
+        docked.current = true;
+        setDockedDetail(journalCity ? {
             id: `travel-city-${journalCity.city_key}`,
             eyebrow: 'City journal', title: journalCity.city_name,
-            onClose: () => setCitySelection(current => current?.city === journalCity ? { ...current, journalOpen: false } : current),
-            node: <TravelJournalPanel key={journalCity.city_key} city={journalCity} journal={journal} isAdmin={isAdmin} legacyVisited={visitedCities.some(c => cityIdentity(c).city_key === journalCity.city_key)} />,
-        });
-    }, [journalCity, journal, isAdmin, visitedCities, setDockedDetail]);
-    useEffect(() => {
-        if (!selectedItemId) return;
-        // Removed elsewhere, e.g. in another tab: nothing is left to show, and a
-        // restore that brings the same id back must not reopen it unasked.
-        if (!selectedItem) { if (!journal.loading) { setSelectedItemId(null); setDockedDetail(null); } return; }
-        setDockedDetail({
-            id: `travel-item-${selectedItem.id}`,
-            eyebrow: ({ flight: 'Flight', train: 'Train', ferry: 'Ferry', bus: 'Bus', drive: 'Drive', stay: 'Stay', activity: 'Activity' } as const)[selectedItem.kind], title: selectedItem.title,
-            onClose: () => setSelectedItemId(null),
-            node: <TravelItineraryDetail key={selectedItem.id} item={selectedItem} journal={journal} isAdmin={isAdmin} airports={airports} onDeleted={() => {
-                setSelectedItemId(null);
+            onClose: travel.close,
+            node: <TravelJournalPanel key={journalCity.city_key} city={journalCity} journal={journal} isAdmin={isAdmin} onOpenCountry={handleCountryClick} onOpenTrip={openTrip}
+                legacyVisited={visitedCities.some(c => cityIdentity(c).city_key === journalCity.city_key)} />,
+        } : {
+            id: `travel-item-${selectedItem!.id}`,
+            eyebrow: KIND[selectedItem!.kind], title: selectedItem!.title,
+            onClose: travel.close,
+            node: <TravelItineraryDetail key={selectedItem!.id} item={selectedItem!} journal={journal} isAdmin={isAdmin} airports={airports} onOpenCountry={handleCountryClick} onOpenTrip={openTrip} onDeleted={() => {
+                travel.close();
                 setDockedDetail(null);
                 // The row and its detail are gone, so focus would fall to the page body.
                 requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-travel-heading]')?.focus());
             }} />,
         });
-    }, [selectedItemId, selectedItem, journal, isAdmin, airports, setDockedDetail]);
+        // `entry`: a search result for the city already open closes it first, and lands on the same address.
+    }, [entry, journalCity, selectedItem, journal, isAdmin, visitedCities, airports, handleCountryClick, openTrip, travel, setDockedDetail]);
+
+    useEffect(() => { travel.arrived(); }, [entry, travel]);
+    // Deleted, misspelt, or not for this reader to know of: the address is put right, and nothing is said.
+    useEffect(() => { if (gone) travel.close(); }, [gone, entry, travel]);
+    const named = new URLSearchParams(search);
+    const noTrip = (id: string | null) => id !== null && !journal.data.trips.some(trip => trip.id === id);
+    const noOpenTrip = noTrip(named.get('trip')), noPlan = !owner && noTrip(named.get('plan'));
+    const tripGone = noOpenTrip && journalRead;
+    // The owner's planner writes a new trip's id a moment before the trip is in the list.
+    const planGone = noPlan && journalRead;
+    const countryGone = named.has('country') && !selectedCountry && !countriesLoading && allCountries.length > 0;
+    // Rows kept from an earlier visit are asked for again before a link is judged by them.
+    const { checked, recheck } = journal;
+    const unfound = missing || noOpenTrip || noPlan;
+    useEffect(() => { if (unfound && !checked) recheck(); }, [unfound, checked, recheck]);
+    useEffect(() => { if (missing && !citiesRead) void recheckCities({ cancelRefetch: false }); }, [missing, citiesRead, recheckCities]);
+    useEffect(() => {
+        putInAddress(navigate, { ...(tripGone && { trip: null }), ...(planGone && { plan: null }), ...(countryGone && { country: null }) });
+    }, [tripGone, planGone, countryGone, navigate]);
     // The inspector outlives Travel. Clear private route and journal details before the next owner paints.
     useLayoutEffect(() => resetTarget, [resetTarget]);
 
@@ -587,7 +656,7 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
                                 setCountryCode('');
                                 setPreviewTrip(true);
                             }}
-                            edit={edit} selectItem={selectItem} selectedItemId={selectedItemId} locate={spot => {
+                            edit={edit} selectItem={selectItem} selectedItemId={selectedItem?.id ?? null} openTrip={openTrip} locate={spot => {
                                 changeSection('places');
                                 setCountryCode('');
                                 setSaved('on');
@@ -603,12 +672,14 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
                             airports={airportCoords}
                             isAdmin={isAdmin}
                             onOpenPassport={() => navigate('/travel?view=passport')}
+                            onOpenCountry={handleCountryClick}
+                            onOpenItem={selectItem}
                             busy={journal.busy}
                             onOpenImport={() => setImportOpen(true)}
                             onPublishFlights={journal.publishFlights}
                             onUnpublishFlights={journal.unpublishFlights}
                         />
-                    ) : section === 'trips' ? <TravelJournalWorkspace owner={owner} journal={journal} isAdmin={isAdmin} cities={journalCities} onSelectCity={selectCity} selectedItemId={selectedItem ? selectedItem.id : null} onSelectItem={selectItem} /> : <>
+                    ) : section === 'trips' ? <TravelJournalWorkspace owner={owner} journal={journal} isAdmin={isAdmin} cities={journalCities} onSelectCity={selectCity} selectedItemId={selectedItem?.id ?? null} onSelectItem={selectItem} onOpenCountry={handleCountryClick} /> : <>
                     <div className="w-full flex-1 min-h-0 flex flex-col">
                         <div className="travel-layout" data-expanded={wideMap && !stacked}>
                             <aside data-page-scroll className="travel-sidebar" aria-label="Places explorer" id="places-explorer" hidden={wideMap && !stacked}>
@@ -645,7 +716,10 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
                                                 <strong>{places.visited}</strong>
                                                 <span>{places.visited === 1 ? 'place' : 'places'}</span>
                                             </button>
-                                            <span><strong>{visitedCities.length}</strong>{visitedCities.length === 1 ? 'city' : 'cities'}</span>
+                                            <button type="button" disabled={!visitedCities.length} aria-haspopup="dialog" onClick={() => setCitiesOpen(true)}>
+                                                <strong>{visitedCities.length}</strong>
+                                                <span>{visitedCities.length === 1 ? 'city' : 'cities'}</span>
+                                            </button>
                                             <button type="button" onClick={() => setStats(showStats ? '' : 'on')} aria-expanded={showStats}
                                                 aria-label={`Membership breakdown, ${places.visited} of ${places.total} places, ${placesPercent}%`}>
                                                 <strong>{placesPercent}%</strong>
@@ -745,7 +819,7 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
                                 {previewTrip && <div className="flex flex-wrap items-center gap-2 border-b border-border pb-2 text-sm">
                                     <div className="min-w-0 flex-1">
                                         <div className="readout-label">Trip preview</div>
-                                        <strong className="block truncate">{trips.find(trip => trip.id === tripId)?.title}</strong>
+                                        <OpenName className="block max-w-full truncate font-bold" onOpen={() => openTrip(tripId)}>{trips.find(trip => trip.id === tripId)?.title}</OpenName>
                                         {airportCoords && !activeRouteData.routes.length && !pins.length && <span>No pins or journeys with coordinates.</span>}
                                     </div>
                                     <Button variant="outline" onClick={() => changeSection('planner')}>Back to planner</Button>
@@ -906,7 +980,9 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
             <TravelImportDialog open={importOpen} onOpenChange={setImportOpen} existing={journal.data.itinerary} trips={journal.data.trips} declined={declinedImports} onImport={journal.importItinerary} onEnrich={journal.enrichItinerary} />
             {owner && entryCode !== null && <EntryGuide countries={allCountries} initial={entryCode} close={() => setEntryCode(null)} />}
             <TravelBackupDialog open={backupOpen} onOpenChange={setBackupOpen} journal={journal} />
-            <CountryFlagsDialog open={flagsOpen} onOpenChange={setFlagsOpen} visitedCodes={visitedCodeSet} onSelectVisitedCountry={handleCountryClick} />
+            <CountryFlagsDialog open={flagsOpen} onOpenChange={setFlagsOpen} visitedCodes={visitedCodeSet} onSelectCountry={handleCountryClick} />
+            {citiesOpen && <PlacesDialog title={`${visitedCities.length} ${visitedCities.length === 1 ? 'city' : 'cities'}`} onClose={() => setCitiesOpen(false)}
+                places={visitedCities.map(city => ({ key: String(city.id), country: city.country_code, name: city.city_name, detail: nameOf(city.country_code), onOpen: () => selectCity(cityIdentity(city)) }))} />}
             {deleteDialog}
         </AppShell>
     );
@@ -915,5 +991,11 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
 export default function Travel() {
     const { ownerId, confirmedAdmin } = useAuth();
     const owner = confirmedAdmin ? ownerId : null;
+    const navigate = useNavigate();
+    const last = useRef(owner);
+    useLayoutEffect(() => {
+        if (last.current && !owner) forgetOwner(navigate);
+        last.current = owner;
+    }, [owner, navigate]);
     return <TravelContent key={owner ?? 'public'} owner={owner} />;
 }

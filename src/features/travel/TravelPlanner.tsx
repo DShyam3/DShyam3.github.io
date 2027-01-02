@@ -9,6 +9,7 @@ import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { formatDayMonth } from '@/lib/format-date';
 import { TravelJournalEditor, type JournalEdit } from './TravelJournalEditor';
 import { ItineraryRows } from './TravelItineraryList';
+import { OpenName } from './OpenName';
 import { categories, cityGuides, coordinatePair, mapLink, parsePlaces, planDays, spotKey, stepAnswers, type SpotDraft } from './plan';
 import type { TravelItinerary, TravelTrip } from './journal-types';
 import type { JournalController } from './useTravelJournal';
@@ -255,9 +256,9 @@ function PackingList({ tripId, plan }: { tripId: string; plan: TravelPlan }) {
   </section>;
 }
 
-export function TravelPlanner({ openEntryGuide, plan, journal, trips, tripId, chooseTrip, edit, preview, locate, selectItem, selectedItemId }: {
+export function TravelPlanner({ openEntryGuide, plan, journal, trips, tripId, chooseTrip, edit, preview, locate, selectItem, selectedItemId, openTrip }: {
   openEntryGuide: () => void; plan: TravelPlan; journal: JournalController; trips: TravelTrip[]; tripId: string; chooseTrip: (id: string) => void;
-  preview: () => void; edit: (spot: EditingSpot) => void; locate: (spot: Spot) => void; selectItem: (item: TravelItinerary) => void; selectedItemId: string | null;
+  preview: () => void; edit: (spot: EditingSpot) => void; locate: (spot: Spot) => void; selectItem: (item: TravelItinerary) => void; selectedItemId: string | null; openTrip: (id: string) => void;
 }) {
   const [paste, setPaste] = useState(false);
   const [editor, setEditor] = useState<JournalEdit | null>(null);
@@ -290,7 +291,7 @@ export function TravelPlanner({ openEntryGuide, plan, journal, trips, tripId, ch
     <div className="flex flex-wrap items-center gap-2">
       <div className="min-w-0 flex-1 basis-52">
         <div className="readout-label">Private planner</div>
-        <h2 className="text-2xl font-bold">{trip?.title ?? 'City guides'}</h2>
+        <h2 className="text-2xl font-bold">{trip ? <OpenName onOpen={() => openTrip(trip.id)}>{trip.title}</OpenName> : 'City guides'}</h2>
       </div>
       <select aria-label="Choose a trip to plan" className={field + ' sm:max-w-64'} value={trip?.id ?? ''} onChange={e => chooseTrip(e.target.value)}>
         <option value="">All saved places</option>

@@ -7,11 +7,15 @@ import { circularMeanLon, unitToLatLonDeg, wrapDeltaLon } from './flight-route-p
 import { countryName } from './journal-flights';
 import { greatCirclePoints, isRecordedTrack, periodLabel, TRANSPORT_KINDS, TRANSPORT_LABELS, type GeoPoint } from './travel-routes';
 import type { TravelWrappedSummary } from './travel-wrapped';
+import type { TravelItinerary } from './journal-types';
+import { OpenName } from './OpenName';
 
 interface TravelWrappedDeckProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   summary: TravelWrappedSummary;
+  onOpenCountry: (code: string) => void;
+  onOpenItem: (item: TravelItinerary) => void;
 }
 
 function formatHours(minutes: number): string {
@@ -80,7 +84,7 @@ function comparisonText(delta: number | null, year: number, unit = '') {
   return `${Math.abs(delta).toLocaleString('en-GB')}${unit} ${delta > 0 ? 'more' : unit ? 'less' : 'fewer'} than in ${year}`;
 }
 
-export function TravelWrappedDeck({ open, onOpenChange, summary }: TravelWrappedDeckProps) {
+export function TravelWrappedDeck({ open, onOpenChange, summary, onOpenCountry, onOpenItem }: TravelWrappedDeckProps) {
   const [index, setIndex] = useState(0);
   const { comparison, longestLeg, topRoutes: [route], topStops: [hub], topCarriers: [carrier], topVehicles: [vehicle] } = summary;
   const label = periodLabel(summary.period);
@@ -141,7 +145,7 @@ export function TravelWrappedDeck({ open, onOpenChange, summary }: TravelWrapped
   if (longestLeg) slides.push({
     title: 'Longest journey',
     value: `${Math.round(longestLeg.distanceKm).toLocaleString('en-GB')} km`,
-    detail: <p>{longestLeg.origin.label} → {longestLeg.destination.label}</p>,
+    detail: <p><OpenName onOpen={() => onOpenItem(longestLeg.item)}>{longestLeg.origin.label} → {longestLeg.destination.label}</OpenName></p>,
   });
 
   slides.push({
@@ -149,8 +153,9 @@ export function TravelWrappedDeck({ open, onOpenChange, summary }: TravelWrapped
     value: label,
     detail: <>
       <p>{summary.totalLegs} journeys · {summary.totalDistanceKm.toLocaleString('en-GB')} km · {summary.uniqueStops} {stops}</p>
-      {summary.uniqueCountries > 0 && <p>{summary.uniqueCountries} {summary.uniqueCountries === 1 ? 'country' : 'countries'} recorded</p>}
-      {summary.newCountriesUnlocked.length > 0 && <p>First appearances · {summary.newCountriesUnlocked.map(countryName).join(', ')}</p>}
+      {summary.countries.length > 0 && <p>{summary.countries.length} {summary.countries.length === 1 ? 'country' : 'countries'} recorded</p>}
+      {summary.newCountriesUnlocked.length > 0 && <div className="flex flex-wrap items-center gap-x-4">First appearances {summary.newCountriesUnlocked.map(code =>
+        <OpenName key={code} onOpen={() => onOpenCountry(code)}>{countryName(code)}</OpenName>)}</div>}
     </>,
   });
 

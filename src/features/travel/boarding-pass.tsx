@@ -13,6 +13,7 @@ import {
   stepSpring,
 } from '@/lib/motion/springs';
 import { cn } from '@/lib/utils';
+import { OpenName } from './OpenName';
 import {
   buildRouteMapFrame,
   graticuleStepDeg,
@@ -66,6 +67,8 @@ export interface BoardingPassProps {
   seat?: string;
   /** Optional trip name shown on the back face. */
   tripName?: string;
+  /** Opens that trip. */
+  onOpenTrip?: () => void;
   /** Optional notes shown on the back face. */
   notes?: string;
   /** Optional source label shown on the back face. */
@@ -477,12 +480,13 @@ export function BoardingPass({
   cabin,
   seat,
   tripName,
+  onOpenTrip,
   notes,
   source,
   className,
 }: BoardingPassProps) {
   const [flipped, setFlipped] = useState(false);
-  const stageRef = useRef<HTMLButtonElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const glareRef = useRef<HTMLSpanElement>(null);
 
@@ -634,23 +638,14 @@ export function BoardingPass({
     : 'bg-secondary text-foreground';
 
   return (
-    <button
-      ref={stageRef}
-      type="button"
-      onClick={() => setFlipped(v => !v)}
-      aria-pressed={flipped}
-      aria-label={`${title} boarding pass. Click to ${flipped ? 'show flight route' : 'flip for notes and trip details'}.`}
-      className={cn(
-        'group block w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background rounded-2xl',
-        className,
-      )}
-    >
+    // Pressing anywhere turns it over. The Flip button is the same for a keyboard, as the trip on the back is a button too.
+    <div ref={stageRef} onClick={() => setFlipped(v => !v)} className={cn('group relative w-full cursor-pointer rounded-2xl', className)}>
       <div
         ref={cardRef}
         className="relative w-full [transform-style:preserve-3d]"
       >
-        {/* Front face: Route, embedded dot-matrix map & stub */}
-        <div className="relative overflow-hidden rounded-2xl bg-card p-4 shadow-card [backface-visibility:hidden] gradient-metric-tile">
+        {/* Front face: Route, embedded dot-matrix map & stub. Whichever face is turned away is inert, or it takes the other's presses. */}
+        <div ref={node => { node?.toggleAttribute('inert', flipped); }} className="relative overflow-hidden rounded-2xl bg-card p-4 shadow-card [backface-visibility:hidden] gradient-metric-tile">
           <span
             ref={glareRef}
             aria-hidden="true"
@@ -729,16 +724,13 @@ export function BoardingPass({
                   <p className="font-medium tabular-nums text-foreground">{seat}</p>
                 </div>
               )}
-              <span className="inline-flex shrink-0 items-center gap-1 text-muted-foreground">
-                <RotateCw className="h-3 w-3" aria-hidden="true" />
-                <span>Flip</span>
-              </span>
+              <span className="w-16 shrink-0" aria-hidden="true" />
             </div>
           </div>
         </div>
 
         {/* Back face: Arrival, aircraft, trip & notes */}
-        <div className="absolute inset-0 flex flex-col justify-between gap-4 overflow-hidden rounded-2xl border border-primary/35 bg-popover p-4 font-mono text-xs shadow-md [backface-visibility:hidden] [transform:rotateY(180deg)]">
+        <div ref={node => { node?.toggleAttribute('inert', !flipped); }} className="absolute inset-0 flex flex-col justify-between gap-4 overflow-hidden rounded-2xl border border-primary/35 bg-popover p-4 font-mono text-xs shadow-md [backface-visibility:hidden] [transform:rotateY(180deg)]">
           <div className="space-y-4 overflow-y-auto">
             <div className="flex items-center justify-between gap-2">
               <span className="readout-label text-primary">Flight details</span>
@@ -754,7 +746,9 @@ export function BoardingPass({
               )}
               <div>
                 <dt className="text-muted-foreground">Trip</dt>
-                <dd className="truncate font-medium text-foreground">{tripName ?? 'Not assigned'}</dd>
+                <dd className="font-medium text-foreground">{tripName && onOpenTrip
+                  ? <span onClick={event => event.stopPropagation()}><OpenName className="underline-offset-2" onOpen={onOpenTrip}>{tripName}</OpenName></span>
+                  : tripName ?? 'Not assigned'}</dd>
               </div>
               {(distanceLabel || durationLabel) && (
                 <div>
@@ -784,14 +778,20 @@ export function BoardingPass({
             )}
           </div>
           <div className="flex items-center justify-between border-t border-border/50 pt-2 text-muted-foreground">
-            <span className="truncate">{source ?? 'Travel journal'}</span>
-            <span className="inline-flex shrink-0 items-center gap-1">
-              <RotateCw className="h-3 w-3" aria-hidden="true" />
-              <span>Front</span>
-            </span>
+            <span className="truncate pr-16">{source ?? 'Travel journal'}</span>
           </div>
         </div>
       </div>
-    </button>
+      {/* Over both faces, so it stays under the finger, and keeps the focus, as the pass turns. */}
+      <button
+        type="button"
+        onClick={event => { event.stopPropagation(); setFlipped(v => !v); }}
+        aria-label={`${flipped ? 'Front' : 'Flip'}: ${title} boarding pass`}
+        className="absolute bottom-1 right-1 z-30 inline-flex min-h-11 items-center gap-1 rounded-xl px-3 font-mono text-xs text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <RotateCw className="h-3 w-3" aria-hidden="true" />
+        {flipped ? 'Front' : 'Flip'}
+      </button>
+    </div>
   );
 }

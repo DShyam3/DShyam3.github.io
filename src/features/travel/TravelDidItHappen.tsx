@@ -8,7 +8,8 @@ import { epochDayToIso, todayEpochDay } from '@/lib/motion/date-range-math';
 import { pressedTooSoon } from '@/lib/pressed-too-soon';
 import { questionsToAsk, type Question } from './did-it-happen';
 import { TravelStaySuggestion } from './TravelStaySuggestion';
-import type { TravelItinerary, TravelTrip } from './journal-types';
+import { OpenName } from './OpenName';
+import type { CityIdentity, TravelItinerary, TravelTrip } from './journal-types';
 import { travelJournalQuery, type JournalController } from './useTravelJournal';
 
 /** Put off until the page is reloaded. */
@@ -17,7 +18,13 @@ const FAILED = 'Could not save this record. Please try again.';
 const BUTTON = 'aria-disabled:opacity-50 [@media(pointer:coarse)]:min-h-11';
 
 /** Asks the owner, one at a time, whether a planned trip or journey whose date has passed took place. */
-export function TravelDidItHappen({ journal }: { journal: JournalController }) {
+export function TravelDidItHappen({ journal, onOpenTrip, onOpenItem, onOpenCity, onOpenCountry }: {
+  journal: JournalController;
+  onOpenTrip: (id: string) => void;
+  onOpenItem: (item: TravelItinerary) => void;
+  onOpenCity: (city: CityIdentity) => void;
+  onOpenCountry: (code: string) => void;
+}) {
   const { session } = useAuth();
   const client = useQueryClient();
   const { toast } = useToast();
@@ -26,7 +33,7 @@ export function TravelDidItHappen({ journal }: { journal: JournalController }) {
   const queue = questionsToAsk(journal.data.trips, journal.data.itinerary, epochDayToIso(todayEpochDay()))
     .filter(question => !later.has(question.row.id));
   const question = queue[0];
-  if (!question) return <TravelStaySuggestion journal={journal} />;
+  if (!question) return <TravelStaySuggestion journal={journal} onOpenCity={onOpenCity} onOpenCountry={onOpenCountry} />;
   const { row } = question;
   const dates = [...new Set([row.start_date, row.end_date])].filter(Boolean).map(date => formatDayMonth(date, { withYear: true })).join(' – ');
 
@@ -77,7 +84,7 @@ export function TravelDidItHappen({ journal }: { journal: JournalController }) {
   return <section aria-label="Did this happen?" className="space-y-4 rounded-2xl bg-card p-4 shadow-card sm:p-6">
     <div className="space-y-1" aria-live="polite">
       <p className="text-sm text-muted-foreground">Did this happen?</p>
-      <p className="text-base font-bold">{row.title}</p>
+      <OpenName className="block text-base font-bold" onOpen={() => (question.table === 'trips' ? onOpenTrip(question.row.id) : onOpenItem(question.row))}>{row.title}</OpenName>
       <p className="text-xs text-muted-foreground">{dates}</p>
     </div>
     {failedId === row.id && <p role="alert" className="text-sm text-destructive">{FAILED}</p>}

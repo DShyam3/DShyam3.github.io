@@ -18,6 +18,7 @@ import {
   type TravelPeriod,
 } from './travel-routes';
 import { buildTravelWrapped, type TravelWrappedSummary } from './travel-wrapped';
+import { OpenName, PlacesDialog } from './OpenName';
 import { PassportCover } from './TravelPassport';
 import { TravelWrappedDeck } from './TravelWrappedDeck';
 
@@ -29,6 +30,8 @@ interface TravelWrappedViewProps {
   busy?: boolean;
   onOpenImport?: () => void;
   onOpenPassport: () => void;
+  onOpenCountry: (code: string) => void;
+  onOpenItem: (item: TravelItinerary) => void;
   onPublishFlights: (flights: TravelItinerary[]) => Promise<{ published: string[]; complete: boolean }>;
   onUnpublishFlights: (ids?: string[]) => Promise<void>;
 }
@@ -62,6 +65,8 @@ export function TravelWrappedView({
   busy,
   onOpenImport,
   onOpenPassport,
+  onOpenCountry,
+  onOpenItem,
   onPublishFlights,
   onUnpublishFlights,
 }: TravelWrappedViewProps) {
@@ -75,6 +80,7 @@ export function TravelWrappedView({
   );
   const [mode, setMode] = useChoice<TravelTransportKind | 'all'>('mode', modes, 'all');
   const [deckOpen, setDeckOpen] = useState(false);
+  const [countriesOpen, setCountriesOpen] = useState(false);
 
   const period = useMemo(() => decodePeriod(periodValue), [periodValue]);
   const summary = useMemo(
@@ -220,8 +226,8 @@ export function TravelWrappedView({
 
               {longestLeg && (
                 <figure className="space-y-4">
-                  <figcaption className="flex flex-wrap justify-between gap-2 text-sm">
-                    <span className="font-bold">Longest journey</span>
+                  <figcaption className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <OpenName className="font-bold" onOpen={() => onOpenItem(longestLeg.item)}>Longest journey</OpenName>
                     <span>{Math.round(longestLeg.distanceKm).toLocaleString('en-GB')} km</span>
                   </figcaption>
                   <div aria-hidden="true" className="flex items-center gap-3 text-2xl font-bold text-chart-1">
@@ -251,9 +257,10 @@ export function TravelWrappedView({
                 ['Journeys', summary.totalLegs.toLocaleString('en-GB'), `${summary.routes.length} unique ${summary.routes.length === 1 ? 'route' : 'routes'}`],
                 [flightsOnly ? 'Time aloft' : 'Travel time', formatDuration(summary.totalDurationMinutes), `${Math.round((summary.totalDurationMinutes / 1440) * 10) / 10} days${summary.hasEstimatedDuration ? ' · estimated' : ''}`],
                 [flightsOnly ? 'Airports' : 'Stops', summary.uniqueStops, period.kind === 'all' ? '' : `${summary.newStopsUnlocked.length} new in ${periodLabel(period)}`],
-                ['Countries', summary.uniqueCountries, period.kind === 'all' ? '' : `${summary.newCountriesUnlocked.length} new in ${periodLabel(period)}`],
+                ['Countries', summary.countries.length > 0
+                  ? <OpenName key="countries" className="min-w-11" onOpen={() => setCountriesOpen(true)}>{summary.countries.length}<span className="sr-only"> countries, show them</span></OpenName> : 0, period.kind === 'all' ? '' : `${summary.newCountriesUnlocked.length} new in ${periodLabel(period)}`],
               ].map(([label, value, detail]) => (
-                <div key={label}>
+                <div key={label as string}>
                   <dt>{label}</dt>
                   <dd className="my-1 text-xl font-bold text-foreground">{value}</dd>
                   {detail && <dd>{detail}</dd>}
@@ -267,7 +274,7 @@ export function TravelWrappedView({
           <div className="flex flex-wrap gap-x-8 gap-y-4 text-xs text-muted-foreground empty:hidden">
             {shortestLeg && shortestLeg.item.id !== longestLeg?.item.id && (
               <div className="min-w-0 flex-[1_1_16rem] space-y-1">
-                <h3>Shortest journey</h3>
+                <h3><OpenName onOpen={() => onOpenItem(shortestLeg.item)}>Shortest journey</OpenName></h3>
                 <p className="text-base font-bold text-foreground">
                   {shortestLeg.origin.code} → {shortestLeg.destination.code} · {Math.round(shortestLeg.distanceKm).toLocaleString('en-GB')} km
                 </p>
@@ -318,12 +325,12 @@ export function TravelWrappedView({
                       {entry.stop.country && (
                         <img
                           src={`https://flagcdn.com/w40/${entry.stop.country.toLowerCase()}.png`}
-                          alt={countryName(entry.stop.country)}
+                          alt=""
                           className="h-3.5 w-5 shrink-0 rounded-sm object-cover"
                           loading="lazy"
                         />
                       )}
-                      <span>{entry.stop.label}</span>
+                      <span>{entry.stop.label}{entry.stop.country && <>{' · '}<OpenName className="text-xs text-muted-foreground [@media(pointer:coarse)]:-my-3" onOpen={() => onOpenCountry(entry.stop.country!)}>{countryName(entry.stop.country)}</OpenName></>}</span>
                       <span className="ml-auto font-bold">{entry.count}</span>
                     </li>
                   ))}
@@ -351,7 +358,9 @@ export function TravelWrappedView({
         </>
       )}
 
-      {deckOpen && <TravelWrappedDeck open onOpenChange={setDeckOpen} summary={summary} />}
+      {deckOpen && <TravelWrappedDeck open onOpenChange={setDeckOpen} summary={summary} onOpenCountry={onOpenCountry} onOpenItem={item => { setDeckOpen(false); onOpenItem(item); }} />}
+      {countriesOpen && <PlacesDialog title={`${summary.countries.length} ${summary.countries.length === 1 ? 'country' : 'countries'}`} onClose={() => setCountriesOpen(false)}
+        places={summary.countries.map(code => ({ key: code, country: code, name: countryName(code), onOpen: () => onOpenCountry(code) })).sort((a, b) => a.name.localeCompare(b.name))} />}
     </div>
   );
 }

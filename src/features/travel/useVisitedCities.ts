@@ -33,7 +33,7 @@ const NO_CITIES: VisitedCity[] = [];
 
 export function useVisitedCities() {
     const queryClient = useQueryClient();
-    const { data: visitedCities = NO_CITIES, isLoading: loading } = useQuery(visitedCitiesQuery);
+    const { data: visitedCities = NO_CITIES, isLoading: loading, isSuccess, isFetchedAfterMount, isFetching, refetch } = useQuery(visitedCitiesQuery);
 
     const fetchCities = useCallback(
         () => queryClient.invalidateQueries({ queryKey: visitedCitiesQuery.queryKey }),
@@ -95,6 +95,9 @@ export function useVisitedCities() {
         visitedCities,
         citiesByCountry,
         loading,
+        /** Read since the page opened. Rows kept from before, or a failed read, cannot say a city is missing. */
+        checked: isSuccess && isFetchedAfterMount && !isFetching,
+        recheck: refetch,
         addCity,
         removeCity,
         fetchCities,

@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
@@ -9,6 +8,8 @@ import { formatDayMonth } from '@/lib/format-date';
 import { pressedTooSoon } from '@/lib/pressed-too-soon';
 import { staysFromFlights, type StaySuggestion } from './flight-stays';
 import { countryName } from './journal-flights';
+import type { CityIdentity } from './journal-types';
+import { OpenName } from './OpenName';
 import { useAirportCoords } from './travel-routes';
 import { travelJournalQuery, useTravelImportDeclined, type JournalController } from './useTravelJournal';
 import { visitedCitiesQuery } from './useVisitedCities';
@@ -19,10 +20,13 @@ const FAILED = 'Could not save this record. Please try again.';
 const BUTTON = 'aria-disabled:opacity-50 [@media(pointer:coarse)]:min-h-11';
 
 /** Asks the owner, one at a time, whether a night between two flights was a visit. */
-export function TravelStaySuggestion({ journal }: { journal: JournalController }) {
+export function TravelStaySuggestion({ journal, onOpenCity, onOpenCountry }: {
+  journal: JournalController;
+  onOpenCity: (city: CityIdentity) => void;
+  onOpenCountry: (code: string) => void;
+}) {
   const { session } = useAuth();
   const client = useQueryClient();
-  const navigate = useNavigate();
   const { toast } = useToast();
   const [failedKey, setFailedKey] = useState('');
   const [declining, setDeclining] = useState(false);
@@ -96,7 +100,7 @@ export function TravelStaySuggestion({ journal }: { journal: JournalController }
   return <section aria-label="Did you stay here?" className="space-y-4 rounded-2xl bg-card p-4 shadow-card sm:p-6">
     <div className="space-y-1 break-words" aria-live="polite">
       <p className="text-sm text-muted-foreground">Did you stay here?</p>
-      <p className="text-base font-bold">{city_name}, {countryName(country_code)}</p>
+      <p className="text-base font-bold">{city_key ? <OpenName onOpen={() => onOpenCity({ city_key, city_name, country_code })}>{city_name}</OpenName> : city_name}, <OpenName onOpen={() => onOpenCountry(country_code)}>{countryName(country_code)}</OpenName></p>
       <p className="text-xs text-muted-foreground">
         {formatDayMonth(stay.start_date, { withYear: true })} – {formatDayMonth(stay.end_date, { withYear: true })} · {stay.nights} {stay.nights === 1 ? 'night' : 'nights'}
       </p>
@@ -106,7 +110,7 @@ export function TravelStaySuggestion({ journal }: { journal: JournalController }
     <div className="flex flex-wrap items-center gap-2">
       {city_key
         ? <Button size="sm" className={BUTTON} aria-disabled={busy} onClick={event => void confirm({ ...stay, city_key }, event.currentTarget)}>Yes</Button>
-        : <Button size="sm" className={`${BUTTON} h-auto min-h-9 max-w-full whitespace-normal break-words`} onClick={() => navigate(`/travel?country=${country_code}`)}>Add {city_name} to your map</Button>}
+        : <Button size="sm" className={`${BUTTON} h-auto min-h-9 max-w-full whitespace-normal break-words`} onClick={() => onOpenCountry(country_code)}>Add {city_name} to your map</Button>}
       <Button size="sm" variant="outline" className={BUTTON} aria-disabled={busy} onClick={event => void decline(stay, event.currentTarget)}>No</Button>
       <Button size="sm" variant="ghost" className={BUTTON} aria-disabled={busy} onClick={event => {
         if (busy || pressedTooSoon()) return;
