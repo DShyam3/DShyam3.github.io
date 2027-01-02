@@ -19,6 +19,9 @@ export const DEPENDENTS = {
   finance_payslip_transaction_reconciliations: ['transaction_id'],
   finance_payslip_reimbursement_links: ['transaction_id'],
 } as const;
+/** In the box that asks first. */
+export const PAYMENT_DELETE_NOTE = 'You can undo this for ten seconds.';
+
 type Dependent = keyof typeof DEPENDENTS;
 // Set to null rather than deleted.
 const TRANSFER_COLUMNS = ['from_transaction_id', 'to_transaction_id'] as const;

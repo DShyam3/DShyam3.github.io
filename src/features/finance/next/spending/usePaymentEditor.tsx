@@ -4,6 +4,7 @@ import { useToast } from '@/hooks/use-toast';
 import { findPayslipReimbursementCandidates, type CategoryRule } from '@/lib/finance';
 import { CategoryRulesDialog } from '../../components/CategoryRulesDialog';
 import { useFinanceData } from '../../FinanceDataContext';
+import { PAYMENT_DELETE_NOTE } from '../../payment-undo';
 import type { MockTransaction } from '../../finance-types';
 import { useThings } from '../links/context';
 import { guessedCategories } from './activity-model';
@@ -84,7 +85,7 @@ export function usePaymentEditor(onRemoved?: (ids: ReadonlySet<string>) => void)
         categories={categories}
         onChange={next => update(payment.id, next)}
         onSplit={() => setSplitting(s => ({ id: payment.id, open: true, key: s.key + 1 }))}
-        onDelete={() => askDelete({ name: payment.name, onConfirm: () => remove(new Set([payment.id])) })}
+        onDelete={() => askDelete({ name: payment.name, description: PAYMENT_DELETE_NOTE, onConfirm: () => remove(new Set([payment.id])) })}
         onEditRule={setRule}
       />
     ),

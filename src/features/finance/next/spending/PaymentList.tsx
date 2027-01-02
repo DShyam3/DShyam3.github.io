@@ -15,6 +15,7 @@ import { formatDayMonth } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 import { MerchantAvatar } from '../../components/MerchantAvatar';
 import { useFinanceData } from '../../FinanceDataContext';
+import { PAYMENT_DELETE_NOTE } from '../../payment-undo';
 import type { MockTransaction } from '../../finance-types';
 import { pathForTab } from '../../surfaces';
 import { usePaymentBank } from '../../usePaymentBank';
@@ -132,7 +133,7 @@ export function PaymentList({ transactions, filter, start, months, guesses, poss
   const chosen = new Set(rows.filter(tx => picked.has(tx.id)).map(tx => tx.id));
   const removePicked = () => askDelete({
     title: `Delete ${chosen.size} ${chosen.size === 1 ? 'payment' : 'payments'}`,
-    description: 'This can’t be undone.',
+    description: PAYMENT_DELETE_NOTE,
     onConfirm: () => remove(chosen),
   });
   const filePicked = (name: string) => {

@@ -27,7 +27,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
             title: '!text-xs !font-semibold !text-foreground',
             description: '!text-xs !text-muted-foreground',
             actionButton:
-              '!rounded-full !bg-seal !px-3 !py-1 !text-xs !font-medium !text-seal-foreground',
+              '!h-11 !rounded-full !bg-seal !px-4 !text-xs !font-medium !text-seal-foreground',
             cancelButton:
               '!rounded-full !bg-muted !px-3 !py-1 !text-xs !text-muted-foreground',
             closeButton:
