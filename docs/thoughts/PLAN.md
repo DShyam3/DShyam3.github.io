@@ -9,8 +9,7 @@ App folder: `src/features/thoughts/`.
 
 ## Next, in order
 
-1. **THO-F15**, before the first piece is shared.
-2. Money Hub's browser checks, under *Not checked*.
+1. Money Hub's browser checks, under *Not checked*.
 
 ## Features
 
@@ -18,7 +17,6 @@ App folder: `src/features/thoughts/`.
 |---|---|---|---|---|
 | THO-F4 | P2 | S | Reading time; seedling, budding or evergreen; last tended | columns |
 | THO-F5 | P3 | M | Contents beside a long piece; an RSS feed | the feed is made at build time |
-| THO-F15 | P2 | S | A shared link to a piece shows its title and line in a chat app, and search engines find it. Today they see the site's own title | `scripts/public-pages.mjs` writes a page per published piece at build time, so a new one needs a release |
 | THO-F6 | P3 | M | Links to books, films and projects, and "mentioned in" back on them | the shared links table |
 | THO-F7 | P3 | M | More pages to use: compounding, commute trade-offs, attention | nothing |
 | THO-F12 | P3 | S | Quotes and short thoughts beside the long pieces. | nothing |

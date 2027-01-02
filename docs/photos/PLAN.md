@@ -7,7 +7,7 @@ App folder: `src/features/photos/`.
 
 ## Next, in order
 
-1. **PHO-F2**, the camera's details under the photo.
+1. **PHO-F4**, sorting and several uploads at once.
 
 ## Bugs
 
@@ -19,12 +19,11 @@ A photo is up to three files, `gallery/`, `previews/` and `display/`; deleting i
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
-| PHO-F2 | P2 | S | Camera, lens, aperture, shutter, ISO and date under the photo, read in the browser on upload | nothing; place never shown unless typed. Camera and date are kept privately in `photo_camera_details`; lens, aperture, shutter and ISO are not kept |
 | PHO-F3 | P2 | M | Albums | a table |
 | PHO-F4 | P2 | S | Sort by date, several uploads at once | nothing |
-| PHO-F5 | P3 | S | Group by camera and lens, matched to the camera in Inventory | PHO-F2 |
+| PHO-F5 | P3 | S | Group by camera and lens, matched to the camera in Inventory | nothing |
 | PHO-F6 | P3 | M | Show a photo in its Travel city or trip | the shared links table |
-| PHO-F7 | P3 | S | **Show less at once**, the last part: the card is the picture alone now. The camera and the date taken are saved on upload (`photo_camera_details`) but an opened photo does not show them | the owner agrees what an opened photo shows; built with this app's look |
+| PHO-F7 | P3 | S | **Show less at once**, the last part: the card is the picture alone now. | the owner agrees what an opened photo shows; built with this app's look |
 
 ## Where it is going
 
@@ -34,11 +33,11 @@ A photo is up to three files, `gallery/`, `previews/` and `display/`; deleting i
 
 `src/features/photos/`, on the shared collection system in `src/collections/`. Files: the public `photos`
 storage bucket. Table: `supabase/schemas/15_photos.sql`. Camera and date table: `photo_camera_details`, created by
-`supabase/migrations/20261226220000_photo_camera_details.sql`. Details are removed in the browser by
+`supabase/migrations/20261226220000_photo_camera_details.sql`; lens and settings by `20270102100000`. Details are removed in the browser by
 `src/lib/images/strip-metadata.ts`.
 
 ## Not checked
 
 - A real iPhone photo or HEIC in Safari, and an upload to the real storage.
-- Lens, aperture, shutter and ISO are not kept, so PHO-F2 as written cannot show them yet.
+- Camera details from a real phone's file; they are read from invented ones in the tests.
 - A photo is up to three files, `gallery/`, `previews/` and `display/`. Any clean-up must take all three.

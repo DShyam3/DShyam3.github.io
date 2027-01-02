@@ -1,7 +1,8 @@
 # What Thoughts does
 
 Each written piece opens on its own page at its own address, such as `/thoughts/small-rooms`, in a width made for
-reading. The card, the site search and Home's latest essay all open it there. The address is made from the title, or
+reading. A shared link shows the piece's own title, line and picture, and search engines are given its address; both are
+made when the site is released, so a piece published since then shows the site's words until the next one. The card, the site search and Home's latest essay all open it there. The address is made from the title, or
 typed by the owner; two pieces cannot share one. A piece can hold headings, bold, italic, links, lists, quotes and
 code, typed as simple marks that the form lists. A tag typed in the text shows as its letters and never runs.
 
