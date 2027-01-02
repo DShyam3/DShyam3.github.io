@@ -24,7 +24,7 @@ const VIEW_KEYS = new Set([
   // Recipes. A tag is a word somebody typed, so it is left out
   'book', 'cooked',
   // News, Thoughts and Dev
-  'benchmark', 'licence', 'ranked', 'source', 'headlines', 'catalogue', 'models', 'sizes', 'machine', 'fits', 'unit', 'sliders', 'calls', 'range', 'service',
+  'benchmark', 'licence', 'ranked', 'source', 'headlines', 'found', 'catalogue', 'models', 'sizes', 'machine', 'fits', 'unit', 'sliders', 'calls', 'range', 'service',
 ]);
 /** Finance has its own: there a category is a name somebody typed, and a payment link carries a shop. */
 const FINANCE_KEYS = new Set(['day', 'range', 'show', 'view', 'group', 'account', 'kind', 'sort', 'from', 'to']);

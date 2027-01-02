@@ -254,7 +254,7 @@ function Leaderboard({ benchmarks, models, pending, failed, fold }: {
   );
 }
 
-function HeadlineCard({ item, source }: { item: HeadlineRow; source: string }) {
+function HeadlineItem({ item, source }: { item: HeadlineRow; source: string }) {
   const { isAdmin } = useAuth();
   const href = safeHref(item.url);
   const cardBody = (
@@ -417,7 +417,7 @@ function Headlines({ items, sources, syncedAt, loading, failed }: {
           {rest.length > 0 && (
             <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {rest.map((item) => (
-                <HeadlineCard key={item.id} item={item} source={sourceName.get(item.source_id) ?? item.source_id} />
+                <HeadlineItem key={item.id} item={item} source={sourceName.get(item.source_id) ?? item.source_id} />
               ))}
             </ul>
           )}
@@ -532,7 +532,7 @@ function SearchResults({ text, words, sources, models, arenaByKey, modelsPending
     ].filter(Boolean).join(', ');
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 sm:space-y-6">
       {/* One live region: read out once, and seen only when it is the whole answer. */}
       <p role="status" className={nothing ? 'break-words rounded-lg bg-muted/30 px-4 py-6 text-center text-sm text-muted-foreground' : 'sr-only'}>{summary}</p>
       {failed ? (
@@ -544,7 +544,7 @@ function SearchResults({ text, words, sources, models, arenaByKey, modelsPending
         <NewsSection id="news-found-headlines" title="Headlines" caption={newest || counted(headlines.length, 'headline')}>
           <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {headlines.map((item) => (
-              <HeadlineCard key={item.id} item={item} source={sourceName.get(item.source_id) ?? item.source_id} />
+              <HeadlineItem key={item.id} item={item} source={sourceName.get(item.source_id) ?? item.source_id} />
             ))}
           </ul>
         </NewsSection>
