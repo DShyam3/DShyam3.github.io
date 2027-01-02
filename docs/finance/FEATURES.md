@@ -221,21 +221,20 @@ A new profile's budget starts empty, and a budget holds only what its profile sa
   is owed; the two are never taken from each other. Pressing a bank shows its
   accounts under it, and a bank with one account opens that account. Accounts
   that share a name are told apart by the last four digits. Credit cards show
-  how much of the limit is used. Each account carries a sign for how it is
-  kept: arrows where it updates itself (Linked, From payments) or used to (Not
-  updating), an upload mark where payments come from statement files (From a
-  file, with the newest payment in one), and a pencil where you type it (By
-  hand, with the day its balance was typed). A bank with several accounts
-  shows each sign once. When it is your turn an amber dot says File to add or
-  Balance to update, and a bank counts them: a file about a month after the
-  newest payment in the last one (for savings, the newest in any file from
-  that bank), a balance a month after it was typed. A file with nothing new in
-  it does not move the day on. Adding a file does not change the balance.
-  Until then the row gives the day the next file is expected. An empty account
-  its bank's newer files have left behind is not asked for, nor is the balance
-  of a card or of an account holding shares. The account's card says which
-  payments are missing. A payment dated ahead does not count, and no day is
-  shown when the payments did not load.
+  how much of the limit is used. On the list, each account carries a compact
+  sign for whether it updates itself (Linked, or Not updating when a link
+  stopped) or is updated by the owner (By hand, covering both typed balances
+  and statement files). A bank with several accounts shows each sign once.
+  When it is your turn an amber dot says File to add or Balance to update, and
+  a bank counts them: a file about a month after the newest payment in the
+  last one (for savings, the newest in any file from that bank), a balance a
+  month after it was typed. A file with nothing new in it does not move the
+  day on. Adding a file does not change the balance. An empty account its
+  bank's newer files have left behind is not asked for, nor is the balance of
+  a card or of an account holding shares. Opening the account's card shows the
+  full detail (last payment, last in file, next expected file, balance typed
+  day, and which payments are missing). A payment dated ahead does not count,
+  and no day is shown when the payments did not load.
   - A savings account the bank does not share follows your payments. Type its
     balance once; after that, every payment named "To … account" or "From …
     account" on your linked account at the same bank changes it, and each day's

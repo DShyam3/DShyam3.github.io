@@ -4,7 +4,7 @@ import { toISODate } from '@/lib/finance/dates';
 import { statementTransactionId } from '@/lib/finance/statement-import';
 import type { BankAccount, MockTransaction, TrueLayerConnection } from '../../finance-types';
 import { priceOf } from '../../utils/calculations';
-import { accountTail, bankLink, banksBehind, banksShortOf, compact, datedPoints, dueWords, feedOf, filesBehind, filesByBank, followedAccounts, lastPaymentDay, lastPayments, linkNote, linksByBank, linkSentence, milestoneLabel, nextFileDay, pounds, rateOf, spacedMilestones, splitWords, stampTyped, typedBalance, upkeepOf, wholeCash } from './accounts-model';
+import { accountTail, bankLink, banksBehind, banksShortOf, compact, datedPoints, dueWords, feedOf, filesBehind, filesByBank, followedAccounts, lastPaymentDay, lastPayments, linkNote, linksByBank, linkSentence, listFeedOf, milestoneLabel, nextFileDay, pounds, rateOf, spacedMilestones, splitWords, stampTyped, typedBalance, upkeepOf, wholeCash } from './accounts-model';
 
 const NOW = Date.parse('2026-12-23T12:00:00Z');
 const connection = (id: string, provider_name: string, consent_expires_at: string | null, created_at?: string): TrueLayerConnection => ({
@@ -86,6 +86,11 @@ describe('feedOf', () => {
     // A bank that stopped is still worth saying, and so is a balance that follows payments.
     expect(feedOf(account('tl_1'), undefined, false, file)).toBe('stopped');
     expect(feedOf(account('a_1'), undefined, true, file)).toBe('payments');
+  });
+  it('collapses list row badges to Linked, By hand, or Not updating', () => {
+    expect((['linked', 'payments', 'file', 'hand', 'stopped'] as const).map(listFeedOf)).toEqual([
+      'linked', 'linked', 'hand', 'hand', 'stopped',
+    ]);
   });
 });
 

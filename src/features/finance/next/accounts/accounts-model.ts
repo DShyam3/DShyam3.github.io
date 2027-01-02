@@ -207,6 +207,11 @@ export const feedOf = (account: BankAccount, link: BankLink | undefined, follows
 
 export const FEED_WORDS = { linked: 'Linked', stopped: 'Not updating', payments: 'From payments', file: 'From a file', hand: 'By hand' } as const;
 export type Feed = keyof typeof FEED_WORDS;
+export type ListFeed = 'linked' | 'hand' | 'stopped';
+
+/** List rows simplify feed states into Linked vs By hand (plus Not updating when a bank link stopped). */
+export const listFeedOf = (feed: Feed): ListFeed =>
+  (feed === 'stopped' ? 'stopped' : feed === 'linked' || feed === 'payments' ? 'linked' : 'hand');
 
 /** A month and a couple of days. A file does not say which days it covers, so its newest payment stands in for its end. */
 const FILE_DAYS = 33;

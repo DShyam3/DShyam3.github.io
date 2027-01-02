@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight, Pencil, RefreshCw, Upload } from '@/components/ui/icons';
+import { ChevronRight, Pencil, RefreshCw } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { creditUse } from '@/lib/finance/alerts';
 import { bankOf, type BankGroup, type HeldAccount } from '@/lib/finance/bank-groups';
@@ -11,7 +11,7 @@ import type { BankAccount } from '../../finance-types';
 import { pathForTab } from '../../surfaces';
 import { ShareBar } from '../links/pieces';
 import { OpenRow, ROW } from '../ui';
-import { accountTail, dueWords, FEED_WORDS, feedOf, lastPaymentDay, linkNote, linkSentence, owedWord, plural, pounds, upkeepOf, type BankLink, type Feed, type LastPayment, type Upkeep } from './accounts-model';
+import { accountTail, dueWords, FEED_WORDS, feedOf, linkNote, linkSentence, listFeedOf, owedWord, plural, pounds, upkeepOf, type BankLink, type LastPayment, type ListFeed, type Upkeep } from './accounts-model';
 
 const LINE = 'border-t border-border first:border-t-0';
 
@@ -55,9 +55,9 @@ function upkeepIn(row: Pick<HeldAccount, 'account' | 'shares'>, link: BankLink |
   return upkeepOf({ account, shares: sharesKnown ? row.shares : null }, feedOf(account, link, followed.has(account.id), paid), paid, files, today);
 }
 
-/** The arrows keep themselves up to date; the other two wait for the owner. */
-const FEED_MARK: Record<Feed, typeof Upload> = { linked: RefreshCw, payments: RefreshCw, stopped: RefreshCw, file: Upload, hand: Pencil };
-const FeedMark = ({ feed }: { feed: Feed }) => {
+/** List rows show only Linked or By hand (plus amber Not updating if a bank link stopped). */
+const FEED_MARK: Record<ListFeed, typeof RefreshCw> = { linked: RefreshCw, stopped: RefreshCw, hand: Pencil };
+const FeedMark = ({ feed }: { feed: ListFeed }) => {
   const Mark = FEED_MARK[feed];
   return (
     <span className={cn('inline-flex items-center gap-1 whitespace-nowrap', feed === 'stopped' && 'text-chart-4')}>
@@ -72,33 +72,26 @@ const Due = ({ children }: { children: string }) => (
   </span>
 );
 
-/** Who keeps an open account up to date, how far it goes, and whether the owner has something to bring. */
+/** Whether an open account updates automatically or by hand, and whether an update is due. */
 export function FeedSign({ row, link, feeds }: { row: Pick<HeldAccount, 'account' | 'shares'>; link: BankLink | undefined; feeds: Feeds }) {
-  const { account } = row;
-  if (account.closedOn) return null;
-  const { last, today } = feeds;
+  if (row.account.closedOn) return null;
   const upkeep = upkeepIn(row, link, feeds);
-  const paid = last?.get(account.id);
-  const day = (on: string) => <span className="whitespace-nowrap">{lastPaymentDay({ on }, today)}</span>;
+  if (!upkeep) return null;
   return (
     <>
-      {upkeep && <FeedMark feed={upkeep.feed} />}
-      {upkeep?.feed === 'file' ? paid?.fileOn && <span>last in file {day(paid.fileOn)}</span>
-        : upkeep?.feed === 'hand' && account.balanceTypedOn ? <span>balance from {day(account.balanceTypedOn)}</span>
-          : paid && <span>last payment {day(paid.on)}</span>}
-      {upkeep?.due && <Due>{dueWords(upkeep.due)}</Due>}
-      {upkeep?.nextFile && <span>next file {day(upkeep.nextFile)}</span>}
+      <FeedMark feed={listFeedOf(upkeep.feed)} />
+      {upkeep.due && <Due>{dueWords(upkeep.due)}</Due>}
     </>
   );
 }
 
-/** The same for a bank whose accounts are folded away: each way they are kept once, and how much is due. */
+/** The same for a bank whose accounts are folded away: Linked / By hand once each, and how much is due. */
 function BankSign({ rows, link, feeds }: { rows: readonly HeldAccount[]; link: BankLink | undefined; feeds: Feeds }) {
   const known = rows.map(row => upkeepIn(row, link, feeds)).filter(upkeep => upkeep !== null);
   const count = (due: 'file' | 'balance') => known.filter(upkeep => upkeep.due === due).length;
   return (
     <>
-      {[...new Set(known.map(upkeep => upkeep.feed))].map(feed => <FeedMark key={feed} feed={feed} />)}
+      {[...new Set(known.map(upkeep => listFeedOf(upkeep.feed)))].map(feed => <FeedMark key={feed} feed={feed} />)}
       {(['file', 'balance'] as const).map(due => count(due) > 0 && <Due key={due}>{dueWords(due, count(due))}</Due>)}
     </>
   );
