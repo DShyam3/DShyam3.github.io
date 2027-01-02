@@ -60,14 +60,22 @@ export function TitleLink({ opens, className, children, ...leads }: Leads & {
 }
 
 /** One headline figure, sized by the tile it is in: -£100,000.00 stays on one line however many tiles share a row. */
-export function Tile({ label, value, detail, positive, tone, ...leads }: Leads & { label: string; value: string; detail: ReactNode; positive?: boolean; tone?: string }) {
-  const box = cn(CARD, 'flex min-w-0 flex-col gap-1 p-4 [container-type:inline-size] sm:p-6');
+export function Tile({ label, value, detail, positive, tone, ink, ...leads }: Leads & {
+  label: string;
+  value: string;
+  detail: ReactNode;
+  positive?: boolean;
+  tone?: string;
+  /** Fills the tile, as a background class: `bg-positive`, `bg-chart-2`, `bg-chart-4` or `bg-chart-5`. Words turn to paper, which reads on those four by day and night; `positive` and `tone` are for a plain tile. */
+  ink?: string;
+}) {
+  const box = cn(CARD, 'flex min-w-0 flex-col gap-1 p-4 [container-type:inline-size] sm:p-6', ink && 'text-card [--muted-foreground:var(--card)]', ink);
   return (
-    <Press {...leads} plain={box} className={cn(box, 'text-left transition-shadow duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring')}>
+    <Press {...leads} plain={box} className={cn(box, 'text-left transition-shadow duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', ink && 'focus-visible:ring-offset-2 focus-visible:ring-offset-background')}>
       <span className="flex items-center justify-between gap-1"><Label>{label}</Label>{(leads.to || leads.onOpen) && <Leading />}</span>
       {/* A browser may break a line after a minus sign. Words, such as "Same every month", still wrap. */}
       <span className={cn(FIGURE, 'text-[clamp(0.875rem,13cqi,1.75rem)]', /^[-+]?£/.test(value) && 'whitespace-nowrap', tone)}>{value}</span>
-      <span className={cn('text-xs', positive ? 'font-medium text-positive' : 'text-muted-foreground')}>{detail}</span>
+      <span className={cn('text-xs', positive && !ink ? 'font-medium text-positive' : 'text-muted-foreground')}>{detail}</span>
     </Press>
   );
 }

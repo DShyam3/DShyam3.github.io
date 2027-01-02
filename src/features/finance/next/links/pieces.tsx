@@ -65,7 +65,7 @@ export function PairBars({ now, before, most }: { now: number; before?: number; 
 }
 
 /** Twelve bars, one a month, on a labelled axis. Pressing one names it, and the card's figure and payments follow. */
-export function MonthBars({ bars, today, onPick, tall, first }: {
+export function MonthBars({ bars, today, onPick, tall, first, ink }: {
   bars: NonNullable<ThingView['bars']>;
   today: string;
   onPick: (month: string) => void;
@@ -73,6 +73,8 @@ export function MonthBars({ bars, today, onPick, tall, first }: {
   tall?: boolean;
   /** The oldest month there is, where the bars can move back to it. */
   first?: string;
+  /** What the bars are printed in, as a background class, where the figure has a colour of its own. The chosen month stays ink. */
+  ink?: string;
 }) {
   const { months, on } = bars;
   const at0 = (limit: number) => Math.max(0, limit);
@@ -127,7 +129,7 @@ export function MonthBars({ bars, today, onPick, tall, first }: {
                     className={cn(
                       'transition-colors duration-150',
                       // Not paid yet, so paler; striped would read as written off.
-                      expected && 'opacity-50', chosen ? (bad ? 'bg-destructive' : 'bg-ribbon') : 'bg-input [@media(hover:hover)_and_(pointer:fine)]:group-hover:bg-muted-foreground/70',
+                      expected && 'opacity-50', chosen ? (bad ? 'bg-destructive' : 'bg-ribbon') : ink ? cn(ink, !expected && '[@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-80') : 'bg-input [@media(hover:hover)_and_(pointer:fine)]:group-hover:bg-muted-foreground/70',
                     )}
                   />
                 </span>

@@ -17,7 +17,7 @@ before making another.
 | The main button | `Button` | One red button to a view, the rest quiet: [Palette](#palette) |
 | A choice, tab or filter | `SegmentedControl`; in Finance `SEG_BAR` on the page or `SEG_BOX` in a card, with `Seg` | Chosen is ink, never red |
 | A heading, words, an amount | `h1` to `h4`; plain text; `font-mono tabular-nums` | Doto for headings, Space Mono for the rest, sentence case, nothing under 12px: [Typography](#typography) |
-| A colour | A token: `positive`, `destructive`, `chart-1` to `chart-5`, `brass` | Never a hex value, never red for plain data: [Palette](#palette) |
+| A colour | A token: `positive`, `destructive`, `chart-1` to `chart-5`, `brass` | Never a hex value, never red for plain data, except money out: [Palette](#palette) |
 | An icon | `@/components/ui/icons` | No other icon package; ESLint refuses it |
 | An amount over time | `MonthBars`, `ColumnCard` for up to twelve named columns, or `CellColumn`; `<CellBar />` in Recharts | Amount beside its mark, months named: [Charts](#charts) |
 | A share, budget or progress | `BarList`, `CategoryBar`, or a `ticks` row | Drawn against the whole. No pies |
@@ -138,15 +138,15 @@ white, black pills and the system font, and the owner took that back on 23 Decem
 2026: "I just wanted the look of the widgets to change not the colour and theme".
 
 What it is: cards with big round corners and a very soft shadow, one idea to a card
-(a big figure, a small quiet label, one action), pill buttons, and colour only where
-it means something.
+(a big figure, a small quiet label, one action), pill buttons, and colour that means
+something: [Colour on every page](#colour-on-every-page).
 
 | Part | Rule |
 |---|---|
 | Tokens | Radii and shadows are in [src/index.css](src/index.css), the shadows mixed from `--foreground` so both themes follow. [src/theme/cards.css](src/theme/cards.css) puts them on `.surface-card`, dialogs and chart tooltips, and keeps the frame round the page (top bar, side rail, footer, search dock) at its own smaller corners |
-| Card | `rounded-2xl bg-card shadow-card`, no border: `CARD` in [ui.tsx](src/features/finance/next/ui.tsx) for Finance, `Card` in [card.tsx](src/components/ui/card.tsx) or those three classes elsewhere. A border is for a state only, such as a service that is down or the top of a ranking. No corner brackets, no double frame. An item in a collection has the 16px corner and keeps its section's colour along the top edge |
+| Card | `rounded-2xl bg-card shadow-card`, or filled for a headline tile ([Colour on every page](#colour-on-every-page)), no border: `CARD` in [ui.tsx](src/features/finance/next/ui.tsx) for Finance, `Card` in [card.tsx](src/components/ui/card.tsx) or those three classes elsewhere. A border is for a state only, such as a service that is down or the top of a ranking. No corner brackets, no double frame. An item in a collection has the 16px corner and keeps its section's colour along the top edge |
 | Space in and round a card | See [Spacing and containers](#spacing-and-containers) |
-| Box inside a card | `WELL`: `rounded-xl bg-well`. Never a card on a card, never a bordered box in a bordered box |
+| Box inside a card | `WELL`: `rounded-xl bg-well`, or `bg-positive/10` where it holds money in. Never a card on a card, never a bordered box in a bordered box |
 | Buttons and pickers | Pills. One filled pill (`bg-seal`) to a view, the rest quiet |
 | Row of choices | `SEG_BOX` in a card, `SEG_BAR` on the page, with `Seg` inside. The chosen one is filled |
 | Section menu | The filled pill marks the section; the sub-menu marks its page with a quiet pill, so there is one filled pill in the menus |
@@ -163,7 +163,7 @@ it means something.
 | Forms in a card | Ask only what the app cannot work out: for a bill found at the bank, its name, amount, category and how often. What the bank already says is filled in and not asked. Everything else sits behind a More line, built from the pieces in [form.tsx](src/features/finance/next/form.tsx): the line shows the answer inside it, and says "Needs fixing" when something in there is wrong. An amount a figure is worked out from is either required or, left blank, kept as not known; it is never saved as £0. A name left blank takes the suggestion shown in its box. Why, in the owner's words (December 2026): "why do I need last known paid date etc on here that should all be auto handled" and "some of the inner menus can be way more simplified". Where the app guesses, such as which payments are one subscription, there is a way to say so by hand. [BillCard.tsx](src/features/finance/dialogs/BillCard.tsx) is the pattern; bank account, debt, holding, budget line and Your setup follow it |
 | Cards that narrow each other | [SpendingPage.tsx](src/features/finance/next/spending/SpendingPage.tsx): pressing a bar or a row narrows every other card, pressing it again lets go. A card is never narrowed by its own pick, so the other choices stay in reach. What is picked is named in the line under the figure, with "Show all" to let go of it. No pill floats over the page for it. Why, in the owner's words (December 2026): "when I click one of the categories why does another pill show up" |
 | Pages inside a section | Spending has no row of sub tabs. Each page inside it opens from the part it belongs to and has a back link over its title |
-| Bar charts | Quiet bars with the current or chosen one lit; a month that has not happened yet is paler. Two or more series keep the `chart-*` colours. Guide lines and the budget line are solid hairlines, never dashed or dotted, and every month has a name that can be read at 440px. Money by month is `MonthBars` in [pieces.tsx](src/features/finance/next/links/pieces.tsx), on every page. Why, in the owner's words (December 2026): "I don't like this graph and the months not visible, the dotted line for the y axis doesn't look to nice" |
+| Bar charts | Bars in the colour of what they count (`ink` on `MonthBars`; quiet brown where it has none), with the current or chosen one in ink; a month that has not happened yet is paler. Two or more series keep the `chart-*` colours. Guide lines and the budget line are solid hairlines, never dashed or dotted, and every month has a name that can be read at 440px. Money by month is `MonthBars` in [pieces.tsx](src/features/finance/next/links/pieces.tsx), on every page. Why, in the owner's words (December 2026): "I don't like this graph and the months not visible, the dotted line for the y axis doesn't look to nice" |
 | Amber | `chart-4`. There is no `warning` colour; `bg-warning` draws nothing |
 
 The chart rules below, the 4px grid, the 12px floor, the 4.5:1 text contrast and
@@ -246,7 +246,7 @@ simple controls, fine borders and a clear reading order.
 - Prefer one obvious primary action per card or dialog.
 - Make selected states visible through a fill and text treatment, with an
   appropriate programmatic state such as `aria-current` or `aria-pressed`.
-- Reserve strong colour for primary actions and a small number of focal cards.
+- Give every page visible colour: [Colour on every page](#colour-on-every-page).
 - Avoid decorative empty panels, excessive all-caps labels and icon-only
   actions whose purpose is unclear.
 - No floating corner FABs over the shell frame: the pinned footer and command
@@ -347,6 +347,26 @@ decorative accents. A rose photo card is not an error; a sage account card is
 not proof of a healthy balance. Labels, signs and explanations convey meaning.
 Charts must preserve series identity when their data is filtered or reordered.
 
+### Colour on every page
+
+The owner, on 2 January 2027, of an Income page drawn in brown on cream: "this is
+lacking some colour in general. I dont like any ypage without muchg colour".
+
+- **A page's headline tiles are filled.** `Tile` takes `ink`: `bg-positive`,
+  `bg-chart-2`, `bg-chart-4` or `bg-chart-5`. The words turn to `card`, which
+  clears 4.5:1 on all four (day 9.84, 4.74, 4.64, 8.30; night 6.44, 5.29, 8.19,
+  4.68). One flat ink to a tile; still no gradient, glow or pastel.
+- **A colour keeps its meaning down the page.** On Income, take-home is green, tax
+  claret and pension blue in the tiles and again in the split under them.
+  Take-home's month bars are teal, the other money-in ink, because the chosen
+  month's ink does not show beside green.
+- **Claret fills a tile only for money out.** It is also the colour of the main
+  button, which is told apart by being a pill.
+- **A small box inside a card may be tinted** `bg-positive/10`, with its figure in
+  `text-positive`.
+- **The large cards stay paper**, so the filled tiles and the charts stand out.
+- **Chosen is still ink**, and each colour is still named in words.
+
 ### Text contrast floor
 
 `muted-foreground` is the quietest text colour there is. The text tokens
@@ -363,7 +383,7 @@ opacity modifier is what takes them below: `text-muted-foreground/70` on a
   artwork (`[&_img]:opacity-60`), mute its title, and say its state in words.
 - Text on a filled token uses that token's `-foreground` (`bg-positive
   text-positive-foreground`), never `text-white`: white on dark `positive`
-  is 2.50:1.
+  is 2.50:1. A filled `Tile` is the exception: its words are `card`.
 - `text-foreground/70` and above is the one dilution that passes (5.35:1 worst
   case, light). Use `muted-foreground` instead of going lower.
 - Exempt: decorative icons (empty-state glyphs), disabled controls

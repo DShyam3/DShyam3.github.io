@@ -27,6 +27,7 @@ import {
   daysUntilText, monthlyPay, paydayMoveNote, payShare, percentOf, taxMonthIndex,
 } from './overview-model';
 
+/** One colour for each part of the pay, the same in the tiles and the split, except NI, which shares the tax tile. */
 const SHARE_COLOUR = { net: 'bg-positive', tax: 'bg-chart-5', ni: 'bg-chart-4', pension: 'bg-chart-2', loan: 'bg-muted-foreground', other: 'bg-chart-3' } as const;
 /** Where each part of the pay can be read in full. */
 const SHARE_TO = {
@@ -119,21 +120,24 @@ export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => vo
       <div className="grid grid-cols-2 gap-4 lg:gap-6 [@container(min-width:56rem)]:grid-cols-4">
         <Tile
           label="Next payday"
+          ink="bg-chart-4"
           onOpen={payday && (hasSalary || hasPay) ? () => openThing(dayKey(toISODate(payday.date))) : onEditSetup}
           value={payday && (hasSalary || hasPay) ? paydayFormat.format(payday.date) : '–'}
           detail={payday && (hasSalary || hasPay)
             ? `${daysUntilText(payday.daysRemaining)}${move ? ` · ${move}` : ''}`
             : 'Set your pay day in Your setup'}
         />
-        <Tile label="Take-home so far" value={hasPay ? formatGBPNoPence(totals.net) : '–'} detail={hasPay ? `from ${formatGBPNoPence(totals.gross)} earned` : noPay} to={pathForIncome('payslips')} />
+        <Tile label="Take-home so far" ink={SHARE_COLOUR.net} value={hasPay ? formatGBPNoPence(totals.net) : '–'} detail={hasPay ? `from ${formatGBPNoPence(totals.gross)} earned` : noPay} to={pathForIncome('payslips')} />
         <Tile
           label="Tax & NI paid"
+          ink={SHARE_COLOUR.tax}
           to={pathForIncome('tax-years')}
           value={hasPay ? formatGBPNoPence(taxNi) : '–'}
           detail={hasPay ? `${taxNiPct === null ? '' : `${taxNiPct}% of `}${formatGBPNoPence(totals.gross)} earned` : noPay}
         />
         <Tile
           label="Into pension"
+          ink={SHARE_COLOUR.pension}
           to={pathForTab('retirement')}
           value={hasPay ? formatGBPNoPence(totals.pensionEmployee) : '–'}
           detail={hasPay ? `+ ${formatGBPNoPence(totals.pensionEmployer)} from employer` : noPay}
@@ -159,6 +163,7 @@ export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => vo
               </div>
               <MonthBars
                 tall
+                ink="bg-chart-1"
                 today={todayIso}
                 onPick={setPicked}
                 bars={{ what: 'Take-home', on: monthKey(chosenAt), months: bars.map((b, i) => ({ month: monthKey(i), value: b.value, expected: b.kind === 'expected' })) }}
@@ -187,7 +192,7 @@ export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => vo
                       <b>{formatGBPNoPence(row.amount)}</b>
                     </span>
                   </span>
-                  <span aria-hidden="true" className="ticks block h-2 bg-muted">
+                  <span aria-hidden="true" className="ticks block h-3 bg-muted">
                     <span className={cn('block h-full', SHARE_COLOUR[row.key])} style={{ width: `${row.pct}%` }} />
                   </span>
                 </Press></li>
@@ -207,9 +212,9 @@ export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => vo
         {hasSalary ? (
           <div className="grid grid-cols-2 gap-4 [&>*:last-child]:col-span-2 [@container(min-width:48rem)]:grid-cols-5 [@container(min-width:48rem)]:[&>*:last-child]:col-span-1">
             {periods.map(p => (
-              <div key={p.label} className="flex min-w-0 flex-col gap-1 rounded-xl bg-muted px-3 py-3">
+              <div key={p.label} className="flex min-w-0 flex-col gap-1 rounded-xl bg-positive/10 px-3 py-3">
                 <Label>{p.label}</Label>
-                <b className="break-words text-base">{p.label === 'Hour' ? formatGBP(p.net) : formatGBPNoPence(p.net)}</b>
+                <b className="break-words text-base text-positive">{p.label === 'Hour' ? formatGBP(p.net) : formatGBPNoPence(p.net)}</b>
                 <span className="break-words text-xs text-muted-foreground">
                   of {p.label === 'Hour' ? formatGBP(p.gross) : formatGBPNoPence(p.gross)}{p.unit}
                 </span>
@@ -261,7 +266,7 @@ export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => vo
                         </button>
                       </th>
                       <td className="hidden py-3 pl-4 text-right tabular-nums text-muted-foreground sm:table-cell">{formatGBP(p.gross)}</td>
-                      <td className="py-3 pl-4 text-right font-bold tabular-nums">{formatGBP(p.net)}</td>
+                      <td className="py-3 pl-4 text-right font-bold tabular-nums text-positive">{formatGBP(p.net)}</td>
                       <td className="hidden py-3 pl-4 text-right sm:table-cell">
                         <span className={cn('rounded-full px-2 py-1 text-xs font-bold', p.storagePath ? 'bg-positive/10 text-positive' : 'bg-chart-4/10 text-chart-4')}>
                           {p.storagePath ? 'Saved' : 'No PDF'}

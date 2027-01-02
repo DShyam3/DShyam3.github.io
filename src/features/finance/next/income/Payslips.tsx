@@ -134,10 +134,10 @@ export function Payslips({ onOpenPayslip, onNewPayslip }: { onOpenPayslip: (p: P
   const { summary: s } = scope;
   const est = (n: number) => `est. ${formatWholeGBP(n)} a year`;
   const tiles = [
-    { label: 'Take-home', value: formatGBP(s.net), detail: `${s.count} payslip${s.count === 1 ? '' : 's'}${projection ? ` · ${est(projection.net)}` : ''}` },
-    { label: 'Earned', value: formatGBP(s.gross), detail: projection ? `gross · ${est(projection.gross)}` : 'gross, before anything comes off' },
-    { label: 'Tax & NI', value: formatGBP(s.taxAndNi), detail: `${s.gross > 0 ? `${((s.taxAndNi / s.gross) * 100).toFixed(1)}% of earned` : 'nothing earned yet'}${projection ? ` · ${est(projection.taxAndNi)}` : ''}` },
-    { label: 'Pension', value: formatGBP(s.pension), detail: `from your pay${projection && projection.pension > 0 ? ` · ${est(projection.pension)}` : ''}` },
+    { label: 'Take-home', ink: 'bg-positive', value: formatGBP(s.net), detail: `${s.count} payslip${s.count === 1 ? '' : 's'}${projection ? ` · ${est(projection.net)}` : ''}` },
+    { label: 'Earned', ink: 'bg-chart-4', value: formatGBP(s.gross), detail: projection ? `gross · ${est(projection.gross)}` : 'gross, before anything comes off' },
+    { label: 'Tax & NI', ink: 'bg-chart-5', value: formatGBP(s.taxAndNi), detail: `${s.gross > 0 ? `${((s.taxAndNi / s.gross) * 100).toFixed(1)}% of earned` : 'nothing earned yet'}${projection ? ` · ${est(projection.taxAndNi)}` : ''}` },
+    { label: 'Pension', ink: 'bg-chart-2', value: formatGBP(s.pension), detail: `from your pay${projection && projection.pension > 0 ? ` · ${est(projection.pension)}` : ''}` },
   ];
 
   return (
