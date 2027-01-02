@@ -22,7 +22,7 @@ import { billsThisMonth } from '../../finance-defaults';
 import { pathForTab } from '../../surfaces';
 import { useSpendingLedger } from '../../useSpendingLedger';
 import { MoneyCalendar } from '../calendar/MoneyCalendar';
-import { ThingName } from '../links/pieces';
+import { ThingFace, ThingName } from '../links/pieces';
 import { keyOf } from '../links/things';
 import { PageHead } from '../PageHead';
 import { goTo } from '../plan/bits';
@@ -249,12 +249,13 @@ export default function BillsPage({
     </Button>
   );
 
-  const otherRow = (bill: RecurringBill, detail: string, amount: boolean, account?: PayingAccountInfo | null) => (
-    <li key={bill.id} className="flex items-center gap-3 border-t border-border py-1">
+  const otherRow = (bill: RecurringBill, detail: string, amount: boolean, account?: PayingAccountInfo | null, showMissing = false) => (
+    <li key={bill.id} className="flex items-center gap-2 border-t border-border py-2 [@container(min-width:26rem)]:gap-3">
+      <ThingFace thing={keyOf('bill', bill.id)} className="size-8 [@container(min-width:26rem)]:size-9" />
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <ThingName thing={keyOf('bill', bill.id)} className="max-w-full truncate font-bold">{bill.name}</ThingName>
         <span className="text-xs text-muted-foreground">{detail}</span>
-        {account !== undefined && <PayingAccountBadge account={account} showMissing />}
+        {account !== undefined && <PayingAccountBadge account={account} showMissing={showMissing} />}
       </span>
       {amount && <span className="shrink-0 tabular-nums">{formatGBP(priceOn(bill, today))}</span>}
       {menu(bill)}
@@ -341,15 +342,20 @@ export default function BillsPage({
                       return (
                         <tr key={bill.id} className="border-t border-border">
                           <th scope="row" className="py-3 text-left font-normal">
-                            <span className="flex min-w-0 flex-col items-start gap-1">
-                              <ThingName thing={keyOf('bill', bill.id)} className="max-w-full font-bold"><span className="line-clamp-2 [overflow-wrap:anywhere]">{bill.name}</span></ThingName>
-                              <span className="line-clamp-2 max-w-full text-xs text-muted-foreground [overflow-wrap:anywhere]">{bill.category || 'Other'}{bill.provider ? ` · ${bill.provider}` : ''}{times ? ` · ${times.paid} of ${times.paid + times.left} weeks paid` : bill.frequency === 'weekly' ? ' · weekly' : ''}</span>
-                              <PayingAccountBadge account={account} showMissing />
+                            <div className="flex min-w-0 flex-col items-start gap-1">
+                              <div className="flex w-full min-w-0 items-start gap-2 [@container(min-width:26rem)]:gap-3">
+                                <ThingFace thing={keyOf('bill', bill.id)} className="mt-1 size-8 [@container(min-width:26rem)]:size-9" />
+                                <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
+                                  <ThingName thing={keyOf('bill', bill.id)} className="max-w-full font-bold"><span className="line-clamp-2 [overflow-wrap:anywhere]">{bill.name}</span></ThingName>
+                                  <span className="line-clamp-2 max-w-full text-xs text-muted-foreground [overflow-wrap:anywhere]">{bill.category || 'Other'}{bill.provider ? ` · ${bill.provider}` : ''}{times ? ` · ${times.paid} of ${times.paid + times.left} weeks paid` : bill.frequency === 'weekly' ? ' · weekly' : ''}</span>
+                                  <PayingAccountBadge account={account} showMissing />
+                                </span>
+                              </div>
                               <span className="flex flex-wrap items-center gap-2 text-xs [@container(min-width:34rem)]:hidden">
                                 {day}<StatusPill status={status} />
                               </span>
                               {canPay && <span className="[@container(min-width:34rem)]:hidden">{markPaid(bill)}</span>}
-                            </span>
+                            </div>
                           </th>
                           <td className="hidden whitespace-nowrap py-3 pl-2 [@container(min-width:34rem)]:table-cell">{day}</td>
                           <td className="whitespace-nowrap py-3 pl-2 text-right tabular-nums">{formatGBP(priceOn(bill, date ?? today) * (times ? times.paid + times.left : 1))}</td>
@@ -379,7 +385,7 @@ export default function BillsPage({
                 <details open={laterOpen} onToggle={e => setLaterOpen(e.currentTarget.open)}>
                   <summary className={SUMMARY}>Later ({shownLater.length})</summary>
                   <ul className="text-sm">
-                    {shownLater.map(({ bill, date }) => otherRow(bill, date ? formatMonthYear(date) : 'No date set', true, paidFrom(bill)))}
+                    {shownLater.map(({ bill, date }) => otherRow(bill, date ? formatMonthYear(date) : 'No date set', true, paidFrom(bill), true))}
                   </ul>
                 </details>
               )}
@@ -390,6 +396,8 @@ export default function BillsPage({
                     {usedTo.map(bill => otherRow(
                       bill,
                       [HOW_OFTEN[bill.frequency], lastPaid(bill) ? `last paid ${formatDate(lastPaid(bill)!)}` : null].filter(Boolean).join(', '),
+                      true,
+                      paidFrom(bill),
                       true,
                     ))}
                   </ul>
@@ -402,6 +410,8 @@ export default function BillsPage({
                     {dismissed.map(bill => otherRow(
                       bill,
                       lastPaid(bill) ? `Last paid ${formatDate(lastPaid(bill)!)}` : 'Not recurring',
+                      false,
+                      paidFrom(bill),
                       false,
                     ))}
                   </ul>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildBudgets } from '@/lib/finance/budget-carry';
+import { joinDetectionKeys, recurringPaymentKey } from '@/lib/finance/recurring-detection';
 import { applyTransactionSplits } from '@/lib/finance/tx-splits';
 import type { BankAccount, BudgetCategory, Debt, Goal, MockTransaction, RecurringBill } from '../../finance-types';
 import type { Payslip } from '@/lib/finance/payslip';
@@ -118,14 +119,61 @@ describe('views', () => {
     expect(links.view(keyOf('account', 'everyday'))!.links).toContain('payslip:p1');
   });
   it('says where a bill stands and what it pays', () => {
-    expect(links.view(keyOf('bill', 'b1'))).toMatchObject({ note: 'a month, paid', bad: false, payments: ['t7'] });
-    expect(links.view(keyOf('bill', 'b2'))).toMatchObject({ note: 'a month, due 24 Dec' });
+    expect(links.view(keyOf('bill', 'b1'))).toMatchObject({ note: 'a month, paid', bad: false, payments: ['t7'], more: '£30.00 paid so far · < 1 month (1 payment, since December)' });
+    expect(links.view(keyOf('bill', 'b2'))).toMatchObject({ note: 'a month, due 24 Dec', more: 'No bank payments matched yet' });
     expect(links.view(keyOf('bill', 'b3'))).toMatchObject({ note: 'a month, late, was due 20 Dec', bad: true });
     expect(links.view(keyOf('bill', 'b3'))!.links).toContain('debt:d1');
     expect(links.view(keyOf('account', 'card'))!.links[0]).toBe('bill:b2');
     expect(links.view(keyOf('bill', 'b4'))).toMatchObject({ note: 'a year, due 24 Mar' });
-    expect(links.view(keyOf('bill', 'b5'))).toBeNull();
+    expect(links.view(keyOf('bill', 'b5'))).toMatchObject({ note: 'a month, used to pay', bad: false, more: 'No bank payments matched yet' });
     expect(links.view(keyOf('bills', 'all'))).toMatchObject({ figure: '£230.00', note: 'in December, £200.00 still to pay', share: { value: 30, of: 230 } });
+  });
+  it('opens stopped and not-recurring bills with duration in years/months, total paid, and brand fallback', () => {
+    const history = [
+      tx('h1', '2024-12-09', 'Old Gym', 20, 'Health', { bankAccountId: 'everyday' }),
+      tx('h2', '2023-12-08', 'Old Gym', 18, 'Health', { bankAccountId: 'everyday' }),
+      tx('h3', '2025-06-24', 'One Off Shop', 45, 'Shopping', { bankAccountId: 'card' }),
+      tx('h4', '2025-09-10', 'APPLE.COM/BILL', 10.99, 'Subscriptions', { bankAccountId: 'everyday' }),
+      tx('h5', '2026-12-10', 'APPLE.COM/BILL', 10.99, 'Subscriptions', { bankAccountId: 'card' }),
+      tx('h6', '2026-01-31', 'Short Trial', 5, 'Subscriptions', { bankAccountId: 'card' }),
+      tx('h7', '2026-02-01', 'Short Trial', 5, 'Subscriptions', { bankAccountId: 'card' }),
+    ];
+    const withHistory = buildLinks(data({
+      payments: [...payments, ...history],
+      ledger: [...ledger, ...history],
+      bills: [
+        ...data().bills,
+        bill('b6', 'One Off Shop', 0, { status: 'dismissed' }),
+        bill('b7', 'Music Plan', 10.99, {
+          linkedAccountId: 'everyday',
+          detectionKey: joinDetectionKeys([recurringPaymentKey('APPLE.COM/BILL', 'everyday'), recurringPaymentKey('APPLE.COM/BILL', 'card')]),
+        }),
+        bill('b8', 'Short Trial', 5, { status: 'inactive' }),
+      ],
+    }));
+    expect(withHistory.view(keyOf('bill', 'b5'))).toMatchObject({
+      figure: '£20.00',
+      note: 'a month, used to pay',
+      bad: false,
+      more: '£38.00 paid in all · 1 year (2 payments, December 2023 – December 2024)',
+      payments: ['h1', 'h2'],
+    });
+    expect(withHistory.view(keyOf('bill', 'b6'))).toMatchObject({
+      figure: '£45.00',
+      note: 'not recurring, paid in all',
+      bad: false,
+      more: '1 payment (June 2025)',
+      payments: ['h3'],
+    });
+    expect(withHistory.view(keyOf('bill', 'b6'))!.links).not.toContain(keyOf('bills', 'all'));
+    expect(withHistory.view(keyOf('bill', 'b7'))).toMatchObject({
+      more: '£21.98 paid so far · 1 year 3 months (2 payments, since September 2025)',
+    });
+    expect(withHistory.view(keyOf('bill', 'b7'))!.links.slice(0, 2)).toEqual([keyOf('account', 'card'), keyOf('account', 'everyday')]);
+    expect(withHistory.mark(keyOf('bill', 'b7'))).toBe('APPLE.COM/BILL');
+    expect(withHistory.view(keyOf('bill', 'b8'))!.more).toBe('£10.00 paid in all · < 1 month (2 payments, January – February)');
+    expect(withHistory.view(keyOf('bills', 'all'))!.figure).toBe('£240.99');
+    expect(buildLinks(data({ billsReady: false })).view(keyOf('bill', 'b1'))).toMatchObject({ payments: [], more: undefined });
   });
   it('does not read a payment as a bill paid until everything has loaded', () => {
     expect(buildLinks(data({ billsReady: false })).view(keyOf('bill', 'b1'))!.note).toBe('a month, late, was due 3 Dec');

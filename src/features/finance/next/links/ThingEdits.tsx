@@ -6,7 +6,7 @@ import { useToast } from '@/hooks/use-toast';
 import { matchesCategoryRule } from '@/lib/finance';
 import { epochDay, toISODate } from '@/lib/finance/dates';
 import { resolveMerchant } from '@/lib/finance/merchant';
-import { tickIsForEarlierDate } from '@/lib/finance/recurring-detection';
+import { isActiveRecurring, tickIsForEarlierDate } from '@/lib/finance/recurring-detection';
 import { openAndDownload } from '@/lib/download';
 import { useFinanceData } from '../../FinanceDataContext';
 import type { BankAccount, BudgetCategory, Goal } from '../../finance-types';
@@ -302,11 +302,14 @@ function BillEdits({ id }: { id: string }) {
   const { toggleRecurringPaid, editBill, billsBusy, links } = useThings();
   const bill = allRecurrings.find(b => b.id === id);
   if (!bill) return null;
+  const active = isActiveRecurring(bill);
   const today = toISODate(new Date());
   const due = links().due(id);
-  const tick = !bill.isPaid && due !== undefined && canTick(bill, due, today);
+  const tick = active && !bill.isPaid && due !== undefined && canTick(bill, due, today);
   // Until its day comes, a yearly bill still holds last year's tick, which is not this one's to undo.
-  const untick = bill.isPaid && !tickIsForEarlierDate(bill, today);
+  const untick = active && bill.isPaid && !tickIsForEarlierDate(bill, today);
+  const canEdit = bill.status !== 'dismissed';
+  if (!tick && !untick && !canEdit) return null;
   return (
     <div className="flex gap-2">
       {(tick || untick) && (
@@ -314,7 +317,9 @@ function BillEdits({ id }: { id: string }) {
           {bill.isPaid ? 'Not paid after all' : 'Mark paid'}
         </Button>
       )}
-      <Button type="button" variant="outline" className="h-11 flex-1" onClick={() => editBill(bill)}>Edit bill</Button>
+      {canEdit && (
+        <Button type="button" variant="outline" className="h-11 flex-1" onClick={() => editBill(bill)}>Edit bill</Button>
+      )}
     </div>
   );
 }

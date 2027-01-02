@@ -100,6 +100,10 @@ const nothing = () => {};
 export function ThingDetails({ thing, view, today, onPick = nothing, onGone = nothing }: { thing: ThingKey; view: ThingView; today: string; onPick?: (month: string) => void; onGone?: () => void }) {
   const { bars, share, parts, payments } = view;
   const { kind } = splitKey(thing)!;
+  const scope = bars?.on ?? '';
+  const [expandedFor, setExpandedFor] = useState<string | null>(null);
+  const showAllPayments = expandedFor === scope;
+  const shownPayments = showAllPayments ? payments : payments.slice(0, LISTED);
   return (
     <>
       {share && <ShareBar {...share} />}
@@ -113,9 +117,21 @@ export function ThingDetails({ thing, view, today, onPick = nothing, onGone = no
         </div>
       )}
       {payments.length > 0 && (
-        <ul className="flex flex-col">
-          {payments.slice(0, LISTED).map(id => <li key={id}><PaymentRow id={id} byDate={kind === 'shop' || kind === 'bill'} /></li>)}
-        </ul>
+        <div className="flex flex-col gap-1">
+          <ul className="flex flex-col">
+            {shownPayments.map(id => <li key={id}><PaymentRow id={id} byDate={kind === 'shop' || kind === 'bill'} /></li>)}
+          </ul>
+          {payments.length > LISTED && (
+            <button
+              type="button"
+              aria-expanded={showAllPayments}
+              onClick={() => setExpandedFor(current => (current === scope ? null : scope))}
+              className={cn('min-h-11 self-start rounded-lg px-2 text-xs font-medium text-muted-foreground', PRESS)}
+            >
+              {showAllPayments ? 'Show fewer payments' : `Show all ${payments.length} payments`}
+            </button>
+          )}
+        </div>
       )}
       <div className="flex items-center gap-2">
         {/* An ordinary link, so Back from the page returns to this card. */}

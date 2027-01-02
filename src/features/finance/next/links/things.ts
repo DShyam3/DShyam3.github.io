@@ -16,6 +16,7 @@ import { clampedMonthDate, projectCardStatements, type CardStatementOccurrence, 
 import { addMonths, epochDay } from '@/lib/finance/dates';
 import type { UserHoliday } from '@/lib/finance/holiday-core';
 import { canonicalMerchantName } from '@/lib/finance/merchant';
+import { payeeMark } from '@/lib/finance/payee-mark';
 import { shopLabelOf } from '@/lib/finance/merchant-category';
 import { dayHeadline, dueOn, expectedOn, moneyDays, type DayExpected, type MoneyCalendarInput, type MoneyDay } from '@/lib/finance/money-calendar';
 import type { ReceivedPay } from '@/lib/finance/pay-received';
@@ -145,6 +146,40 @@ export const monthName = (month: string, today: string): string =>
 
 const newestFirst = (a: MockTransaction, b: MockTransaction): number => b.date.localeCompare(a.date);
 const plural = (n: number, one: string): string => `${n.toLocaleString('en-GB')} ${one}${n === 1 ? '' : 's'}`;
+const formatYearsMonths = (months: number): string => {
+  const safe = Math.max(0, Math.floor(months));
+  if (safe === 0) return '< 1 month';
+  const years = Math.floor(safe / 12);
+  const rem = safe % 12;
+  const parts: string[] = [];
+  if (years > 0) parts.push(`${years} ${years === 1 ? 'year' : 'years'}`);
+  if (rem > 0) parts.push(`${rem} ${rem === 1 ? 'month' : 'months'}`);
+  return parts.join(' ');
+};
+const elapsedMonths = (fromIso: string, toIso: string): number => {
+  const [sy, sm, sd] = [Number(fromIso.slice(0, 4)), Number(fromIso.slice(5, 7)), Number(fromIso.slice(8, 10))];
+  const [ey, em, ed] = [Number(toIso.slice(0, 4)), Number(toIso.slice(5, 7)), Number(toIso.slice(8, 10))];
+  return Math.max(0, (ey - sy) * 12 + (em - sm) - (ed < sd ? 1 : 0));
+};
+const billHistoryLine = (paid: readonly MockTransaction[], status: RecurringBill['status'], today: string): string => {
+  if (paid.length === 0) return 'No bank payments matched yet';
+  const sum = money(total(paid));
+  const count = plural(paid.length, 'payment');
+  const firstIso = paid[paid.length - 1]!.date.slice(0, 10);
+  const lastIso = paid[0]!.date.slice(0, 10);
+  const firstMonth = firstIso.slice(0, 7);
+  const lastMonth = lastIso.slice(0, 7);
+  const firstLabel = monthName(firstMonth, today);
+  if (!status || status === 'active') {
+    const months = elapsedMonths(firstIso, today);
+    return `${sum} paid so far · ${formatYearsMonths(months)} (${count}, since ${firstLabel})`;
+  }
+  const lead = status === 'dismissed' ? '' : `${sum} paid in all · `;
+  if (paid.length === 1) return `${lead}1 payment (${firstLabel})`;
+  const months = elapsedMonths(firstIso, lastIso);
+  const range = firstMonth === lastMonth ? firstLabel : `${firstLabel} – ${monthName(lastMonth, today)}`;
+  return `${lead}${formatYearsMonths(months)} (${count}, ${range})`;
+};
 const push = <T>(map: Map<string, T[]>, key: string, value: T) => {
   const list = map.get(key);
   if (list) list.push(value); else map.set(key, [value]);
@@ -225,7 +260,19 @@ export function buildLinks(data: LinkData): Links {
   const { settled, nextDue, evidence } = billState(bills, data.ledger, today, data.billsReady);
   const paymentById = new Map(data.payments.map(tx => [tx.id, tx]));
   const accountById = new Map(data.accounts.map(a => [a.id, a]));
-  const billById = new Map(bills.map(b => [b.id, b]));
+  // Index all bills (including stopped and dismissed) so their cards and payment history can still be opened.
+  const billById = new Map(data.bills.map(b => [b.id, b]));
+  const billMarks = new Map<string, string>();
+  const billMark = (bill: RecurringBill): string => {
+    const cached = billMarks.get(bill.id);
+    if (cached !== undefined) return cached;
+    const picked = [bill.provider, bill.name].find(candidate => candidate && payeeMark(candidate).kind === 'brand');
+    const latest = !picked && data.billsReady ? recurringPayments(data.ledger, bill, today)[0] : undefined;
+    const fromPayment = latest ? shopNameOf(latest) : '';
+    const resolved = picked ?? (fromPayment && payeeMark(fromPayment).kind === 'brand' ? fromPayment : (bill.provider || bill.name));
+    billMarks.set(bill.id, resolved);
+    return resolved;
+  };
   const goalById = new Map(data.goals.map(g => [g.id, g]));
   const goalPlan = planGoals(data.goals, savedParts(data.goals), 600);
   const debtById = new Map(data.debts.map(d => [d.id, d]));
@@ -409,7 +456,10 @@ export function buildLinks(data: LinkData): Links {
       }
       case 'bill': {
         const bill = billById.get(id);
-        return bill ? { name: bill.name, figure: `${formatGBP(priceOn(bill, today))}, ${dueText(bill)}` } : null;
+        if (!bill) return null;
+        if (bill.status === 'inactive') return { name: bill.name, figure: `${formatGBP(priceOn(bill, today))}, used to pay` };
+        if (bill.status === 'dismissed') return { name: bill.name, figure: 'not recurring' };
+        return { name: bill.name, figure: `${formatGBP(priceOn(bill, today))}, ${dueText(bill)}` };
       }
       case 'bills': return bills.length ? { name: 'All bills', figure: plural(bills.length, 'bill') } : null;
       case 'goal': {
@@ -567,22 +617,31 @@ export function buildLinks(data: LinkData): Links {
       }
       case 'bill': {
         const bill = billById.get(id)!;
-        const paid = recurringPayments(data.ledger, bill, today);
+        const active = isActiveRecurring(bill);
+        const paid = data.billsReady ? recurringPayments(data.ledger, bill, today) : [];
         const chart = paid.length ? bars('Paid', paid, picked) : undefined;
         const category = billCategory(bill);
-        const debt = data.debts.find(d => billForDebt(d)?.id === id);
+        const debt = active ? data.debts.find(d => billForDebt(d)?.id === id) : undefined;
         const every = { monthly: 'a month', annually: 'a year', quarterly: 'a quarter', weekly: 'a week' }[bill.frequency];
+        const latestAccountId = paid[0] ? accountOf(paid[0]) : '';
+        const dismissed = bill.status === 'dismissed';
         return {
-          name, figure: formatGBP(priceOn(bill, today)), bad: !isPaid(bill) && (nextDue.get(id) ?? today) < today,
-          note: `${every}, ${dueText(bill)}`,
+          name,
+          figure: dismissed ? (paid.length ? money(total(paid)) : '—') : formatGBP(priceOn(bill, today)),
+          bad: active && !isPaid(bill) && (nextDue.get(id) ?? today) < today,
+          note: dismissed
+            ? (paid.length ? 'not recurring, paid in all' : 'not recurring')
+            : active ? `${every}, ${dueText(bill)}` : `${every}, used to pay`,
+          more: data.billsReady ? billHistoryLine(paid, bill.status, today) : undefined,
           bars: chart,
           links: links(self, [
+            latestAccountId && keyOf('account', latestAccountId),
             bill.linkedAccountId && keyOf('account', bill.linkedAccountId),
-            bill.paysAccountId && keyOf('account', bill.paysAccountId),
+            !dismissed && bill.paysAccountId && keyOf('account', bill.paysAccountId),
             debt && keyOf('debt', debt.id),
             keyOf('shop', billSlug(bill)),
-            category ? categoryKey(category) : undefined,
-            keyOf('bills', 'all'),
+            !dismissed && category ? categoryKey(category) : undefined,
+            !dismissed && keyOf('bills', 'all'),
           ]),
           payments: ids(chart && picked ? inMonth(paid, chart.on) : paid),
           page: { to: pathForTab('recurrings'), label: 'Open Bills' },
@@ -767,7 +826,7 @@ export function buildLinks(data: LinkData): Links {
       const at = splitKey(key);
       if (at?.kind === 'shop') { const tx = shops.get(at.id)?.[0]; return tx ? shopNameOf(tx) : null; }
       if (at?.kind === 'payment') { const tx = paymentById.get(at.id); return tx ? shopNameOf(tx) : null; }
-      if (at?.kind === 'bill') { const bill = billById.get(at.id); return bill ? bill.provider || bill.name : null; }
+      if (at?.kind === 'bill') { const bill = billById.get(at.id); return bill ? billMark(bill) : null; }
       if (at?.kind === 'account') { const account = accountById.get(at.id); return account ? account.issuer || account.name : null; }
       return null;
     },
