@@ -176,12 +176,42 @@ export const elapsedMonths = (fromIso: string, toIso: string): number => {
   const [ey, em, ed] = [Number(toIso.slice(0, 4)), Number(toIso.slice(5, 7)), Number(toIso.slice(8, 10))];
   return Math.max(0, (ey - sy) * 12 + (em - sm) - (ed < sd ? 1 : 0));
 };
-const billStats = (paid: readonly MockTransaction[], status: RecurringBill['status'], today: string): ThingStat[] | undefined => {
+/** Twelve months ending now, or with the last month that had any, and the month to name. */
+export const monthBarsData = (
+  what: string,
+  rows: readonly { date: string; amount: number }[],
+  today: string,
+  picked?: string,
+  limitOf?: (month: string) => number | undefined,
+) => {
+  const thisMonth = today.slice(0, 7);
+  const sums = new Map<string, number>();
+  for (const row of rows) {
+    const month = row.date.slice(0, 7);
+    sums.set(month, (sums.get(month) ?? 0) + pence(row.amount));
+  }
+  const last = [...sums.keys()].sort().pop();
+  const end = picked && picked < addMonths(thisMonth, -11) ? addMonths(picked, 5) : last && last < addMonths(thisMonth, -11) ? last : thisMonth;
+  const months = Array.from({ length: 12 }, (_, i) => addMonths(end, i - 11)).map(month => {
+    const limit = limitOf?.(month);
+    return { month, value: (sums.get(month) ?? 0) / 100, ...(limit !== undefined && { limit }) };
+  });
+  const on = picked && months.some(m => m.month === picked) ? picked
+    : limitOf?.(end) !== undefined ? end : [...months].reverse().find(m => m.value > 0)?.month ?? end;
+  return { what, months, on };
+};
+
+export const billStats = (paid: readonly MockTransaction[], status: RecurringBill['status'], today: string): ThingStat[] | undefined => {
   if (paid.length === 0) return undefined;
   const sum = money(total(paid));
   const count = plural(paid.length, 'payment');
-  const firstIso = paid[paid.length - 1]!.date.slice(0, 10);
-  const lastIso = paid[0]!.date.slice(0, 10);
+  let firstIso = paid[0]!.date.slice(0, 10);
+  let lastIso = firstIso;
+  for (const row of paid) {
+    const day = row.date.slice(0, 10);
+    if (day < firstIso) firstIso = day;
+    if (day > lastIso) lastIso = day;
+  }
   const firstLabel = formatMonthYear(firstIso);
   const lastLabel = formatMonthYear(lastIso);
   if (!status || status === 'active') {
@@ -423,25 +453,10 @@ export function buildLinks(data: LinkData): Links {
   };
   const isStudent = (debt: Debt) => debt.type === 'student' || debt.repaymentType === 'income_contingent';
 
-  /** Twelve months ending now, or with the last month that had any, and the month to name. */
   /** The newest month drawn: a month too old for the last twelve has others either side of it. */
   const around = (month: string) => (month < addMonths(thisMonth, -11) ? addMonths(month, 5) : thisMonth);
-  const bars = (what: string, rows: readonly { date: string; amount: number }[], picked?: string, limitOf?: (month: string) => number | undefined) => {
-    const sums = new Map<string, number>();
-    for (const row of rows) {
-      const month = row.date.slice(0, 7);
-      sums.set(month, (sums.get(month) ?? 0) + pence(row.amount));
-    }
-    const last = [...sums.keys()].sort().pop();
-    const end = picked && picked < addMonths(thisMonth, -11) ? around(picked) : last && last < addMonths(thisMonth, -11) ? last : thisMonth;
-    const months = Array.from({ length: 12 }, (_, i) => addMonths(end, i - 11)).map(month => {
-      const limit = limitOf?.(month);
-      return { month, value: (sums.get(month) ?? 0) / 100, ...(limit !== undefined && { limit }) };
-    });
-    const on = picked && months.some(m => m.month === picked) ? picked
-      : limitOf?.(end) !== undefined ? end : [...months].reverse().find(m => m.value > 0)?.month ?? end;
-    return { what, months, on };
-  };
+  const bars = (what: string, rows: readonly { date: string; amount: number }[], picked?: string, limitOf?: (month: string) => number | undefined) =>
+    monthBarsData(what, rows, today, picked, limitOf);
   const inMonth = <T extends { date: string }>(rows: readonly T[], month: string) => rows.filter(row => row.date.startsWith(month));
   const ids = (rows: readonly (MockTransaction & { partOf?: string })[]) => [...new Set(rows.map(tx => tx.partOf ?? tx.id))];
   const countedIn = (rows: readonly (MockTransaction & { partOf?: string })[]) => {
