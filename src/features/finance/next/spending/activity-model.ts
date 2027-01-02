@@ -3,7 +3,8 @@
 import type { Cell } from '@/lib/csv';
 import { categoryName, countsUnder } from '@/lib/finance/budget-carry';
 import { epochDay, getDaysInMonth } from '@/lib/finance/dates';
-import { canonicalMerchantName, shopSlugOf, unaccented } from '@/lib/finance/merchant';
+import { canonicalMerchantName, unaccented } from '@/lib/finance/merchant';
+import { shopSlugOf } from '@/lib/finance/merchant-category';
 import { isUncategorisedTransaction } from '@/lib/finance/review';
 import { REFUND_MATCH_WINDOW_DAYS } from '@/lib/finance/tx-netting';
 import type { SplitPart } from '@/lib/finance/tx-splits';

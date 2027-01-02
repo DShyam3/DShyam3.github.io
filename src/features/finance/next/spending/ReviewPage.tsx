@@ -351,6 +351,8 @@ function Fixes({ lists, answering, short, onMore }: { lists: ReviewLists; answer
   const [limit, setLimit] = useState(short ? 5 : PAGE);
   const [checking, setChecking] = useState(false);
   const { busy, run } = answering;
+  // The shop's page is found by the bank's text, not by the name made from it.
+  const bankTextOf = (id: string) => { const tx = mockTransactions.find(t => t.id === id); return tx?.merchant || tx?.name; };
 
   const rows = [
     ...refunds.map(fix => ({
@@ -366,7 +368,7 @@ function Fixes({ lists, answering, short, onMore }: { lists: ReviewLists; answer
     })),
     ...wrong.map(group => ({
       key: group.key,
-      thing: shopKey(group.shop),
+      thing: shopKey(bankTextOf(group.fixes[0]!.transactionId) ?? group.shop),
       title: `${group.shop} filed as ${group.from}, usually ${group.to}`,
       detail: `${plural(group.fixes.length, 'payment')}: ${group.fixes.slice(0, 4).map(fix => formatDayMonth(fix.date, { withYear: true })).join(', ')}${group.fixes.length > 4 ? ` and ${group.fixes.length - 4} more` : ''}`,
       amount: group.total,

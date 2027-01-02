@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   bankWording,
   cleanPayeeName,
-  shopSlugOf,
   canonicalMerchantName,
   merchantInitials,
   merchantSlug,
   normaliseMerchant,
   resolveMerchant,
 } from './merchant';
+import { shopLabelOf, shopSlugOf } from './merchant-category';
 
 describe('normaliseMerchant', () => {
   it('drops store and till numbers, so branches share a key', () => {
@@ -44,7 +44,7 @@ describe('accented names', () => {
   it('match without their accents and are shown with them', () => {
     expect(normaliseMerchant('Bäckerei Straße Ørsted')).toBe('backerei strasse orsted');
     expect(normaliseMerchant('Bäckerei'.normalize('NFD'))).toBe('backerei');
-    expect(['KÖLNER BÄCKEREI 12', 'Müller.com', 'HeavenlyBakes®'].map(canonicalMerchantName)).toEqual(['Kölner Bäckerei', 'Müller', 'Heavenlybakes']);
+    expect(['KÖLNER BÄCKEREI 12', 'Müller.com', 'HeavenlyBakes®'].map(name => canonicalMerchantName(name))).toEqual(['Kölner Bäckerei', 'Müller', 'Heavenlybakes']);
   });
 });
 
@@ -77,6 +77,17 @@ describe('cleanPayeeName', () => {
     expect(bankWording({ name: 'DOE J', merchant: 'DOE J AB1234567' })).toBe('DOE J AB1234567');
     expect(bankWording({ name: 'Rent to Jo', merchant: 'DOE J AB1234567' })).toBe('Rent to Jo');
     expect(bankWording({ name: 'Typed by hand' })).toBe('Typed by hand');
+  });
+  it('makes one shop of everything that wears one logo', () => {
+    const spellings = ['BOOKING.COM', 'PAYPAL *BOOKING HOTEL 01234567890 GB', 'Hotel on Booking Exampletown', "INT'L 0012345678 BOOKINGCOM EXAMPLE", 'BOOKINGCOML BO PAYPAL COM GB'];
+    expect(new Set(spellings.map(shopSlugOf))).toEqual(new Set(['booking']));
+    expect(new Set(spellings.map(shopLabelOf))).toEqual(new Set(['Booking.com']));
+    expect(shopLabelOf('PAYPAL_*EXAMPLE SLICE EXAMPLETOWN DE')).toBe('Example Slice Exampletown');
+    expect(shopSlugOf('EXAMPLE QUAY GB')).toBe(shopSlugOf('Example Quay'));
+    expect(shopLabelOf('STEAMGAMES.COM 1234567 Exampletown DE')).toBe('Steam');
+    expect(shopLabelOf('THREE HORSESHOES')).toBe('Three Horseshoes');
+    expect(shopSlugOf('THREE HORSESHOES')).not.toBe(shopSlugOf('Three'));
+    expect(shopSlugOf('Kokoro Yoga')).not.toBe(shopSlugOf('Kokoro'));
   });
   it('makes one shop of payments that differ only by a code', () => {
     expect(shopSlugOf('Example Invest ABCD1234567')).toBe(shopSlugOf('Example Invest ABCD7654321'));

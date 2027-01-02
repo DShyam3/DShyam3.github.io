@@ -12,8 +12,8 @@
  */
 
 import { applyCategoryRules, type CategoryRule } from './category-rules';
-import { canonicalMerchantName, merchantSlug, normaliseMerchant, resolveMerchant, type MerchantVisual } from './merchant';
-import { LOGO_DIRECTORY, MERCHANT_DIRECTORY } from './merchant-directory';
+import { canonicalMerchantName, merchantSlug, normaliseMerchant, readableName, resolveMerchant, type MerchantVisual } from './merchant';
+import { LOGO_DIRECTORY, MERCHANT_DIRECTORY, PICTURE_DIRECTORY } from './merchant-directory';
 import { isUncategorisedTransaction, UNCATEGORISED } from './review';
 import type { MockTransaction } from './types';
 
@@ -172,9 +172,35 @@ export const brandOf = (raw: string, directory = LOGO_DIRECTORY): MerchantVisual
   const own = isPlainSpelling(alias, directory)
     || BY_BANK_SPELLING.some(([prefix]) => alias === prefix || alias.startsWith(`${prefix}-`))
     // `APPLE.COM/UK LONDON`: the web address names the brand, whatever town follows.
-    || new RegExp(`\\b${merchant.slug}\\.(com|co\\.uk|eu)`, 'i').test(raw);
+    || [...raw.toLowerCase().matchAll(/([a-z0-9]+)\.(?:com|co\.uk|eu)/g)].some(([, site]) => directory[site!]?.slug === merchant.slug);
   return own ? merchant : null;
 };
+
+/** The country a card statement ends with. Not US or IT, which also end names. */
+const COUNTRY_TAIL = / (?:GB|IE|FR|DE|CH|SE|ES|NL|BE|PT|DK|MT)$/;
+
+const shopBySpelling = new Map<string, { slug: string; label: string }>();
+
+/**
+ * The shop a payment counts under in a list of shops: one per logo, so what
+ * wears the same mark is one row, and codes off first, or every order would be
+ * a shop of its own. Subscriptions and saved bills group by the bank's own text
+ * instead: one brand can sell several.
+ */
+const shopOf = (raw: string): { slug: string; label: string } => {
+  let shop = shopBySpelling.get(raw);
+  if (!shop) {
+    const name = readableName(raw);
+    const brand = brandOf(name, PICTURE_DIRECTORY);
+    const place = name.replace(COUNTRY_TAIL, '');
+    // No brand to fall back on: the pub Three Horseshoes is not the phone network.
+    shop = brand ?? { slug: merchantSlug(place), label: canonicalMerchantName(place, {}) };
+    shopBySpelling.set(raw, shop);
+  }
+  return shop;
+};
+export const shopSlugOf = (raw: string): string => shopOf(raw).slug;
+export const shopLabelOf = (raw: string): string => shopOf(raw).label;
 
 /**
  * The categories transactions are shown with: rules first, then the brand

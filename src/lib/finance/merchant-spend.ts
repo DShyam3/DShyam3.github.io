@@ -27,7 +27,7 @@
  */
 
 import type { MockTransaction } from './types';
-import { canonicalMerchantName, shopSlugOf } from './merchant';
+import { shopLabelOf, shopSlugOf } from './merchant-category';
 import { hideFingerprint, parsePayee } from './people';
 
 export type MerchantSpendRow = Pick<MockTransaction, 'id' | 'date' | 'amount' | 'merchant' | 'name' | 'category'> & {
@@ -190,7 +190,7 @@ export function merchantSpendByYear(
     const prevP = previousSpendP(slug);
     return {
       slug,
-      label: canonicalMerchantName(groupingName(latest)),
+      label: shopLabelOf(groupingName(latest)),
       spend: fromPence(b.spendP),
       visits: b.visits,
       average: Math.round(b.spendP / b.visits) / 100,

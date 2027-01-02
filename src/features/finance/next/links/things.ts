@@ -15,6 +15,7 @@ import { expectedRepeats, type ExpectedRepeat } from '@/lib/finance/expected-rep
 import { addMonths, epochDay } from '@/lib/finance/dates';
 import type { UserHoliday } from '@/lib/finance/holiday-core';
 import { canonicalMerchantName } from '@/lib/finance/merchant';
+import { shopLabelOf } from '@/lib/finance/merchant-category';
 import { dayHeadline, dueOn, expectedOn, moneyDays, type DayExpected, type MoneyCalendarInput, type MoneyDay } from '@/lib/finance/money-calendar';
 import type { ReceivedPay } from '@/lib/finance/pay-received';
 import { sumPayslips, type Payslip } from '@/lib/finance/payslip';
@@ -359,7 +360,7 @@ export function buildLinks(data: LinkData): Links {
         const rows = shops.get(id);
         if (!rows) return null;
         const now = inMonth(rows, thisMonth);
-        return { name: canonicalMerchantName(shopNameOf(rows[0]!)), figure: now.length ? `${money(total(now))} this month` : `last ${formatDayMonth(rows[0]!.date, { withYear: rows[0]!.date.slice(0, 4) !== today.slice(0, 4) })}` };
+        return { name: shopLabelOf(shopNameOf(rows[0]!)), figure: now.length ? `${money(total(now))} this month` : `last ${formatDayMonth(rows[0]!.date, { withYear: rows[0]!.date.slice(0, 4) !== today.slice(0, 4) })}` };
       }
       case 'category': {
         const category = categoryOf(id);

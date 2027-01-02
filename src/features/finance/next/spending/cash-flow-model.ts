@@ -2,7 +2,7 @@
 
 import type { CashFlowCategoryTotal, CashFlowMonth, CashFlowTransaction, CashFlowYear } from '@/lib/finance/cash-flow';
 import { addMonths, getDaysInMonth } from '@/lib/finance/dates';
-import { cleanPayeeName, resolveMerchant, shopSlugOf } from '@/lib/finance/merchant';
+import { shopLabelOf, shopSlugOf } from '@/lib/finance/merchant-category';
 import type { NetWorthHistoryPoint } from '@/lib/finance/net-worth-history';
 import type { MockTransaction } from '@/lib/finance/types';
 
@@ -127,7 +127,7 @@ export function payerShares(months: readonly CashFlowMonth[], rows: readonly Cas
     groups.set(slug, group);
   }
   return [...groups.values()]
-    .map(g => ({ name: resolveMerchant(cleanPayeeName(g.raw)).label, amount: pounds(g.total), share: share(g.total, total) }))
+    .map(g => ({ name: shopLabelOf(g.raw), amount: pounds(g.total), share: share(g.total, total) }))
     .sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name));
 }
 

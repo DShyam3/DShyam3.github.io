@@ -1,7 +1,7 @@
 /** Spending's months, categories and shops, each narrowed by the others. Pure: rows in, pounds out. */
 
 import { categoryName, countsUnder, type Budgets, type MonthBudget } from '@/lib/finance/budget-carry';
-import { canonicalMerchantName } from '@/lib/finance/merchant';
+import { shopLabelOf } from '@/lib/finance/merchant-category';
 import type { BudgetCategory, MockTransaction } from '../../finance-types';
 import { formatGBP } from '../../utils/calculations';
 import { shopId } from './activity-model';
@@ -38,7 +38,7 @@ export function spends(ledger: readonly (MockTransaction & { partOf?: string })[
     if (tx.amount <= 0 || date > today) return [];
     const text = (tx.merchant || tx.name).trim();
     let shop = shops.get(text);
-    if (!shop) shops.set(text, shop = text ? [shopId(text), canonicalMerchantName(text)] : ['', '']);
+    if (!shop) shops.set(text, shop = text ? [shopId(text), shopLabelOf(text)] : ['', '']);
     const category = countsUnder(tx.category);
     const owner = budgets.ownerOf(category);
     return [{ payment: tx.partOf ?? tx.id, date, category, shop: shop[0], shopName: shop[1], pence: pence(tx.amount), saved: owner !== undefined && budgets.isSavings(owner) }];

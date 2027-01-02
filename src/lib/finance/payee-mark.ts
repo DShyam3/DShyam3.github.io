@@ -7,8 +7,7 @@
  * initials.
  */
 
-import { cleanPayeeName } from '../../../supabase/functions/_shared/payee-name';
-import { merchantInitials, normaliseMerchant, type MerchantVisual } from './merchant';
+import { merchantInitials, normaliseMerchant, readableName, type MerchantVisual } from './merchant';
 import { brandOf, merchantPatternFor, wordsAfterBankWording } from './merchant-category';
 import { PICTURE_DIRECTORY } from './merchant-directory';
 import type { ConfirmedTransferLink } from './transfer-detection';
@@ -43,7 +42,7 @@ export const bankMark = (issuer: string): PayeeMark =>
   payeeMark(/^trading 212\b/i.test(issuer.trim()) ? 'trading212' : issuer);
 
 export const payeeMark = (raw: string, ownMoney = false): PayeeMark => {
-  const text = cleanPayeeName(raw.trim().replace(REFUND, ''));
+  const text = readableName(raw.trim().replace(REFUND, ''));
   const brand: MerchantVisual | null = brandOf(text, PICTURE_DIRECTORY);
   if (brand) return { kind: 'brand', slug: brand.slug, label: brand.label, initials: brand.initials };
   const words = normaliseMerchant(text);

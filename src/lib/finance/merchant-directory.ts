@@ -154,7 +154,7 @@ const ROWS: [string, string, ...string[]][] = [
 
 /**
  * Brands known for their logo alone (`brandOf`). Never in the list above: its
- * slug groups payments, so `OPENAI *CHATGPT` and `OPENAI API` sharing one would
+ * slug groups payments for the subscription check, so `OPENAI *CHATGPT` and `OPENAI API` sharing one would
  * read as a single merchant and drop out of the subscriptions total.
  * Public brand names only, as above.
  */
@@ -495,7 +495,7 @@ const LOGO_ROWS: typeof ROWS = [
 ];
 
 /**
- * Brands and bank spellings that change a picture and nothing else. `brandOf`
+ * Brands and bank spellings for logos and the lists of shops only. `brandOf`
  * without this list also steers subscription detection, bill names and the
  * calendar file, where a restaurant or an airport must not count as known.
  */
@@ -613,7 +613,7 @@ const expand = (rows: typeof ROWS): Record<string, MerchantDirectoryEntry> =>
   );
 
 export const MERCHANT_DIRECTORY = expand(ROWS);
-/** Brands known for a logo and a name. Never groups payments, but subscription detection reads it through `brandOf`. */
+/** Brands known for a logo and a name. Subscription detection reads it through `brandOf`. */
 export const LOGO_DIRECTORY = expand([...ROWS, ...LOGO_ROWS]);
-/** The same and the picture-only brands. Read by `payeeMark` alone. */
+/** The same and the picture-only brands. Read for logos (`payeeMark`) and for which shop a payment is listed under (`shopSlugOf`). */
 export const PICTURE_DIRECTORY = expand([...ROWS, ...LOGO_ROWS, ...PICTURE_ROWS]);

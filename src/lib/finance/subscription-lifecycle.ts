@@ -10,8 +10,8 @@
  */
 
 import { epochDay, isoOfEpochDay } from './dates';
-import { canonicalMerchantName, resolveMerchant, shopSlugOf } from './merchant';
-import { brandOf } from './merchant-category';
+import { canonicalMerchantName, resolveMerchant } from './merchant';
+import { brandOf, shopSlugOf } from './merchant-category';
 import { NON_SUBSCRIPTION_SLUGS, subscriptionsByPrice } from './shared-name';
 
 export type SubscriptionFrequency = 'weekly' | 'monthly' | 'quarterly' | 'annually';

@@ -157,15 +157,14 @@ export const resolveMerchant = (raw: string, directory = MERCHANT_DIRECTORY): Me
   };
 };
 
-/**
- * The shop a payment belongs to in a list of shops. Codes off first, or every
- * order reference would be a shop of its own. Saved bills are matched on the
- * bank's own text instead, so their keys never move.
- */
-export const shopSlugOf = (raw: string): string => resolveMerchant(cleanPayeeName(raw)).slug;
-
 /** UK postcode pattern at the end of a card statement description (e.g. "SW1A 1AA"). */
 const UK_POSTCODE_TAIL = /\s+[a-z]{1,2}\d[a-z\d]?\s*\d[a-z]{2}\s*$/i;
+
+/** A bank's text to read: codes off, and `PAYPAL_*SHOP` as the `PAYPAL *SHOP` it also prints. */
+export const readableName = (raw: string): string => cleanPayeeName(raw.trim()).replace(/^([a-z]+)_\*/i, '$1 *');
+
+/** What was paid, by name: the directory's brand, or the clean name. Narrower than a list of shops, where one logo is one shop. */
+export const paidSlugOf = (raw: string): string => resolveMerchant(cleanPayeeName(raw)).slug;
 
 const titleCaseWord = (word: string): string =>
   word.length === 0 ? '' : word[0]!.toUpperCase() + word.slice(1);
@@ -175,10 +174,10 @@ const titleCaseWord = (word: string): string =>
  * Uses the curated directory label when known; otherwise strips processor
  * prefixes, domains, store numbers, and trailing UK postcodes, then Title Cases.
  */
-export const canonicalMerchantName = (raw: string): string => {
-  const trimmed = cleanPayeeName(raw.trim());
+export const canonicalMerchantName = (raw: string, directory = MERCHANT_DIRECTORY): string => {
+  const trimmed = readableName(raw);
   if (!trimmed) return '';
-  const resolved = resolveMerchant(trimmed);
+  const resolved = resolveMerchant(trimmed, directory);
   if (resolved.known) return resolved.label;
   // Accents stay: this one is read, not matched.
   const cleaned = tidied(trimmed.replace(UK_POSTCODE_TAIL, '').toLowerCase().normalize('NFC'), /[^\p{L}\p{N}]+/gu);

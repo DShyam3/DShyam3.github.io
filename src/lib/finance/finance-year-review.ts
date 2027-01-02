@@ -21,7 +21,7 @@
 import {
   monthlyCashFlow, summariseCashFlow, type CashFlowTransaction,
 } from './cash-flow';
-import { shopSlugOf } from './merchant';
+import { shopSlugOf } from './merchant-category';
 import { merchantSpendByYear, type MerchantSpend } from './merchant-spend';
 import { netWorthMilestones, type NetWorthMilestone } from './net-worth-milestones';
 import type { NetWorthHistoryPoint } from './net-worth-history';

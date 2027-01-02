@@ -3,7 +3,7 @@
  * payment the bank knows of. Pure: rows in, figures out. Money is added in pence.
  */
 import { brandOf } from './merchant-category';
-import { shopSlugOf } from './merchant';
+import { paidSlugOf } from './merchant';
 import { candidateMatchesBill, detectionKeys, isTransferLike, joinDetectionKeys, priceInKey, pricedCandidate, recurringPaymentKey, type RecurringCandidate } from './recurring-detection';
 import { isLivingCost, type SubscriptionLifecycle } from './subscription-lifecycle';
 import { KIND_LABEL, nameOf, namesAtBank, planAtPrice, planNamed, planOf, type Kind, type SubscriptionPlan } from './subscription-plans';
@@ -87,17 +87,19 @@ export const everySubscription = ({ bills, paidByBill, ledger, today }: Pick<Sub
 
   // Any other brand that kept a rhythm: with anyone else it is as likely a friend. Another price at the same shop is
   // the same one, but for a store's.
-  const shops = new Map([...groups].filter(([, group]) => !group.plan && !isStore(group.rows[0]!)).map(([id, group]) => [shopSlugOf(payee(group.rows[0]!)), id]));
+  const shops = new Map([...groups].filter(([, group]) => !group.plan && !isStore(group.rows[0]!)).map(([id, group]) => [paidSlugOf(payee(group.rows[0]!)), id]));
   for (const one of rhythms) {
     const rows = one.paymentIds.flatMap(id => known.get(id) ?? []);
     const last = byNewest(rows)[0];
     if (!last || planNamed(payee(last)) || !brandOf(payee(last))) continue;
+    // Not `one.slug`, which is the shop's page: a brand with one logo can sell two subscriptions.
+    const slug = paidSlugOf(payee(last));
     const store = isStore(last);
     const plan = store && one.frequency === 'monthly' ? planAtPrice(payee(last), one.currentAmount) : undefined;
     // Paid all through another at the same plan, it is something else the store sells at that price.
     const at = plan && groups.get(plan.id)?.rows.map(row => row.date).sort();
     const beside = at !== undefined && rows.filter(row => !taken.has(row.id) && row.date > at[0]! && row.date < at[at.length - 1]!).length > 1;
-    const home = !beside && plan?.id || (store ? `${one.slug} ${one.currentAmount}` : shops.get(one.slug) ?? one.slug);
+    const home = !beside && plan?.id || (store ? `${slug} ${one.currentAmount}` : shops.get(slug) ?? slug);
     if (!plan && isNoSubscription(payee(last))) continue;
     if (!groups.has(home)) {
       if (!plan && (one.paymentCount < (ENOUGH[one.frequency] ?? Infinity))) continue;
