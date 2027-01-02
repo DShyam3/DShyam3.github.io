@@ -21,8 +21,8 @@ const change = (from: string | null, to: string | null, day = '2030-03-18', extr
 const arrived = (...events: WatchlistEvent[]) => serviceArrivals(events, mine, today).map((event) => event.id);
 
 describe('serviceArrivals', () => {
-  it('takes a move from no tracked service, or from a later one that is not ours', () => {
-    for (const from of [null, 'Online', 'Paramount+']) {
+  it('takes a move from no tracked service', () => {
+    for (const from of [null, 'Online']) {
       const event = change(from, 'Netflix');
       expect(arrived(event)).toEqual([event.id]);
     }
@@ -30,6 +30,7 @@ describe('serviceArrivals', () => {
 
   it('leaves out a move that may only be another service leaving', () => {
     expect(arrived(change('Disney+', 'BBC iPlayer'))).toEqual([]);
+    expect(arrived(change('Paramount+', 'Netflix'))).toEqual([]);
     expect(arrived(change('Netflix', 'BBC iPlayer'))).toEqual([]);
     expect(arrived(change('BBC iPlayer', 'Netflix'))).toEqual([]);
     expect(arrived(change(null, 'Disney+'))).toEqual([]);

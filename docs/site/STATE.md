@@ -2,12 +2,11 @@
 
 Updated 2027-01-02 · [Site plan](PLAN.md) · [All apps](../README.md) · [Audit](../FEATURE_AUDIT.md) · [Roadmap](../ROADMAP.md)
 
-## In progress: WAT-F6, REC-F12, PHO-F2, THO-F15
-
-Started 2027-01-02 00:45 UTC from `38489ae0`, on `claude/elegant-mccarthy-x2jil7`. The owner approved building, not
-publishing and no live database change. Owners: WAT-F6, REC-F12 (pins, grouping, country search only) and PHO-F2 each
-by a `builder` in its own worktree (`claude/q-services`, `claude/q-pins`, `claude/q-camera`); THO-F15 by the lead.
-Next: collect the three commits, merge, run every check and a `reviewer`, then ask the owner.
+## Waiting for the owner: WAT-F6, part of REC-F12, PHO-F2
+Built on `claude/elegant-mccarthy-x2jil7`, joined with `main` at `4acb1111`, 2027-01-02. **Nothing is live.** Shared links to projects, and pictures in previews, join THO-F15's live rule.
+Lint 0/0, typecheck, build, 5,523 tests, Impeccable 0, and the SQL tests on a database built from the migrations and one from the schemas passed. The reviewer (Opus) found two bugs and six smaller points; all are fixed and not reviewed again.
+Next, only with the owner's yes: run `20270102100000_photo_camera_settings.sql` on hosted **before** the push, or an upload loses its camera and date. It lets visitors read a photo's camera, lens and settings, not its date. Then push to `main`.
+Not tried: a real phone's photo, a real iPhone, signed in on the live site.
 
 ## Today and shared links to pieces
 Live since 2027-01-02, `main` at `4201c71a`; [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53222832231) passed: the private [Today](../today/FEATURES.md) page with a line on Home (IDE-1, ABO-F2), and a shared link to a piece of Thoughts that shows its own title (THO-F15). No database or server change. The reviewer (Opus) found seven points; all are fixed and not reviewed again. A second rewatch log was built here at the same time as the live one and dropped.

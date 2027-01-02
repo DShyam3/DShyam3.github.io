@@ -12,8 +12,8 @@ export const recordPages = (
   taken: ReadonlySet<string>,
 ): RecordPage[] =>
   rows
-    // An address is also a file name in a build, so it has to look like one, and may not replace a fixed page.
-    .filter(({ slug }) => /^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) && !taken.has(`${app.path}/${slug}`))
+    // An address is also a file name in a build: it has to look like one, and may not replace a fixed page or the app's own.
+    .filter(({ slug }) => slug !== 'index' && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) && !taken.has(`${app.path}/${slug}`))
     .map(({ slug, title, line, picture }) => ({
       path: `${app.path}/${slug}`,
       title: `${title} · ${app.title}`,

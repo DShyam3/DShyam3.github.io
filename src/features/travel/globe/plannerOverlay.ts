@@ -15,8 +15,8 @@ const PICTURE_PIN = 40;
  */
 export function groupPins(pins: SavedPin[], view: GlobeView, projection: MapProjection) {
     const groups: { id: string; ids: string[]; x: number; y: number; pictures: (string | undefined)[] }[] = [];
-    for (const pin of [...pins].sort((a, b) => a.id.localeCompare(b.id))) {
-        const p = pin.pictures && mapPosition(pin, view, projection);
+    for (const pin of pins.filter(({ pictures }) => pictures).sort((a, b) => a.id.localeCompare(b.id))) {
+        const p = mapPosition(pin, view, projection);
         if (!p || p.x < 0 || p.x > view.width || p.y < 0 || p.y > view.height) continue;
         const near = groups.find(group => Math.hypot(group.x - p.x, group.y - p.y) < PICTURE_PIN);
         if (near) {
@@ -27,38 +27,55 @@ export function groupPins(pins: SavedPin[], view: GlobeView, projection: MapProj
     return groups;
 }
 
-// No crossOrigin: nothing reads this canvas back, and many picture hosts send no CORS headers.
-const images = new Map<string, HTMLImageElement>();
+// Each picture, made small once so that a frame does not scale the original. Null when it failed.
+const thumbs = new Map<string, HTMLCanvasElement | HTMLImageElement | null>();
 
-/** The picture once it has arrived; `redraw` is asked for when it does. */
-function loaded(src: string, redraw: () => void) {
-    let image = images.get(src);
-    if (!image) {
-        image = new Image();
-        image.src = src;
-        images.set(src, image);
+/** The square middle of a picture, sharp at three pixels to the point. */
+function thumbOf(image: HTMLImageElement) {
+    const thumb = document.createElement('canvas');
+    thumb.width = thumb.height = PICTURE_PIN * 3;
+    const ctx = thumb.getContext('2d');
+    const side = Math.min(image.naturalWidth, image.naturalHeight);
+    if (!ctx || !side) return null;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, thumb.width, thumb.height);
+    return thumb;
+}
+
+/** The first picture that is not broken, once it has arrived. Later ones are not asked for. */
+function pictureOf(pictures: (string | undefined)[], redraw: () => void) {
+    for (const src of pictures) {
+        if (!src) continue;
+        let thumb = thumbs.get(src);
+        if (thumb === null) continue;
+        if (!thumb) {
+            // No crossOrigin: nothing reads this canvas back, and many picture hosts send no CORS headers.
+            const image = thumb = new Image();
+            thumbs.set(src, image);
+            image.addEventListener('load', () => thumbs.set(src, thumbOf(image)));
+            image.addEventListener('error', () => thumbs.set(src, null));
+            image.src = src;
+        }
+        if (thumb instanceof HTMLCanvasElement) return thumb;
+        // The same listener added twice counts once.
+        thumb.addEventListener('load', redraw);
+        thumb.addEventListener('error', redraw);
+        return undefined;
     }
-    // The same listener added twice counts once.
-    if (!image.complete) image.addEventListener('load', redraw, { once: true });
-    return image.complete && image.naturalWidth > 0 ? image : undefined;
 }
 
 function drawPicturePin(ctx: CanvasRenderingContext2D, x: number, y: number, pictures: (string | undefined)[], redraw: () => void) {
     const r = PICTURE_PIN / 2;
-    let image: HTMLImageElement | undefined;
-    for (const src of pictures) if (src && (image = loaded(src, redraw))) break;
+    const picture = pictureOf(pictures, redraw);
     ctx.save();
     ctx.beginPath();
     ctx.arc(x, y, r - 1, 0, Math.PI * 2);
     ctx.fillStyle = '#8b2450';
     ctx.fill();
-    if (image) {
+    if (picture) {
         ctx.save();
         ctx.clip();
-        const side = Math.min(image.naturalWidth, image.naturalHeight);
-        ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side,
-            x - r, y - r, PICTURE_PIN, PICTURE_PIN);
+        ctx.drawImage(picture, x - r, y - r, PICTURE_PIN, PICTURE_PIN);
         ctx.restore();
     }
     ctx.strokeStyle = '#fff8eb';

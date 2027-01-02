@@ -1,11 +1,8 @@
 import { itemPlatforms } from './subscriptions';
-import { PLATFORM_ALLOWLIST } from './sync-logic';
 import type { WatchlistEvent } from './useWatchlistNews';
 import { daysUntil } from './watchlist-utils';
 
 const ARRIVAL_DAYS = 14;
-
-const rank = (platform: string) => PLATFORM_ALLOWLIST.findIndex((entry) => entry.displayName === platform);
 
 /**
  * Platform changes that put a title on one of the owner's services, newest
@@ -24,8 +21,8 @@ export function serviceArrivals(
     .filter((event) => {
       const { from, to } = event.payload;
       if (!to || !mine(to)) return false;
-      // A `to` later than `from` may have been there all along: `from` merely left.
-      if (from && from !== 'Online' && (mine(from) || rank(to) >= rank(from))) return false;
+      // From any other service, `to` may have been there all along: the other merely left.
+      if (from && from !== 'Online') return false;
       const age = daysUntil(event.occurred_at.slice(0, 10), today);
       if (age === null || age > 0 || age < -ARRIVAL_DAYS) return false;
       if (!itemPlatforms({ streaming_platform: event.platform ?? undefined, streaming_platforms: event.platforms }).includes(to)) return false;

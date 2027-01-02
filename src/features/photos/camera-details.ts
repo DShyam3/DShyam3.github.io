@@ -21,7 +21,7 @@ export function cameraDetails(tags: Tags | null | undefined) {
   const real = date && !Number.isNaN(Date.parse(`${date[1]}-${date[2]}-${date[3]}T${date[4]}Z`));
   const iso = within(tags?.ISO, 1, 10_000_000);
   return {
-    camera: camera || null,
+    camera: camera && camera.length <= 200 ? camera : null,
     lens: lens && lens.length <= 200 ? lens : null,
     aperture: within(tags?.FNumber, 0.5, 128),
     shutter_seconds: within(tags?.ExposureTime, 0.000001, 86_400),

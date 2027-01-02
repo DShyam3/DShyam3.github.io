@@ -19,7 +19,7 @@ it('drops settings no camera has', () => {
   for (const bad of [0, -1, NaN, Infinity, 1e12, '1.8']) {
     expect(cameraDetails({ FNumber: bad, ExposureTime: bad, ISO: bad })).toMatchObject({ aperture: null, shutter_seconds: null, iso: null });
   }
-  expect(cameraDetails({ LensModel: 'x'.repeat(201), ISO: [100, 0] })).toMatchObject({ lens: null, iso: 100 });
+  expect(cameraDetails({ Model: 'x'.repeat(201), LensModel: 'x'.repeat(201), ISO: [100, 0] })).toMatchObject({ camera: null, lens: null, iso: 100 });
 });
 
 it('reads the lens and settings under the names exifr gives them', async () => {
