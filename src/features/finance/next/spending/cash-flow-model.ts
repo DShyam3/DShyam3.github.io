@@ -181,6 +181,30 @@ export function monthCauses(months: readonly CashFlowMonth[], rows: readonly Cas
   return causes.sort((a, b) => b.excess - a.excess).slice(0, 3);
 }
 
+export interface MonthReview { usualIn: number; usualOut: number; changed: { name: string; spent: number; usual: number }[] }
+
+/** Less than this either way is no change worth a line. */
+const CHANGED_PENCE = 1000;
+
+/**
+ * A finished month beside a usual one: the middle of the months given before it, for what came in, what went out and
+ * each category, most changed first. `nameOf` says which name a category goes under. Null for a month still running, or with fewer than three before it to compare.
+ */
+export function monthReview(month: CashFlowMonth, before: readonly CashFlowMonth[], nameOf = (name: string) => name): MonthReview | null {
+  const known = before.filter(m => m.income > 0 || m.spend > 0);
+  if (month.isCurrent || month.isFuture || known.length < 3) return null;
+  const usual = (of: (m: CashFlowMonth) => number) => Math.round(median(known.map(m => pence(of(m)))));
+  const sums = new Map([month, ...known].map(m => [m, new Map<string, number>()] as const));
+  for (const [m, byName] of sums) for (const c of m.categories) byName.set(nameOf(c.name), (byName.get(nameOf(c.name)) ?? 0) + pence(c.amount));
+  const spentOn = (m: CashFlowMonth, name: string) => pounds(sums.get(m)!.get(name) ?? 0);
+  const changed = [...new Set([...sums.values()].flatMap(byName => [...byName.keys()]))]
+    .map(name => ({ name, spent: pence(spentOn(month, name)), usual: usual(m => spentOn(m, name)) }))
+    .filter(c => Math.abs(c.spent - c.usual) >= CHANGED_PENCE)
+    .sort((a, b) => Math.abs(b.spent - b.usual) - Math.abs(a.spent - a.usual) || a.name.localeCompare(b.name))
+    .map(c => ({ name: c.name, spent: pounds(c.spent), usual: pounds(c.usual) }));
+  return { usualIn: pounds(usual(m => m.income)), usualOut: pounds(usual(m => m.spend)), changed };
+}
+
 /** Money moved between own accounts in the range; a linked pair counts once. */
 export function ownMoneyMoved(
   transactions: readonly { id: string; date: string; amount: number }[],

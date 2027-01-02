@@ -233,6 +233,39 @@ describe('views', () => {
     expect(december.payments).not.toContain('t5');
     expect(december.bars!.on).toBe('2026-12');
   });
+  it('reviews a finished month beside a usual one, and only sums one still running', () => {
+    const past = ['08', '09', '10'].map(m => tx(`p${m}`, `2026-${m}-05`, 'Corner Shop', 80));
+    const from = (rows: MockTransaction[]) => buildLinks(data({ payments: [...payments, ...rows], ledger: [...ledger, ...rows], categoryLedger: [...split, ...rows] }));
+    const november = from([...past, tx('n1', '2026-11-12', 'Big Store', 60, 'Shopping')]).view(keyOf('month', '2026-11'))!;
+    expect(november.stats).toEqual([{ label: 'In', value: '£0.00', sub: 'as usual' }, { label: 'Out', value: '£85.00', sub: '£5 over usual' }]);
+    expect(november.lists).toEqual([
+      { title: 'What changed', rows: [
+        { thing: 'category:Shopping', name: 'Shopping', amount: 60, usual: 0, note: '£60 over usual' },
+        { thing: 'category:Food', name: 'Food', amount: 25, usual: 80, note: '£55 under usual' },
+      ] },
+      { title: 'Most went to', rows: [
+        { thing: 'shop:big-store', name: 'Big Store', amount: 60, note: '1 payment' },
+        { thing: 'shop:corner-shop', name: 'Corner Shop', amount: 25, note: '1 payment' },
+      ] },
+    ]);
+    expect(november.links).toEqual([]);
+    const running = from(past).view(keyOf('month', '2026-12'))!;
+    expect(running.stats!.map(s => s.sub)).toEqual([undefined, undefined]);
+    expect(running.lists!.map(l => l.title)).toEqual(['Most went to']);
+  });
+  it('keeps money put away out of a month’s lists, and says how much it was', () => {
+    const pots: BudgetCategory[] = [...budgetCategories, { id: 'pot', name: 'Pot', budgeted: 0, group: 'savings', items: [] }];
+    const rows = [tx('s1', '2026-11-20', 'Pot Provider', 300, 'Pot')];
+    const all = { payments: [...payments, ...rows], ledger: [...ledger, ...rows], categoryLedger: [...split, ...rows], budgetCategories: pots };
+    const view = buildLinks(data({ ...all, budgets: buildBudgets(pots, b => b.budgeted, all.categoryLedger, '2026-12-22') })).view(keyOf('month', '2026-11'))!;
+    expect(view.more).toBe('£300.00 of what went out was put away');
+    expect(view.lists!.map(l => [l.title, l.rows.map(r => r.name)])).toEqual([['Where it went', ['Food']], ['Most went to', ['Corner Shop']]]);
+  });
+  it('opens a thing on a month from long ago, with others either side', () => {
+    const rows = [tx('o1', '2025-06-10', 'Corner Shop', 12)];
+    const shop = buildLinks(data({ payments: [...rows, ...payments], ledger: [...rows, ...ledger] })).view(keyOf('shop', 'corner-shop'), '2025-06')!;
+    expect([shop.figure, shop.bars!.on, shop.bars!.months[11]!.month]).toEqual(['£12.00', '2025-06', '2025-11']);
+  });
 });
 
 describe('every link', () => {
@@ -244,7 +277,7 @@ describe('every link', () => {
       const view = links.view(key);
       expect(view, key).not.toBeNull();
       expect(view!.page.to).toMatch(/^\/finance/);
-      for (const next of [...view!.links, ...view!.payments.map(id => keyOf('payment', id)), ...(view!.parts ?? []).flatMap(p => (p.to ? [p.to] : []))]) walk(next);
+      for (const next of [...view!.links, ...view!.payments.map(id => keyOf('payment', id)), ...(view!.parts ?? []).flatMap(p => (p.to ? [p.to] : [])), ...(view!.lists ?? []).flatMap(l => l.rows.map(row => row.thing))]) walk(next);
     };
     walk('month:2026-12');
     const kinds = new Set([...seen].map(key => splitKey(key)!.kind));

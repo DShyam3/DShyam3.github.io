@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { monthlyCashFlow, summariseCashFlow, type CashFlowTransaction } from '@/lib/finance/cash-flow';
 import {
-  bestMonth, cashRange, changePercent, chartColumns, foldPayers, monthCauses,
+  bestMonth, cashRange, changePercent, chartColumns, foldPayers, monthCauses, monthReview,
   netWorthStepPassed, ownMoneyMoved, payerShares, spendBetween, spendRows, yearBefore,
 } from './cash-flow-model';
 
@@ -20,6 +20,31 @@ describe('cashRange', () => {
     expect(cashRange('12m', '2026-12-22', 2026, custom).from).toBe('2026-01-01');
     expect(cashRange('year', '2026-12-22', 2025, custom).to).toBe('2025-12-31');
     expect(cashRange('custom', '2026-12-22', 2026, custom).to).toBe('2025-02-28');
+  });
+});
+
+describe('monthReview', () => {
+  const review = (rows: CashFlowTransaction[], nameOf?: (name: string) => string) => {
+    const all = months(rows);
+    return monthReview(all[all.length - 1]!, all.slice(0, -1), nameOf);
+  };
+  const spent = (amounts: number[], category = 'Food') => amounts.map((amount, i) => row(`2026-0${i + 4}-05`, amount, category));
+  it('takes the middle month, not the average, and passes over one with nothing recorded', () => {
+    expect(review([row('2026-02-05', 20, 'Food'), ...spent([10, 30.01, 900]), row('2026-08-05', 60, 'Food')]))
+      .toEqual({ usualIn: 0, usualOut: 25.01, changed: [{ name: 'Food', spent: 60, usual: 25.01 }] });
+  });
+  it('needs three months before, and a finished one', () => {
+    expect(review([...spent([10, 10]), row('2026-08-05', 60, 'Food')])).toBeNull();
+    const all = monthlyCashFlow(spent([10, 10, 10, 10, 60]), '2026-04', '2026-08', '2026-08');
+    expect(monthReview(all[4]!, all.slice(0, 4))).toBeNull();
+  });
+  it('names a change of £10 or more, one that stopped too, the largest first', () => {
+    const rows = [...spent([50, 50, 50, 50, 59.99]), ...spent([20, 20, 20, 20, 30], 'Fares'), ...spent([40, 40, 40, 40], 'Gym')];
+    expect(review(rows)!.changed).toEqual([{ name: 'Gym', spent: 0, usual: 40 }, { name: 'Fares', spent: 30, usual: 20 }]);
+  });
+  it('adds up what goes under one name', () => {
+    const rows = [...spent([80, 80, 80, 80]), row('2026-08-05', 50, 'food'), row('2026-08-06', 45, 'Snacks')];
+    expect(review(rows, name => (name === 'Snacks' || name === 'food' ? 'Food' : name))!.changed).toEqual([{ name: 'Food', spent: 95, usual: 80 }]);
   });
 });
 

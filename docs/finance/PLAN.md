@@ -21,7 +21,6 @@ Found by reading the code on 2026-12-25 and 26. The fixes are live, and one row 
 
 | ID | Pri | Size | What goes wrong | Where and how |
 |---|---|---|---|---|
-| FIN-B25 | P3 | S | **One dearer purchase can pass for the price.** On a steady monthly name, when the newest payment is an odd one-off, its amount is taken as the monthly price until the next one | `candidateOf` in `src/lib/finance/recurring-detection.ts` takes the latest payment. Older than the Subscriptions page |
 | FIN-B5 | P3 | S | **Check one real Trading 212 export.** Pence and other currencies are read since 2026-12-27, tried on an invented file; no real one was tried | `src/lib/finance/investment-import.ts:294`. Ticker, symbol and epic are read first, ISIN last |
 
 ## Features
@@ -35,7 +34,6 @@ Found by reading the code on 2026-12-25 and 26. The fixes are live, and one row 
 | FIN-F13 | P2 | M | Savings interest expected this year against the Personal Savings Allowance | owner: which accounts are ISAs |
 | FIN-F14 | P2 | L | Capital gains per tax year | pooling and 30-day rules, complete trades, fees |
 | FIN-F15 | P2 | M | Things owned that are not accounts (property, car, watches, metals): name, value, date valued. Never estimated | a table |
-| FIN-F16 | P2 | S | Month in review, from the year review's sums, as Copilot Money does it | nothing |
 | FIN-F17 | P2 | M | Net worth and retirement milestones with a projected date | nothing |
 | FIN-F18 | P2 | M | A purchase linked to an Inventory item, or a trip's spending added up | a link table |
 | FIN-F27 | P2 | M | **Savings linked to goals**: a goal follows the balance of the accounts behind it (pension and stocks ISA for retirement), and a transfer into one counts as money added | a link table; owner: can one account serve two goals |

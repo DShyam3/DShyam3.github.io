@@ -5,6 +5,7 @@
 import { brandOf } from './merchant-category';
 import { paidSlugOf } from './merchant';
 import { candidateMatchesBill, detectionKeys, isTransferLike, joinDetectionKeys, priceInKey, pricedCandidate, recurringPaymentKey, type RecurringCandidate } from './recurring-detection';
+import { pricedAt } from './shared-name';
 import { isLivingCost, type SubscriptionLifecycle } from './subscription-lifecycle';
 import { KIND_LABEL, nameOf, namesAtBank, planAtPrice, planNamed, planOf, type Kind, type SubscriptionPlan } from './subscription-plans';
 import { accountOf, byNewest, isNoSubscription, isToPerson, newestByAccount, payee, stillPaid, STORES, type Subscription, type SubscriptionRows } from './subscriptions';
@@ -44,7 +45,9 @@ const charged = (row: MockTransaction): number => Math.round((row.bankAmount ?? 
 export const candidateOfPast = ({ payments }: Pick<SubscriptionSpend, 'payments'>): RecurringCandidate => {
   const store = isStore(payments[0]!);
   const key = (row: MockTransaction) => (store ? pricedCandidate([row]).key : recurringPaymentKey(payee(row), accountOf(row)));
-  return { ...pricedCandidate([...payments].reverse()), key: joinDetectionKeys([...new Set(payments.map(key))]) };
+  const oldest = [...payments].reverse();
+  const { amount } = pricedCandidate([oldest[pricedAt(oldest.map(row => Math.round((row.chargedAmount ?? row.amount) * 100)))]!]);
+  return { ...pricedCandidate(oldest), amount, key: joinDetectionKeys([...new Set(payments.map(key))]) };
 };
 
 /** What a saved one was paid. Under a store's bare name that is everything it bills for, so only the plan's own prices. */

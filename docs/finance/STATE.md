@@ -13,6 +13,7 @@ FIN-F53, and the ISA figure by hand (FIN-B9, with `20261227173000_finance_isa_pa
 
 ## Now
 
+- Published to `main` on 2027-01-02: **Month in review** on the month's card (`monthReview` in `cash-flow-model.ts`, `things.ts`, `ThingCard.tsx`), opened from Spending, and one dear purchase no longer passing for a subscription's price (`pricedAt` in `shared-name.ts`). No migration. One review (Opus): findings fixed, the fixes not reviewed again. Pressed in Chrome with invented and real rows at phone and desktop size. Left: nothing on Today points to it when a month ends; in a month still running, Out counts payments dated ahead, as Cash flow does and Spending does not.
 - Published to `main` on 2027-01-02: widened and spaced the Bills table columns (`Date`, `Amount`, `Spent so far`, `Status`, `Actions`), converted `Later` and `Used to pay` into matching tables with `Next due` / `Last paid`, `Amount`, and `Spent so far` / `Spent in all` columns + deduplicated lifetime totals, and fixed `ThingName` focus-ring alignment (`BillsPage.tsx`). No migration; `npm run ci` (via live `pre-push` hook) and Impeccable pass; one review (Pro): findings fixed, the fixes verified by `npm run ci` via the live `pre-push` hook and not reviewed again; `check:layout` skipped (Playwright unavailable) and live UI not pressed.
 - Published to `main` on 2027-01-02: replaced the wrapping text summary on bill popup cards with two side-by-side `bg-well` stat tiles (`Paid so far` / `Paid in all` + payment count, and `Had for` / `Paid for` + short date range) so figures stay on single lines without wrapping (`things.ts`, `ThingCard.tsx`, `things.test.ts`). No migration; `npm run ci` (via live `pre-push` hook) and Impeccable pass; `check:layout` skipped (Playwright unavailable) and live UI not pressed.
 - Published to `main` on 2027-01-02: removed the `Not recurring` list from the Bills page (`BillsPage.tsx`, `FinancePage.tsx`) so dismissed items disappear from view while staying persisted as `dismissed` to suppress future suggestions. No migration; `npm run ci` (via live `pre-push` hook) and Impeccable pass; `check:layout` skipped (Playwright unavailable) and live UI not pressed.
@@ -37,7 +38,7 @@ FIN-F53, and the ISA figure by hand (FIN-B9, with `20261227173000_finance_isa_pa
 - Cash flow's In, Out and Kept now sit on one chart and choose what it draws; Today's limits moved under the dial. Part of the [map theme](../site/STATE.md#voyagers-chart-theme). Not seen on real rows.
 - Built, tested and pressed in Chromium at iPhone size with invented rows; not signed in, not on a real phone: FIN-F5 (pay extra each month), FIN-F55 (what it takes to beat the interest), FIN-F32 (subscription check), FIN-F52 (less at once on Today, Accounts, Income and Cash flow). Two reviews done, findings fixed; `check:layout` 0 faults.
 - Live since 2026-12-27, `main` at `33f99e5a`: FIN-F1 and FIN-F2 (a bank out of date, and going below zero, in Needs you). No database change. All five banks were in date, so neither has been seen on real rows.
-- FIN-B1 to FIN-B24 are fixed, except what PLAN keeps: FIN-B5 (one real Trading 212 export not tried).
+- FIN-B1 to FIN-B25 are fixed, except what PLAN keeps: FIN-B5 (one real Trading 212 export not tried).
 - FIN-F26 (emergency fund in months) and FIN-F3, F4 are live since 2026-12-27; not seen on real rows.
 - Next: FIN-F6.
 

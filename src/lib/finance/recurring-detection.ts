@@ -3,7 +3,7 @@ import type { MockTransaction, RecurringBill } from './types';
 import { epochDay } from './dates';
 import { canonicalMerchantName, resolveMerchant } from './merchant';
 import { brandOf } from './merchant-category';
-import { commonDay, pricePence, subscriptionsByPrice, yearlyByDate } from './shared-name';
+import { commonDay, pricedAt, pricePence, subscriptionsByPrice, yearlyByDate } from './shared-name';
 
 export interface RecurringCandidate {
   /** One bank name and account, or several joined: read it with `detectionKeys`. */
@@ -405,7 +405,7 @@ const cadences: { frequency: RecurringBill['frequency']; min: number; max: numbe
 
 /**
  * The caller supplies the GBP ledger (which has no currency field) and transfer
- * exclusions. No amounts are estimated: varying bills use the latest payment.
+ * exclusions. No amounts are estimated: varying bills use the latest payment, but for one that is likely something else (`pricedAt`).
  * At least 80% of consecutive date gaps must support a cadence. Same-day rows
  * count once; ties use transaction ID, then amount/name to remain input-order independent.
  * What keeps no rhythm under its own name and account is looked at again by price, then by the day of the year (`shared-name.ts`).
@@ -430,11 +430,12 @@ export const detectRecurringPayments = (
 
   const candidateOf = (key: string, payments: MockTransaction[], { frequency, days }: Pick<(typeof cadences)[number], 'frequency' | 'days'>): RecurringCandidate => {
     const latest = payments[payments.length - 1]!;
+    const charged = payments.map(row => Math.round((row.chargedAmount ?? row.amount) * 100));
     return {
       key,
       name: latest.merchant?.trim() || latest.name.trim(),
       accountId: latest.bankAccountId || latest.accountId,
-      amount: Math.round((latest.chargedAmount ?? latest.amount) * 100) / 100,
+      amount: charged[pricedAt(charged)]! / 100,
       frequency,
       lastPaidDate: latest.date,
       payments,

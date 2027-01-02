@@ -23,6 +23,7 @@ import type { ReceivedPay } from '@/lib/finance/pay-received';
 import { sumPayslips, type Payslip } from '@/lib/finance/payslip';
 import { isActiveRecurring, recurringPayments } from '@/lib/finance/recurring-detection';
 import { isUncategorisedTransaction } from '@/lib/finance/review';
+import { withoutSavings } from '@/lib/finance/savings-payments';
 import { planGoals, savedParts } from '@/lib/finance/goal-plan';
 import { formatDayMonth, formatMonthYear } from '@/lib/format-date';
 import { monthRange, shopId } from '../spending/activity-model';
@@ -33,7 +34,7 @@ import { pathForTab } from '../../surfaces';
 import { formatGBP, formatWholeGBP } from '../../utils/calculations';
 import { pathForIncome } from '../income/paths';
 import { payShare, percentOf, type ShareRow } from '../income/overview-model';
-import { toCashRows } from '../spending/cash-flow-model';
+import { monthReview, toCashRows } from '../spending/cash-flow-model';
 import { dayLabel } from '../today/today-model';
 
 export const THING_KINDS = ['payment', 'shop', 'category', 'account', 'bill', 'bills', 'goal', 'debt', 'payslip', 'month', 'day', 'safe'] as const;
@@ -122,6 +123,8 @@ export interface ThingView {
   stats?: ThingStat[];
   /** Twelve months ending with the newest that matters, the chosen one named. */
   bars?: { what: string; months: MonthValue[]; on: string };
+  /** Short lists of what a month came down to. `usual` is what the same thing is most months. */
+  lists?: { title: string; rows: { thing: ThingKey; name: string; amount: number; note: string; usual?: number }[] }[];
   /** How full: a goal, a debt paid off, a card's limit, a budget. */
   share?: { value: number; of: number; over?: boolean };
   /** Where a payslip's gross went. */
@@ -133,6 +136,8 @@ export interface ThingView {
   counted?: ReadonlyMap<string, number>;
   /** The page this lives on, already narrowed to it. */
   page: { to: string; label: string };
+  /** Another page that says more of it. */
+  also?: { to: string; label: string };
 }
 
 export interface Brief {
@@ -416,6 +421,8 @@ export function buildLinks(data: LinkData): Links {
   const isStudent = (debt: Debt) => debt.type === 'student' || debt.repaymentType === 'income_contingent';
 
   /** Twelve months ending now, or with the last month that had any, and the month to name. */
+  /** The newest month drawn: a month too old for the last twelve has others either side of it. */
+  const around = (month: string) => (month < addMonths(thisMonth, -11) ? addMonths(month, 5) : thisMonth);
   const bars = (what: string, rows: readonly { date: string; amount: number }[], picked?: string, limitOf?: (month: string) => number | undefined) => {
     const sums = new Map<string, number>();
     for (const row of rows) {
@@ -423,7 +430,7 @@ export function buildLinks(data: LinkData): Links {
       sums.set(month, (sums.get(month) ?? 0) + pence(row.amount));
     }
     const last = [...sums.keys()].sort().pop();
-    const end = last && last < addMonths(thisMonth, -11) ? last : thisMonth;
+    const end = picked && picked < addMonths(thisMonth, -11) ? around(picked) : last && last < addMonths(thisMonth, -11) ? last : thisMonth;
     const months = Array.from({ length: 12 }, (_, i) => addMonths(end, i - 11)).map(month => {
       const limit = limitOf?.(month);
       return { month, value: (sums.get(month) ?? 0) / 100, ...(limit !== undefined && { limit }) };
@@ -736,17 +743,44 @@ export function buildLinks(data: LinkData): Links {
       }
       case 'month': {
         const month = cashMonth(id)!;
-        const end = id > addMonths(thisMonth, -12) ? thisMonth : id;
-        const months = Array.from({ length: 12 }, (_, i) => addMonths(end, i - 11)).map(m => ({ month: m, value: cashMonth(m)?.net ?? 0 }));
+        const months = Array.from({ length: 12 }, (_, i) => addMonths(around(id), i - 11)).map(m => ({ month: m, value: cashMonth(m)?.net ?? 0 }));
         const kept = percentOf(Math.abs(month.net), month.income);
+        // A line of a budget goes under it, as its card counts it.
+        const under = (category: string) => { const found = categoryOf(category); return found?.group?.name ?? found?.name ?? category; };
+        const putAside = (category: string) => data.budgets.isSavings(categoryOf(under(category))?.id ?? '');
+        const review = monthReview(month, Array.from({ length: 12 }, (_, i) => cashMonth(addMonths(id, -i - 1)) ?? []).flat(), under);
+        const away = total(month.categories.filter(c => putAside(c.name)));
+        const spent = withoutSavings(inMonth(spending, id), data.budgetCategories);
+        const usually = (now: number, usual: number | undefined) => {
+          const by = usual === undefined ? 0 : Math.round(now - usual);
+          return usual === undefined ? undefined : by === 0 ? 'as usual' : `${formatWholeGBP(Math.abs(by))} ${by > 0 ? 'over' : 'under'} usual`;
+        };
+        const shopRows = biggest(spent, tx => slugOf(shopNameOf(tx)), 3).map(slug => {
+          const rows = spent.filter(tx => slugOf(shopNameOf(tx)) === slug);
+          return { thing: keyOf('shop', slug), name: shopLabelOf(shopNameOf(rows[0]!)), amount: total(rows), note: plural(rows.length, 'payment') };
+        });
+        // Less left to sort is no change in spending, and neither is money put away.
+        const shown = (category: string) => !isUncategorisedTransaction({ category }) && !putAside(category) && brief(categoryKey(category)) !== null;
+        const changed = (review?.changed ?? []).filter(c => shown(c.name)).slice(0, 4).map(c => ({ thing: categoryKey(c.name), name: c.name, amount: c.spent, usual: c.usual, note: usually(c.spent, c.usual)! }));
+        const sums = new Map<string, number>();
+        for (const c of month.categories) if (shown(c.name)) sums.set(under(c.name), (sums.get(under(c.name)) ?? 0) + pence(c.amount));
+        const went = [...sums].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([name, sum]) => ({ thing: categoryKey(name), name, amount: sum / 100, note: `${percentOf(sum / 100, month.spend) ?? 0}% of what went out` }));
         return {
           name, figure: money(Math.abs(month.net)), bad: month.net < 0,
           note: `${month.net < 0 ? 'more out than in' : `kept${kept === null ? '' : `, ${kept}% of money in`}`}${month.isCurrent ? ' so far' : ''}`,
           bars: { what: 'Kept', months, on: id },
+          also: { to: `${pathForTab('cash-flow')}?${new URLSearchParams({ range: 'custom', from: id, to: id })}`, label: 'Cash flow' },
+          stats: [
+            { label: 'In', value: money(month.income), sub: usually(month.income, review?.usualIn) },
+            { label: 'Out', value: money(month.spend), sub: usually(month.spend, review?.usualOut) },
+          ],
+          more: away > 0 ? `${money(away)} of what went out was put away` : undefined,
+          lists: [changed.length > 0 || id === thisMonth ? { title: 'What changed', rows: changed } : { title: 'Where it went', rows: went }, { title: 'Most went to', rows: shopRows }].filter(list => list.rows.length > 0),
           links: links(self, [
             ...data.payslips.filter(p => p.payDate.startsWith(id)).map(p => keyOf('payslip', p.id)),
             id === thisMonth && keyOf('bills', 'all'),
-            ...month.categories.filter(c => c.name !== 'Other').slice(0, 5).map(c => categoryKey(c.name)),
+            // Their figures are this month's, which says nothing of another.
+            ...(id === thisMonth ? month.categories : []).filter(c => c.name !== 'Other').slice(0, 5).map(c => categoryKey(c.name)),
           ], 8),
           payments: ids(inMonth(spending, id).sort((a, b) => b.amount - a.amount)),
           counted: countedIn(inMonth(spending, id)),

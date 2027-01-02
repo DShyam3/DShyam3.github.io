@@ -54,6 +54,16 @@ export function ThingLink({ thing, className }: { thing: ThingKey; className?: s
   );
 }
 
+/** What something came to, over what it was before. */
+export function PairBars({ now, before, most }: { now: number; before?: number; most: number }) {
+  return (
+    <span aria-hidden="true" className="flex flex-col gap-1">
+      {now > 0 && <span className="ticks block h-3 min-w-2 bg-chart-2" style={{ width: `${(now / most) * 100}%` }} />}
+      {before !== undefined && before > 0 && <span className="ticks block h-2 min-w-2 bg-input" style={{ width: `${(before / most) * 100}%` }} />}
+    </span>
+  );
+}
+
 /** Twelve bars, one a month, on a labelled axis. Pressing one names it, and the card's figure and payments follow. */
 export function MonthBars({ bars, today, onPick, tall, first }: {
   bars: NonNullable<ThingView['bars']>;

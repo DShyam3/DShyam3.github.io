@@ -16,6 +16,7 @@ const sub = (o: Partial<SubscriptionLifecycle> = {}): SubscriptionLifecycle => (
   tenureMonths: 30,
   paymentCount: 30,
   currentAmount: 12,
+  lastAmount: 12,
   annualisedCost: 144,
   monthlyEquivalent: 12,
   lifetimeSpend: 0,

@@ -19,8 +19,8 @@ export interface LinkActions {
 }
 
 export interface ThingsValue extends LinkActions {
-  /** Opens a thing's card, over the page or over the card already open. */
-  openThing: (key: ThingKey) => void;
+  /** Opens a thing's card, over the page or over the card already open, or `instead` of that one. */
+  openThing: (key: ThingKey, instead?: boolean) => void;
   /** Built on first use after the data changes: call it only while drawing something that needs it. */
   links: () => Links;
 }

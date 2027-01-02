@@ -44,6 +44,14 @@ const YEARLY_FROM_PENCE = 2000;
 
 /** The same on every page, whatever was paid back since. */
 export const pricePence = (row: Pick<Charge, 'amount' | 'bankAmount'>): number => Math.round((row.bankAmount ?? row.amount) * 100);
+/**
+ * Which payment, oldest first, says the price now: the newest, unless it is over twice a price that had settled. That
+ * is as likely something else bought there, until it comes again. An opening offer ends the same way, so five at least.
+ */
+export const pricedAt = (prices: readonly number[]): number => {
+  const last = prices.length - 1;
+  return last >= 4 && prices[last - 1] === prices[last - 2] && prices[last]! > prices[last - 1]! * 2 ? last - 1 : last;
+};
 const dayOf = (row: Pick<Charge, 'date'>): number => Number(row.date.slice(8, 10));
 const daysApart = (a: number, b: number): number => { const off = Math.abs(a - b); return Math.min(off, 31 - off); };
 const gapDays = (from: Charge, to: Charge): number => epochDay(to.date)! - epochDay(from.date)!;

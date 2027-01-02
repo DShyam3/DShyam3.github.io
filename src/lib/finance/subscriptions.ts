@@ -8,7 +8,7 @@ import { epochDay, isoOfEpochDay } from './dates';
 import { brandOf, merchantCategoryFor } from './merchant-category';
 import { payeeMark } from './payee-mark';
 import { billLikeCandidate, candidateMatchesBill, draftFromCandidate, isActiveRecurring, isTransferLike, pricedCandidate, recurringPaymentKey, type RecurringCandidate } from './recurring-detection';
-import { NON_SUBSCRIPTION_SLUGS, pricePence } from './shared-name';
+import { NON_SUBSCRIPTION_SLUGS, pricedAt, pricePence } from './shared-name';
 import { isLivingCost } from './subscription-lifecycle';
 import { nameOf, namesAtBank, planAtPrice, planNamed, planOf, storageSize, type Benefit, type Kind, type SubscriptionPlan } from './subscription-plans';
 import type { MockTransaction, RecurringBill } from './types';
@@ -306,7 +306,8 @@ export const subscriptionsOf = (rows: SubscriptionRows): Subscription[] => {
     const paid = byNewest(paidByBill.get(bill.id) ?? []);
     const plan = planOf(bill);
     if (!stillPaid(paid, bill.frequency, newest, today) || !plan && (isLivingCost(bill.category ?? paid[0]?.category) || isNoSubscription(bill.name))) return [];
-    return [view({ ...bill, amount: pence(paid[0]!) / 100, status: 'active' }, paid, plan, { by: 'dismissed' })];
+    const prices = paid.map(pence).reverse();
+    return [view({ ...bill, amount: prices[pricedAt(prices)]! / 100, status: 'active' }, paid, plan, { by: 'dismissed' })];
   });
 
   const known = [...saved, ...missed, ...dismissed];

@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { formatGBP } from '../../utils/calculations';
 import { Choices } from '../form';
-import { PRESS, ThingFace } from '../links/pieces';
+import { PairBars, PRESS, ThingFace } from '../links/pieces';
 import { useThings } from '../links/context';
 import { keyOf } from '../links/things';
 import { CARD, FIGURE } from '../ui';
@@ -54,10 +54,7 @@ export function RegularsCard({ places, comparable }: Regulars) {
                   <b className="min-w-0 [overflow-wrap:anywhere]">{place.name}</b>
                   <b className="shrink-0 tabular-nums">{formatGBP(place.spent)}</b>
                 </span>
-                <span aria-hidden="true" className="flex flex-col gap-1">
-                  {place.spent > 0 && <span className="ticks block h-3 min-w-2 bg-chart-2" style={{ width: `${(place.spent / most) * 100}%` }} />}
-                  {comparable && place.before > 0 && <span className="ticks block h-2 min-w-2 bg-input" style={{ width: `${(place.before / most) * 100}%` }} />}
-                </span>
+                <PairBars now={place.spent} before={comparable ? place.before : undefined} most={most} />
                 <span className="flex flex-wrap justify-between gap-x-3 text-xs tabular-nums text-muted-foreground">
                   <span>{visitsText(place)}</span>
                   {comparable && <span>{formatGBP(place.before)} before</span>}

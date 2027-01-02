@@ -12,7 +12,7 @@
 import { epochDay, isoOfEpochDay } from './dates';
 import { canonicalMerchantName, resolveMerchant } from './merchant';
 import { brandOf, shopSlugOf } from './merchant-category';
-import { NON_SUBSCRIPTION_SLUGS, subscriptionsByPrice } from './shared-name';
+import { NON_SUBSCRIPTION_SLUGS, pricedAt, subscriptionsByPrice } from './shared-name';
 
 export type SubscriptionFrequency = 'weekly' | 'monthly' | 'quarterly' | 'annually';
 export type SubscriptionStatus = 'active' | 'cancelled' | 'paused_restarted' | 'annual_upcoming';
@@ -43,6 +43,8 @@ export interface SubscriptionLifecycle {
   tenureMonths: number;
   paymentCount: number;
   currentAmount: number;
+  /** What the newest payment took, which can be something else (`pricedAt`). */
+  lastAmount: number;
   annualisedCost: number;
   monthlyEquivalent: number;
   lifetimeSpend: number;
@@ -174,6 +176,7 @@ function lifecycleOf(txs: readonly SubscriptionInputTransaction[], todayDay: num
 
   const first = rows[0]!;
   const last = rows[rows.length - 1]!;
+  const settled = pricedAt(rows.map(row => row.price));
   const daysSinceLast = todayDay - last.day;
   const hadLongPause = gaps.some(g => g > spec.staleAfterDays * 1.5);
 
@@ -190,7 +193,7 @@ function lifecycleOf(txs: readonly SubscriptionInputTransaction[], todayDay: num
 
   // Price change history (step changes >= 2% and >= £0.25)
   const priceHistory: SubscriptionPriceChange[] = [];
-  for (let i = 1; i < rows.length; i += 1) {
+  for (let i = 1; i <= settled; i += 1) {
     const prev = rows[i - 1]!.price;
     const curr = rows[i]!.price;
     const diff = Math.abs(curr - prev);
@@ -201,7 +204,7 @@ function lifecycleOf(txs: readonly SubscriptionInputTransaction[], todayDay: num
   }
 
   const lifetimeSpend = round2(rows.reduce((sum, r) => sum + r.amount, 0));
-  const currentAmount = last.price;
+  const currentAmount = rows[settled]!.price;
   const annualisedCost = round2(currentAmount * spec.perYear);
   const monthlyEquivalent = round2(annualisedCost / 12);
   const tenureMonths = Math.max(1, Math.round((last.day - first.day) / 30.4375) + 1);
@@ -230,6 +233,7 @@ function lifecycleOf(txs: readonly SubscriptionInputTransaction[], todayDay: num
     tenureMonths,
     paymentCount: rows.length,
     currentAmount,
+    lastAmount: last.price,
     annualisedCost,
     monthlyEquivalent,
     lifetimeSpend,

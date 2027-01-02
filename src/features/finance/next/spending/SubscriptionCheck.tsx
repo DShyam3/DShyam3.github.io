@@ -92,7 +92,7 @@ export function SubscriptionCheck({ subscriptions, rises, today, formatGBP, head
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="font-bold [overflow-wrap:anywhere]">{sub.canonicalName}</span>
                   {chargedOn
-                    ? <span className="text-xs font-bold text-destructive">Still charging: {money(sub.currentAmount)} on {formatDate(chargedOn)}</span>
+                    ? <span className="text-xs font-bold text-destructive">Still charging: {money(sub.lastAmount)} on {formatDate(chargedOn)}</span>
                     : <span className="text-xs text-muted-foreground">{money(sub.currentAmount)} {HOW_OFTEN[sub.frequency]}, marked {formatDate(markedOn)}</span>}
                 </span>
                 <Button type="button" variant="outline" className="h-11 shrink-0 px-3 aria-disabled:opacity-50" aria-disabled={saving} aria-label={`Take back cancelling ${sub.canonicalName}`}

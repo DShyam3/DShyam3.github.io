@@ -106,13 +106,13 @@ export function LinksProvider({ actions, ready, children }: {
   // it must not stack the same card twice, or go back past the page the cards are over.
   const asked = useRef({ trail, leaving: false });
   useEffect(() => { asked.current = { trail, leaving: false }; }, [entry, trail]);
-  const openThing = useCallback((key: ThingKey) => {
+  const openThing = useCallback((key: ThingKey, instead = false) => {
     const now = asked.current;
     if (now.leaving || now.trail[now.trail.length - 1] === key) return;
     leaveField();
-    const cards = [...now.trail, key];
+    const cards = [...(instead ? now.trail.slice(0, -1) : now.trail), key];
     asked.current = { trail: cards, leaving: false };
-    navigate({ pathname, search, hash }, { state: { ...(state as object | null), cards } });
+    navigate({ pathname, search, hash }, { state: { ...(state as object | null), cards }, replace: instead });
   }, [navigate, pathname, search, hash, state]);
   const back = useCallback((steps: number) => {
     if (asked.current.leaving) return;

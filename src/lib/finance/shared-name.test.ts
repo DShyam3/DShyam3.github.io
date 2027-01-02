@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { expectedRepeats } from './expected-repeats';
 import { bankNames, billLikeCandidate, candidateMatchesBill, detectionKeys, detectRecurringPayments, draftFromCandidate, followBills, joinDetectionKeys, joinSameShop, recurringPaymentKey, recurringPayments } from './recurring-detection';
-import { subscriptionsByPrice, yearlyByDate } from './shared-name';
+import { pricedAt, subscriptionsByPrice, yearlyByDate } from './shared-name';
+import { candidateOfPast } from './subscription-history';
 import { detectSubscriptionLifecycles } from './subscription-lifecycle';
 import { applyTransactionNetting } from './tx-netting';
 import type { MockTransaction, RecurringBill } from './types';
@@ -188,4 +189,19 @@ it('looks for yearly payments among thousands quickly', () => {
   const start = performance.now();
   yearlyByDate(rows);
   expect(performance.now() - start).toBeLessThan(1500);
+});
+
+describe('the price now', () => {
+  it('is not one dear purchase until it comes again', () => {
+    const rows = [...paid('PUREGYM', 12, on(3, 7, 10)), ...paid('PUREGYM', 12, ['2026-11-03']), ...paid('PUREGYM', 45, ['2026-12-03'])];
+    expect(detectRecurringPayments(rows, TODAY)[0]).toMatchObject({ amount: 12, lastPaidDate: '2026-12-03' });
+    expect(detectSubscriptionLifecycles(rows, TODAY).subscriptions[0]).toMatchObject({ currentAmount: 12, lastAmount: 45, priceHistory: [] });
+    expect(candidateOfPast({ payments: [...rows].reverse() })).toMatchObject({ amount: 12, lastPaidDate: '2026-12-03' });
+  });
+  it('moves for a rise, a dear one seen twice, the end of an offer and a bill that varies', () => {
+    for (const prices of [[10, 10, 10, 10, 20], [10, 10, 10, 10, 30, 30], [1, 1, 1, 12], [40, 52, 47, 60, 130], [10, 10, 10, 10, 4]]) {
+      expect(pricedAt(prices)).toBe(prices.length - 1);
+    }
+    expect(pricedAt([10, 10, 12, 12, 40])).toBe(3);
+  });
 });

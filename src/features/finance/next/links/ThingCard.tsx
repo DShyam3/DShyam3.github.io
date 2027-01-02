@@ -10,9 +10,9 @@ import { toISODate } from '@/lib/finance/dates';
 import { formatDayMonth } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 import { formatGBP } from '../../utils/calculations';
-import { FIGURE } from '../ui';
+import { FIGURE, LINK } from '../ui';
 import { useThings } from './context';
-import { MonthBars, PRESS, ShareBar, ThingFace, ThingLink } from './pieces';
+import { MonthBars, PairBars, PRESS, ShareBar, ThingFace, ThingLink } from './pieces';
 import { SafeCardBody } from './SafeCardBody';
 import { ThingEdits } from './ThingEdits';
 import { keyOf, money, splitKey, type ThingKey, type ThingView } from './things';
@@ -61,8 +61,12 @@ function ThingBody({ thing, trail, onBack, heading }: {
   onBack: (steps: number) => void;
   heading: React.RefObject<HTMLHeadingElement>;
 }) {
-  const { links } = useThings();
-  const [month, setMonth] = useState<string>();
+  const { links, openThing } = useThings();
+  // Opened from a month's card, a thing starts on that month.
+  const [month, setMonth] = useState<string | undefined>(() => {
+    const from = splitKey(trail[trail.length - 2]);
+    return from?.kind === 'month' ? from.id : undefined;
+  });
   const today = toISODate(new Date());
   const { kind } = splitKey(thing)!;
   const view = links().view(thing, month);
@@ -89,7 +93,7 @@ function ThingBody({ thing, trail, onBack, heading }: {
 
       {kind === 'safe' ? <SafeCardBody />
         : !view ? <p className="text-sm text-muted-foreground">It has been deleted, or has not loaded yet.</p>
-        : <ThingDetails thing={thing} view={view} today={today} onPick={setMonth} onGone={() => onBack(1)} />}
+        : <ThingDetails thing={thing} view={view} today={today} onPick={kind === 'month' ? next => openThing(keyOf('month', next), true) : setMonth} onGone={() => onBack(1)} />}
     </div>
   );
 }
@@ -120,6 +124,7 @@ export function ThingDetails({ thing, view, today, onPick = nothing, onGone = no
           ))}
         </dl>
       )}
+      {view.lists?.map(list => <ListOf key={list.title} {...list} />)}
       {view.more && <p className="text-xs tabular-nums text-muted-foreground">{view.more}</p>}
       <ThingEdits thing={thing} onGone={onGone} />
       {view.links.length > 0 && (
@@ -144,6 +149,7 @@ export function ThingDetails({ thing, view, today, onPick = nothing, onGone = no
           )}
         </div>
       )}
+      {view.also && <Link to={view.also.to} className={cn(LINK, 'self-start')}>{view.also.label} →</Link>}
       <div className="flex items-center gap-2">
         {/* An ordinary link, so Back from the page returns to this card. */}
         <Button asChild variant="outline" className="h-11 min-w-0 flex-1"><Link to={view.page.to}><span className="truncate">{view.page.label}</span></Link></Button>
@@ -204,6 +210,34 @@ function PayParts({ parts }: { parts: NonNullable<ThingView['parts']> }) {
         })}
       </ul>
     </div>
+  );
+}
+
+/** A few things a month came down to, each opening its own card. */
+function ListOf({ title, rows }: NonNullable<ThingView['lists']>[number]) {
+  const { openThing } = useThings();
+  const most = Math.max(...rows.flatMap(row => [row.amount, row.usual ?? 0]));
+  return (
+    <section aria-label={title} className="flex min-w-0 flex-col gap-1">
+      <h3 className="text-sm font-bold">{title}</h3>
+      <ul className="-mx-2">
+        {rows.map(({ thing, name, amount, note, usual }) => (
+          <li key={thing}>
+            <button type="button" onClick={() => openThing(thing)} className={cn('flex min-h-12 w-full min-w-0 items-start gap-3 rounded-xl px-2 py-2 text-sm', PRESS)}>
+              <ThingFace thing={thing} className="size-8" />
+              <span className="flex min-w-0 flex-1 flex-col gap-1">
+                <span className="flex items-baseline justify-between gap-3">
+                  <b className="min-w-0 [overflow-wrap:anywhere]">{name}</b>
+                  <b className="shrink-0 tabular-nums">{money(amount)}</b>
+                </span>
+                {usual !== undefined && <PairBars now={amount} before={usual} most={most} />}
+                <span className="text-xs tabular-nums text-muted-foreground">{note}</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
