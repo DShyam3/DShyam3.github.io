@@ -3,7 +3,8 @@
 Updated 2027-01-02 · [Site plan](PLAN.md) · [All apps](../README.md) · [Audit](../FEATURE_AUDIT.md) · [Roadmap](../ROADMAP.md)
 
 ## Today and shared links to pieces
-On `claude/voyagers-chart`, **not yet on `main`**: the private [Today](../today/FEATURES.md) page with a line on Home (IDE-1, ABO-F2), and a shared link to a piece of Thoughts that shows its own title (THO-F15). No database or server change. The reviewer (Opus) found seven points; all are fixed and not reviewed again. A second rewatch log was built here at the same time as the live one and dropped.
+Live since 2027-01-02, `main` at `4201c71a`; [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53222832231) passed: the private [Today](../today/FEATURES.md) page with a line on Home (IDE-1, ABO-F2), and a shared link to a piece of Thoughts that shows its own title (THO-F15). No database or server change. The reviewer (Opus) found seven points; all are fixed and not reviewed again. A second rewatch log was built here at the same time as the live one and dropped.
+Opened live as a visitor: Home without the owner's line, `/today` and `/finance` sent Home, Thoughts and the Diary, without errors. Thoughts holds no published piece, so no real one has a page of its own yet.
 Tried in Chromium with invented rows: signed in, as a visitor, with nothing to show, with lists that fail, and going between Today and Finance. Not tried: real rows, offline, a real iPhone, a screen reader, a real shared link.
 Project pages still share the site's own title: `scripts/public-pages.mjs` does this for pieces only.
 
