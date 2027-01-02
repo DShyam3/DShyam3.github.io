@@ -40,6 +40,11 @@ Identical catalogue requests share one answer during a run. Each book keeps
 its own result. A failed lookup waits three days before another attempt.
 [Dev](../dev/FEATURES.md) shows coverage for covers, page counts, ISBNs and descriptions.
 
+Books stand newest first. They can also stand A to Z, by the author's last name,
+or highest rated first, which is offered only when a book shown has a rating;
+unrated books follow. The shelf and the list keep the same order, and the shelf
+starts again at its first book when the order changes.
+
 Books have separate subject and reading-status filters. Reading status offers
 Completed, Currently Reading, To Read and Wishlist; admins can set it when
 adding a book or change it in the editor.

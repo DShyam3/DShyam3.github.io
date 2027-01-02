@@ -1,6 +1,7 @@
-import { User } from '@/components/ui/icons';
+import { ArrowDown, ArrowDownAZ, User } from '@/components/ui/icons';
 import { DetailSection } from '@/components/cards/CardDetailDialog';
 import { uploadPhoto } from '@/lib/storage';
+import { byText, newestFirst } from '@/collections/sorting';
 import { NameLink } from '@/collections/components/NameLink';
 import type { CollectionConfig, CollectionRow } from '@/collections/types';
 
@@ -35,6 +36,11 @@ export const inspirationsCollection: CollectionConfig<InspirationRow> = {
   searchFields: ['name', 'description', 'why_i_like'],
 
   facets: [{ key: 'category', field: 'category', options: CATEGORIES }],
+
+  sortOptions: [
+    { key: 'newest', label: 'Newest first', icon: ArrowDown, compare: newestFirst },
+    { key: 'alphabetical', label: 'A to Z', icon: ArrowDownAZ, compare: byText((person) => person.name) },
+  ],
 
   card: {
     variant: 'media',

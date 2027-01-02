@@ -60,7 +60,6 @@ export function useCollection<T extends CollectionRow>(config: CollectionConfig<
   const inAddress = useSearchText();
   const onPage = useState('');
   const [search, setSearch] = config.adminOnly ? onPage : inAddress;
-  const [sortKey, setSortKey] = useChoice('sort', config.sortOptions?.map((option) => option.key) ?? [], config.sortOptions?.[0]?.key ?? '');
 
   // What the list and its controls are under; `filters` stays what the address names.
   const applied = useMemo(() => searchFilters(config.facets, filters, search), [config.facets, filters, search]);
@@ -81,7 +80,12 @@ export function useCollection<T extends CollectionRow>(config: CollectionConfig<
 
   const faceted = useMemo(() => applyFacets(config.facets, searched, applied), [config.facets, searched, applied]);
 
-  const sortOption = config.sortOptions?.find((o) => o.key === sortKey);
+  const sortOptions = useMemo(
+    () => (config.sortOptions ?? []).filter(({ has }) => !has || faceted.some(has)),
+    [config.sortOptions, faceted],
+  );
+  const [sortKey, setSortKey] = useChoice('sort', sortOptions.map((option) => option.key), sortOptions[0]?.key ?? '');
+  const sortOption = sortOptions.find((o) => o.key === sortKey);
 
   const items = useMemo(
     () => (sortOption ? [...faceted].sort(sortOption.compare) : faceted),
@@ -156,7 +160,7 @@ export function useCollection<T extends CollectionRow>(config: CollectionConfig<
     refresh,
     sortKey,
     setSortKey,
-    sortOptions: config.sortOptions ?? [],
+    sortOptions,
     filters: applied,
     setFilter,
     search,

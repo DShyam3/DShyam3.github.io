@@ -1,4 +1,4 @@
-import { BookOpen } from '@/components/ui/icons';
+import { ArrowDown, ArrowDownAZ, BookOpen, Star, User } from '@/components/ui/icons';
 import { DetailSection } from '@/components/cards/CardDetailDialog';
 import { BOOK_CATEGORY_OPTIONS } from './book-categories';
 import { BookSearchDialog } from './BookSearchDialog';
@@ -10,7 +10,9 @@ import { bookFormErrors, READING_FIELDS } from './book-form';
 import { toIsbn13 } from './isbn';
 import { OpenedBook } from './OpenedBook';
 import { RecipesFromBook } from '@/features/recipes/wall/RecipeBooks';
+import { surnameOf } from './shelf/shelf-shape';
 import { uploadPhoto } from '@/lib/storage';
+import { byNumber, byText, newestFirst } from '@/collections/sorting';
 import { NameLink } from '@/collections/components/NameLink';
 import type { CollectionConfig, CollectionRow } from '@/collections/types';
 
@@ -71,6 +73,14 @@ export const booksCollection: CollectionConfig<BookRow> = {
         ? !BOOK_CATEGORY_OPTIONS.some((option) => option.key !== 'Uncategorized' && option.key === book.genre)
         : book.genre === key,
     },
+  ],
+
+  sortOptions: [
+    { key: 'newest', label: 'Newest first', icon: ArrowDown, compare: newestFirst },
+    { key: 'alphabetical', label: 'A to Z', icon: ArrowDownAZ, compare: byText((book) => book.title) },
+    // By the last name, as the spines are lettered.
+    { key: 'author', label: 'Author', icon: User, compare: byText((book) => `${surnameOf(book.author)} ${book.author}`) },
+    { key: 'rating', label: 'Highest rated', icon: Star, compare: byNumber((book) => book.rating, 'highest'), has: (book) => book.rating !== null },
   ],
 
   customToolbarActions: ({ allItems, addItem, isAdmin }) => isAdmin

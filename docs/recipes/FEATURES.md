@@ -52,6 +52,8 @@ about the cooking is saved.
 
 The Recipes page has three views, List, Map and Books, switched with a control above the list.
 
+**List** stands newest first. It can also go A to Z, or quickest first by preparation and cooking together, which is offered only when a recipe shown has a time; recipes without one follow. The choice is made in the List. Map and Books do not show it, but their recipes keep to it.
+
 **Map** shows each recipe as a small round picture where it is from, on the globe; one without a picture is a dot. Pins that would overlap become one with the number of recipes in it, and part as the map moves in. Pressing a pin opens a card of its recipes, each with its picture, title and time, and its place where the pin holds several. The countries with recipes are buttons above the map. Choosing one turns the map to it and lists only its recipes. With more than six, a search finds a country by name. Under the map the same recipes are listed by country, and a recipe with no place is under No place yet. A pin's place is worked out from its country and town each time the map opens, and is not stored. Towns of about 15,000 people and up are known, and smaller ones in small countries; a town that is not found leaves the pin on its country.
 
 **Books** stands the recipes on a wall of cookbooks, with Loose pages for any recipe in none. A cookbook is either a real one from Books, which keeps its cover there, or a book made here with a name and a colour. A recipe can be in several books. Opening a book lists its recipes. An opened recipe names its books, each a way to that book, and the owner chooses them from a list. In Books, a cookbook on the wall links to its recipes.

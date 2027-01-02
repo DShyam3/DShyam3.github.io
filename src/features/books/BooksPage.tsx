@@ -17,6 +17,7 @@ const Books = () => {
       ? <ActionButton icon={LayoutGrid} label="List" aria-label="Show as a list" onClick={() => setView('list')} />
       : <ActionButton icon={Library} label="Shelf" aria-label="Show as a shelf" onClick={() => setView('shelf')} />,
     customView: view === 'shelf' ? (context) => <BooksShelf {...context} /> : undefined,
+    customViewSorts: true,
   }), [view, setView]);
   return <CollectionPage config={config} />;
 };

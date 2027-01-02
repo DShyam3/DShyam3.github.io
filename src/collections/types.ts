@@ -91,6 +91,8 @@ export interface SortOptionDef<T> {
   compare: (a: T, b: T) => number;
   /** Hide the toggle while these filter values are active. */
   hiddenWhen?: (filters: Record<string, string>) => boolean;
+  /** Whether an item has what this sorts by. The choice is offered only while one on the page does. */
+  has?: (item: T) => boolean;
 }
 
 /** How a card's image sits in its box. See `card.imageFit`. */
@@ -378,6 +380,8 @@ export interface CollectionConfig<T extends CollectionRow> {
 
   /** Custom view to replace the standard grid (e.g. EDC showcase) when active. Return null to render standard grid. */
   customView?: (context: CollectionViewContext<T>) => ReactNode | null;
+  /** The custom view stands its items in the chosen order, so the choice stays above it. */
+  customViewSorts?: boolean;
 
   /** Custom toolbar actions next to the summary/add button (e.g. EDC Curate button). Return null for standard add button. */
   customToolbarActions?: (context: CollectionToolbarContext<T>) => ReactNode | null;

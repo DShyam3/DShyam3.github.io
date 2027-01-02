@@ -15,7 +15,7 @@ App folder: `src/features/links/`.
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
 | LIN-F2 | P2 | S | "Why I use it", one line on the card | a column |
-| LIN-F3 | P2 | S | Recently added; links grouped by site | nothing |
+| LIN-F3 | P2 | S | Links grouped by site | nothing |
 | LIN-F4 | P2 | M | Stacks, such as "New Mac" | two tables |
 | LIN-F5 | P3 | S | Free, paid, open source, self-hosted | a column |
 | LIN-F6 | P3 | S | The page's preview picture | a column, and a place on the card |
