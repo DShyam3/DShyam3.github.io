@@ -1,12 +1,14 @@
 import { useEffect, useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { ArrowUpRight, SlidersHorizontal } from '@/components/ui/icons';
 import { AppShell } from '@/components/layout/AppShell';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { ResponsivePopover } from '@/components/ui/responsive-popover';
 import { PillSwitch } from '@/components/shared/PillSwitch';
 import { useAuth } from '@/contexts/AuthContext';
-import { useChoice, useShown } from '@/hooks/useChoice';
+import { useChoice, useSearchText, useShown } from '@/hooks/useChoice';
 import { formatRelativeTime } from '@/lib/format-date';
 import { safeHref } from '@/lib/safe-url';
 import { cn } from '@/lib/utils';
@@ -35,8 +37,9 @@ import { FOLLOWED } from './follow';
 import { FollowSite } from './FollowSite';
 import { RunItYourself } from './RunItYourself';
 import { SaveHeadline } from './SaveHeadline';
+import { hasWords, SEARCH_MAX_LENGTH, searchWords } from './search';
 import { oldestSync } from './sync-status';
-import { useNewsData, type HeadlineRow, type NewsSourceRow } from './useNewsData';
+import { headlineSearchQuery, SEARCH_LIMIT, useNewsData, type HeadlineRow, type NewsSourceRow } from './useNewsData';
 
 const NEW_MODEL_DAYS = 30;
 /** A remembered source can sit past the edge of the phone's row. */
@@ -251,6 +254,45 @@ function Leaderboard({ benchmarks, models, pending, failed, fold }: {
   );
 }
 
+function HeadlineCard({ item, source }: { item: HeadlineRow; source: string }) {
+  const { isAdmin } = useAuth();
+  const href = safeHref(item.url);
+  const cardBody = (
+    <div className="flex h-full flex-col justify-between gap-4">
+      <span className="line-clamp-3 break-words text-sm font-medium leading-snug text-foreground">
+        {item.title}
+      </span>
+      <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span className="truncate">{source}</span>
+        <span className="flex shrink-0 items-center gap-1 font-mono tabular-nums">
+          {item.published_at && <time dateTime={item.published_at}>{formatRelativeTime(item.published_at)}</time>}
+          {href && <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />}
+        </span>
+      </span>
+    </div>
+  );
+  return (
+    <li className="flex min-w-0 items-start rounded-xl bg-well">
+      {href ? (
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={cn(
+            'block h-full min-w-0 flex-1 rounded-xl p-3 transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            HOVER_CARD,
+          )}
+        >
+          {cardBody}
+        </a>
+      ) : (
+        <div className="h-full min-w-0 flex-1 p-3">{cardBody}</div>
+      )}
+      {isAdmin && href && <SaveHeadline headline={item} source={source} />}
+    </li>
+  );
+}
+
 function Headlines({ items, sources, syncedAt, loading, failed }: {
   items: readonly HeadlineRow[];
   sources: readonly NewsSourceRow[];
@@ -374,43 +416,9 @@ function Headlines({ items, sources, syncedAt, loading, failed }: {
 
           {rest.length > 0 && (
             <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {rest.map((item) => {
-                const href = safeHref(item.url);
-                const cardBody = (
-                  <div className="flex h-full flex-col justify-between gap-4">
-                    <span className="line-clamp-3 break-words text-sm font-medium leading-snug text-foreground">
-                      {item.title}
-                    </span>
-                    <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                      <span className="truncate">{sourceName.get(item.source_id) ?? item.source_id}</span>
-                      <span className="flex shrink-0 items-center gap-1 font-mono tabular-nums">
-                        {item.published_at && <time dateTime={item.published_at}>{formatRelativeTime(item.published_at)}</time>}
-                        {href && <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />}
-                      </span>
-                    </span>
-                  </div>
-                );
-                return (
-                  <li key={item.id} className="flex min-w-0 items-start rounded-xl bg-well">
-                    {href ? (
-                      <a
-                        href={href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={cn(
-                          'block h-full min-w-0 flex-1 rounded-xl p-3 transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                          HOVER_CARD,
-                        )}
-                      >
-                        {cardBody}
-                      </a>
-                    ) : (
-                      <div className="h-full min-w-0 flex-1 p-3">{cardBody}</div>
-                    )}
-                    {isAdmin && href && <SaveHeadline headline={item} source={sourceName.get(item.source_id) ?? item.source_id} />}
-                  </li>
-                );
-              })}
+              {rest.map((item) => (
+                <HeadlineCard key={item.id} item={item} source={sourceName.get(item.source_id) ?? item.source_id} />
+              ))}
             </ul>
           )}
 
@@ -418,6 +426,46 @@ function Headlines({ items, sources, syncedAt, loading, failed }: {
         </div>
       )}
     </NewsSection>
+  );
+}
+
+function ModelRow({ model, arenaByKey }: { model: AiModelRow; arenaByKey: Map<string, ArenaScoreRow> }) {
+  const kind = licenceKind(model.is_open_weight, model.license);
+  const score = arenaByKey.get(modelKey(model.name));
+  const size = modelSize(model);
+  return (
+    <li className="space-y-2 rounded-xl bg-well p-3">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="break-words text-sm font-semibold leading-snug text-foreground">{model.name}</p>
+          <p className="break-words text-xs text-muted-foreground">
+            {model.author} · <time dateTime={model.listed_at ?? undefined}>{formatRelativeTime(model.listed_at)}</time>
+          </p>
+        </div>
+        {score && (
+          <span className="inline-flex min-h-5 shrink-0 items-center rounded-full bg-primary/10 px-2 font-mono text-xs font-semibold tabular-nums text-primary">
+            {Math.round(score.rating)}
+          </span>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <LicenceChip kind={kind} licence={model.license} />
+        {size.totalB !== null && kind !== 'closed' && (
+          <span className="inline-flex min-h-5 items-center rounded-full bg-muted/60 px-2 font-mono text-xs tabular-nums">
+            {formatBillions(size.totalB)}
+          </span>
+        )}
+        <span className="inline-flex min-h-5 items-center rounded-full bg-muted/60 px-2 font-mono text-xs tabular-nums">
+          {formatContext(model.context_length)} ctx
+        </span>
+        <span className="ml-auto font-mono text-xs tabular-nums text-muted-foreground">
+          {model.input_usd_per_mtok === 0 && model.output_usd_per_mtok === 0
+            ? 'Free'
+            : `${formatPerMillion(model.input_usd_per_mtok)} / ${formatPerMillion(model.output_usd_per_mtok)}`}
+        </span>
+      </div>
+    </li>
   );
 }
 
@@ -442,53 +490,69 @@ function NewModels({ recent, arenaByKey, loading, failed, fold }: {
       {loading ? <LoadingRows rows={5} /> : recent.length === 0 ? (failed ? <LoadFailed what="the models" /> : <Empty>No new models in the last {NEW_MODEL_DAYS} days.</Empty>) : (
         <div className="space-y-4">
           <ul className="space-y-4">
-            {recent.slice(0, shown).map((model) => {
-              const kind = licenceKind(model.is_open_weight, model.license);
-              const score = arenaByKey.get(modelKey(model.name));
-              const size = modelSize(model);
-              return (
-                <li
-                  key={model.id}
-                  className="space-y-2 rounded-xl bg-well p-3"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="break-words text-sm font-semibold leading-snug text-foreground">{model.name}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {model.author} · <time dateTime={model.listed_at ?? undefined}>{formatRelativeTime(model.listed_at)}</time>
-                      </p>
-                    </div>
-                    {score && (
-                      <span className="inline-flex min-h-5 shrink-0 items-center rounded-full bg-primary/10 px-2 font-mono text-xs font-semibold tabular-nums text-primary">
-                        {Math.round(score.rating)}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <LicenceChip kind={kind} licence={model.license} />
-                    {size.totalB !== null && kind !== 'closed' && (
-                      <span className="inline-flex min-h-5 items-center rounded-full bg-muted/60 px-2 font-mono text-xs tabular-nums">
-                        {formatBillions(size.totalB)}
-                      </span>
-                    )}
-                    <span className="inline-flex min-h-5 items-center rounded-full bg-muted/60 px-2 font-mono text-xs tabular-nums">
-                      {formatContext(model.context_length)} ctx
-                    </span>
-                    <span className="ml-auto font-mono text-xs tabular-nums text-muted-foreground">
-                      {model.input_usd_per_mtok === 0 && model.output_usd_per_mtok === 0
-                        ? 'Free'
-                        : `${formatPerMillion(model.input_usd_per_mtok)} / ${formatPerMillion(model.output_usd_per_mtok)}`}
-                    </span>
-                  </div>
-                </li>
-              );
-            })}
+            {recent.slice(0, shown).map((model) => <ModelRow key={model.id} model={model} arenaByKey={arenaByKey} />)}
           </ul>
           <ShowMore shown={shown} total={recent.length} noun="models" onMore={() => setShown(shown + PAGE.models)} />
         </div>
       )}
     </NewsSection>
+  );
+}
+
+const counted = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`;
+
+/** What stands in for the sections while there are words in the search box. */
+function SearchResults({ text, words, sources, models, arenaByKey, modelsPending, modelsFailed, shown, onShow }: {
+  text: string;
+  words: readonly string[];
+  sources: readonly NewsSourceRow[];
+  models: readonly AiModelRow[];
+  arenaByKey: Map<string, ArenaScoreRow>;
+  modelsPending: boolean;
+  modelsFailed: boolean;
+  shown: number;
+  onShow: (next: number) => void;
+}) {
+  // The address follows the typing after a pause, so asking for its words is the debounce.
+  const asked = searchWords(new URLSearchParams(useLocation().search).get('q') ?? '');
+  const search = useQuery(headlineSearchQuery(asked));
+  const sourceName = useMemo(() => new Map(sources.map((s) => [s.id, s.name])), [sources]);
+  const found = models.filter((model) => hasWords(`${model.name} ${model.author}`, words));
+  const headlines = search.data ?? [];
+  const failed = search.isError && !search.data;
+  const newest = headlines.length === SEARCH_LIMIT && `Newest ${SEARCH_LIMIT}`;
+  // Until the answer is for these words, neither a count nor "nothing" can be said.
+  const settled = asked.join(' ') === words.join(' ') && !search.isPending && !search.isPlaceholderData && !modelsPending;
+  const nothing = settled && !failed && !modelsFailed && !headlines.length && !found.length;
+  const summary = !settled ? ''
+    : nothing ? `Nothing found for “${text.trim()}”`
+    : [
+      failed ? 'Could not load the headlines' : headlines.length > 0 && (newest ? `${newest} headlines` : counted(headlines.length, 'headline')),
+      modelsFailed ? 'Could not load the models' : found.length > 0 && counted(found.length, 'model'),
+    ].filter(Boolean).join(', ');
+
+  return (
+    <div className="space-y-4">
+      {/* One live region: read out once, and seen only when it is the whole answer. */}
+      <p role="status" className={nothing ? 'break-words rounded-lg bg-muted/30 px-4 py-6 text-center text-sm text-muted-foreground' : 'sr-only'}>{summary}</p>
+      {failed ? <LoadFailed what="the headlines" /> : !search.data ? <LoadingRows rows={3} /> : headlines.length > 0 && (
+        <NewsSection id="news-found-headlines" title="Headlines" caption={newest || counted(headlines.length, 'headline')}>
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {headlines.map((item) => (
+              <HeadlineCard key={item.id} item={item} source={sourceName.get(item.source_id) ?? item.source_id} />
+            ))}
+          </ul>
+        </NewsSection>
+      )}
+      {modelsFailed ? <LoadFailed what="the models" /> : found.length > 0 && (
+        <NewsSection id="news-found-models" title="Models" caption={counted(found.length, 'model')}>
+          <ul className="space-y-4">
+            {found.slice(0, shown).map((model) => <ModelRow key={model.id} model={model} arenaByKey={arenaByKey} />)}
+          </ul>
+          <ShowMore shown={shown} total={found.length} noun="models" onMore={() => onShow(shown + PAGE.models)} />
+        </NewsSection>
+      )}
+    </div>
   );
 }
 
@@ -519,9 +583,30 @@ export default function NewsPage() {
   const noModels = models.isError && !models.data;
   const noDevices = inventory.isError && !inventory.data;
 
+  const [text, setText] = useSearchText();
+  const [foundShown, setFoundShown] = useShown('found', PAGE.models);
+  const words = searchWords(text);
+  const search = (next: string) => {
+    setText(next);
+    setFoundShown(PAGE.models);
+  };
+
   return (
     <AppShell title="News" subtitle="AI models, benchmarks and headlines">
       <div className="space-y-4 py-4 sm:space-y-6 sm:py-6">
+        <Input
+          type="search"
+          name="q"
+          autoComplete="off"
+          aria-label="Search news"
+          placeholder="Search"
+          maxLength={SEARCH_MAX_LENGTH}
+          className="min-h-11 sm:max-w-xs"
+          value={text}
+          onChange={(event) => search(event.target.value)}
+          onKeyDown={(event) => event.key === 'Escape' && search('')}
+        />
+
         {failed.length > 0 && (
           <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
             <p className="min-w-0 grow basis-48">Could not load: {failed.join(', ')}.</p>
@@ -536,26 +621,42 @@ export default function NewsPage() {
           </p>
         )}
 
-        <Headlines
-          items={headlines}
-          sources={sources.data ?? []}
-          syncedAt={synced && !synced.staleLabel ? synced.syncedAt : null}
-          loading={headlinesPending}
-          failed={headlinesFailed}
-        />
-
-        <div className="space-y-4">
-          <Leaderboard benchmarks={benchmarks} models={modelRows} pending={benchmarksPending} failed={benchmarksFailed} fold={foldOf('leaderboard')} />
-          <NewModels recent={recentModels} arenaByKey={arenaByKey} loading={models.isPending} failed={models.isError} fold={foldOf('releases')} />
-          <RunItYourself
+        {words.length > 0 ? (
+          <SearchResults
+            text={text}
+            words={words}
+            sources={sources.data ?? []}
             models={modelRows}
             arenaByKey={arenaByKey}
-            devices={inventory.data ?? []}
-            loading={models.isPending || inventory.isPending}
-            failed={{ models: noModels, devices: noDevices }}
-            fold={foldOf('run')}
+            modelsPending={models.isPending}
+            modelsFailed={noModels}
+            shown={foundShown}
+            onShow={setFoundShown}
           />
-        </div>
+        ) : (
+          <>
+            <Headlines
+              items={headlines}
+              sources={sources.data ?? []}
+              syncedAt={synced && !synced.staleLabel ? synced.syncedAt : null}
+              loading={headlinesPending}
+              failed={headlinesFailed}
+            />
+
+            <div className="space-y-4">
+              <Leaderboard benchmarks={benchmarks} models={modelRows} pending={benchmarksPending} failed={benchmarksFailed} fold={foldOf('leaderboard')} />
+              <NewModels recent={recentModels} arenaByKey={arenaByKey} loading={models.isPending} failed={models.isError} fold={foldOf('releases')} />
+              <RunItYourself
+                models={modelRows}
+                arenaByKey={arenaByKey}
+                devices={inventory.data ?? []}
+                loading={models.isPending || inventory.isPending}
+                failed={{ models: noModels, devices: noDevices }}
+                fold={foldOf('run')}
+              />
+            </div>
+          </>
+        )}
       </div>
     </AppShell>
   );

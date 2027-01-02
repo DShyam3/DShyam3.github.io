@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
-import { queryOptions, useQueries, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions, useQueries, useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { supabaseTableQuery } from '@/hooks/useSupabaseTable';
 import { collectionQuery } from '@/collections/useCollection';
 import { inventoryCollection } from '@/features/inventory/inventory';
 import { BENCHMARK_IDS, BENCHMARK_META, type AiModelRow, type ArenaScoreRow, type BenchmarkId } from './ai-catalogue';
 import { FOLLOWED, withFollowed } from './follow';
+import { hasWords, likePattern } from './search';
 import type { SyncStatusRow } from './sync-status';
 
 export interface HeadlineRow {
@@ -50,6 +51,30 @@ const followedQuery = queryOptions({
     if (error) throw error;
     return data.flatMap((source): HeadlineRow[] => source.news_items);
   },
+});
+export const SEARCH_LIMIT = 50;
+/** Every headline the database keeps, not only the newest the page loads. */
+export const headlineSearchQuery = (words: readonly string[]) => queryOptions({
+  queryKey: ['news_items', 'search', words],
+  queryFn: async ({ signal }) => {
+    let query = supabase
+      .from('news_items')
+      .select('id, source_id, title, url, summary, published_at, news_sources!inner(enabled)')
+      .eq('news_sources.enabled', true);
+    // Chained filters are ANDed. Typed text never goes into an `.or()` string.
+    for (const word of words) query = query.ilike('title', likePattern(word));
+    const { data, error } = await query
+      .order('published_at', { ascending: false, nullsFirst: false })
+      .limit(SEARCH_LIMIT)
+      .abortSignal(signal);
+    if (error) throw error;
+    const starred = words.filter((word) => word.includes('*'));
+    return (data as HeadlineRow[]).filter((row) => hasWords(row.title, starred));
+  },
+  enabled: words.length > 0,
+  placeholderData: keepPreviousData,
+  // Each set of words is its own entry, and the app otherwise keeps them all.
+  gcTime: 5 * 60_000,
 });
 const sourcesQuery = supabaseTableQuery<NewsSourceRow>('news_sources', {
   columns: 'id, name, topic, site_url, feed_url, created_at',
