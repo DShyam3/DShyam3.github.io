@@ -15,6 +15,7 @@ import {
   DiamondGem,
   Clapperboard,
   Terminal,
+  Sun,
 } from '@/components/ui/icons';
 import { SITE } from '@/config/site';
 import { defineApp, type AppManifest } from './types';
@@ -38,6 +39,17 @@ export const CORE_APP_MANIFESTS: readonly AppManifest[] = [
     description: SITE.description,
     icon: User,
     group: 'hub',
+  }),
+  defineApp({
+    id: 'today',
+    basePath: '/today',
+    name: 'Today',
+    tagline: 'The day in one place',
+    description: 'One private page for the day: the next trip, bills and pay, tonight, and what needs doing.',
+    icon: Sun,
+    group: 'app',
+    requiresAuth: true,
+    noindex: true,
   }),
   defineApp({
     id: 'projects',

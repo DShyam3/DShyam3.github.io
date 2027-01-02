@@ -3,7 +3,8 @@ import type { RecurringBill } from '@/features/finance/finance-types';
 import type { MonthBudget } from '@/lib/finance/budget-carry';
 import { addPounds } from '@/lib/finance/budget-plan';
 import type { cardLimits } from '@/lib/finance/credit-health';
-import { epochDay } from '@/lib/finance/dates';
+import type { BalanceForecast } from '@/lib/finance/balance-forecast';
+import { epochDay, isoOfEpochDay } from '@/lib/finance/dates';
 import { tickRecurring } from '@/lib/finance/recurring-detection';
 import { formatDayMonth } from '@/lib/format-date';
 import { formatGBP } from '../../utils/calculations';
@@ -64,3 +65,22 @@ export const keptTicks = (values: readonly number[]): number[] => {
   for (let i = Math.floor(low / step); i <= Math.ceil(high / step); i++) ticks.push(Math.round(i * step * 100) / 100);
   return ticks;
 };
+
+export interface ComingBill { billId: string; name: string; amount: number; date: string; late: boolean }
+
+/** The next pay, and the bills late or due within `days`, today counted, whichever account pays them. Oldest first. */
+export function comingMoney(forecast: BalanceForecast, today: string, days = 7): { pay: { date: string; amount: number } | null; bills: ComingBill[] } {
+  const last = isoOfEpochDay(epochDay(today)! + days - 1);
+  const pay = forecast.events.find(event => event.kind === 'pay');
+  const due = [
+    ...forecast.events.flatMap(event => (event.kind === 'bill' && event.billId ? [{ billId: event.billId, name: event.label, amount: event.amount, date: event.date }] : [])),
+    ...forecast.excluded.flatMap(bill => (bill.date >= today ? [{ billId: bill.billId, name: bill.name, amount: bill.amount, date: bill.date }] : [])),
+  ].filter(bill => bill.date <= last);
+  return {
+    pay: pay ? { date: pay.date, amount: pay.amount } : null,
+    bills: [
+      ...forecast.overdue.map(({ billId, name, amount, date }) => ({ billId, name, amount, date, late: true })),
+      ...due.map(bill => ({ ...bill, late: false })),
+    ].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.name.localeCompare(b.name))),
+  };
+}

@@ -10,6 +10,10 @@ opens it on that day, at midnight in the UK. The owner sees Draft or the opening
 Visitors are refused drafts by the database, and drafts stay off Home, out of the browser's saved copies and out of
 the visit counter.
 
+A link to a published piece shows its title and summary in a chat app, and the piece is in the site map for search engines. Both are
+made with each release of the site, so a piece published since the last one shows the site's own title until the next. One taken back to a draft or deleted cannot
+be read from that moment, but its title and summary stay in that file, and in the site map, until the next release.
+
 Thoughts holds written pieces, each a title and one line, its short summary, with the category as the filter, and two pages to use rather
 than read, both pinned as cards marked Interactive that sit first on Thoughts while
 nothing is being searched or filtered. **Money Hub** opens at `/thoughts/money-hub`:

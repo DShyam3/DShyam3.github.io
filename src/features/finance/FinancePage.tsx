@@ -1,6 +1,6 @@
 import { financeLoad } from '@/lib/load-metrics';
 import { toISODate } from '@/lib/finance/dates';
-import { memo, Suspense, useState, useEffect, useRef, useMemo } from 'react';
+import { lazy, memo, Suspense, useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, Navigate, useLocation, useMatch, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
@@ -9,7 +9,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { FinanceDataProvider, useFinanceData } from './FinanceDataContext';
-import { useFinanceTarget } from './FinanceSession';
+import { isPart, useFinanceTarget } from './FinanceSession';
+import { FinancePartFailed, FinancePartLoading } from './FinancePartStates';
 import { useCoalescedSave } from './useCoalescedSave';
 import {
   AccountsSurface,
@@ -37,6 +38,7 @@ import {
   type SurfaceKey,
   type TabKey,
 } from './finance-lazy-surfaces';
+import { again } from './section-chunks';
 import { useTrueLayer } from './useTrueLayer';
 import { announceTrueLayerLink, consumeTrueLayerConnectIntent, consumeTrueLayerOAuthState, TRUE_LAYER_CONNECT_PARAM, trueLayerReconnectId } from './truelayer-oauth';
 import { useSpendingLedger } from './useSpendingLedger';
@@ -81,6 +83,14 @@ import type {
   ImportedInvestmentActivity,
   InvestmentImportProvider,
 } from '@/lib/finance';
+
+const TodayMoney = lazy(again(() => import('./next/today/TodayMoney')));
+// A fault in this card must not take the session, and the rows it holds, down with it.
+const TODAY_CARD = (
+  <FinanceSectionBoundary fallback={<FinancePartFailed onRetry={() => window.location.reload()} />}>
+    <Suspense fallback={<FinancePartLoading />}><TodayMoney /></Suspense>
+  </FinanceSectionBoundary>
+);
 
 /** The line under each section's title. Today, Spending and Income word their own. */
 const SUBTITLES: Partial<Record<SurfaceKey, string>> = {
@@ -968,8 +978,9 @@ function FinancePortal() {
   // match the view would re-render once for the new path in between, falling
   // back to Dashboard and mounting it in a detached node.
   const onFinance = useMatch('/finance/*') !== null;
-  if (!target || !onFinance) return null;
-  return createPortal(<FinanceView />, target);
+  const onToday = useMatch('/today') !== null;
+  if (!target || !(isPart(target) ? onToday : onFinance)) return null;
+  return createPortal(isPart(target) ? TODAY_CARD : <FinanceView />, target);
 }
 
 /**

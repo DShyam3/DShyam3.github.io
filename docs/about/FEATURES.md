@@ -16,10 +16,14 @@ fixed address that a new upload replaces; a file that is not a PDF is refused.
 Admins also get Add experience, Add education and Upload CV buttons. The forms' Save button waits
 while it saves, so pressing it twice adds one entry.
 
-The Overview runs in this order: the introduction, Lately, the fact cards, then the site index.
+The Overview runs in this order: the introduction, Today, for you (the owner only), Lately, the fact cards, then the site index.
+
+**Today, for you** shows the signed-in owner the next trip, how many things need doing outside Finance, and a way to
+[Today](../today/FEATURES.md). Nothing of it is read or shown for a visitor.
 
 A **Lately** row shows the book being read, the last series watched, the project being built, the city added to
-the Travel map last (once it has been there 30 days) and the latest essay. Each opens its section. It uses only what any visitor
+the Travel map last (once it has been there 30 days) and the latest essay. Each opens its section; a project and the
+essay open their own pages. It uses only what any visitor
 can read, and leaves out a part with nothing to show.
 
 Fact cards each give one specific fact and open the section it comes from. They

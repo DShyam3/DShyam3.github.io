@@ -16,3 +16,14 @@ export const londonToday = (now = new Date()): string => LONDON_DAY.format(now);
 /** Null once visitors can read it. */
 export const pieceState = (publishedOn: string | null, today: string): 'draft' | 'scheduled' | null =>
   publishedOn === null ? 'draft' : publishedOn > today ? 'scheduled' : null;
+
+/** How a piece names itself in a tab, a search result and a shared link. */
+export const pieceMeta = (piece: { slug: string; title: string; excerpt: string | null }, appDescription: string) => ({
+  path: thoughtAddress(piece),
+  title: `${piece.title} · Thoughts`,
+  description: piece.excerpt?.trim() || appDescription,
+});
+
+/** The rows a build may turn into files: an address is also a file name there, so it has to look like one. */
+export const piecePages = (rows: readonly { slug: string; title: string; excerpt: string | null }[], appDescription: string) =>
+  rows.filter(({ slug }) => slug !== '' && slug === slugOf(slug) && !RESERVED.includes(slug)).map((row) => pieceMeta(row, appDescription));

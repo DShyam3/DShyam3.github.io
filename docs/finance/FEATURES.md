@@ -17,6 +17,9 @@ A debt can say when its rate ends and the rate after it, and every projection fo
 
 Every section of the site uses the site's own colours and fonts, in light and dark, with cards that have large rounded corners and soft shadows, and pill buttons. Most forms and details that a pill button opens appear as a card growing out of that button, and shrink back into it when closed; Escape or the close button closes the card and focus returns to the button. With reduced motion the card only fades in. On a phone, opening one does not bring up the keyboard until a box is pressed, and the card stays above the keyboard.
 
+The site's [Today](../today/FEATURES.md) page holds one Finance card: the next pay, bills late or due within 7 days, and the first
+three things Needs you asks. It hides and shows figures with the same button.
+
 ### Linked cards
 
 Every payment, shop, category, account, bill, goal, debt, payslip, day and month opens the same kind of card wherever Finance names one. A card shows its figure, usually a month chart with previous and next month buttons, and links to what it touches: its payments, the right page already filtered, and the other things it is linked to. Its share button saves its rows as a spreadsheet file or copies them to paste into one. Any figure, tile or heading on Finance that stands for something opens it, and a small chevron marks it.

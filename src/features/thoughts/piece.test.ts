@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { londonToday, pieceState, slugOf } from './piece';
+import { londonToday, piecePages, pieceState, slugOf } from './piece';
 import { thoughtsCollection } from './thoughts';
 
 vi.mock('@/integrations/supabase/client', () => ({ supabase: {} }));
@@ -41,4 +41,12 @@ describe('the form', () => {
     expect(thoughtsCollection.validate!({ title: '…', slug: '' })).toHaveProperty('slug');
     expect(thoughtsCollection.validate!({ title: 'Small rooms', slug: '' })).toBeNull();
   });
+});
+
+it('gives a build only the addresses that are safe as file names, with words for a preview', () => {
+  const row = (slug: string, excerpt: string | null = null) => ({ slug, title: 'Small <rooms>', excerpt });
+  expect(piecePages([row('small-rooms', ' A first line. '), row('no-words'), row('../index'), row(''), row('money-hub')], 'Essays.')).toEqual([
+    { path: '/thoughts/small-rooms', title: 'Small <rooms> · Thoughts', description: 'A first line.' },
+    { path: '/thoughts/no-words', title: 'Small <rooms> · Thoughts', description: 'Essays.' },
+  ]);
 });

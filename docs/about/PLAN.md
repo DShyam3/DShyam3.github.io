@@ -10,7 +10,6 @@ App folder: `src/features/about/`.
 
 1. **The owner's words and pictures**: a few lines for each role (typed into the role's own form), and what ABO-F5
    and F7 need.
-2. **ABO-F2** waits for the Today view in [ideas](../ideas/PLAN.md).
 
 ## Bugs
 
@@ -21,7 +20,6 @@ None known. Lately can name the last book finished once books hold a finish date
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
-| ABO-F2 | P2 | S | For the owner: the next trip and what needs doing today | the Today view |
 | ABO-F7 | P3 | S | A pixel or drawn portrait, and an introduction that types itself, with sound only if asked for | the owner's picture |
 | ABO-F5 | P3 | M | Tiles for sport, cooking, interiors and robots, each opening what the site already holds | the owner's words and pictures |
 

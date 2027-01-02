@@ -13,6 +13,7 @@ FIN-F53, and the ISA figure by hand (FIN-B9, with `20261227173000_finance_isa_pa
 
 ## Now
 
+- On `claude/voyagers-chart`, not yet on `main`: a Finance card on the site's [Today](../today/FEATURES.md) page, drawn by the same session. Not seen on real rows.
 - The January batch is on `main` at `eee354bb` since 2027-01-01. Its [Pages run](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53133255683) passed. No finance table changed.
 - Cash flow's In, Out and Kept now sit on one chart and choose what it draws; Today's limits moved under the dial. Part of the [map theme](../site/STATE.md#voyagers-chart-theme). Not seen on real rows.
 - Built, tested and pressed in Chromium at iPhone size with invented rows; not signed in, not on a real phone: FIN-F5 (pay extra each month), FIN-F55 (what it takes to beat the interest), FIN-F32 (subscription check), FIN-F52 (less at once on Today, Accounts, Income and Cash flow). Two reviews done, findings fixed; `check:layout` 0 faults.

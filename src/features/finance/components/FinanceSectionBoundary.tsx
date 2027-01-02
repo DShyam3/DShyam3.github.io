@@ -18,7 +18,7 @@ export function FinanceSectionLoading({ slowAfterMs = 15_000 }: { slowAfterMs?: 
   );
 }
 
-export class FinanceSectionBoundary extends Component<{ children: ReactNode }, { failed: boolean; loadFailure: boolean }> {
+export class FinanceSectionBoundary extends Component<{ children: ReactNode; /** In place of the page-size message. */ fallback?: ReactNode }, { failed: boolean; loadFailure: boolean }> {
   state = { failed: false, loadFailure: false };
 
   static getDerivedStateFromError(error: unknown) {
@@ -31,6 +31,7 @@ export class FinanceSectionBoundary extends Component<{ children: ReactNode }, {
 
   render() {
     if (!this.state.failed) return this.props.children;
+    if (this.props.fallback) return this.props.fallback;
     return (
       <div role="alert" className="py-16 text-center text-sm space-y-4">
         <p className="font-semibold">{this.state.loadFailure ? 'This finance section could not load.' : 'This finance section ran into a problem.'}</p>
