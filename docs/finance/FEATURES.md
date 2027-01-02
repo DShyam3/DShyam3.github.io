@@ -113,7 +113,9 @@ A row opens in place to change its budget with − and + or by typing. A ready-m
 **Logos.** Logos come from a fixed list of public
 brands and chains found in the ledger, looked up once through a server-side cache, after a sync you
 press and every night. A brand one logo service lacks is looked for in the App Store, then as its
-website's own icon; one found nowhere shows initials and is tried again each month. Money moved
+website's own icon; one found nowhere shows initials and is tried again each month. A name with
+accents matches with or without them and is shown with them, and a branch or phone number the bank
+runs into a name does not hide its brand. Money moved
 between your own accounts, interest and card payments wear the bank's logo: the bank at the other
 end of the transfer when it is known, otherwise the bank the row is on. Cash gets a plain sign.
 An employer or school on the About page wears its logo from there on its payments too. Everyone else

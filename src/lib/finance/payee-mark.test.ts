@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { resolveMerchant } from './merchant';
+import { brandOf } from './merchant-category';
 import { bankMark, payeeMark, paymentBanks, logoKey } from './payee-mark';
 
 const brandSlug = (raw: string) => {
@@ -57,6 +58,29 @@ describe('logo-only brands', () => {
     expect(brandSlug('OPENAI *CHATGPT SUBSCR')).toBe('openai');
     expect(brandSlug('OPENAI API')).toBe('openai');
     expect(resolveMerchant('OPENAI *CHATGPT SUBSCR').slug).not.toBe(resolveMerchant('OPENAI API').slug);
+  });
+});
+
+describe('bank spellings that hide a brand', () => {
+  const slugs = (...names: string[]) => names.map(name => { const mark = payeeMark(name); return mark.kind === 'brand' ? mark.slug : mark.kind; });
+  it('finds a brand with accents, or with them spelt out and cut short', () => {
+    expect(new Set(slugs('Stadtsparkasse München', 'STADTSPARKASSE MUENCHE SPARK.STR. DE'))).toEqual(new Set(['stadtsparkasse-munchen']));
+    expect(slugs('Caffè Nero', 'Kölner Verkehrs-Betriebe', 'Koelner Verkehrs-Betri, Koeln')).toEqual(['caffe-nero', 'kolner-verkehrs-betriebe', 'kolner-verkehrs-betriebe']);
+  });
+  it('finds a brand with a number run into it', () => {
+    expect(slugs('SUBWAY12345 EXAMPLETOWN GB', 'Subway12345-0, Subway.Com/EN', 'PAYPAL *PAPAJOHNSG01234567890', 'PAYPAL *HOTTER SHO01234567890', '123456789KEYSIGHT'))
+      .toEqual(['subway', 'subway', 'papa-johns', 'hotter', 'keysight']);
+    expect(slugs("INT'L 0012345678 APPLE.COM/BILL EXAMPLE", 'Payward Services L0a1b2c3d4PL', '7-Eleven')).toEqual(['apple', 'kraken', 'eleven']);
+  });
+  it('keeps people and shops that only share the word as initials', () => {
+    expect(slugs('PAYPAL *JANEDOE01234567890', 'Trip to Exampletown', 'Eleven Example Street', 'Leonidas Example', 'Suri A', 'Timpson J', 'Nordström A', 'The Ivy House Exampletown', 'Kokoro Yoga', 'Trip'))
+      .toEqual(Array(10).fill('initials'));
+  });
+  it('changes the picture only, so a lunch is still no subscription', () => {
+    for (const name of ['SUBWAY12345 EXAMPLETOWN', 'Gatwick Airport Parking', 'Payward Services L0a1b2c3d4PL']) {
+      expect(payeeMark(name).kind).toBe('brand');
+      expect(brandOf(name)).toBeNull();
+    }
   });
 });
 

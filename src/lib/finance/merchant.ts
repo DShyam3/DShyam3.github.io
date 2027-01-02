@@ -21,6 +21,20 @@ export const NOISE_WORDS: ReadonlySet<string> = new Set([
   'and', 'the', 'of', 'ltd', 'limited', 'plc', 'inc', 'llc', 'co', 'uk', 'gb',
 ]);
 
+const PLAIN_LETTER: Record<string, string> = { ß: 'ss', ø: 'o', æ: 'ae', œ: 'oe', ł: 'l', đ: 'd' };
+
+/** Lower case, accents off: `München` is `munchen`. Stripped as punctuation, the ü would leave `m nchen`. */
+export const unaccented = (text: string): string =>
+  text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[ßøæœłđ]/g, letter => PLAIN_LETTER[letter]!);
+
+/**
+ * A number the bank ran into a name: a branch (`SUBWAY12345`), PayPal's phone
+ * number (`PAPAJOHNSG35314369001`) or an invoice in front (`123456789ACME`).
+ * Taken off for pictures only: elsewhere it would regroup old payments.
+ */
+export const withoutRunInNumber = (raw: string): string =>
+  raw.trim().replace(/^\d{6,}(?=[a-z])/i, '').replace(/^((?:\w+\s*\*\s*)?[a-z]{4,})\d{4,}(?![a-z\d])/i, '$1');
+
 /**
  * A merchant string reduced to the part that identifies the brand.
  *
@@ -29,9 +43,11 @@ export const NOISE_WORDS: ReadonlySet<string> = new Set([
  * STORES 2891` and `Tesco Stores` have to land on the same key, or one shop
  * reads as many.
  */
-export const normaliseMerchant = (raw: string): string =>
-  raw
-    .toLowerCase()
+export const normaliseMerchant = (raw: string): string => tidied(unaccented(raw), /[^a-z0-9]+/g);
+
+/** `lower` without what varies between two visits, and with `gaps` closed to single spaces. */
+const tidied = (lower: string, gaps: RegExp): string =>
+  lower
     .trim()
     .replace(PROCESSOR_PREFIX, '')
     // A possessive belongs to the word before it. Left to the punctuation
@@ -41,8 +57,8 @@ export const normaliseMerchant = (raw: string): string =>
     // reference. Keep its first label and drop the suffix, rather than dropping
     // the lot -- for a merchant that *is* a domain, Booking.com say, the
     // suffix is the only part that carries nothing.
-    .replace(/\b([a-z0-9-]+)\.(com|co\.uk|net|org|io|shop)\b/g, ' $1 ')
-    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/([\p{L}\p{N}-]+)\.(com|co\.uk|net|org|io|shop)\b/gu, ' $1 ')
+    .replace(gaps, ' ')
     // `WWW.HOSTELWORLD.COM` leaves `www` in front of the brand, where it would
     // be the word the directory matches first.
     .replace(/^\s*www\s+/, '')
@@ -163,7 +179,8 @@ export const canonicalMerchantName = (raw: string): string => {
   if (!trimmed) return '';
   const resolved = resolveMerchant(trimmed);
   if (resolved.known) return resolved.label;
-  const cleaned = normaliseMerchant(trimmed.replace(UK_POSTCODE_TAIL, ''));
+  // Accents stay: this one is read, not matched.
+  const cleaned = tidied(trimmed.replace(UK_POSTCODE_TAIL, '').toLowerCase().normalize('NFC'), /[^\p{L}\p{N}]+/gu);
   if (!cleaned) return trimmed;
   return cleaned.split(' ').map(titleCaseWord).join(' ');
 };

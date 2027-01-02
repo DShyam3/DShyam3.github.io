@@ -3,7 +3,7 @@
 import type { Cell } from '@/lib/csv';
 import { categoryName, countsUnder } from '@/lib/finance/budget-carry';
 import { epochDay, getDaysInMonth } from '@/lib/finance/dates';
-import { canonicalMerchantName, resolveMerchant } from '@/lib/finance/merchant';
+import { canonicalMerchantName, resolveMerchant, unaccented } from '@/lib/finance/merchant';
 import { isUncategorisedTransaction } from '@/lib/finance/review';
 import { REFUND_MATCH_WINDOW_DAYS } from '@/lib/finance/tx-netting';
 import type { SplitPart } from '@/lib/finance/tx-splits';
@@ -63,7 +63,7 @@ const matchesQuery = (tx: MockTransaction, query: string, splits: Splits, guesse
   if (text.some(value => value?.toLowerCase().includes(query))) return true;
   // The name on screen is a tidied one, and Cash flow links by it.
   const raw = tx.merchant || tx.name;
-  if (canonicalMerchantName(raw).toLowerCase().includes(query) || shopId(raw) === shopId(query)) return true;
+  if (unaccented(canonicalMerchantName(raw)).includes(unaccented(query)) || shopId(raw) === shopId(query)) return true;
   const digits = query.replace(/[£,\s]/g, '');
   return /^\d+(\.\d*)?$/.test(digits) && Math.abs(tx.amount).toFixed(2).startsWith(digits);
 };

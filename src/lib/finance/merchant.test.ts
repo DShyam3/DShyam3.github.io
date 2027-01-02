@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  canonicalMerchantName,
   merchantInitials,
   merchantSlug,
   normaliseMerchant,
@@ -33,6 +34,14 @@ describe('normaliseMerchant', () => {
 
   it('collapses punctuation and case', () => {
     expect(normaliseMerchant("  SAINSBURY'S   S/MKT ")).toBe('sainsburys s mkt');
+  });
+});
+
+describe('accented names', () => {
+  it('match without their accents and are shown with them', () => {
+    expect(normaliseMerchant('Bäckerei Straße Ørsted')).toBe('backerei strasse orsted');
+    expect(normaliseMerchant('Bäckerei'.normalize('NFD'))).toBe('backerei');
+    expect(['KÖLNER BÄCKEREI 12', 'Müller.com', 'HeavenlyBakes®'].map(canonicalMerchantName)).toEqual(['Kölner Bäckerei', 'Müller', 'Heavenlybakes']);
   });
 });
 

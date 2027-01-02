@@ -45,13 +45,21 @@ function buildCorsHeaders(req: Request) {
 // merchant will cache under one slug and be looked up under another.
 const PROCESSOR_PREFIX = /^(paypal|pp|sq|sqc|sumup|zettle|iz|izettle|stripe|klarna|wpy|worldpay|tsys)\s*\*+\s*/
 
+const PLAIN_LETTER: Record<string, string> = { ß: 'ss', ø: 'o', æ: 'ae', œ: 'oe', ł: 'l', đ: 'd' }
+
+const unaccented = (text: string): string =>
+  text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[ßøæœłđ]/g, letter => PLAIN_LETTER[letter]!)
+
+// Mirror of withoutRunInNumber in the same file.
+const withoutRunInNumber = (raw: string): string =>
+  raw.trim().replace(/^\d{6,}(?=[a-z])/i, '').replace(/^((?:\w+\s*\*\s*)?[a-z]{4,})\d{4,}(?![a-z\d])/i, '$1')
+
 const merchantSlug = (raw: string): string =>
-  raw
-    .toLowerCase()
+  unaccented(raw)
     .trim()
     .replace(PROCESSOR_PREFIX, '')
     .replace(/['’ʼ]s\b/g, 's')
-    .replace(/\b([a-z0-9-]+)\.(com|co\.uk|net|org|io|shop)\b/g, ' $1 ')
+    .replace(/([\p{L}\p{N}-]+)\.(com|co\.uk|net|org|io|shop)\b/gu, ' $1 ')
     .replace(/[^a-z0-9]+/g, ' ')
     .replace(/^\s*www\s+/, '')
     .replace(/\b\d+\b/g, ' ')
@@ -143,6 +151,29 @@ const MERCHANT_ALIASES: Record<string, string> = {
   'the-open-university': 'open-university', 'thepihut': 'the-pi-hut', 'ticketmaste': 'ticketmaster',
   'toogoodtogo': 'too-good-to-go', 'u-p-s-u': 'upsu', 'univ-of-plymouth': 'university-of-plymouth',
   'university-of-plymplymouth': 'university-of-plymouth', 'vueentertai': 'vue', 'wise-payments': 'wise',
+  'stadtsparkasse-muenche': 'stadtsparkasse-munchen',
+  'stadtsparkasse-muenchen': 'stadtsparkasse-munchen',
+  'koelner-verkehrs-betri': 'kolner-verkehrs-betriebe',
+  'koelner-verkehrs-betriebe': 'kolner-verkehrs-betriebe', 'mvg-handy-ticket': 'mvg',
+  'muenchner-verkehrsgese': 'mvg', 'muenchner-verkehrsgesellschaft': 'mvg',
+  'munchner-verkehrsgesellschaft': 'mvg', 'tra-budgetair': 'budgetair',
+  'butlers-chocolates': 'butlers-chocolate', 'db-automat': 'deutsche-bahn',
+  'edgbaston-cric': 'edgbaston-cricket', 'festival-exit': 'exit-festival',
+  'gatwickairport': 'gatwick-airport', 'globus-geneve': 'globus', 'int-l-www-groupon': 'groupon',
+  'heavenly-desserts': 'heavenlydesserts', 'jameson-irish-whiskey': 'jameson-whiskey',
+  'dojo-kokoro': 'kokoro', 'dojo-lina-stores': 'lina-stores', 'miller-carter': 'miller-and-carter',
+  'sp-montbell': 'montbell', 'muc-airport': 'munich-airport', 'pepe-s-piri': 'pepes-piri-piri',
+  'cff-geneve': 'sbb', 'sl-stockholm': 'stockholm-transport',
+  'perfumesho': 'the-perfume-shop', 'suri-suri': 'trysuri', 'sp-suri': 'trysuri',
+  'sp-www-trysuri': 'trysuri', 'ageas-bowl': 'utilita-bowl', 'vasamuseets': 'vasamuseet',
+  'adidasuk': 'adidas', 'adidasuklim': 'adidas', 'adidasukli': 'adidas', 'adidaswww': 'adidas',
+  'int-l-apple': 'apple', 'argosdirec': 'argos', 'int-l-bookingcom': 'booking', 'bookingcom': 'booking',
+  'bookingcoml': 'booking', 'sp-cake-box': 'cake-box', 'decathlonu': 'decathlon', 'int-l-ee': 'ee',
+  'payward': 'kraken', 'newlookltd': 'new-look', 'papajohnsg': 'papa-johns',
+  'sportsdire': 'sports-direct', 'int-l-uber': 'uber', 'vueenterta': 'vue',
+  'team-sport-kartingfarnham': 'teamsport', 'arc-teryx': 'arcteryx', 'lets-do-this': 'letsdothis',
+  'ole-steen': 'ole-and-steen', 'vasa-museum': 'vasamuseet', 'the-ivy-winchester': 'the-ivy-collection',
+  'kokoro-london': 'kokoro', 'padella-soho': 'padella', 'timpson-ltd': 'timpson', 'illy-caffe': 'illy',
 }
 
 /**
@@ -306,6 +337,42 @@ const MERCHANT_DOMAINS: Record<string, string> = {
   'whole-foods-market': 'wholefoodsmarket.com', 'wickes': 'wickes.co.uk', 'wingstop': 'wingstop.co.uk',
   'wise': 'wise.com', 'xbox': 'xbox.com', 'xsolla': 'xsolla.com', 'yo-sushi': 'yosushi.com',
   'zipcar': 'zipcar.com', 'zizzi': 'zizzi.co.uk',
+  'stadtsparkasse-munchen': 'sskm.de', 'kolner-verkehrs-betriebe': 'kvb.koeln', 'mvg': 'mvg.de',
+  'amorino': 'amorino.com', 'arcteryx': 'arcteryx.com', 'atac': 'atac.roma.it',
+  'avolta': 'avoltaworld.com', 'bellroy': 'bellroy.com', 'belushis': 'belushis.com',
+  'bone-daddies': 'bonedaddies.com', 'boojum': 'boojummex.com',
+  'britannia-parking': 'britannia-parking.co.uk', 'budgetair': 'budgetair.co.uk',
+  'butlers-chocolate': 'butlerschocolates.com', 'carjet': 'carjet.com', 'citipark': 'citipark.co.uk',
+  'cults3d': 'cults3d.com', 'deutsche-bahn': 'bahn.de', 'dirty-martini': 'dirtymartini.uk.com',
+  'edgbaston-cricket': 'edgbaston.com', 'eggslut': 'eggslut.com', 'eleven': '7-eleven.com',
+  'exit-festival': 'exitfest.org', 'familymart': 'family.co.jp', 'fc-porto': 'fcporto.pt',
+  'fireaway': 'fireaway.co.uk', 'footshop': 'footshop.com', 'freeprints': 'freeprints.com',
+  'gatwick-airport': 'gatwickairport.com', 'globus': 'globus.ch', 'groupon': 'groupon.co.uk',
+  'guinness-storehouse': 'guinness-storehouse.com', 'headout': 'headout.com',
+  'heavenlydesserts': 'heavenlydesserts.co.uk', 'homeslice': 'homeslicepizza.co.uk',
+  'hotter': 'hotter.com', 'illy': 'illy.com', 'jameson-whiskey': 'jamesonwhiskey.com',
+  'jr-east': 'jreast.co.jp', 'jumbo-supermarket': 'jumbo.com', 'kokoro': 'kokorouk.com',
+  'lastminute': 'lastminute.com', 'leonidas': 'leonidas.com', 'letsdothis': 'letsdothis.com',
+  'lina-stores': 'linastores.co.uk', 'livraria-lello': 'livrarialello.pt', 'loungers': 'loungers.co.uk',
+  'manchester-airport': 'manchesterairport.co.uk',
+  'masala-zone': 'masalazone.com', 'max-burgers': 'maxburgers.com',
+  'miller-and-carter': 'millerandcarter.co.uk', 'montbell': 'montbell.com',
+  'moonshot-ai': 'moonshot.ai', 'motor-fuel-group': 'motorfuelgroup.com',
+  'munich-airport': 'munich-airport.com', 'narita-airport': 'narita-airport.jp',
+  'nordstrom': 'nordstrom.com', 'nottingham-city-transport': 'nctx.co.uk',
+  'ole-and-steen': 'oleandsteen.co.uk', 'oseyo': 'oseyo.co.uk', 'padella': 'padella.co',
+  'pepes-piri-piri': 'pepes.co.uk', 'resorts-world-sentosa': 'rwsentosa.com',
+  'ross-stores': 'rossstores.com', 'rossopomodoro': 'rossopomodoro.it', 'royal-collection': 'rct.uk',
+  'sbb': 'sbb.ch', 'shoryu': 'shoryuramen.com', 'skansen': 'skansen.se',
+  'sklavenitis': 'sklavenitis.gr', 'snowdome': 'snowdome.co.uk', 'stockholm-transport': 'sl.se',
+  'supercell': 'supercell.com', 'tariq-halal': 'tariqhalalmeats.com', 'teamlab': 'teamlab.art',
+  'teamsport': 'team-sport.co.uk', 'the-ivy-collection': 'ivycollection.com',
+  'the-perfume-shop': 'theperfumeshop.com', 'timpson': 'timpson.co.uk',
+  'tokyo-skytree': 'tokyo-skytree.jp', 'tonkotsu': 'tonkotsu.co.uk', 'trenord': 'trenord.it',
+  'trysuri': 'trysuri.com', 'utilita-bowl': 'utilitabowl.com',
+  'vapiano': 'vapiano.com', 'vasamuseet': 'vasamuseet.se', 'veygo': 'veygo.com',
+  'vivaticket': 'vivaticket.com', 'warrens-bakery': 'warrensbakery.co.uk',
+  'western-digital': 'westerndigital.com', 'wildwood': 'wildwoodrestaurants.co.uk',
 }
 
 /**
@@ -687,7 +754,7 @@ serve(async (req) => {
     ]
     for (const raw of names) {
       if (!raw) continue
-      const alias = merchantSlug(raw)
+      const alias = merchantSlug(withoutRunInNumber(raw))
       if (!alias) continue
       // Unrecognised merchants are not counted, not queried and never sent.
       // The directory is the allowlist: a person, or a one-off shop that says

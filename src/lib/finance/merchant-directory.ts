@@ -147,6 +147,9 @@ const ROWS: [string, string, ...string[]][] = [
   ['capgemini', 'Capgemini'],
   ['mytutor', 'MyTutor', 'mytutorweb'],
   ['hmrc', 'HMRC', 'hmrc-self-assessment', 'hmrc-paye', 'hmrc-vat', 'hmrc-gov-uk'],
+
+  // One payee under two spellings, the German one cut short by a card network.
+  ['stadtsparkasse-munchen', 'Stadtsparkasse München', 'stadtsparkasse-muenche', 'stadtsparkasse-muenchen'],
 ];
 
 /**
@@ -491,6 +494,117 @@ const LOGO_ROWS: typeof ROWS = [
   ['zizzi', 'Zizzi'],
 ];
 
+/**
+ * Brands and bank spellings that change a picture and nothing else. `brandOf`
+ * without this list also steers subscription detection, bill names and the
+ * calendar file, where a restaurant or an airport must not count as known.
+ */
+const PICTURE_ROWS: typeof ROWS = [
+  ['kolner-verkehrs-betriebe', 'Kölner Verkehrs-Betriebe', 'koelner-verkehrs-betri', 'koelner-verkehrs-betriebe'],
+  ['mvg', 'Münchner Verkehrsgesellschaft', 'mvg-handy-ticket', 'muenchner-verkehrsgese', 'muenchner-verkehrsgesellschaft', 'munchner-verkehrsgesellschaft'],
+  ['adidas', 'adidas', 'adidasuk', 'adidasuklim', 'adidasukli', 'adidaswww'],
+  ['apple', 'Apple', 'int-l-apple'],
+  ['argos', 'Argos', 'argosdirec'],
+  ['booking', 'Booking.com', 'int-l-bookingcom', 'bookingcom', 'bookingcoml'],
+  ['cake-box', 'Cake Box', 'sp-cake-box'],
+  ['decathlon', 'Decathlon', 'decathlonu'],
+  ['ee', 'EE', 'int-l-ee'],
+  ['kraken', 'Kraken', 'payward'],
+  ['new-look', 'New Look', 'newlookltd'],
+  ['papa-johns', "Papa John's", 'papajohnsg'],
+  ['sports-direct', 'Sports Direct', 'sportsdire'],
+  ['uber', 'Uber', 'int-l-uber'],
+  ['vue', 'Vue', 'vueenterta'],
+  ['amorino', 'Amorino'],
+  ['arcteryx', "Arc'teryx", 'arc-teryx'],
+  ['atac', 'ATAC Roma'],
+  ['avolta', 'Avolta'],
+  ['bellroy', 'Bellroy'],
+  ['belushis', "Belushi's"],
+  ['bone-daddies', 'Bone Daddies'],
+  ['boojum', 'Boojum'],
+  ['britannia-parking', 'Britannia Parking'],
+  ['budgetair', 'Budgetair', 'tra-budgetair'],
+  ['butlers-chocolate', 'Butlers Chocolates', 'butlers-chocolates'],
+  ['carjet', 'Carjet'],
+  ['citipark', 'CitiPark'],
+  ['cults3d', 'Cults'],
+  ['deutsche-bahn', 'Deutsche Bahn', 'db-automat'],
+  ['dirty-martini', 'Dirty Martini'],
+  ['edgbaston-cricket', 'Edgbaston', 'edgbaston-cric'],
+  ['eggslut', 'Eggslut'],
+  ['eleven', '7-Eleven'],
+  ['exit-festival', 'EXIT Festival', 'festival-exit'],
+  ['familymart', 'FamilyMart'],
+  ['fc-porto', 'FC Porto'],
+  ['fireaway', 'Fireaway'],
+  ['footshop', 'Footshop'],
+  ['freeprints', 'FreePrints'],
+  ['gatwick-airport', 'Gatwick Airport', 'gatwickairport'],
+  ['globus', 'Globus', 'globus-geneve'],
+  ['groupon', 'Groupon', 'int-l-www-groupon'],
+  ['guinness-storehouse', 'Guinness Storehouse'],
+  ['headout', 'Headout'],
+  ['heavenlydesserts', 'Heavenly Desserts', 'heavenly-desserts'],
+  ['homeslice', 'Homeslice'],
+  ['hotter', 'Hotter Shoes'],
+  ['illy', 'illy', 'illy-caffe'],
+  ['jameson-whiskey', 'Jameson', 'jameson-irish-whiskey'],
+  ['jr-east', 'JR East'],
+  ['jumbo-supermarket', 'Jumbo'],
+  ['kokoro', 'Kokoro', 'dojo-kokoro', 'kokoro-london'],
+  ['lastminute', 'lastminute.com'],
+  ['leonidas', 'Leonidas'],
+  ['letsdothis', "Let's Do This", 'lets-do-this'],
+  ['lina-stores', 'Lina Stores', 'dojo-lina-stores'],
+  ['livraria-lello', 'Livraria Lello'],
+  ['loungers', 'Loungers'],
+  ['manchester-airport', 'Manchester Airport'],
+  ['masala-zone', 'Masala Zone'],
+  ['max-burgers', 'MAX Burgers'],
+  ['miller-and-carter', 'Miller & Carter', 'miller-carter'],
+  ['montbell', 'Montbell', 'sp-montbell'],
+  ['moonshot-ai', 'Moonshot AI'],
+  ['motor-fuel-group', 'Motor Fuel Group'],
+  ['munich-airport', 'Munich Airport', 'muc-airport'],
+  ['narita-airport', 'Narita Airport'],
+  ['nordstrom', 'Nordstrom'],
+  ['nottingham-city-transport', 'Nottingham City Transport'],
+  ['ole-and-steen', 'Ole & Steen', 'ole-steen'],
+  ['oseyo', 'Oseyo'],
+  ['padella', 'Padella', 'padella-soho'],
+  ['pepes-piri-piri', "Pepe's Piri Piri", 'pepe-s-piri'],
+  ['resorts-world-sentosa', 'Resorts World Sentosa'],
+  ['ross-stores', 'Ross'],
+  ['rossopomodoro', 'Rossopomodoro'],
+  ['royal-collection', 'Royal Collection Trust'],
+  ['sbb', 'SBB CFF FFS', 'cff-geneve'],
+  ['shoryu', 'Shoryu Ramen'],
+  ['skansen', 'Skansen'],
+  ['sklavenitis', 'Sklavenitis'],
+  ['snowdome', 'SnowDome'],
+  ['stockholm-transport', 'SL', 'sl-stockholm'],
+  ['supercell', 'Supercell'],
+  ['tariq-halal', 'Tariq Halal'],
+  ['teamlab', 'teamLab'],
+  ['teamsport', 'TeamSport', 'team-sport-kartingfarnham'],
+  ['the-ivy-collection', 'The Ivy', 'the-ivy-winchester'],
+  ['the-perfume-shop', 'The Perfume Shop', 'perfumesho'],
+  ['timpson', 'Timpson', 'timpson-ltd'],
+  ['tokyo-skytree', 'Tokyo Skytree'],
+  ['tonkotsu', 'Tonkotsu'],
+  ['trenord', 'Trenord'],
+  ['trysuri', 'SURI', 'suri-suri', 'sp-suri', 'sp-www-trysuri'],
+  ['utilita-bowl', 'Utilita Bowl', 'ageas-bowl'],
+  ['vapiano', 'Vapiano'],
+  ['vasamuseet', 'Vasa Museum', 'vasamuseets', 'vasa-museum'],
+  ['veygo', 'Veygo'],
+  ['vivaticket', 'Vivaticket'],
+  ['warrens-bakery', 'Warrens Bakery'],
+  ['western-digital', 'Western Digital'],
+  ['wildwood', 'Wildwood'],
+];
+
 const expand = (rows: typeof ROWS): Record<string, MerchantDirectoryEntry> =>
   Object.fromEntries(
     rows.flatMap(([slug, label, ...aliases]) =>
@@ -499,5 +613,7 @@ const expand = (rows: typeof ROWS): Record<string, MerchantDirectoryEntry> =>
   );
 
 export const MERCHANT_DIRECTORY = expand(ROWS);
-/** Every brand that can wear a logo. For pictures only, never for a figure. */
+/** Brands known for a logo and a name. Never groups payments, but subscription detection reads it through `brandOf`. */
 export const LOGO_DIRECTORY = expand([...ROWS, ...LOGO_ROWS]);
+/** The same and the picture-only brands. Read by `payeeMark` alone. */
+export const PICTURE_DIRECTORY = expand([...ROWS, ...LOGO_ROWS, ...PICTURE_ROWS]);

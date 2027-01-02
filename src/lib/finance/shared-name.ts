@@ -26,6 +26,8 @@ export const NON_SUBSCRIPTION_SLUGS: ReadonlySet<string> = new Set([
   'tesco', 'sainsburys', 'asda', 'morrisons', 'lidl', 'aldi', 'waitrose', 'marks-and-spencer',
   'co-op', 'iceland', 'ocado', 'tfl', 'uber', 'uber-eats', 'deliveroo', 'just-eat',
   'pret-a-manger', 'starbucks', 'costa', 'caffe-nero', 'greggs', 'mcdonalds', 'boots', 'amazon',
+  // A cash machine.
+  'stadtsparkasse-munchen',
 ]);
 const HABITS: ReadonlySet<string | null> = new Set(['Food & Drink', 'Transportation']);
 

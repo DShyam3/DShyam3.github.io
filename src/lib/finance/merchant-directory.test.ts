@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { LOGO_DIRECTORY } from './merchant-directory';
+import { PICTURE_DIRECTORY } from './merchant-directory';
 import { merchantSlug } from './merchant';
 
 /**
@@ -32,18 +32,18 @@ const ALIASES = recordLiteral('MERCHANT_ALIASES');
 const FUNCTION_CANONICAL = new Set(Object.keys(recordLiteral('MERCHANT_DOMAINS')));
 
 const canonicalSlugs = new Set(
-  Object.values(LOGO_DIRECTORY).map(entry => entry.slug),
+  Object.values(PICTURE_DIRECTORY).map(entry => entry.slug),
 );
 
 describe('merchant directory', () => {
   it('resolves every key it holds to a canonical slug it also holds', () => {
-    for (const [key, entry] of Object.entries(LOGO_DIRECTORY)) {
+    for (const [key, entry] of Object.entries(PICTURE_DIRECTORY)) {
       expect(canonicalSlugs.has(entry.slug), `${key} points at an unknown slug`).toBe(true);
     }
   });
 
   it('uses keys the normaliser can actually produce', () => {
-    for (const key of Object.keys(LOGO_DIRECTORY)) {
+    for (const key of Object.keys(PICTURE_DIRECTORY)) {
       // A key that is not its own slug could never be looked up: the resolver
       // only ever asks with normaliser output.
       expect(merchantSlug(key), `${key} is not a normalised slug`).toBe(key);
@@ -54,7 +54,7 @@ describe('merchant directory', () => {
 describe('merchant-logo-cache, against the directory', () => {
   it('agrees with the directory on what each alias resolves to', () => {
     for (const [alias, canonical] of Object.entries(ALIASES)) {
-      const entry = LOGO_DIRECTORY[alias];
+      const entry = PICTURE_DIRECTORY[alias];
       expect(entry, `${alias} is aliased in the function but not the directory`).toBeDefined();
       expect(entry.slug, `${alias} resolves differently either side`).toBe(canonical);
     }
@@ -73,6 +73,14 @@ describe('merchant-logo-cache, against the directory', () => {
     }
   });
 
+  it('tidies a name by the same patterns', () => {
+    const patterns = (source: string, from: string, to: string) => source.slice(source.indexOf(from), source.indexOf(to)).match(/\.replace\(\/.*/g)!.map(line => line.replace(/,$/, ''));
+    const site = readFileSync(resolve(process.cwd(), 'src/lib/finance/merchant.ts'), 'utf8');
+    const here = patterns(site, 'const PLAIN_LETTER', '/** The normalised name as a storage-safe key').filter(line => !line.includes('gaps'));
+    for (const line of here) expect(FUNCTION_SOURCE).toContain(line.replace(/;$/, ''));
+    expect(here.length).toBeGreaterThan(6);
+  });
+
   it('states a plain domain for every brand', () => {
     for (const [slug, domain] of Object.entries(recordLiteral('MERCHANT_DOMAINS'))) {
       expect(domain, `${slug} has no usable domain`).toMatch(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/);
@@ -84,7 +92,7 @@ describe('merchant-logo-cache, against the directory', () => {
     // worth looking up. An alias it does not recognise is counted as its own
     // merchant, so a brand paid five times under two spellings could fall
     // under the threshold on both and never resolve.
-    for (const [alias, entry] of Object.entries(LOGO_DIRECTORY)) {
+    for (const [alias, entry] of Object.entries(PICTURE_DIRECTORY)) {
       if (alias === entry.slug) continue;
       expect(ALIASES[alias], `${alias} would be counted apart from ${entry.slug}`).toBe(entry.slug);
     }

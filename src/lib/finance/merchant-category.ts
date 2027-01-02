@@ -116,14 +116,15 @@ const EVERYDAY_WORD_BRANDS = new Set([
   // Logo only: also a wood, a fruit, an arena, a first name or a surname.
   'forest', 'lime', 'leon', 'wise', 'lush', 'habitat', 'hilton', 'clarks', 'emirates',
   'nisa', 'aviva', 'chanel', 'ovo', 'ica', 'gails', 'levis', 'starling-bank',
+  'eleven', 'leonidas', 'wildwood', 'globus', 'timpson', 'nordstrom', 'illy', 'kokoro', 'hotter', 'padella',
 ]);
 const REFERENCE_WORDS = new Set(['uk', 'gb', 'ltd', 'limited', 'plc', 'com', 'co', 'www']);
 
 /** The brand alone, a spelling the directory knows (`bolt-eu`), or the brand and a reference (`O2 - D2321`). */
-const isPlainSpelling = (alias: string): boolean => {
+const isPlainSpelling = (alias: string, directory = LOGO_DIRECTORY): boolean => {
   const words = alias.split('-');
   for (let take = words.length; take > 1; take--) {
-    if (LOGO_DIRECTORY[words.slice(0, take).join('-')]) return true;
+    if (directory[words.slice(0, take).join('-')]) return true;
   }
   return words.slice(1).every(word => REFERENCE_WORDS.has(word) || /\d/.test(word));
 };
@@ -158,12 +159,12 @@ const categoryFromSpelling = (raw: string): DirectoryCategory | null => {
  * The brand a row belongs to, or null when it only shares the brand's word:
  * `THREE GREYHOUNDS` is a pub, not the phone network, and must not wear its logo.
  */
-export const brandOf = (raw: string): MerchantVisual | null => {
-  const merchant = resolveMerchant(raw, LOGO_DIRECTORY);
+export const brandOf = (raw: string, directory = LOGO_DIRECTORY): MerchantVisual | null => {
+  const merchant = resolveMerchant(raw, directory);
   if (!merchant.known) return null;
   if (!EVERYDAY_WORD_BRANDS.has(merchant.slug)) return merchant;
   const alias = merchantSlug(raw);
-  const own = isPlainSpelling(alias)
+  const own = isPlainSpelling(alias, directory)
     || BY_BANK_SPELLING.some(([prefix]) => alias === prefix || alias.startsWith(`${prefix}-`))
     // `APPLE.COM/UK LONDON`: the web address names the brand, whatever town follows.
     || new RegExp(`\\b${merchant.slug}\\.(com|co\\.uk|eu)`, 'i').test(raw);

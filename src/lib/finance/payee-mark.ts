@@ -7,8 +7,9 @@
  * initials.
  */
 
-import { merchantInitials, normaliseMerchant, type MerchantVisual } from './merchant';
+import { merchantInitials, normaliseMerchant, withoutRunInNumber, type MerchantVisual } from './merchant';
 import { brandOf, merchantPatternFor, wordsAfterBankWording } from './merchant-category';
+import { PICTURE_DIRECTORY } from './merchant-directory';
 import type { ConfirmedTransferLink } from './transfer-detection';
 
 export type PayeeMark =
@@ -42,7 +43,7 @@ export const bankMark = (issuer: string): PayeeMark =>
 
 export const payeeMark = (raw: string, ownMoney = false): PayeeMark => {
   const text = raw.trim().replace(REFUND, '');
-  const brand: MerchantVisual | null = brandOf(text);
+  const brand: MerchantVisual | null = brandOf(withoutRunInNumber(text), PICTURE_DIRECTORY);
   if (brand) return { kind: 'brand', slug: brand.slug, label: brand.label, initials: brand.initials };
   const words = normaliseMerchant(text);
   const money = MONEY.find(([pattern]) => pattern.test(words));
