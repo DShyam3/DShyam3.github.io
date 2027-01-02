@@ -1,6 +1,6 @@
 import { formatIsoMonthYear } from '@/lib/finance/account-spend';
 import { bankOf } from '@/lib/finance/bank-groups';
-import { epochDay, getDaysInMonth, isoOfEpochDay, toISODate } from '@/lib/finance/dates';
+import { addMonths, epochDay, getDaysInMonth, isoOfEpochDay, toISODate } from '@/lib/finance/dates';
 import type { NetWorthPoint } from '@/lib/finance/history';
 import { isPensionAccount } from '@/lib/finance/net-worth';
 import type { NetWorthHistoryPoint } from '@/lib/finance/net-worth-history';
@@ -122,9 +122,12 @@ const BEHIND = 2 * DAY;
 
 export interface BankBehind { name: string; why: 'stopped' | 'late'; since: string }
 
+const linkedBanks = (accounts: readonly BankAccount[]) =>
+  new Set(accounts.filter(account => account.id.startsWith('tl_') && !account.closedOn).map(account => bankOf(account.issuer?.trim() || account.name).key));
+
 /** Banks whose newest payments are missing: sharing has ended, or nothing has come for two nights. Only those that keep an open account here. */
 export function banksBehind(connections: readonly TrueLayerConnection[], accounts: readonly BankAccount[], now: number): BankBehind[] {
-  const kept = new Set(accounts.filter(account => account.id.startsWith('tl_') && !account.closedOn).map(account => bankOf(account.issuer?.trim() || account.name).key));
+  const kept = linkedBanks(accounts);
   return connections.flatMap((connection): BankBehind[] => {
     const { key, name } = bankOf(connection.provider_name);
     if (!kept.has(key)) return [];
@@ -173,6 +176,26 @@ export function filesBehind(accounts: readonly BankAccount[], last: ReadonlyMap<
     if (paid.fileOn > (banks.get(key)?.on ?? '')) banks.set(key, { name, on: paid.fileOn });
   }
   return [...banks.values()].filter(bank => epochDay(today) - epochDay(bank.on) > 14);
+}
+
+/**
+ * Banks whose payments stop before a month ends, and the last day there is. A linked one counts from its last sync, not from
+ * when sharing ended. A file says nothing of a quiet last week, so it may end up to a week early; one that ended over a month
+ * before is of a bank out of use, and savings can go a month with no payment at all.
+ */
+export function banksShortOf(month: string, connections: readonly TrueLayerConnection[], accounts: readonly BankAccount[], last: ReadonlyMap<string, LastPayment>): { name: string; on: string }[] {
+  const next = addMonths(month, 1);
+  const linked = linkedBanks(accounts);
+  const synced = new Map<string, { name: string; on: string }>();
+  for (const { provider_name, last_synced_at, backfilled_from, created_at } of connections) {
+    const { key, name } = bankOf(provider_name);
+    const on = (last_synced_at ?? backfilled_from ?? created_at ?? '').slice(0, 10);
+    if (on && linked.has(key) && on > (synced.get(key)?.on ?? '')) synced.set(key, { name, on });
+  }
+  return [
+    ...[...synced.values()].filter(bank => bank.on < `${next}-01`),
+    ...filesBehind(accounts.filter(account => account.type !== 'savings'), last, `${next}-08`).filter(bank => bank.on >= `${addMonths(month, -1)}-01`),
+  ];
 }
 
 /** `28 Dec`, with the year once it is over half a year back and the day alone could mean another one. */

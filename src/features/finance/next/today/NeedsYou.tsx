@@ -99,7 +99,8 @@ export function NeedsYou({ items, bills, review, today, incomplete }: {
         <>
           {item.dismiss && <Answer busy={busy} onClick={() => save(() => dismissSuggestion(item.dismiss!))}>Dismiss</Answer>}
           {/* The payments are what there is to check, so no page is opened for them. */}
-          {!payment ? <Link to={item.to} className={cn(buttonVariants(), 'flex-1')}>{item.action}</Link>
+          {item.card ? <Answer main busy={busy} onClick={() => openThing(item.card!)}>{item.action}</Answer>
+            : !payment ? <Link to={item.to} className={cn(buttonVariants(), 'flex-1')}>{item.action}</Link>
             : shown.length < things.length ? <Answer main busy={busy} onClick={() => setAllOf(item.key)}>{`Show all ${things.length}`}</Answer>
             : <Answer main busy={busy} onClick={() => openThing(payment)}>{item.action}</Answer>}
         </>

@@ -884,5 +884,5 @@ export function buildLinks(data: LinkData): Links {
   };
 }
 
-const lastDayOf = (month: string): string =>
+export const lastDayOf = (month: string): string =>
   new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).toISOString().slice(0, 10);

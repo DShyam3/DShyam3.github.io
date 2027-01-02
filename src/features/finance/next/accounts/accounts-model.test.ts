@@ -4,7 +4,7 @@ import { toISODate } from '@/lib/finance/dates';
 import { statementTransactionId } from '@/lib/finance/statement-import';
 import type { BankAccount, MockTransaction, TrueLayerConnection } from '../../finance-types';
 import { priceOf } from '../../utils/calculations';
-import { accountTail, bankLink, banksBehind, compact, datedPoints, dueWords, feedOf, filesBehind, filesByBank, followedAccounts, lastPaymentDay, lastPayments, linkNote, linksByBank, linkSentence, milestoneLabel, nextFileDay, pounds, rateOf, spacedMilestones, splitWords, stampTyped, typedBalance, upkeepOf, wholeCash } from './accounts-model';
+import { accountTail, bankLink, banksBehind, banksShortOf, compact, datedPoints, dueWords, feedOf, filesBehind, filesByBank, followedAccounts, lastPaymentDay, lastPayments, linkNote, linksByBank, linkSentence, milestoneLabel, nextFileDay, pounds, rateOf, spacedMilestones, splitWords, stampTyped, typedBalance, upkeepOf, wholeCash } from './accounts-model';
 
 const NOW = Date.parse('2026-12-23T12:00:00Z');
 const connection = (id: string, provider_name: string, consent_expires_at: string | null, created_at?: string): TrueLayerConnection => ({
@@ -86,6 +86,28 @@ describe('feedOf', () => {
     // A bank that stopped is still worth saying, and so is a balance that follows payments.
     expect(feedOf(account('tl_1'), undefined, false, file)).toBe('stopped');
     expect(feedOf(account('a_1'), undefined, true, file)).toBe('payments');
+  });
+});
+
+describe('banksShortOf', () => {
+  const account = (id: string, issuer: string, type = 'checking') => ({ id, name: id, issuer, type, balance: 0 }) as BankAccount;
+  const synced = (bank: string, at: string, end = '2027-03-01T00:00:00Z') => ({ ...connection(bank, bank, end), last_synced_at: at });
+  const short = (connections: ReturnType<typeof synced>[], accounts: BankAccount[], files: Record<string, string> = {}) =>
+    banksShortOf('2026-12', connections, accounts, new Map(Object.entries(files).map(([id, on]) => [id, { on, fileOn: on }])));
+  it('counts a linked bank from its last sync, not from the day sharing ended', () => {
+    const lark = [account('tl_1', 'Lark')];
+    expect(short([synced('Lark', '2026-12-05T05:00:00Z', '2027-01-03T00:00:00Z')], lark)).toEqual([{ name: 'Lark', on: '2026-12-05' }]);
+    expect(short([synced('Lark', '2026-12-31T05:00:00Z')], lark)).toHaveLength(1);
+    expect(short([synced('Lark', '2027-01-01T05:00:00Z')], lark)).toEqual([]);
+    // Linked twice, the newer sync has the month. One that keeps no account here has nothing to miss.
+    expect(short([synced('Lark', '2027-01-02T05:00:00Z'), synced('Lark', '2026-12-05T05:00:00Z')], lark)).toEqual([]);
+    expect(short([synced('Wren', '2026-12-05T05:00:00Z')], lark)).toEqual([]);
+  });
+  it('lets a file end a week early, and passes over savings, a linked bank and one out of use', () => {
+    const wren = [account('a', 'Wren')];
+    expect([short([], wren, { a: '2026-12-24' }), short([], wren, { a: '2026-12-25' }), short([], wren, { a: '2026-11-28' }), short([], wren, { a: '2026-10-31' })].map(found => found.map(bank => bank.on))).toEqual([['2026-12-24'], [], ['2026-11-28'], []]);
+    expect(short([], [account('a', 'Wren', 'savings')], { a: '2026-12-01' })).toEqual([]);
+    expect(short([synced('Wren', '2027-01-02T05:00:00Z')], [...wren, account('tl_1', 'Wren')], { a: '2026-12-01' })).toEqual([]);
   });
 });
 

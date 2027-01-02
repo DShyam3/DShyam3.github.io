@@ -25,7 +25,7 @@ import { useNeedsYou } from './useNeedsYou';
 import { useSafeToSpend } from './useSafeToSpend';
 
 /** Today: what is safe to spend, one question at a time, where the month's money goes, and every day of it. */
-export default function TodayPage({ review, connections }: { review: ReviewLists; connections: readonly TrueLayerConnection[] }) {
+export default function TodayPage({ review, connections }: { review: ReviewLists; connections: readonly TrueLayerConnection[] | undefined }) {
   const { bankAccounts, goals, recurrings, unloaded } = useFinanceData();
   const { categoryLedger, exclusionsUnreliable } = useSpendingLedger();
   const everydayLedger = useEverydayLedger();

@@ -8,17 +8,19 @@ import type { AlertSeverity, FinanceAlert } from '@/lib/finance';
 import type { BalanceForecast } from '@/lib/finance/balance-forecast';
 import type { BudgetRebalanceProposal } from '@/lib/finance/budget-drift';
 import type { DateReminder } from '@/lib/finance/date-reminders';
-import { epochDay } from '@/lib/finance/dates';
+import { addMonths, epochDay } from '@/lib/finance/dates';
+import type { CashFlowMonth } from '@/lib/finance/cash-flow';
 import type { FinanceInsight } from '@/lib/finance/insights';
 import { canonicalMerchantName } from '@/lib/finance/merchant';
 import type { TransactionFix } from '@/lib/finance/tx-fixes';
 import { UK_TAX_YEARS, ukTaxYearLabel } from '@/lib/finance/uk-tax-years';
 import { formatDayMonth } from '@/lib/format-date';
-import { formatGBP } from '../../utils/calculations';
+import { formatGBP, formatWholeGBP } from '../../utils/calculations';
 import { CREDIT_PATH, pathForTab } from '../../surfaces';
 import type { BankBehind } from '../accounts/accounts-model';
 import { pathForIncome } from '../income/paths';
-import { keyOf, type ThingKey } from '../links/things';
+import { keyOf, lastDayOf, monthName, type ThingKey } from '../links/things';
+import { monthReview } from '../spending/cash-flow-model';
 import { isFixToFiled } from '../spending/review-model';
 
 export interface NeedsYouItem {
@@ -32,6 +34,8 @@ export interface NeedsYouItem {
   dismiss?: string;
   /** What it is about, each with a card to open: a goal, a shop, or the payments themselves. */
   things?: ThingKey[];
+  /** The card its button opens, over the page in `to`. */
+  card?: ThingKey;
 }
 
 const BILLS = pathForTab('recurrings');
@@ -141,6 +145,38 @@ const fromDate = (date: DateReminder): NeedsYouItem => {
   return { key: date.key, severity: date.kind === 'rate' ? 'warning' : 'info', dismiss: date.key, ...words };
 };
 
+/** Card payments take a day or two to reach the bank, and by mid-month last month is old news. */
+const READY = { from: 3, until: 14 };
+
+/** Last month, once its payments are in. `cash` ends with it, and `short` is each bank whose payments stop before it does. */
+export const monthReady = (cash: readonly CashFlowMonth[], short: readonly { name: string; on: string }[], today: string): NeedsYouItem | null => {
+  const day = Number(today.slice(8, 10));
+  const month = cash[cash.length - 1];
+  if (day < READY.from || day > READY.until || !month || month.key !== addMonths(today.slice(0, 7), -1) || (month.income <= 0 && month.spend <= 0)) return null;
+  const review = monthReview(month, cash.slice(0, -1));
+  const over = review && Math.round(month.spend - review.usualOut);
+  const card = keyOf('month', month.key);
+  const name = monthName(month.key, month.key);
+  // Put off while a bank is missing, it is still told once it is all in.
+  const key = short.length > 0 ? `${card}:nearly` : card;
+  return {
+    key,
+    // Not a warning, but below them all it would be found after it had gone.
+    severity: 'warning',
+    dismiss: key,
+    title: `${name} is ${short.length > 0 ? 'nearly ' : ''}ready`,
+    detail: short.length === 1 ? `Nothing from ${short[0]!.name} since ${formatDayMonth(short[0]!.on)}`
+      : short.length > 1 ? `${listOf(short.map(bank => bank.name))} stop before it ends`
+      : over === null ? 'What came in, and where it went'
+      : over === 0 ? 'As much went out as usual'
+      : `${formatWholeGBP(Math.abs(over))} ${over > 0 ? 'more' : 'less'} went out than usual`,
+    to: `${SPENDING}?${new URLSearchParams({ from: `${month.key}-01`, to: lastDayOf(month.key) })}`,
+    action: 'See it',
+    things: [card],
+    card,
+  };
+};
+
 const sameName = (name: string) => canonicalMerchantName(name).toLowerCase();
 
 /** Below zero this soon comes before everything but pay. */
@@ -162,7 +198,7 @@ const fromForecast = (forecast: BalanceForecast | null, today: string): NeedsYou
 
 const ORDER: Record<AlertSeverity, number> = { critical: 0, warning: 1, info: 2 };
 
-export const needsYou = ({ alerts, fixes: suggested, rebalance, insights, asksBills, behind, forecast, today, dates = [], dismissed }: {
+export const needsYou = ({ alerts, fixes: suggested, rebalance, insights, asksBills, behind, forecast, today, month = null, dates = [], dismissed }: {
   alerts: readonly FinanceAlert[];
   fixes: readonly TransactionFix[];
   rebalance: BudgetRebalanceProposal | null;
@@ -173,11 +209,13 @@ export const needsYou = ({ alerts, fixes: suggested, rebalance, insights, asksBi
   /** Null while there is no figure to trust. */
   forecast: BalanceForecast | null;
   today: string;
+  /** From `monthReady`. */
+  month?: NeedsYouItem | null;
   /** From `dateReminders`, those already put off included. */
   dates?: readonly DateReminder[];
   dismissed?: ReadonlySet<string>;
 }): NeedsYouItem[] => {
-  const items: NeedsYouItem[] = [...fromForecast(forecast, today), ...fromBanks(behind), ...dates.filter(date => !dismissed?.has(date.key)).map(fromDate)];
+  const items: NeedsYouItem[] = [...fromForecast(forecast, today), ...fromBanks(behind), ...(month && !dismissed?.has(month.key) ? [month] : []), ...dates.filter(date => !dismissed?.has(date.key)).map(fromDate)];
   // A renewal with its date typed is not also guessed at from payments, put off or not.
   const dated = new Set(dates.filter(date => date.kind !== 'rate').map(date => sameName(date.name)));
   // A payment nobody filed is already counted by its alert.

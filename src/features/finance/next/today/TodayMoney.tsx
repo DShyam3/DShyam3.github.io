@@ -45,7 +45,7 @@ function ComingMoney() {
   const { data: bank } = useQuery(trueLayerConnectionQuery);
   const spend = useSafeToSpend();
   const { forecast, notReady, today } = spend;
-  const { items } = useNeedsYou(useReviewLists(true), bank?.connections ?? [], spend);
+  const { items } = useNeedsYou(useReviewLists(true), bank?.connections, spend);
   const figures = useHiddenFigures();
   const { pay, bills } = comingMoney(forecast, today);
   const profile = profiles.length > 1 ? profiles.find(p => p.id === profileId)?.name : undefined;
@@ -80,7 +80,7 @@ function ComingMoney() {
         <div className="space-y-1 border-t border-border pt-4">
           <h3 className="text-xs text-muted-foreground">Finance asks</h3>
           <TodayList>
-            {items.slice(0, FEW).map(item => <TodayRow key={item.key} to={item.to} title={item.title} detail={item.detail} />)}
+            {items.slice(0, FEW).map(item => <TodayRow key={item.key} to={item.to} state={item.card && { cards: [item.card] }} title={item.title} detail={item.detail} />)}
             {items.length > FEW && <TodayRow to="/finance" title={`${items.length - FEW} more in Finance`} />}
           </TodayList>
         </div>

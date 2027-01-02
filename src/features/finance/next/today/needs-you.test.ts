@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FinanceAlert } from '@/lib/finance';
 import { pathForTab } from '../../surfaces';
-import { needsYou } from './needs-you';
+import { monthReady, needsYou } from './needs-you';
 
 const none = { alerts: [], fixes: [], rebalance: null, insights: [], asksBills: true, behind: [], forecast: null, today: '2026-12-10' };
 const fix = (kind: 'refund_match' | 'category_fix', fromCategory = 'Travel') => ({ kind, fingerprint: kind, fromCategory }) as never;
@@ -127,5 +127,42 @@ describe('needsYou', () => {
     const insights = [{ code: 'annual_renewal_soon', fingerprint: 'annual', severity: 'info', merchantName: 'Example Club', slug: 'example-club', amount: 50, daysUntilRenewal: 5, nextExpectedDate: '2026-12-15' } as const];
     expect(needsYou({ ...none, dates: [date], insights }).map(i => i.key)).toEqual([date.key]);
     expect(needsYou({ ...none, dates: [date], insights, dismissed: new Set([date.key]) })).toEqual([]);
+  });
+});
+
+describe('monthReady', () => {
+  const month = (key: string, spend: number, income = 0) => ({ key, income, spend, net: income - spend, categories: [], isCurrent: false, isFuture: false }) as never;
+  const cash = [month('2026-09', 100), month('2026-10', 100), month('2026-11', 100), month('2026-12', 250)];
+  const ready = (today: string, over: { cash?: never[]; short?: { name: string; on: string }[] } = {}) => monthReady(over.cash ?? cash, over.short ?? [], today);
+
+  it('says last month is ready from the 3rd to the 14th', () => {
+    expect(['2027-01-02', '2027-01-03', '2027-01-14', '2027-01-15'].map(today => ready(today)?.title)).toEqual([undefined, 'December is ready', 'December is ready', undefined]);
+    expect(ready('2027-01-03')).toMatchObject({ dismiss: 'month:2026-12', card: 'month:2026-12', detail: '£150 more went out than usual', to: '/finance/spending/transactions?from=2026-12-01&to=2026-12-31' });
+  });
+
+  it('words a quiet month, a usual one, and one with too little before it', () => {
+    const last = (spend: number) => ready('2027-01-05', { cash: [...cash.slice(0, 3), month('2026-12', spend)] })!.detail;
+    expect([last(60), last(100.2)]).toEqual(['£40 less went out than usual', 'As much went out as usual']);
+    expect(ready('2027-01-05', { cash: cash.slice(2) })!.detail).toBe('What came in, and where it went');
+  });
+
+  it('says so when a bank is not in to the end of it', () => {
+    const acorn = { name: 'Acorn', on: '2026-12-08' };
+    // Its own key: put off now, it is told again once all in.
+    expect(ready('2027-01-05', { short: [acorn] })).toMatchObject({ title: 'December is nearly ready', detail: 'Nothing from Acorn since 8 Dec', dismiss: 'month:2026-12:nearly', card: 'month:2026-12' });
+    expect(ready('2027-01-05', { short: [acorn, { name: 'Birch', on: '2026-12-02' }] })!.detail).toBe('Acorn and Birch stop before it ends');
+  });
+
+  it('has nothing to say of a month with no money in it, or another month', () => {
+    expect(ready('2027-01-05', { cash: [...cash.slice(0, 3), month('2026-12', 0)] })).toBeNull();
+    expect(ready('2027-02-05')).toBeNull();
+    expect(ready('2027-01-05', { cash: [] })).toBeNull();
+  });
+
+  it('comes before the other warnings, after what cannot wait, and goes once dismissed', () => {
+    const late = { name: 'Acorn', why: 'late', since: '2027-01-02T05:00:00Z' } as const;
+    const given = { ...none, today: '2027-01-05', month: ready('2027-01-05'), behind: [late], alerts: [{ code: 'over_budget', severity: 'warning', overBy: 5 } as const] };
+    expect(needsYou(given).map(item => item.key)).toEqual(['banks_behind', 'month:2026-12', 'over_budget']);
+    expect(needsYou({ ...given, dismissed: new Set(['month:2026-12']) }).map(item => item.key)).toEqual(['banks_behind', 'over_budget']);
   });
 });
