@@ -325,6 +325,7 @@ export interface WatchlistEvent {
   title: string;
   poster: string | null;
   platform: string | null;
+  platforms?: string[] | null;
 }
 
 const WATCHLIST_EVENTS_WINDOW_DAYS = 30;
@@ -364,10 +365,10 @@ export const watchlistEventsQuery = (windowDays = WATCHLIST_EVENTS_WINDOW_DAYS) 
 
         const [showsResult, moviesResult] = await Promise.all([
           tvIds.length
-            ? supabase.from('tv_shows').select('id, title, poster, platform, library_state').in('id', tvIds)
+            ? supabase.from('tv_shows').select('id, title, poster, platform, platforms, library_state').in('id', tvIds)
             : Promise.resolve({ data: [], error: null }),
           movieIds.length
-            ? supabase.from('movies').select('id, title, poster, platform, watched').in('id', movieIds)
+            ? supabase.from('movies').select('id, title, poster, platform, platforms, watched').in('id', movieIds)
             : Promise.resolve({ data: [], error: null }),
         ]);
 
@@ -399,6 +400,7 @@ export const watchlistEventsQuery = (windowDays = WATCHLIST_EVENTS_WINDOW_DAYS) 
             title: source.title,
             poster: source.poster ?? null,
             platform: source.platform ?? null,
+            platforms: source.platforms,
           }];
         });
       } catch (error) {

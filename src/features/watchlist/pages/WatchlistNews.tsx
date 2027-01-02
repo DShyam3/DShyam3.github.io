@@ -15,6 +15,8 @@ import {
 import { SectionFailure } from '@/features/watchlist/components/SectionFailure';
 import { WatchlistDetailDialog } from '@/features/watchlist/components/WatchlistDetailDialog';
 import { PosterCard } from '@/features/watchlist/components/PosterCard';
+import { PosterCarousel } from '@/features/watchlist/components/PosterCarousel';
+import { serviceArrivals } from '@/features/watchlist/service-arrivals';
 import { PlatformBadge } from '@/features/watchlist/components/PlatformLogo';
 import { WatchlistNav } from '@/features/watchlist/components/WatchlistNav';
 import { useWatchlist } from '@/features/watchlist/useWatchlist';
@@ -57,7 +59,7 @@ import './WatchlistNews.css';
 import { DISCOVER_SECTION_OPTIONS, DiscoverySection, type DiscoverSection } from '@/features/watchlist/components/DiscoverySection';
 import { SegmentedControl } from '@/components/shared/SegmentedControl';
 import { readNewsType, readDiscoverSection } from '@/features/watchlist/discovery-idle';
-import { LIBRARY_TYPE_OPTIONS, type LibraryType, isFollowedState } from '@/features/watchlist/library-state';
+import { LIBRARY_TYPE_OPTIONS, type LibraryType, isFollowedState, libraryShelf } from '@/features/watchlist/library-state';
 import { readDeclinedReleases, YourWeek } from '@/features/watchlist/components/YourWeek';
 import { TonightSection } from '@/features/watchlist/components/TonightSection';
 import { buildCalendarEvents } from '@/features/watchlist/calendar';
@@ -518,7 +520,7 @@ const WatchlistNews = ({ panel = 'today' }: { panel?: WatchlistPanel }) => {
 
 function TodayPanel({ newsType, newsWindow }: { newsType: LibraryType; newsWindow: UpdatesWindow }) {
   const today = new Date();
-  const { watchlist, loading: watchlistLoading, getAutoStatus, isEpisodeWatched, isSeasonWatched, toggleEpisodeWatched } = useWatchlist();
+  const { watchlist, subscribedPlatforms, loading: watchlistLoading, getAutoStatus, isEpisodeWatched, isSeasonWatched, toggleEpisodeWatched } = useWatchlist();
   const { isAdmin } = useAuth();
   const { schedule, loading: scheduleLoading, addToSchedule, removeFromSchedule, updateScheduleDay, removeFromScheduleByWatchlistId, isInSchedule } = useSchedule();
   const [detailScheduleOpen, setDetailScheduleOpen] = useState(false);
@@ -696,6 +698,13 @@ function TodayPanel({ newsType, newsWindow }: { newsType: LibraryType; newsWindo
     today,
   );
 
+  const arrivals = serviceArrivals(events, subscribedPlatforms, today).filter((event) => {
+    const item = watchlistByKey.get(`${event.entity_type}:${event.entity_id}`);
+    return typeMatches(event.entity_type) && isFollowing(event.entity_type, event.entity_id) && !!item && libraryShelf(item, today) !== 'Finished';
+  });
+  // The shelf says it, so Updates does not say it again.
+  const arrivalKeys = new Set(arrivals.map((event) => `platform-${event.id}`));
+
   // One title per feed. The featured slot goes to something watchable now,
   // then the pinned countdown, then the next release; the lists below skip
   // whatever it took.
@@ -761,7 +770,7 @@ function TodayPanel({ newsType, newsWindow }: { newsType: LibraryType; newsWindo
     : typedUpcoming;
   const visibleUpcoming = takeUnique(upcomingWithPinned, (row) => row, rowLimit);
   const visibleUpdates = updatesFeed
-    .filter((row) => typeMatches(row.entityType) && isFollowing(row.entityType, row.entityId) && (row.kind !== 'released' || !used.has(`${row.entityType}:${row.entityId}`)))
+    .filter((row) => !arrivalKeys.has(row.key) && typeMatches(row.entityType) && isFollowing(row.entityType, row.entityId) && (row.kind !== 'released' || !used.has(`${row.entityType}:${row.entityId}`)))
     .slice(0, rowLimit);
 
   // An empty section is left out, heading and all; loading and failure are not empty.
@@ -777,7 +786,7 @@ function TodayPanel({ newsType, newsWindow }: { newsType: LibraryType; newsWindo
   const [calendarShown, setCalendarShown] = useState(false);
   if (hasCalendar && !calendarShown && !scheduleLoading && !watchlistLoading) setCalendarShown(true);
   const showCalendar = hasCalendar || calendarShown;
-  const showLeft = !!featured || (!pinnedLoading && pinnedFailed) || showOutNow || showUpcoming;
+  const showLeft = !!featured || arrivals.length > 0 || (!pinnedLoading && pinnedFailed) || showOutNow || showUpcoming;
   const showRight = showCalendar || showUpdates;
   const nothing = !showLeft && !showRight && !pinnedLoading && !libraryFailed;
 
@@ -797,6 +806,25 @@ function TodayPanel({ newsType, newsWindow }: { newsType: LibraryType; newsWindo
       {(showLeft || showRight) && <div className="ultrawide-news-grid">
         {showLeft && <div className="news-left-col flex flex-col gap-4 lg:gap-6 min-w-0">
           {featured && <div className="shrink-0"><FeaturedCard key={`${featured.entityType}:${featured.entityId}`} featured={featured} run={featuredRun} onOpen={() => openDetail(featured)} /></div>}
+          {arrivals.length > 0 && <section className="shrink-0" aria-labelledby="news-arrivals">
+            <PosterCarousel
+              ariaLabel="Now on your services"
+              resetKey={newsType}
+              headerStart={<h2 id="news-arrivals" className="news-pane-heading"><DotMatrixText text="Now on your services" size="sm" /></h2>}
+            >
+              {arrivals.map((event) => (
+                <li key={event.id} className="w-44 shrink-0 snap-start p-1">
+                  <NewsPosterCard
+                    title={event.title}
+                    poster={event.poster}
+                    platform={event.payload.to}
+                    sub={relativeDay(event.occurred_at, today)}
+                    onClick={() => openDetail({ entityType: event.entity_type, entityId: event.entity_id })}
+                  />
+                </li>
+              ))}
+            </PosterCarousel>
+          </section>}
           {!pinnedLoading && pinnedFailed && <SectionFailure>Could not load the countdown.</SectionFailure>}
           {showOutNow && <section className="shrink-0 space-y-4" aria-labelledby="news-out-now">
             <h2 id="news-out-now" className="news-pane-heading"><DotMatrixText text="Out now" size="sm" /></h2>
