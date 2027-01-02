@@ -5,6 +5,7 @@ import { dateReminders } from '@/lib/finance/date-reminders';
 import { addMonths } from '@/lib/finance/dates';
 import { deriveFinanceInsights } from '@/lib/finance/insights';
 import { billsToAsk } from '@/lib/finance/month-money';
+import { payInReminders } from '@/lib/finance/pay-in-waiver';
 import { detectSubscriptionLifecycles } from '@/lib/finance/subscription-lifecycle';
 import { useFinanceData } from '../../FinanceDataContext';
 import type { TrueLayerConnection } from '../../finance-types';
@@ -55,6 +56,12 @@ export function useNeedsYou(review: ReviewLists, connections: readonly TrueLayer
     () => (connections && notReady === null ? banksShortOf(lastMonth, connections, bankAccounts, lastPayments(mockTransactions, today)) : null),
     [connections, notReady, lastMonth, bankAccounts, mockTransactions, today],
   );
+  const payIns = useMemo(
+    () => (unloaded.includes('bank_accounts') || unloaded.includes('transactions')
+      ? []
+      : payInReminders(bankAccounts, mockTransactions, today)),
+    [unloaded, bankAccounts, mockTransactions, today],
+  );
 
-  return { asks, items: needsYou({ alerts, dates, dismissed: dismissedSuggestions, fixes: transactionFixes, rebalance, insights, asksBills, today, behind: banksBehind(connections ?? [], bankAccounts, Date.now()), month: short && monthReady(cash, short, today), forecast: notReady === null ? forecast : null }) };
+  return { asks, items: needsYou({ alerts, dates, payIns, dismissed: dismissedSuggestions, fixes: transactionFixes, rebalance, insights, asksBills, today, behind: banksBehind(connections ?? [], bankAccounts, Date.now()), month: short && monthReady(cash, short, today), forecast: notReady === null ? forecast : null }) };
 }

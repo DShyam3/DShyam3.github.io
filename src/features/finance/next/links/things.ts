@@ -26,6 +26,7 @@ import { isActiveRecurring, recurringPayments } from '@/lib/finance/recurring-de
 import { isUncategorisedTransaction } from '@/lib/finance/review';
 import { withoutSavings } from '@/lib/finance/savings-payments';
 import { planGoals, savedParts } from '@/lib/finance/goal-plan';
+import { accountPayInStatus } from '@/lib/finance/pay-in-waiver';
 import { formatDayMonth, formatMonthYear } from '@/lib/format-date';
 import { monthRange, shopId } from '../spending/activity-model';
 import { carryText, leftText } from '../spending/spending-model';
@@ -76,6 +77,8 @@ export interface LinkData {
   bills: readonly RecurringBill[];
   /** False while bills or transfers have not loaded: payments then prove nothing about a bill. */
   billsReady: boolean;
+  /** False while transactions failed to load: monthly pay-in progress is then unknown. */
+  paymentsReady?: boolean;
   budgetCategories: readonly BudgetCategory[];
   budgets: Budgets;
   goals: readonly Goal[];
@@ -633,12 +636,18 @@ export function buildLinks(data: LinkData): Links {
             : account.pendingBalance ? `, ${formatGBP(account.pendingBalance)} pending` : '';
           return `${head}${moreCycle}`;
         })();
+        const payIn = data.paymentsReady === false ? null : accountPayInStatus(account, data.payments, today);
+        const payInLine = payIn
+          ? payIn.met
+            ? `${formatGBP(payIn.paidIn)} paid in this month${payIn.monthlyFee ? ` · ${formatGBP(payIn.monthlyFee)} fee avoided` : ' · target met'}`
+            : `${formatGBP(payIn.paidIn)} of ${formatGBP(payIn.target)} paid in this month${payIn.monthlyFee ? ` to avoid ${formatGBP(payIn.monthlyFee)} fee` : ''}`
+          : undefined;
         return {
           name, figure: money(account.balance), bad: limit > 0 && owed > limit,
           note: account.closedOn ? `closed ${formatDayMonth(account.closedOn, { withYear: true })}`
             : limit ? `${percentOf(owed, limit)}% of a ${formatWholeGBP(limit)} limit`
             : account.interestRate ? `${label}, ${account.interestRate}% interest` : label,
-          ...(statementLine ? { more: statementLine } : {}),
+          ...(statementLine ? { more: statementLine } : payInLine ? { more: payInLine } : {}),
           ...(limit ? { share: { value: owed, of: limit, over: owed > limit } } : {}),
           bars: chart,
           links: links(self, [

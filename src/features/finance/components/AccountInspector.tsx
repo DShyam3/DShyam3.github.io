@@ -8,6 +8,7 @@ import { paidIn } from '@/lib/finance/account-paid-in';
 import { formatIsoMonthYear, summarizeAccountSpend, type AccountSpendSummary } from '@/lib/finance/account-spend';
 import { accountWorth, bankOf } from '@/lib/finance/bank-groups';
 import { isPensionAccount } from '@/lib/finance/net-worth';
+import { accountPayInStatus } from '@/lib/finance/pay-in-waiver';
 import { toISODate } from '@/lib/finance/dates';
 import { formatDayMonth } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
@@ -109,6 +110,7 @@ function AccountBody({ account, link, linksKnown, followed, last, lastKnown, sha
         : FEED_WORDS[feed];
   const today = toISODate(new Date());
   const { due, nextFile } = updated ? upkeepOf({ account, shares: sharesKnown ? shares : null }, feed, last, files, today) : {};
+  const payIn = unloaded.includes('transactions') ? null : accountPayInStatus(account, mockTransactions, today);
 
   const facts: [string, ReactNode][] = [
     ['Updated', updated],
@@ -120,6 +122,11 @@ function AccountBody({ account, link, linksKnown, followed, last, lastKnown, sha
     ['Sort code', account.sortCode?.replace(/(\d{2})(\d{2})(\d{2})/, '$1-$2-$3')],
     [type === 'credit' ? 'Card' : 'Account', account.accountNumberLast4 && `••${account.accountNumberLast4}`],
     ['Interest', account.interestRate != null && `${account.interestRate}% AER`],
+    ['Monthly pay-in', payIn && (
+      payIn.met
+        ? `${formatGBP(payIn.paidIn)} paid in this month${payIn.monthlyFee ? ` · ${formatGBP(payIn.monthlyFee)} fee avoided` : ' · target met'}`
+        : `${formatGBP(payIn.paidIn)} of ${formatGBP(payIn.target)} this month${payIn.monthlyFee ? ` (to avoid ${formatGBP(payIn.monthlyFee)} fee)` : ''}`
+    )],
     ['Last statement', type === 'credit' && (account.statementBalance != null || account.statementDueDate) && [
       account.statementBalance != null && formatGBP(account.statementBalance),
       account.statementDueDate && `due ${formatDayMonth(account.statementDueDate, { withYear: account.statementDueDate.slice(0, 4) !== toISODate(new Date()).slice(0, 4) })}`,

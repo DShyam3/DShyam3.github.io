@@ -35,6 +35,8 @@ export function AccountForm({ account, fromBank = false, saving, onSave, onClose
   const [stmtDate, setStmtDate] = useState(account?.statementDate ?? '');
   const [stmtDue, setStmtDue] = useState(account?.statementDueDate ?? '');
   const [rate, setRate] = useState(account?.interestRate == null ? '' : String(account.interestRate));
+  const [payInTarget, setPayInTarget] = useState(account?.monthlyPayInTarget == null ? '' : String(account.monthlyPayInTarget));
+  const [monthFee, setMonthFee] = useState(account?.monthlyFee == null ? '' : String(account.monthlyFee));
   const [fee, setFee] = useState(account?.annualFee ? String(account.annualFee) : '');
   const [sortCode, setSortCode] = useState(account?.sortCode ?? '');
   const [last4, setLast4] = useState(account?.accountNumberLast4 ?? '');
@@ -42,16 +44,21 @@ export function AccountForm({ account, fromBank = false, saving, onSave, onClose
   const [closedOn, setClosedOn] = useState(account?.closedOn ?? '');
   const [useCase, setUseCase] = useState(account?.useCase ?? '');
 
-  const hasRate = type === 'checking' || type === 'savings';
+  const checking = type === 'checking';
+  const hasRate = checking || type === 'savings';
   const interestRate = hasRate ? rateOf(rate) : null;
   const creditLimit = card && limit.trim() !== '' ? poundsOf(limit) : null;
   const statementBalance = card && stmtBal.trim() !== '' ? poundsOf(stmtBal) : null;
+  const monthlyPayInTarget = checking && payInTarget.trim() !== '' ? poundsOf(payInTarget) : null;
+  const monthlyFee = checking && monthFee.trim() !== '' ? poundsOf(monthFee) : null;
   const annualFee = fee.trim() === '' ? 0 : poundsOf(fee);
   const wrong = {
     rate: interestRate === undefined && 'Type interest as a number from 0 to 100.',
     limit: card && limit.trim() !== '' && creditLimit === null && 'Type the limit as an amount, such as 2500.',
     stmtBal: card && stmtBal.trim() !== '' && statementBalance === null && 'Type the statement balance as an amount, such as 412.50.',
     stmtDates: card && stmtDate !== '' && stmtDue !== '' && stmtDue < stmtDate && 'The due date must be on or after the statement date.',
+    payIn: checking && payInTarget.trim() !== '' && (monthlyPayInTarget === null || monthlyPayInTarget <= 0) && 'Type the monthly pay-in as an amount above 0, such as 2000.',
+    monthFee: checking && monthFee.trim() !== '' && monthlyFee === null && 'Type the monthly fee as an amount, such as 5.',
     fee: annualFee === null && 'Type the fee as an amount, such as 35 or 7.99.',
     sort: !card && sortCode !== '' && sortCode.length !== 6 && 'A sort code has six digits.',
     last4: last4 !== '' && last4.length !== 4 && 'Use the last four digits.',
@@ -87,6 +94,8 @@ export function AccountForm({ account, fromBank = false, saving, onSave, onClose
       statementDate: effectiveStmtDate,
       statementDueDate: card ? (stmtDue || null) : account?.statementDueDate,
       interestRate,
+      monthlyPayInTarget: checking ? monthlyPayInTarget : account?.monthlyPayInTarget,
+      monthlyFee: checking ? monthlyFee : account?.monthlyFee,
       annualFee,
       sortCode: card ? account?.sortCode ?? null : sortCode || null,
       accountNumberLast4: last4 || null,
@@ -113,8 +122,11 @@ export function AccountForm({ account, fromBank = false, saving, onSave, onClose
           {card && <Field label="Latest statement (£)"><Input inputMode="decimal" value={stmtBal} onChange={e => setStmtBal(e.target.value)} aria-invalid={!!wrong.stmtBal} aria-describedby={wrong.stmtBal ? message : undefined} className={cn(BOX, 'tabular-nums')} /></Field>}
           {card && <Field label="Statement due"><Input type="date" value={stmtDue} onChange={e => setStmtDue(e.target.value)} aria-invalid={!!wrong.stmtDates} aria-describedby={wrong.stmtDates ? message : undefined} className={BOX} /></Field>}
           {hasRate && <Field label="Interest (% a year)"><Input inputMode="decimal" value={rate} onChange={e => setRate(e.target.value)} aria-invalid={!!wrong.rate} aria-describedby={wrong.rate ? message : undefined} className={cn(BOX, 'tabular-nums')} /></Field>}
+          {checking && <Field label="Pay in each month (£)"><Input inputMode="decimal" value={payInTarget} placeholder="e.g. 2000" onChange={e => setPayInTarget(e.target.value)} aria-invalid={!!wrong.payIn} aria-describedby={wrong.payIn ? message : undefined} className={cn(BOX, 'tabular-nums')} /></Field>}
+          {checking && <Field label="Fee if missed (£)"><Input inputMode="decimal" value={monthFee} placeholder="e.g. 5" onChange={e => setMonthFee(e.target.value)} aria-invalid={!!wrong.monthFee} aria-describedby={wrong.monthFee ? message : undefined} className={cn(BOX, 'tabular-nums')} /></Field>}
         </div>
-        {(wrong.rate || wrong.limit || wrong.stmtBal || wrong.stmtDates) && <p id={message} role="alert" className="text-xs text-destructive">{wrong.rate || wrong.limit || wrong.stmtBal || wrong.stmtDates}</p>}
+        {(wrong.rate || wrong.limit || wrong.stmtBal || wrong.stmtDates || wrong.payIn || wrong.monthFee) && <p id={message} role="alert" className="text-xs text-destructive">{wrong.rate || wrong.limit || wrong.stmtBal || wrong.stmtDates || wrong.payIn || wrong.monthFee}</p>}
+        {checking && !wrong.monthFee && monthlyFee !== null && monthlyFee > 0 && monthlyPayInTarget === null && <p className="text-xs text-muted-foreground">Add a monthly pay-in target to get a reminder on Today.</p>}
         {card && !wrong.stmtBal && statementBalance !== null && !stmtDue && <p className="text-xs text-muted-foreground">Add a due date to place this statement on the calendar.</p>}
         {fromBank && <p className="text-xs text-muted-foreground">Your bank keeps the balance up to date.</p>}
         {type === 'investment' && <p className="text-xs text-muted-foreground">Shares and funds go on the Investments page.</p>}

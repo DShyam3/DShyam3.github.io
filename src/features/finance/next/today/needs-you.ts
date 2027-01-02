@@ -12,6 +12,7 @@ import { addMonths, epochDay } from '@/lib/finance/dates';
 import type { CashFlowMonth } from '@/lib/finance/cash-flow';
 import type { FinanceInsight } from '@/lib/finance/insights';
 import { canonicalMerchantName } from '@/lib/finance/merchant';
+import type { PayInStatus } from '@/lib/finance/pay-in-waiver';
 import type { TransactionFix } from '@/lib/finance/tx-fixes';
 import { UK_TAX_YEARS, ukTaxYearLabel } from '@/lib/finance/uk-tax-years';
 import { formatDayMonth } from '@/lib/format-date';
@@ -196,9 +197,28 @@ const fromForecast = (forecast: BalanceForecast | null, today: string): NeedsYou
   }];
 };
 
+const fromPayIn = (status: PayInStatus): NeedsYouItem => {
+  const when = status.daysLeft === 0 ? 'last day of the month' : `${plural(status.daysLeft, 'day', 'days')} left`;
+  const title = status.paidIn > 0
+    ? `Pay ${formatGBP(status.remaining)} more into ${status.accountName}`
+    : `Pay ${formatGBP(status.target)} into ${status.accountName}`;
+  const detail = status.monthlyFee
+    ? `To avoid the ${formatGBP(status.monthlyFee)} monthly fee${status.paidIn > 0 ? ` (${formatGBP(status.paidIn)} paid in so far)` : ''} · ${when}`
+    : `${status.paidIn > 0 ? `${formatGBP(status.paidIn)} of ${formatGBP(status.target)} paid in this month` : 'Monthly pay-in target'} · ${when}`;
+  return {
+    key: `payin:${status.accountId}:${status.month}`,
+    severity: status.daysLeft < 5 ? 'critical' : 'warning',
+    title,
+    detail,
+    to: pathForTab('accounts'),
+    action: 'Account',
+    things: [keyOf('account', status.accountId)],
+  };
+};
+
 const ORDER: Record<AlertSeverity, number> = { critical: 0, warning: 1, info: 2 };
 
-export const needsYou = ({ alerts, fixes: suggested, rebalance, insights, asksBills, behind, forecast, today, month = null, dates = [], dismissed }: {
+export const needsYou = ({ alerts, fixes: suggested, rebalance, insights, asksBills, behind, forecast, today, month = null, dates = [], payIns = [], dismissed }: {
   alerts: readonly FinanceAlert[];
   fixes: readonly TransactionFix[];
   rebalance: BudgetRebalanceProposal | null;
@@ -213,9 +233,11 @@ export const needsYou = ({ alerts, fixes: suggested, rebalance, insights, asksBi
   month?: NeedsYouItem | null;
   /** From `dateReminders`, those already put off included. */
   dates?: readonly DateReminder[];
+  /** Open current accounts that still need monthly pay-in to waive a fee. */
+  payIns?: readonly PayInStatus[];
   dismissed?: ReadonlySet<string>;
 }): NeedsYouItem[] => {
-  const items: NeedsYouItem[] = [...fromForecast(forecast, today), ...fromBanks(behind), ...(month && !dismissed?.has(month.key) ? [month] : []), ...dates.filter(date => !dismissed?.has(date.key)).map(fromDate)];
+  const items: NeedsYouItem[] = [...fromForecast(forecast, today), ...fromBanks(behind), ...(month && !dismissed?.has(month.key) ? [month] : []), ...payIns.map(fromPayIn), ...dates.filter(date => !dismissed?.has(date.key)).map(fromDate)];
   // A renewal with its date typed is not also guessed at from payments, put off or not.
   const dated = new Set(dates.filter(date => date.kind !== 'rate').map(date => sameName(date.name)));
   // A payment nobody filed is already counted by its alert.

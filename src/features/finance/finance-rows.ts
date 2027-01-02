@@ -88,7 +88,7 @@ export const inkEmoji = (emoji: string | null | undefined): string | undefined =
 
 export const bankAccountFromRow = (a: Pick<Tables<'finance_bank_accounts'>,
   'id' | 'name' | 'type' | 'issuer' | 'balance' | 'annual_fee' | 'credit_limit' | 'opened_on' | 'use_case' | 'emoji' | 'color'>
-  & Partial<Pick<Tables<'finance_bank_accounts'>, 'closed_on' | 'sort_code' | 'account_number_last4' | 'interest_rate' | 'balance_typed' | 'balance_typed_on' | 'statement_balance' | 'statement_date' | 'statement_due_date' | 'pending_balance'>>): BankAccount => ({
+  & Partial<Pick<Tables<'finance_bank_accounts'>, 'closed_on' | 'sort_code' | 'account_number_last4' | 'interest_rate' | 'balance_typed' | 'balance_typed_on' | 'statement_balance' | 'statement_date' | 'statement_due_date' | 'pending_balance' | 'monthly_pay_in_target' | 'monthly_fee'>>): BankAccount => ({
   id: a.id,
   name: a.name,
   type: asAccountType(a.type),
@@ -107,6 +107,8 @@ export const bankAccountFromRow = (a: Pick<Tables<'finance_bank_accounts'>,
   statementDate: a.statement_date || null,
   statementDueDate: a.statement_due_date || null,
   pendingBalance: a.pending_balance === null || a.pending_balance === undefined ? null : Number(a.pending_balance),
+  monthlyPayInTarget: a.monthly_pay_in_target === null || a.monthly_pay_in_target === undefined ? null : Number(a.monthly_pay_in_target),
+  monthlyFee: a.monthly_fee === null || a.monthly_fee === undefined ? null : Number(a.monthly_fee),
   useCase: a.use_case || undefined,
   emoji: inkEmoji(a.emoji),
   color: a.color || undefined,
@@ -133,6 +135,8 @@ export const bankAccountRow = (a: BankAccount, profileId: string) => ({
   statement_date: a.statementDate || null,
   statement_due_date: a.statementDueDate || null,
   pending_balance: a.pendingBalance ?? null,
+  monthly_pay_in_target: a.monthlyPayInTarget ?? null,
+  monthly_fee: a.monthlyFee ?? null,
   use_case: a.useCase || null,
   emoji: a.emoji || null,
   color: a.color || null,

@@ -89,6 +89,15 @@ describe('a stored row compared as the page shows it', () => {
     expect(bankAccountRow(none, PROFILE)).toMatchObject({ statement_balance: null, statement_date: null, statement_due_date: null, pending_balance: null });
   });
 
+  it('a current account keeps its monthly pay-in target and fee waiver amount', () => {
+    const stored = { id: 'a1', name: 'Otter Current', type: 'checking', balance: 400, monthly_pay_in_target: '2000', monthly_fee: '5' } as never;
+    const read = bankAccountFromRow(stored);
+    expect(read).toMatchObject({ monthlyPayInTarget: 2000, monthlyFee: 5 });
+    expect(bankAccountRow(read, PROFILE)).toMatchObject({ monthly_pay_in_target: 2000, monthly_fee: 5 });
+    const none = bankAccountFromRow({ ...(stored as object), monthly_pay_in_target: null, monthly_fee: null } as never);
+    expect(bankAccountRow(none, PROFILE)).toMatchObject({ monthly_pay_in_target: null, monthly_fee: null });
+  });
+
   it('a holiday without a half day stored as NULL reads the same as a full day', () => {
     const stored = { id: 'h1', start_date: '2026-10-01', end_date: '2026-10-01', occasion: null, count: 1, type: 'holiday', half_day: null } as never;
     const shown = holidayFromRow(stored);

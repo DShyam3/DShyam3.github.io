@@ -147,6 +147,10 @@ export interface BankAccount {
   statementDueDate?: string | null;
   /** Cards only. Unsettled pending spend in GBP derived from `credit_limit - available - current`. */
   pendingBalance?: number | null;
+  /** Current accounts only. Minimum GBP to pay in each calendar month to waive the monthly fee. */
+  monthlyPayInTarget?: number | null;
+  /** Current accounts only. Monthly fee in GBP charged if `monthlyPayInTarget` is missed. */
+  monthlyFee?: number | null;
   useCase?: string;
   emoji?: string;
   color?: string;

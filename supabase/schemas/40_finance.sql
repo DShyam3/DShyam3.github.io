@@ -23,7 +23,9 @@ CREATE TABLE IF NOT EXISTS "public"."finance_bank_accounts" (
     "statement_balance" numeric,
     "statement_date" "date",
     "statement_due_date" "date",
-    "pending_balance" numeric
+    "pending_balance" numeric,
+    "monthly_pay_in_target" numeric,
+    "monthly_fee" numeric
 );
 
 ALTER TABLE "public"."finance_bank_accounts" OWNER TO "postgres";
@@ -63,6 +65,12 @@ COMMENT ON COLUMN "public"."finance_bank_accounts"."statement_due_date" IS
 
 COMMENT ON COLUMN "public"."finance_bank_accounts"."pending_balance" IS
     'Pending (unsettled) card spending in GBP, derived by truelayer-sync from credit_limit - available - current on /cards/:id/balance. Included in open-cycle next-statement estimates without mutating settled balances. NULL when unknown.';
+
+COMMENT ON COLUMN "public"."finance_bank_accounts"."monthly_pay_in_target" IS
+    'Minimum GBP to pay into a current account each calendar month to waive its monthly fee or unlock perks. NULL when the account has no monthly pay-in requirement.';
+
+COMMENT ON COLUMN "public"."finance_bank_accounts"."monthly_fee" IS
+    'Monthly fee in GBP charged if monthly_pay_in_target is missed. NULL when not applicable.';
 
 CREATE TABLE IF NOT EXISTS "public"."finance_budget_categories" (
     "id" "text" NOT NULL,
@@ -1155,6 +1163,12 @@ ALTER TABLE ONLY "public"."finance_bank_accounts"
 ALTER TABLE ONLY "public"."finance_bank_accounts"
     ADD CONSTRAINT "finance_bank_accounts_pending_balance_check"
     CHECK (("pending_balance" IS NULL) OR ("pending_balance" >= (0)::numeric));
+ALTER TABLE ONLY "public"."finance_bank_accounts"
+    ADD CONSTRAINT "finance_bank_accounts_monthly_pay_in_target_check"
+    CHECK (("monthly_pay_in_target" IS NULL) OR ("monthly_pay_in_target" > (0)::numeric));
+ALTER TABLE ONLY "public"."finance_bank_accounts"
+    ADD CONSTRAINT "finance_bank_accounts_monthly_fee_check"
+    CHECK (("monthly_fee" IS NULL) OR ("monthly_fee" >= (0)::numeric));
 CREATE INDEX "idx_finance_bank_accounts_profile_id" ON "public"."finance_bank_accounts" ("profile_id");
 
 ALTER TABLE ONLY "public"."finance_budget_categories"

@@ -128,6 +128,35 @@ describe('needsYou', () => {
     expect(needsYou({ ...none, dates: [date], insights }).map(i => i.key)).toEqual([date.key]);
     expect(needsYou({ ...none, dates: [date], insights, dismissed: new Set([date.key]) })).toEqual([]);
   });
+
+  it('reminds to pay into a current account to avoid its monthly fee, escalating in the final five days', () => {
+    const payIn = {
+      accountId: 'a1',
+      accountName: 'Otter Current',
+      target: 2000,
+      monthlyFee: 5,
+      paidIn: 0,
+      remaining: 2000,
+      met: false,
+      daysLeft: 18,
+      month: '2026-12',
+    };
+    const early = needsYou({ ...none, payIns: [{ ...payIn, daysLeft: 5 }] });
+    expect(early).toMatchObject([{
+      key: 'payin:a1:2026-12',
+      severity: 'warning',
+      title: 'Pay £2,000.00 into Otter Current',
+      detail: 'To avoid the £5.00 monthly fee · 5 days left',
+      things: ['account:a1'],
+    }]);
+    expect(early[0]!.dismiss).toBeUndefined();
+    const late = needsYou({ ...none, payIns: [{ ...payIn, paidIn: 500, remaining: 1500, daysLeft: 4 }] });
+    expect(late).toMatchObject([{
+      severity: 'critical',
+      title: 'Pay £1,500.00 more into Otter Current',
+      detail: 'To avoid the £5.00 monthly fee (£500.00 paid in so far) · 4 days left',
+    }]);
+  });
 });
 
 describe('monthReady', () => {

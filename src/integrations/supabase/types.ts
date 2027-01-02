@@ -579,6 +579,8 @@ export type Database = {
           interest_rate: number | null
           is_default: boolean
           issuer: string | null
+          monthly_fee: number | null
+          monthly_pay_in_target: number | null
           name: string
           opened_on: string | null
           pending_balance: number | null
@@ -607,6 +609,8 @@ export type Database = {
           interest_rate?: number | null
           is_default?: boolean
           issuer?: string | null
+          monthly_fee?: number | null
+          monthly_pay_in_target?: number | null
           name: string
           opened_on?: string | null
           pending_balance?: number | null
@@ -634,6 +638,8 @@ export type Database = {
           interest_rate?: number | null
           is_default?: boolean
           issuer?: string | null
+          monthly_fee?: number | null
+          monthly_pay_in_target?: number | null
           name?: string
           opened_on?: string | null
           pending_balance?: number | null

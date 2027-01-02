@@ -36,7 +36,7 @@ export function LinksProvider({ actions, ready, children }: {
   children: ReactNode;
 }) {
   const {
-    mockTransactions, spendingLedger, categoryLedger, transferExcludedIds, bankAccounts, allRecurrings, recurringDataReady, transferExclusionsFailed,
+    mockTransactions, spendingLedger, categoryLedger, transferExcludedIds, bankAccounts, allRecurrings, recurringDataReady, transferExclusionsFailed, unloaded,
     budgetCategories, budgets, goals, debts, payslips, payslipPayments, received, settings, holidayDefaults, fetchedBankHolidays, fetchedBankHolidaysMap,
     transferLinks, autoTransferLinks, unlandedCardPayments,
   } = useFinanceData();
@@ -75,6 +75,7 @@ export function LinksProvider({ actions, ready, children }: {
         accounts: bankAccounts,
         bills: allRecurrings,
         billsReady: recurringDataReady && !transferExclusionsFailed,
+        paymentsReady: !unloaded.includes('transactions'),
         budgetCategories,
         budgets,
         goals,
@@ -95,7 +96,7 @@ export function LinksProvider({ actions, ready, children }: {
       }));
     };
   }, [
-    today, mockTransactions, spendingLedger, categoryLedger, transferExcludedIds, transferLinks, autoTransferLinks, unlandedCardPayments, bankOf, bankAccounts, allRecurrings, recurringDataReady, transferExclusionsFailed,
+    today, mockTransactions, spendingLedger, categoryLedger, transferExcludedIds, transferLinks, autoTransferLinks, unlandedCardPayments, bankOf, bankAccounts, allRecurrings, recurringDataReady, transferExclusionsFailed, unloaded,
     budgetCategories, budgets, goals, debts, payslips, payslipPayments, received, settings, holidayDefaults, fetchedBankHolidays, fetchedBankHolidaysMap, annualNetPay,
   ]);
 
