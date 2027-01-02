@@ -162,13 +162,13 @@ export function useTrueLayer(onSynced: () => void | Promise<void>) {
   }, [checkTrueLayerConnection]);
 
   // A phone that locks drops the answer, not always the sync. Once the banks show one that came after, the break is
-  // over, and the rows it brought are read by whichever instance sees it first.
+  // over, and the rows it brought are read by whichever instance sees it first. The two can arrive in either order.
   const newest = newestSync(trueLayerStatus);
   useEffect(() => {
     if (!syncRun.failed || newest <= syncRun.lastSynced) return;
     setSyncRun({ failed: false });
     void onSyncedRef.current();
-  }, [newest]);
+  }, [newest, syncFailed]);
 
   /**
    * `newTab` runs the bank's consent in a tab of its own and leaves this one
