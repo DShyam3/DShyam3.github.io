@@ -321,3 +321,5 @@ The address is the only record of what is open. Before, the page kept its own co
 A link that finds nothing is tidied without a message, whether the record was deleted, misspelt or is private. A message such as “this trip is private” would confirm that it exists. The address waits until it is known who is reading and the rows are in, so the owner's own link is not thrown away while it loads.
 
 Rejected: remembering the open city or booking between visits, as views and filters are. Travel would open on top of something the owner had finished with.
+
+The owner chose to leave a city's address as its country code and coordinates. A visitor opening a link to a private city sees nothing, though the text of the link still says where it is. Rejected: hiding the place, which needs another kind of ID for cities.
