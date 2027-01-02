@@ -141,6 +141,8 @@ const ROWS = {
   movies: times(12, film), tv_shows: shows, tv_show_episodes: episodes,
   tv_show_seasons: shows.flatMap(row => row.tv_show_seasons.map(season => ({ ...season, tv_shows: row }))),
   watchlist_rewatches: rewatches,
+  watchlist_subscriptions: [{ platform: 'Netflix' }],
+  watchlist_events: [101, 103, 105, 107, 109].map((entity_id, i) => ({ id: i + 1, entity_type: 'movie', entity_id, kind: 'platform_change', occurred_at: new Date(NOW.getTime() - (i + 1) * 864e5).toISOString(), payload: { from: null, to: 'Netflix' } })),
   inventory_items: inventory,
   inventory_kits: kits,
   inventory_kit_items: kits.flatMap(({ id }, i) => inventory.slice(0, 2 + (i % 4)).map(item => ({ kit_id: id, item_id: item.id, created_at: NOW.toISOString() }))),
