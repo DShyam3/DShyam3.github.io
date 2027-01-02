@@ -3251,19 +3251,31 @@ export type Database = {
       }
       photo_camera_details: {
         Row: {
+          aperture: number | null
           camera: string | null
           image_url: string
+          iso: number | null
+          lens: string | null
+          shutter_seconds: number | null
           taken_at: string | null
         }
         ComputedFields: never
         Insert: {
+          aperture?: number | null
           camera?: string | null
           image_url: string
+          iso?: number | null
+          lens?: string | null
+          shutter_seconds?: number | null
           taken_at?: string | null
         }
         Update: {
+          aperture?: number | null
           camera?: string | null
           image_url?: string
+          iso?: number | null
+          lens?: string | null
+          shutter_seconds?: number | null
           taken_at?: string | null
         }
         Relationships: []

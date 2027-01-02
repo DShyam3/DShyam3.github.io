@@ -2,6 +2,7 @@ import { MapPin, Image as ImageIcon } from '@/components/ui/icons';
 import { DetailSection } from '@/components/cards/CardDetailDialog';
 import { uploadPhoto } from '@/lib/storage';
 import { saveCameraDetails } from './camera-details';
+import { CameraDetails } from './CameraDetails';
 import { PhotoViewer } from './PhotoViewer';
 import { NameLink } from '@/collections/components/NameLink';
 import type { CollectionConfig, CollectionRow } from '@/collections/types';
@@ -118,6 +119,7 @@ export const photosCollection: CollectionConfig<PhotoRow> = {
       {photo.photographer && (
         <DetailSection label="Photographer">{photo.photographer}</DetailSection>
       )}
+      <CameraDetails imageUrl={photo.image_url} />
     </>
   ),
 };

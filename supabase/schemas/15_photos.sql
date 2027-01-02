@@ -35,14 +35,19 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "public"."photos" TO "authenticate
 
 GRANT ALL ON TABLE "public"."photos" TO "service_role";
 
--- The camera and date taken off a photo before it is published (src/lib/storage.ts).
--- A table of its own, not columns on photos: photos is readable by everyone.
+-- The camera, its settings and the date taken off a photo before it is published (src/lib/storage.ts).
+-- A table of its own, not columns on photos: photos is readable by everyone. Visitors may read the
+-- camera and settings of a photo on the wall, never the date taken (the grant below leaves it out).
 -- Keyed by the stored file, which exists before its photos row does.
 CREATE TABLE IF NOT EXISTS "public"."photo_camera_details" (
     "image_url" "text" NOT NULL,
     "camera" "text",
     -- The camera's own clock; a photo does not reliably say which time zone.
-    "taken_at" timestamp without time zone
+    "taken_at" timestamp without time zone,
+    "lens" "text" CONSTRAINT "photo_camera_details_lens_check" CHECK (char_length("lens") <= 200),
+    "aperture" numeric CONSTRAINT "photo_camera_details_aperture_check" CHECK ("aperture" > 0 AND "aperture" < 1000),
+    "shutter_seconds" numeric CONSTRAINT "photo_camera_details_shutter_seconds_check" CHECK ("shutter_seconds" > 0 AND "shutter_seconds" < 100000),
+    "iso" integer CONSTRAINT "photo_camera_details_iso_check" CHECK ("iso" > 0)
 );
 
 ALTER TABLE "public"."photo_camera_details" OWNER TO "postgres";
@@ -56,9 +61,13 @@ CREATE POLICY "Admin insert" ON "public"."photo_camera_details" FOR INSERT TO "a
 
 CREATE POLICY "Admin read" ON "public"."photo_camera_details" FOR SELECT TO "authenticated" USING ((SELECT "public"."is_admin"()));
 
+CREATE POLICY "Visitor read" ON "public"."photo_camera_details" FOR SELECT TO "anon" USING (EXISTS (SELECT 1 FROM "public"."photos" "p" WHERE "p"."image_url" = "photo_camera_details"."image_url"));
+
 ALTER TABLE "public"."photo_camera_details" ENABLE ROW LEVEL SECURITY;
 
 REVOKE ALL ON TABLE "public"."photo_camera_details" FROM "anon";
+
+GRANT SELECT ("image_url", "camera", "lens", "aperture", "shutter_seconds", "iso") ON TABLE "public"."photo_camera_details" TO "anon";
 
 REVOKE ALL ON TABLE "public"."photo_camera_details" FROM "authenticated";
 
