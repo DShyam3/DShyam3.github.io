@@ -12,6 +12,7 @@ import { scheduleBills, settledBillIdsForCurrentMonth, weeksThisMonth } from '@/
 import { countsUnder, type Budgets } from '@/lib/finance/budget-carry';
 import { monthlyCashFlow, type CashFlowMonth } from '@/lib/finance/cash-flow';
 import { expectedRepeats, type ExpectedRepeat } from '@/lib/finance/expected-repeats';
+import { clampedMonthDate, projectCardStatements, type CardStatementOccurrence, type CardStatementSummary } from '@/lib/finance/card-statements';
 import { addMonths, epochDay } from '@/lib/finance/dates';
 import type { UserHoliday } from '@/lib/finance/holiday-core';
 import { canonicalMerchantName } from '@/lib/finance/merchant';
@@ -209,7 +210,11 @@ const dayLine = (day: MoneyDay): Pick<ThingView, 'figure' | 'note'> | null => {
   const { kind, amount } = head;
   return {
     figure: `${kind === 'pay' || kind === 'in' ? '+' : ''}${money(amount)}`,
-    note: kind === 'due' ? dueWords(day) : kind === 'card' ? 'card payment expected' : kind === 'pay' && !day.pay!.landed ? 'pay expected' : kind,
+    note: kind === 'due'
+      ? dueWords(day)
+      : kind === 'card'
+        ? (day.expected.some(e => e.cardBasis === 'statement') ? 'card statement due' : 'card payment expected')
+        : kind === 'pay' && !day.pay!.landed ? 'pay expected' : kind,
   };
 };
 
@@ -284,12 +289,44 @@ export function buildLinks(data: LinkData): Links {
     paid: new Map(bills.map(bill => [bill.id, recurringPayments(data.ledger, bill, today)])),
   }));
 
+  let cardPlan: { occurrences: CardStatementOccurrence[]; summaries: Map<string, CardStatementSummary> } | null = null;
+  const cardStatements = () => {
+    if (cardPlan) return cardPlan;
+    const occurrences: CardStatementOccurrence[] = [];
+    const summaries = new Map<string, CardStatementSummary>();
+    if (!data.billsReady) return (cardPlan = { occurrences, summaries });
+    const horizonEnd = clampedMonthDate(addMonths(thisMonth, 13), 31);
+    const repeatDueDay = new Map(repeats().filter(r => r.cardId).map(r => [r.cardId!, r.bill.dueDate]));
+    const billedCards = new Set(bills.map(b => b.paysAccountId).filter((id): id is string => Boolean(id)));
+    for (const card of data.accounts) {
+      if (card.type !== 'credit' || card.closedOn) continue;
+      const repayments = data.payments.filter(tx => data.cardPayments.get(tx.id) === card.id);
+      const hasBill = billedCards.has(card.id)
+        || bills.some(b => recurringPayments(repayments.map(tx => ({ ...tx, category: '', providerCategory: undefined })), b, today).length > 0);
+      const projected = projectCardStatements({
+        card,
+        today,
+        from: today,
+        to: horizonEnd,
+        allPayments: data.payments,
+        repayments,
+        ownMoney: data.ownMoney,
+        historicalDueDay: repeatDueDay.get(card.id) ?? null,
+        isBehind: data.cardsBehind.has(card.id),
+        bankHolidays: data.bankHolidays,
+      });
+      summaries.set(card.id, projected.summary);
+      if (!hasBill) occurrences.push(...projected.occurrences);
+    }
+    return (cardPlan = { occurrences, summaries });
+  };
+
   let calendar: MoneyCalendarInput | null = null;
   const days = (from: string, to: string): MoneyDay[] => {
     // Bills that have not loaded would all look late, and what is left would look like more.
     const known = data.billsReady ? bills : [];
     calendar ??= {
-      today, evidence, bills: known, repeats: repeats(), owed: new Map(data.accounts.filter(a => !data.cardsBehind.has(a.id)).map(a => [a.id, Math.max(0, -a.balance)])), ledger: data.ledger, payslips: data.payslips, received: data.received, paySchedule: data.pay.schedule, daysOff: data.daysOff, bankHolidays: data.bankHolidays,
+      today, evidence, bills: known, repeats: repeats(), cardStatements: cardStatements().occurrences, owed: new Map(data.accounts.filter(a => !data.cardsBehind.has(a.id)).map(a => [a.id, Math.max(0, -a.balance)])), ledger: data.ledger, payslips: data.payslips, received: data.received, paySchedule: data.pay.schedule, daysOff: data.daysOff, bankHolidays: data.bankHolidays,
       forecast: forecastBalance({ today, days: AHEAD_DAYS, accounts: data.billsReady ? data.accounts : [], bills: known, evidence, transactions: data.ledger, payday: data.pay }),
     };
     return moneyDays(from, to, calendar);
@@ -492,11 +529,28 @@ export function buildLinks(data: LinkData): Links {
         const paidIn = data.payslips.filter(p => accountOf(paymentById.get(data.payslipPayments.get(p.id) ?? '') ?? ({} as MockTransaction)) === id)
           .sort((a, b) => b.payDate.localeCompare(a.payDate))[0];
         const label = { checking: 'current account', savings: 'savings', credit: 'credit card', investment: 'investments' }[account.type];
+        const cardSummary = account.type === 'credit' && !account.closedOn ? cardStatements().summaries.get(id) : undefined;
+        const statementLine = (() => {
+          const next = cardSummary?.next;
+          if (!next) return undefined;
+          const when = formatDayMonth(next.date, { withYear: next.date.slice(0, 4) !== today.slice(0, 4) });
+          const head = next.basis === 'statement' && next.amount !== null
+            ? `Statement ${formatGBP(next.amount)}, due ${when}`
+            : next.amount !== null
+              ? `Next payment est. ${formatGBP(next.amount)} on ${when}`
+              : `Next payment expected ${when}`;
+          const closedNext = next.basis === 'statement' || next.basis === 'reconstructed';
+          const moreCycle = closedNext && cardSummary?.accruedSinceCutOff
+            ? `, ${formatGBP(cardSummary.accruedSinceCutOff)} towards next${account.pendingBalance ? ` (${formatGBP(account.pendingBalance)} pending)` : ''}`
+            : account.pendingBalance ? `, ${formatGBP(account.pendingBalance)} pending` : '';
+          return `${head}${moreCycle}`;
+        })();
         return {
           name, figure: money(account.balance), bad: limit > 0 && owed > limit,
           note: account.closedOn ? `closed ${formatDayMonth(account.closedOn, { withYear: true })}`
             : limit ? `${percentOf(owed, limit)}% of a ${formatWholeGBP(limit)} limit`
             : account.interestRate ? `${label}, ${account.interestRate}% interest` : label,
+          ...(statementLine ? { more: statementLine } : {}),
           ...(limit ? { share: { value: owed, of: limit, over: owed > limit } } : {}),
           bars: chart,
           links: links(self, [

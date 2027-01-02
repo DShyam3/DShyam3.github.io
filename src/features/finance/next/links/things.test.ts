@@ -140,6 +140,13 @@ describe('views', () => {
     expect(links.view(keyOf('debt', 'd1'))!.share).toEqual({ value: 400, of: 1000 });
     expect(links.view(keyOf('debt', 'd2'))!.share).toBeUndefined();
   });
+  it('places a credit card with a known statement on the calendar and summarises it on the card', () => {
+    const cardWithStmt = account('stmt-card', 'credit', -520, { creditLimit: 2000, statementBalance: 410, statementDueDate: '2027-01-14' });
+    const withCard = buildLinks(data({ accounts: [...data().accounts, cardWithStmt] }));
+    expect(withCard.view(keyOf('account', 'stmt-card'))?.more).toBe('Statement £410.00, due 14 Jan 2027');
+    const jan14 = withCard.days('2027-01-14', '2027-01-14')[0]!;
+    expect(jan14.expected).toMatchObject([{ cardId: 'stmt-card', amount: 410, cardBasis: 'statement' }]);
+  });
   it('shows each student loan only its part of a payslip, and links the payslip to one it repaid', () => {
     const two = [{ ...debts[1]!, id: 'none', name: 'Old loan' }, ...debts];
     const both = buildLinks(data({ debts: two, loanPayments: id => [{ date: slip.payDate, amount: id === 'd2' ? 30 : 0 }] }));

@@ -1,15 +1,15 @@
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { matchesCategoryRule } from '@/lib/finance';
-import { toISODate } from '@/lib/finance/dates';
+import { epochDay, toISODate } from '@/lib/finance/dates';
 import { resolveMerchant } from '@/lib/finance/merchant';
 import { tickIsForEarlierDate } from '@/lib/finance/recurring-detection';
 import { openAndDownload } from '@/lib/download';
 import { useFinanceData } from '../../FinanceDataContext';
-import type { BudgetCategory, Goal } from '../../finance-types';
+import type { BankAccount, BudgetCategory, Goal } from '../../finance-types';
 import { signedDocumentUrl } from '../../finance-storage';
 import { stampTyped } from '../accounts/accounts-model';
 import { formatGBP, poundsOf } from '../../utils/calculations';
@@ -54,13 +54,15 @@ function DayEdits({ date }: { date: string }) {
 }
 
 /** One amount and its button. Saved by Enter or the button, never while half typed. */
-function MoneyField({ label, value, action = 'Save', again = false, onSave }: {
+function MoneyField({ label, value, action = 'Save', again = false, disabled = false, onSave }: {
   label: string;
   /** The saved amount. Without one the field starts, and ends, empty. */
   value?: number;
   action?: string;
   /** Saving the same amount still says something: it is right today. */
   again?: boolean;
+  /** External busy guard so sibling fields on the same account cannot overlap writes. */
+  disabled?: boolean;
   /** False when it did not save, which keeps what was typed. */
   onSave: (amount: number) => unknown;
 }) {
@@ -75,7 +77,7 @@ function MoneyField({ label, value, action = 'Save', again = false, onSave }: {
   const changed = amount !== null && (value === undefined ? amount > 0 : amount !== value);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (amount === null || !(changed || again) || busy) return;
+    if (amount === null || !(changed || again) || busy || disabled) return;
     setBusy(true);
     try {
       const saved = await onSave(amount);
@@ -88,7 +90,7 @@ function MoneyField({ label, value, action = 'Save', again = false, onSave }: {
       <span className="flex gap-2">
         <Input id={field} inputMode="decimal" value={text} placeholder="0.00" onChange={e => setText(e.target.value)} className="min-h-11 min-w-0 flex-1 tabular-nums" />
         {/* Not `disabled`: that would drop keyboard focus when a save puts it back. */}
-        <Button type="submit" variant={changed ? 'default' : 'secondary'} aria-disabled={!(changed || (again && amount !== null)) || busy} className="h-11 shrink-0 aria-disabled:opacity-50">{action}</Button>
+        <Button type="submit" variant={changed ? 'default' : 'secondary'} aria-disabled={!(changed || (again && amount !== null)) || busy || disabled} className="h-11 shrink-0 aria-disabled:opacity-50">{action}</Button>
       </span>
     </form>
   );
@@ -159,25 +161,139 @@ function CategoryEdits({ name }: { name: string }) {
 
 function AccountEdits({ id }: { id: string }) {
   const { bankAccounts, setBankAccounts, saveDataToSupabase, currentLoadGenerations, fetchSupabaseData } = useFinanceData();
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const account = bankAccounts.find(a => a.id === id);
-  // A linked bank sends its own balance, and would put it back.
-  if (!account || account.closedOn || /^tl_(acc|card)_/.test(id)) return null;
+  if (!account || account.closedOn) return null;
+  const fromBank = /^tl_(acc|card)_/.test(id);
   const card = account.type === 'credit';
+  // A linked non-card sends its own balance and has no statement override.
+  if (fromBank && !card) return null;
   if (!card && account.balance < 0) return null;
+
+  const persistAccount = async (transform: (current: BankAccount) => BankAccount) => {
+    if (savingRef.current) return false;
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      const updated = bankAccounts.map(a => (a.id === id ? transform(a) : a));
+      const builtAt = currentLoadGenerations();
+      const saved = await saveDataToSupabase('accounts', { bankAccounts: updated }, builtAt);
+      // A bank sync that landed meanwhile knows better than this list.
+      if (!saved || currentLoadGenerations().finance_bank_accounts !== builtAt.finance_bank_accounts) await fetchSupabaseData({ skipStaticReference: true });
+      else setBankAccounts(current => (current === bankAccounts ? updated : current));
+      return saved;
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  };
+
   return (
-    <MoneyField
-      label={card ? 'Owed now' : 'Balance now'}
-      value={card ? Math.max(0, -account.balance) : account.balance}
-      again={!card && !id.startsWith('tl_')}
-      onSave={async amount => {
-        const updated = bankAccounts.map(a => (a.id === id ? stampTyped({ ...a, balance: card ? -amount : amount }, id) : a));
-        const builtAt = currentLoadGenerations();
-        const saved = await saveDataToSupabase('accounts', { bankAccounts: updated }, builtAt);
-        // A bank sync that landed meanwhile knows better than this list.
-        if (!saved || currentLoadGenerations().finance_bank_accounts !== builtAt.finance_bank_accounts) await fetchSupabaseData({ skipStaticReference: true });
-        else setBankAccounts(current => (current === bankAccounts ? updated : current));
-      }}
-    />
+    <div className="flex flex-col gap-3">
+      {!fromBank && (
+        <MoneyField
+          label={card ? 'Owed now' : 'Balance now'}
+          value={card ? Math.max(0, -account.balance) : account.balance}
+          again={!card && !id.startsWith('tl_')}
+          disabled={saving}
+          onSave={amount => persistAccount(a => stampTyped({ ...a, balance: card ? -amount : amount }, id))}
+        />
+      )}
+      {card && <CardStatementEdits account={account} busy={saving} onSave={patch => persistAccount(a => ({ ...a, ...patch }))} />}
+    </div>
+  );
+}
+
+/** Manual full-statement balance and due date override for any open credit card. */
+function CardStatementEdits({ account, busy, onSave }: {
+  account: BankAccount;
+  busy: boolean;
+  onSave: (patch: Pick<BankAccount, 'statementBalance' | 'statementDate' | 'statementDueDate'>) => Promise<boolean>;
+}) {
+  const [balId, dueId, errId] = [useId(), useId(), useId()];
+  const balInputRef = useRef<HTMLInputElement>(null);
+  const savedBal = account.statementBalance == null ? '' : account.statementBalance.toFixed(2);
+  const savedDue = account.statementDueDate ?? '';
+  const [balText, setBalText] = useState(savedBal);
+  const [dueText, setDueText] = useState(savedDue);
+  const [was, setWas] = useState({ bal: savedBal, due: savedDue });
+
+  if (was.bal !== savedBal || was.due !== savedDue) {
+    const syncBal = busy || balText === was.bal;
+    const syncDue = busy || dueText === was.due;
+    setWas({ bal: savedBal, due: savedDue });
+    if (syncBal) setBalText(savedBal);
+    if (syncDue) setDueText(savedDue);
+  }
+
+  const parsedBal = balText.trim() === '' ? null : poundsOf(balText);
+  const badBal = balText.trim() !== '' && parsedBal === null;
+  const due = dueText.trim() || null;
+  const changed = parsedBal !== (account.statementBalance ?? null) || due !== (account.statementDueDate ?? null);
+  const hasSaved = account.statementBalance != null || account.statementDueDate != null || account.statementDate != null;
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (busy || badBal || !changed) return;
+    // Clear a stored cut-off date whenever due date moved to another cycle or before/too far past it.
+    const keepStatementDate = (() => {
+      if (!account.statementDate || !due) return null;
+      if (due < account.statementDate) return null;
+      if (account.statementDueDate && due.slice(0, 7) !== account.statementDueDate.slice(0, 7)) return null;
+      const gap = (epochDay(due) ?? 0) - (epochDay(account.statementDate) ?? 0);
+      return gap <= 35 ? account.statementDate : null;
+    })();
+    await onSave({ statementBalance: parsedBal, statementDate: keepStatementDate, statementDueDate: due });
+  };
+
+  const clear = async () => {
+    if (busy || !hasSaved) return;
+    const saved = await onSave({ statementBalance: null, statementDate: null, statementDueDate: null });
+    if (saved) balInputRef.current?.focus();
+  };
+
+  return (
+    <form onSubmit={e => void submit(e)} className="flex flex-col gap-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-1">
+          <label htmlFor={balId} className="text-xs text-muted-foreground">Latest statement (£)</label>
+          <Input
+            ref={balInputRef}
+            id={balId}
+            inputMode="decimal"
+            value={balText}
+            placeholder="0.00"
+            aria-invalid={badBal}
+            aria-describedby={badBal ? errId : undefined}
+            onChange={e => setBalText(e.target.value)}
+            className="min-h-11 min-w-0 tabular-nums"
+          />
+        </div>
+        <div className="flex min-w-0 flex-col gap-1">
+          <label htmlFor={dueId} className="text-xs text-muted-foreground">Statement due</label>
+          <Input
+            id={dueId}
+            type="date"
+            value={dueText}
+            onChange={e => setDueText(e.target.value)}
+            className="min-h-11 min-w-0 tabular-nums"
+          />
+        </div>
+      </div>
+      {badBal && <p id={errId} role="alert" className="text-xs text-destructive">Type the statement balance as an amount, such as 412.50.</p>}
+      {!badBal && parsedBal !== null && !due && <p className="text-xs text-muted-foreground">Add a due date to place this statement on the calendar.</p>}
+      <div className="flex gap-2">
+        <Button type="submit" variant={changed && !badBal ? 'default' : 'secondary'} aria-disabled={!changed || badBal || busy} className="h-11 flex-1 aria-disabled:opacity-50">
+          Save statement
+        </Button>
+        {hasSaved && (
+          <Button type="button" variant="ghost" aria-disabled={busy} className="h-11 shrink-0 aria-disabled:opacity-50" onClick={() => void clear()}>
+            Clear
+          </Button>
+        )}
+      </div>
+    </form>
   );
 }
 

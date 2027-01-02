@@ -40,11 +40,12 @@ export function cellOf(day: MoneyDay, today: string, only?: 'bills'): DayCell {
   const bills = keys(day.bills);
   const pay = only ? null : payOf(day);
   const repeats = [...new Set(day.expected.map(repeatKey))];
+  const fadedRepeats = [...new Set(day.expected.filter(item => item.cardBasis !== 'statement').map(repeatKey))];
   const marks = [...(pay ? [pay] : []), ...bills, ...repeats];
   const head = dayHeadline(only ? { ...day, pay: null, in: 0, out: sum(day.bills.filter(b => b.state === 'paid')) } : day);
   return {
     marks,
-    fades: [...(pay && !day.pay!.landed ? [pay] : []), ...repeats],
+    fades: [...(pay && !day.pay!.landed ? [pay] : []), ...fadedRepeats],
     done: marks.length > 0 && repeats.length === 0 && due === 0 && day.date <= today && (!pay || day.pay!.landed),
     late,
     figure: head && {
@@ -131,8 +132,8 @@ export interface ComingRow {
   name?: string;
   /** Null when nobody can say yet. */
   amount: number | null;
-  /** `pay` and `expected` come in. `repeat`, `back` and `card` are what usually goes, what is given back, and a card paid off. */
-  look: 'pay' | 'expected' | 'late' | 'due' | 'paid' | 'repeat' | 'back' | 'card';
+  /** `pay` and `expected` come in. `repeat`, `back`, `card` and `statement` are what usually goes, what is given back, an estimated card payment, and a known card statement due. */
+  look: 'pay' | 'expected' | 'late' | 'due' | 'paid' | 'repeat' | 'back' | 'card' | 'statement';
 }
 
 type Paid = Pick<MockTransaction, 'id' | 'date' | 'amount' | 'name' | 'merchant'>;
@@ -141,7 +142,7 @@ const payRow = ({ date, pay }: MoneyDay): ComingRow[] =>
 const billRow = (date: string) => (bill: DayBill, i: number): ComingRow =>
   ({ key: `${bill.billId}-${date}-${i}`, date, thing: keyOf('bill', bill.billId), amount: bill.amount, look: bill.state });
 const repeatRow = (date: string) => (item: DayExpected): ComingRow =>
-  ({ key: `${item.id}-${date}`, date, thing: repeatKey(item), name: item.name, amount: item.amount, look: item.cardId !== undefined ? 'card' : item.comesBack ? 'back' : 'repeat' });
+  ({ key: `${item.id}-${date}`, date, thing: repeatKey(item), name: item.name, amount: item.amount, look: item.cardId !== undefined ? (item.cardBasis === 'statement' ? 'statement' : 'card') : item.comesBack ? 'back' : 'repeat' });
 const paymentRow = ({ id, date, amount }: Paid): ComingRow =>
   ({ key: id, date: date.slice(0, 10), thing: keyOf('payment', id), amount: Math.abs(amount), look: amount < 0 ? 'pay' : 'paid' });
 

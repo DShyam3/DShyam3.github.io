@@ -80,6 +80,15 @@ describe('a stored row compared as the page shows it', () => {
     expect(bankAccountRow(none, PROFILE)).toMatchObject({ balance_typed: null, balance_typed_on: null });
   });
 
+  it('a credit card keeps its statement balance, dates and pending balance, including 0, and none stays null', () => {
+    const stored = { id: 'c1', name: 'Otter Card', type: 'credit', balance: -120, statement_balance: '0', statement_date: '2026-09-18', statement_due_date: '2026-10-14', pending_balance: '45.5' } as never;
+    const read = bankAccountFromRow(stored);
+    expect(read).toMatchObject({ statementBalance: 0, statementDate: '2026-09-18', statementDueDate: '2026-10-14', pendingBalance: 45.5 });
+    expect(bankAccountRow(read, PROFILE)).toMatchObject({ statement_balance: 0, statement_date: '2026-09-18', statement_due_date: '2026-10-14', pending_balance: 45.5 });
+    const none = bankAccountFromRow({ ...(stored as object), statement_balance: null, statement_date: null, statement_due_date: null, pending_balance: null } as never);
+    expect(bankAccountRow(none, PROFILE)).toMatchObject({ statement_balance: null, statement_date: null, statement_due_date: null, pending_balance: null });
+  });
+
   it('a holiday without a half day stored as NULL reads the same as a full day', () => {
     const stored = { id: 'h1', start_date: '2026-10-01', end_date: '2026-10-01', occasion: null, count: 1, type: 'holiday', half_day: null } as never;
     const shown = holidayFromRow(stored);

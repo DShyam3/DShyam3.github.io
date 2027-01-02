@@ -1,4 +1,4 @@
-import { buildTrueLayerTransactionQuery, cardBalance, cursorToStore, formatTrueLayerDate, isHistoryBoundary, isHistoryBoundaryStatus, isListFailure, londonDate, needsHistoryAgain, recentWindowStart } from './truelayer-transaction-query.ts'
+import { buildTrueLayerTransactionQuery, cardBalance, cardPendingBalance, cardStatementFields, cursorToStore, formatTrueLayerDate, isHistoryBoundary, isHistoryBoundaryStatus, isListFailure, londonDate, mergeCardStatement, needsHistoryAgain, recentWindowStart } from './truelayer-transaction-query.ts'
 import { assertEquals, assertJsonEquals } from './test-assert.ts'
 
 Deno.test('formats Data API v1 transaction dates without a time component', () => {
@@ -119,5 +119,86 @@ Deno.test('a gap longer than one window asks for the newest window and walks the
   assertJsonEquals(
     ['2026-08-01T05:00:00.000Z', '2026-12-01T05:00:00.000Z', null].map(last => needsHistoryAgain(last, now, 7, 90)),
     [true, false, false],
+  )
+})
+
+Deno.test('extracts full card statement balance and dates, ignoring minimum payment and invalid dates', () => {
+  assertJsonEquals(
+    cardStatementFields({
+      current: 640.5,
+      last_statement_balance: 412.3,
+      last_statement_date: '2026-09-18T00:00:00Z',
+      payment_due: 12.5,
+      payment_due_date: '2026-10-14',
+    }),
+    { statement_balance: 412.3, statement_date: '2026-09-18', statement_due_date: '2026-10-14' },
+  )
+  // Negative-for-debt provider convention.
+  assertJsonEquals(
+    cardStatementFields({ current: -500, last_statement_balance: -420.5, payment_due_date: '2026-10-11' }),
+    { statement_balance: 420.5, statement_due_date: '2026-10-11' },
+  )
+  // Credit balance on statement means £0 owed; missing fields stay omitted.
+  assertJsonEquals(
+    cardStatementFields({ current: 100, last_statement_balance: -15, payment_due_date: null }),
+    { statement_balance: 0 },
+  )
+  // Due date before statement date drops the whole payload so balance is never grafted onto invalid dates.
+  assertJsonEquals(
+    cardStatementFields({ current: 200, last_statement_balance: 180, last_statement_date: '2026-10-25', payment_due_date: '2026-10-10' }),
+    {},
+  )
+  // Overpaid positive-for-debt card keeps its positive statement balance; £0 card keeps credit statement at £0.
+  assertJsonEquals(
+    cardStatementFields({ current: -40, available: 1040, credit_limit: 1000, last_statement_balance: 300, payment_due_date: '2026-10-14' }),
+    { statement_balance: 300, statement_due_date: '2026-10-14' },
+  )
+  assertJsonEquals(
+    cardStatementFields({ current: 0, last_statement_balance: -15 }),
+    { statement_balance: 0 },
+  )
+})
+
+Deno.test('derives unsettled pending card spend from limit, available and current balance', () => {
+  assertJsonEquals(
+    [
+      cardPendingBalance(640.5, 4120.25, 5000), // 5000 - 4120.25 - 640.5 = 239.25
+      cardPendingBalance(-640.5, 4120.25, 5000), // negative-for-debt provider
+      cardPendingBalance(800, 1200, 2000), // no pending
+      cardPendingBalance(-40, 2040, 2000), // in credit -> 0 pending
+      cardPendingBalance(640.5, undefined, 5000), // missing available -> undefined
+      cardPendingBalance(640.5, 4120.25, 0), // no limit -> undefined
+    ],
+    [239.25, 239.25, 0, 0, undefined, undefined],
+  )
+})
+
+Deno.test('merges TrueLayer statements without overwriting newer manual overrides', () => {
+  const existing = { statement_balance: 412.3, statement_date: null, statement_due_date: '2026-10-14' }
+  // Bank omits statement fields -> leave manual values alone.
+  assertJsonEquals(mergeCardStatement({}, existing, '2026-10-02'), {})
+  // Bank returns a lagging older statement -> leave newer manual entry alone.
+  assertJsonEquals(
+    mergeCardStatement({ statement_balance: 310, statement_due_date: '2026-09-14' }, existing, '2026-10-02'),
+    {},
+  )
+  // Bank returns balance only with no dates while an active manual statement exists -> keep manual.
+  assertJsonEquals(
+    mergeCardStatement({ statement_balance: 310 }, existing, '2026-10-02'),
+    {},
+  )
+  // Bank returns the current or next statement with dates -> accept and enrich statement_date.
+  assertJsonEquals(
+    mergeCardStatement({ statement_balance: 412.3, statement_date: '2026-09-18', statement_due_date: '2026-10-14' }, existing, '2026-10-02'),
+    { statement_balance: 412.3, statement_date: '2026-09-18', statement_due_date: '2026-10-14' },
+  )
+  // Bank returns a new statement_date later than an old stored due date -> clear stale due date.
+  assertJsonEquals(
+    mergeCardStatement(
+      { statement_balance: 400, statement_date: '2026-10-18' },
+      { statement_balance: 412.3, statement_date: '2026-09-18', statement_due_date: '2026-10-14' },
+      '2026-10-20',
+    ),
+    { statement_balance: 400, statement_date: '2026-10-18', statement_due_date: null },
   )
 })

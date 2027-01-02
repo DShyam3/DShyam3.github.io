@@ -88,7 +88,7 @@ export const inkEmoji = (emoji: string | null | undefined): string | undefined =
 
 export const bankAccountFromRow = (a: Pick<Tables<'finance_bank_accounts'>,
   'id' | 'name' | 'type' | 'issuer' | 'balance' | 'annual_fee' | 'credit_limit' | 'opened_on' | 'use_case' | 'emoji' | 'color'>
-  & Partial<Pick<Tables<'finance_bank_accounts'>, 'closed_on' | 'sort_code' | 'account_number_last4' | 'interest_rate' | 'balance_typed' | 'balance_typed_on'>>): BankAccount => ({
+  & Partial<Pick<Tables<'finance_bank_accounts'>, 'closed_on' | 'sort_code' | 'account_number_last4' | 'interest_rate' | 'balance_typed' | 'balance_typed_on' | 'statement_balance' | 'statement_date' | 'statement_due_date' | 'pending_balance'>>): BankAccount => ({
   id: a.id,
   name: a.name,
   type: asAccountType(a.type),
@@ -103,6 +103,10 @@ export const bankAccountFromRow = (a: Pick<Tables<'finance_bank_accounts'>,
   interestRate: a.interest_rate === null || a.interest_rate === undefined ? null : Number(a.interest_rate),
   balanceTyped: a.balance_typed === null || a.balance_typed === undefined ? null : Number(a.balance_typed),
   balanceTypedOn: a.balance_typed_on || null,
+  statementBalance: a.statement_balance === null || a.statement_balance === undefined ? null : Number(a.statement_balance),
+  statementDate: a.statement_date || null,
+  statementDueDate: a.statement_due_date || null,
+  pendingBalance: a.pending_balance === null || a.pending_balance === undefined ? null : Number(a.pending_balance),
   useCase: a.use_case || undefined,
   emoji: inkEmoji(a.emoji),
   color: a.color || undefined,
@@ -125,6 +129,10 @@ export const bankAccountRow = (a: BankAccount, profileId: string) => ({
   interest_rate: a.interestRate ?? null,
   balance_typed: a.balanceTyped ?? null,
   balance_typed_on: a.balanceTypedOn || null,
+  statement_balance: a.statementBalance ?? null,
+  statement_date: a.statementDate || null,
+  statement_due_date: a.statementDueDate || null,
+  pending_balance: a.pendingBalance ?? null,
   use_case: a.useCase || null,
   emoji: a.emoji || null,
   color: a.color || null,

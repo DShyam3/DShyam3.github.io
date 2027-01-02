@@ -139,6 +139,14 @@ export interface BankAccount {
   balanceTyped?: number | null;
   /** The local day, `YYYY-MM-DD`, it was typed. Set whenever `balanceTyped` is. */
   balanceTypedOn?: string | null;
+  /** Cards only. Full balance on the latest statement in GBP (never the minimum payment). */
+  statementBalance?: number | null;
+  /** Cards only. `YYYY-MM-DD` cut-off date of the latest statement, when known. */
+  statementDate?: string | null;
+  /** Cards only. `YYYY-MM-DD` due date of the latest statement, when known. */
+  statementDueDate?: string | null;
+  /** Cards only. Unsettled pending spend in GBP derived from `credit_limit - available - current`. */
+  pendingBalance?: number | null;
   useCase?: string;
   emoji?: string;
   color?: string;

@@ -140,7 +140,7 @@ export function DayMarks({ marks, fades, late, done }: {
 }
 
 export const ROW_NOTE: Record<ComingRow['look'], string> = {
-  pay: '', paid: '', due: '', late: 'late', expected: 'expected', repeat: 'expected', back: 'comes back', card: 'card payment, expected',
+  pay: '', paid: '', due: '', late: 'late', expected: 'expected', repeat: 'expected', back: 'comes back', card: 'card payment, expected', statement: 'statement due',
 };
 
 /** One bill, payment or payday in a list: its picture, its name over a quiet line, and what it came to. Opens its card. */

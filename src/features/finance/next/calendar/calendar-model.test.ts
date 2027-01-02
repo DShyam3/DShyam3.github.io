@@ -145,6 +145,17 @@ describe('what usually comes', () => {
     expect(dayRows(on({ expected: [stream] }), () => undefined).map(r => r.look)).toEqual(['repeat']);
     expect(dayWords(on({ expected: [stream, fee] }), TODAY)).toBe('Fri 8 Jan 2027: 2 payments expected, £9.00');
   });
+
+  it('keeps a known card statement solid and marks its row as a statement due', () => {
+    const known = usual('Example Card', 412.5, { cardId: 'card1', cardBasis: 'statement' });
+    expect(cellOf(on({ expected: [known] }), TODAY)).toMatchObject({
+      marks: ['account:card1'],
+      fades: [],
+      figure: { text: '£413', look: 'expected' },
+    });
+    const rows = monthLists([on({ expected: [known] })], '2027-01', TODAY, { ledger: [], repeated: new Set() }).coming;
+    expect(rows.map(r => [r.thing, r.amount, r.look])).toEqual([['account:card1', 412.5, 'statement']]);
+  });
 });
 
 describe('dayRows', () => {

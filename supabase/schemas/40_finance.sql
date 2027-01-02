@@ -19,7 +19,11 @@ CREATE TABLE IF NOT EXISTS "public"."finance_bank_accounts" (
     "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "interest_rate" numeric,
     "balance_typed" numeric,
-    "balance_typed_on" "date"
+    "balance_typed_on" "date",
+    "statement_balance" numeric,
+    "statement_date" "date",
+    "statement_due_date" "date",
+    "pending_balance" numeric
 );
 
 ALTER TABLE "public"."finance_bank_accounts" OWNER TO "postgres";
@@ -47,6 +51,18 @@ COMMENT ON COLUMN "public"."finance_bank_accounts"."account_number_last4" IS
 
 COMMENT ON COLUMN "public"."finance_bank_accounts"."interest_rate" IS
     'The account''s interest rate as AER, in percent a year (4.5 means 4.5%). Entered by the owner. NULL means not stated, not zero. Between 0 and 100 inclusive.';
+
+COMMENT ON COLUMN "public"."finance_bank_accounts"."statement_balance" IS
+    'The full balance on the card''s latest statement in GBP (never the minimum payment). Populated from TrueLayer last_statement_balance when the bank returns one, or entered by the owner. NULL when unknown. Meaningful only for type ''credit''.';
+
+COMMENT ON COLUMN "public"."finance_bank_accounts"."statement_date" IS
+    'YYYY-MM-DD date the card''s latest statement closed, when known from TrueLayer last_statement_date or entered by the owner. NULL when unknown.';
+
+COMMENT ON COLUMN "public"."finance_bank_accounts"."statement_due_date" IS
+    'YYYY-MM-DD date the card''s latest statement is due, from TrueLayer payment_due_date or entered by the owner. NULL when unknown.';
+
+COMMENT ON COLUMN "public"."finance_bank_accounts"."pending_balance" IS
+    'Pending (unsettled) card spending in GBP, derived by truelayer-sync from credit_limit - available - current on /cards/:id/balance. Included in open-cycle next-statement estimates without mutating settled balances. NULL when unknown.';
 
 CREATE TABLE IF NOT EXISTS "public"."finance_budget_categories" (
     "id" "text" NOT NULL,
@@ -1130,6 +1146,15 @@ ALTER TABLE ONLY "public"."finance_bank_accounts"
 ALTER TABLE ONLY "public"."finance_bank_accounts"
     ADD CONSTRAINT "finance_bank_accounts_balance_typed_check"
     CHECK (("balance_typed" IS NULL) = ("balance_typed_on" IS NULL));
+ALTER TABLE ONLY "public"."finance_bank_accounts"
+    ADD CONSTRAINT "finance_bank_accounts_statement_balance_check"
+    CHECK (("statement_balance" IS NULL) OR ("statement_balance" >= (0)::numeric));
+ALTER TABLE ONLY "public"."finance_bank_accounts"
+    ADD CONSTRAINT "finance_bank_accounts_statement_dates_check"
+    CHECK (("statement_date" IS NULL) OR ("statement_due_date" IS NULL) OR ("statement_due_date" >= "statement_date"));
+ALTER TABLE ONLY "public"."finance_bank_accounts"
+    ADD CONSTRAINT "finance_bank_accounts_pending_balance_check"
+    CHECK (("pending_balance" IS NULL) OR ("pending_balance" >= (0)::numeric));
 CREATE INDEX "idx_finance_bank_accounts_profile_id" ON "public"."finance_bank_accounts" ("profile_id");
 
 ALTER TABLE ONLY "public"."finance_budget_categories"

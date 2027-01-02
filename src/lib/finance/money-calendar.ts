@@ -7,6 +7,7 @@
  */
 import type { BalanceForecast } from './balance-forecast';
 import { evidenceOf, scheduleBills, type BillEvidence } from './bill-schedule';
+import type { CardStatementBasis, CardStatementOccurrence } from './card-statements';
 import { epochDay, isoOfEpochDay } from './dates';
 import type { ExpectedRepeat } from './expected-repeats';
 import { payslipsUnseen, type ReceivedPay } from './pay-received';
@@ -34,6 +35,8 @@ export interface DayExpected {
   comesBack: boolean;
   /** The card it pays off. */
   cardId?: string;
+  /** For a card repayment: whether the figure is a known statement, reconstructed, live balance, or estimate. */
+  cardBasis?: CardStatementBasis;
   /** Its newest payment. */
   paymentId: string;
 }
@@ -63,6 +66,8 @@ export interface MoneyCalendarInput {
   ledger: readonly MockTransaction[];
   bills: readonly RecurringBill[];
   repeats?: readonly ExpectedRepeat[];
+  /** Projected full card repayments from `projectCardStatements`. When passed, replaces card rows in `repeats`. */
+  cardStatements?: readonly CardStatementOccurrence[];
   /** What each card owes, by account id. */
   owed?: ReadonlyMap<string, number>;
   evidence: BillEvidence;
@@ -127,8 +132,10 @@ export function moneyDays(from: string, to: string, input: MoneyCalendarInput): 
   }
 
   const repeats = input.repeats ?? [];
+  const hasCardStatements = input.cardStatements !== undefined;
   const seen = evidenceOf(new Map(repeats.map(({ bill, candidate }) => [bill.id, candidate.payments])));
   for (const { bill, candidate, cardId, comesBack, paymentId } of repeats) {
+    if (hasCardStatements && cardId !== undefined) continue;
     const toCome = scheduleBills([bill], today, to, today, seen).occurrences.filter(o => o.status === 'due');
     toCome.forEach(({ date }, i) => days.get(date)?.expected.push({
       id: bill.id,
@@ -138,6 +145,18 @@ export function moneyDays(from: string, to: string, input: MoneyCalendarInput): 
       ...(cardId !== undefined && { cardId }),
       paymentId,
     }));
+  }
+  for (const stmt of input.cardStatements ?? []) {
+    if (stmt.date < today || stmt.date < from || stmt.date > to) continue;
+    days.get(stmt.date)?.expected.push({
+      id: `card-statement:${stmt.cardId}`,
+      name: stmt.cardName,
+      amount: stmt.amount,
+      comesBack: false,
+      cardId: stmt.cardId,
+      cardBasis: stmt.basis,
+      paymentId: stmt.paymentId,
+    });
   }
 
   const expected = new Map(forecast.events.flatMap(event => (event.kind === 'pay' ? [[event.date, event.amount] as const] : [])));

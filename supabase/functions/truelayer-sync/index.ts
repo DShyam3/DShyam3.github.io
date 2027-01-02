@@ -1,6 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.8'
-import { buildTrueLayerTransactionQuery, cardBalance, cursorToStore, isHistoryBoundary, isHistoryBoundaryStatus, isListFailure, londonDate, needsHistoryAgain, recentWindowStart } from '../_shared/truelayer-transaction-query.ts'
+import { buildTrueLayerTransactionQuery, cardBalance, cardPendingBalance, cardStatementFields, cursorToStore, isHistoryBoundary, isHistoryBoundaryStatus, isListFailure, londonDate, mergeCardStatement, needsHistoryAgain, recentWindowStart, type CardStatementPatch, type StoredCardStatement } from '../_shared/truelayer-transaction-query.ts'
 import { requireAdmin } from '../_shared/require-admin.ts'
 import { isServiceRoleRequest } from '../_shared/service-role.ts'
 import { claimCooldown, cooldownResponse, releaseCooldown } from '../_shared/cooldown.ts'
@@ -654,6 +654,12 @@ serve(async (req) => {
         updated_at: string
         /** Cards only, and only when the bank returned one; see the upsert. */
         credit_limit?: number
+        /** Cards only, when the bank returned statement fields on /cards/:id/balance. */
+        statement_balance?: number | null
+        statement_date?: string | null
+        statement_due_date?: string | null
+        /** Cards only, derived from credit_limit - available - settled (null when omitted). */
+        pending_balance?: number | null
         /** Only when the bank returned them; see importedAccountIdentifiers. */
         sort_code?: string
         account_number_last4?: string
@@ -986,16 +992,22 @@ serve(async (req) => {
               throw new Error(`Could not fetch balance for ${kind}/${raw.account_id}`)
             }
             const balanceData = await balanceRes.json()
-            const balanceVal = balanceData.results?.[0]?.current ?? 0
+            const balanceResult = balanceData.results?.[0]
+            const balanceVal = balanceResult?.current ?? 0
             const styling = getProviderStyling(raw.provider?.display_name || connection.provider_name)
             const isCard = kind === 'cards'
             // Card balances carry the limit; account balances do not. Kept
             // only when it is a real, non-negative number.
-            const rawLimit = isCard ? Number(balanceData.results?.[0]?.credit_limit ?? NaN) : NaN
+            const rawLimit = isCard ? Number(balanceResult?.credit_limit ?? NaN) : NaN
             const creditLimit = Number.isFinite(rawLimit) && rawLimit >= 0 ? { credit_limit: rawLimit } : {}
+            const statement = isCard ? cardStatementFields(balanceResult) : {}
+            const rawPending = isCard ? cardPendingBalance(Number(balanceVal), balanceResult?.available, rawLimit) : undefined
+            const pendingBalance = isCard ? { pending_balance: rawPending ?? null } : {}
 
             return {
               ...creditLimit,
+              ...statement,
+              ...pendingBalance,
               ...importedAccountIdentifiers(raw, isCard),
               id: accId,
               is_default: false,
@@ -1004,7 +1016,7 @@ serve(async (req) => {
               type: importedAccountType((raw as TlAccount).account_type, isCard),
               issuer: raw.provider?.display_name || connection.provider_name,
               balance: isCard
-                ? cardBalance(Number(balanceVal), balanceData.results?.[0]?.available, rawLimit)
+                ? cardBalance(Number(balanceVal), balanceResult?.available, rawLimit)
                 : Number(balanceVal),
               emoji: styling.emoji,
               color: styling.color,
@@ -1287,11 +1299,11 @@ serve(async (req) => {
       // INSERT first, and Postgres checks NOT NULL on the proposed row before
       // it finds the conflict -- so a row without `name` fails even when it
       // exists. That took down the nightly run of 2026-09-25.
-      const ownerValues = new Map<string, { name: string; emoji: string | null; color: string | null }>()
+      const ownerValues = new Map<string, { name: string; emoji: string | null; color: string | null } & StoredCardStatement>()
       if (accountRows.length > 0) {
         const { data, error } = await supabaseAdmin
           .from('finance_bank_accounts')
-          .select('id, name, emoji, color')
+          .select('id, name, emoji, color, statement_balance, statement_date, statement_due_date')
           .in('id', accountRows.map(row => row.id))
         if (error) {
           console.error('Failed to look up existing synced accounts:', error)
@@ -1302,12 +1314,29 @@ serve(async (req) => {
           })
         }
         for (const row of data ?? []) {
-          ownerValues.set(row.id, { name: row.name, emoji: row.emoji, color: row.color })
+          ownerValues.set(row.id, {
+            name: row.name,
+            emoji: row.emoji,
+            color: row.color,
+            statement_balance: row.statement_balance === null || row.statement_balance === undefined ? null : Number(row.statement_balance),
+            statement_date: row.statement_date ?? null,
+            statement_due_date: row.statement_due_date ?? null,
+          })
         }
       }
+      const todayLondon = londonDate(now.toISOString())
       const rowsToWrite: Record<string, unknown>[] = accountRows.map(row => {
         const kept = ownerValues.get(row.id)
-        return kept ? { ...row, ...kept } : row
+        const { statement_balance, statement_date, statement_due_date, ...rest } = row
+        const incoming: CardStatementPatch = {
+          ...(statement_balance !== undefined ? { statement_balance } : {}),
+          ...(statement_date !== undefined ? { statement_date } : {}),
+          ...(statement_due_date !== undefined ? { statement_due_date } : {}),
+        }
+        const mergedStatement = mergeCardStatement(incoming, kept, todayLondon)
+        return kept
+          ? { ...rest, name: kept.name, emoji: kept.emoji, color: kept.color, ...mergedStatement }
+          : { ...rest, ...mergedStatement }
       })
 
       // Grouped by exactly the columns each row carries, so a hand-entered

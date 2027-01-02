@@ -1005,7 +1005,7 @@ function useProvideFinanceData() {
     return () => { current = false; };
   }, [readSideLists, profileId]);
 
-  const readBankAccounts = () => selectAllPages((from, to) => scoped(supabase.from('finance_bank_accounts').select('id, is_default, name, type, issuer, balance, annual_fee, credit_limit, opened_on, closed_on, sort_code, account_number_last4, interest_rate, balance_typed, balance_typed_on, use_case, emoji, color', { count: 'exact' }))
+  const readBankAccounts = () => selectAllPages((from, to) => scoped(supabase.from('finance_bank_accounts').select('id, is_default, name, type, issuer, balance, annual_fee, credit_limit, opened_on, closed_on, sort_code, account_number_last4, interest_rate, balance_typed, balance_typed_on, statement_balance, statement_date, statement_due_date, pending_balance, use_case, emoji, color', { count: 'exact' }))
     .order('id').range(from, to), row => row.id);
 
   const readTransactions = () => readProfileTransactions(requireProfile('readTransactions'));

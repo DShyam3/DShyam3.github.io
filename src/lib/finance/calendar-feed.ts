@@ -36,7 +36,13 @@ export function feedEvents(days: readonly MoneyDay[], billName: (id: string) => 
     const names = new Set([
       ...(day.pay ? ['Payday'] : []),
       ...day.bills.map(bill => publicName(billName(bill.billId) ?? '')),
-      ...day.expected.filter(item => item.cardId !== undefined || brandOf(item.name) !== null).map(item => publicName(item.name)).filter(Boolean).map(name => `${name} (expected)`),
+      ...day.expected
+        .filter(item => item.cardId !== undefined || brandOf(item.name) !== null)
+        .flatMap(item => {
+          const clean = publicName(item.name);
+          if (!clean) return [];
+          return [item.cardBasis === 'statement' ? `${clean} (statement due)` : `${clean} (expected)`];
+        }),
     ]);
     names.delete('');
     return [...names].map(name => ({ date: day.date, name }));

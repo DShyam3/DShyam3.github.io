@@ -581,8 +581,12 @@ export type Database = {
           issuer: string | null
           name: string
           opened_on: string | null
+          pending_balance: number | null
           profile_id: string | null
           sort_code: string | null
+          statement_balance: number | null
+          statement_date: string | null
+          statement_due_date: string | null
           type: string
           updated_at: string
           use_case: string | null
@@ -605,8 +609,12 @@ export type Database = {
           issuer?: string | null
           name: string
           opened_on?: string | null
+          pending_balance?: number | null
           profile_id?: string | null
           sort_code?: string | null
+          statement_balance?: number | null
+          statement_date?: string | null
+          statement_due_date?: string | null
           type: string
           updated_at?: string
           use_case?: string | null
@@ -628,8 +636,12 @@ export type Database = {
           issuer?: string | null
           name?: string
           opened_on?: string | null
+          pending_balance?: number | null
           profile_id?: string | null
           sort_code?: string | null
+          statement_balance?: number | null
+          statement_date?: string | null
+          statement_due_date?: string | null
           type?: string
           updated_at?: string
           use_case?: string | null

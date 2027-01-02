@@ -120,6 +120,12 @@ function AccountBody({ account, link, linksKnown, followed, last, lastKnown, sha
     ['Sort code', account.sortCode?.replace(/(\d{2})(\d{2})(\d{2})/, '$1-$2-$3')],
     [type === 'credit' ? 'Card' : 'Account', account.accountNumberLast4 && `••${account.accountNumberLast4}`],
     ['Interest', account.interestRate != null && `${account.interestRate}% AER`],
+    ['Last statement', type === 'credit' && (account.statementBalance != null || account.statementDueDate) && [
+      account.statementBalance != null && formatGBP(account.statementBalance),
+      account.statementDueDate && `due ${formatDayMonth(account.statementDueDate, { withYear: account.statementDueDate.slice(0, 4) !== toISODate(new Date()).slice(0, 4) })}`,
+    ].filter(Boolean).join(', ')],
+    ['Statement date', type === 'credit' && account.statementDate && formatDayMonth(account.statementDate, { withYear: account.statementDate.slice(0, 4) !== toISODate(new Date()).slice(0, 4) })],
+    ['Pending', type === 'credit' && account.pendingBalance != null && account.pendingBalance > 0 && formatGBP(account.pendingBalance)],
     ['Limit', type === 'credit' && !use && 'Not known'],
     ['Shares', shares > 0 && formatGBP(shares)],
     ['Cash', shares > 0 && formatGBP(account.balance)],

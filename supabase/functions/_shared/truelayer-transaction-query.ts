@@ -107,6 +107,119 @@ export function cardBalance(current: number, available: unknown, limit: number):
 }
 
 /**
+ * Unsettled pending spend on a credit card in GBP, derived from
+ * `credit_limit - available - settled` on `/data/v1/cards/:id/balance`.
+ * Returns `undefined` when the bank omitted `available` or `credit_limit`.
+ */
+export function cardPendingBalance(current: number, available: unknown, limit: number): number | undefined {
+  if (available === null || available === undefined || available === '') return undefined
+  const avail = Number(available)
+  if (!Number.isFinite(avail) || !Number.isFinite(limit) || limit <= 0 || avail < 0) return undefined
+  if (avail >= limit) return 0
+  const settled = Math.max(0, -cardBalance(current, avail, limit))
+  const raw = (limit - avail) - settled
+  return raw >= 0.005 ? Math.round(raw * 100) / 100 : 0
+}
+
+export interface CardStatementPatch {
+  statement_balance?: number | null
+  statement_date?: string | null
+  statement_due_date?: string | null
+}
+
+export interface StoredCardStatement {
+  statement_balance: number | null
+  statement_date: string | null
+  statement_due_date: string | null
+}
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
+
+function parseIsoDay(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const trimmed = value.trim()
+  if (!trimmed) return undefined
+  const day = londonDate(trimmed)
+  if (!ISO_DAY.test(day)) return undefined
+  const [y, m, d] = day.split('-').map(Number)
+  const check = new Date(Date.UTC(y, m - 1, d))
+  if (check.getUTCFullYear() !== y || check.getUTCMonth() !== m - 1 || check.getUTCDate() !== d) return undefined
+  return day
+}
+
+/**
+ * Extracts the full statement balance and statement/due dates from TrueLayer's
+ * `/data/v1/cards/:id/balance` result, ignoring `payment_due` (minimum payment).
+ * UK providers omit or null fields they do not expose; omitted fields stay absent
+ * so upserts leave owner-entered values intact.
+ */
+export function cardStatementFields(result: Record<string, unknown> | undefined): CardStatementPatch {
+  if (!result || typeof result !== 'object') return {}
+  const statementDate = parseIsoDay(result.last_statement_date)
+  const dueDate = parseIsoDay(result.payment_due_date)
+  if (statementDate && dueDate && dueDate < statementDate) {
+    return {}
+  }
+  const out: CardStatementPatch = {}
+  const rawBalance = result.last_statement_balance
+  if (rawBalance !== null && rawBalance !== undefined && rawBalance !== '') {
+    const num = Number(rawBalance)
+    if (Number.isFinite(num)) {
+      const current = Number(result.current)
+      const avail = result.available === null || result.available === undefined || result.available === '' ? NaN : Number(result.available)
+      const limit = Number(result.credit_limit)
+      const overpaid = Number.isFinite(avail) && Number.isFinite(limit) && limit > 0 && avail - limit >= 0.005
+      // A negative `current` only indicates negative-for-debt convention when the card is not overpaid.
+      const negativeForDebt = Number.isFinite(current) && current < 0 && !overpaid
+      const owed = negativeForDebt ? Math.max(0, -num) : Math.max(0, num)
+      out.statement_balance = Math.round(owed * 100) / 100
+    }
+  }
+  if (statementDate) out.statement_date = statementDate
+  if (dueDate) out.statement_due_date = dueDate
+  return out
+}
+
+/**
+ * Decides which statement columns from TrueLayer should overwrite the stored row.
+ * Never overwrites a newer manual entry with a lagging bank response, and keeps
+ * `statement_due_date >= statement_date` so the table constraint cannot reject a sync.
+ */
+export function mergeCardStatement(
+  incoming: CardStatementPatch,
+  existing: StoredCardStatement | undefined,
+  today: string,
+): CardStatementPatch {
+  const hasBalance = incoming.statement_balance !== undefined
+  const hasDate = incoming.statement_date !== undefined
+  const hasDue = incoming.statement_due_date !== undefined
+  if (!hasBalance && !hasDate && !hasDue) return {}
+  if (!existing) return { ...incoming }
+
+  if (incoming.statement_due_date && existing.statement_due_date && incoming.statement_due_date < existing.statement_due_date) {
+    return {}
+  }
+  if (incoming.statement_date && existing.statement_date && incoming.statement_date < existing.statement_date) {
+    return {}
+  }
+  if (incoming.statement_due_date && !hasDate && existing.statement_date && incoming.statement_due_date < existing.statement_date) {
+    return {}
+  }
+  if (hasBalance && !hasDate && !hasDue && (existing.statement_date !== null || existing.statement_due_date !== null)) {
+    return {}
+  }
+  if (hasBalance && !hasDate && !hasDue && existing.statement_balance !== null && existing.statement_due_date !== null && existing.statement_due_date >= today) {
+    return {}
+  }
+
+  const out: CardStatementPatch = { ...incoming }
+  if (out.statement_date && !hasDue && existing.statement_due_date && existing.statement_due_date < out.statement_date) {
+    out.statement_due_date = null
+  }
+  return out
+}
+
+/**
  * Whether a refused accounts or cards list is a fault to report. 501 is how a
  * bank says it has no such list (a card issuer has no accounts). A 403 or 404
  * can mean the same, unless that list has been read before.
