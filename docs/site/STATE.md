@@ -2,6 +2,14 @@
 
 Updated 2027-01-01 · `codex/loading-and-feature-audit` · HEAD `eee354bb` · [Site plan](PLAN.md) · [All apps](../README.md) · [Audit](../FEATURE_AUDIT.md) · [Roadmap](../ROADMAP.md)
 
+
+## In progress: WAT-F6, REC-F12, PHO-F2, THO-F15
+
+Started 2027-01-02 00:45 UTC from `38489ae0`, on `claude/elegant-mccarthy-x2jil7`. The owner approved building, not
+publishing and no live database change. Owners: WAT-F6, REC-F12 (pins, grouping, country search only) and PHO-F2 each
+by a `builder` in its own worktree (`claude/q-services`, `claude/q-pins`, `claude/q-camera`); THO-F15 by the lead.
+Next: collect the three commits, merge, run every check and a `reviewer`, then ask the owner.
+
 ## Thoughts and Travel
 Live since 2027-01-01, `main` at `a32576a9`; [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53217198484) passed: a page, drafts and formatting for Thoughts, and city visits suggested from flights. Hosted migration `20270102090000` was applied first and read back. The reviewer (Opus) found eight points; seven are fixed and not reviewed again, the eighth is THO-F15. Opened live as a visitor only. See [Thoughts](../thoughts/STATE.md) and [Travel](../travel/STATE.md).
 
