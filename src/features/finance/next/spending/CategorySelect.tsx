@@ -18,7 +18,7 @@ export function useCategoryOptions(): CategoryOption[] {
       add(category.name);
       for (const item of category.items) add(item.name, category.name);
     }
-    for (const name of ['Income', FRIENDS, 'Business Expense', 'Other']) add(name);
+    for (const name of ['Income', FRIENDS, 'Family Expense', 'Business Expense', 'Other']) add(name);
     return [...options.values()];
   }, [budgetCategories]);
 }
