@@ -1,6 +1,7 @@
 # What Links does
 
 Links are organised into categories: All, Dev Setup, Websites, iPhone, iPad, Mac.
+They stand newest first, or A to Z.
 Link icons resolve at high resolution, displaying an Apple ecosystem mark for
 generic Apple addresses when no custom icon is set. Link icons show whole, with
 no outline; one whose copy has not been made yet sits on a white plate.

@@ -1,5 +1,7 @@
+import { ArrowDown, ArrowDownAZ } from '@/components/ui/icons';
 import { DetailSection } from '@/components/cards/CardDetailDialog';
 import { uploadPhoto } from '@/lib/storage';
+import { byText, newestFirst } from '@/collections/sorting';
 import { AlreadySaved } from '@/collections/components/AlreadySaved';
 import { LinkCheckStatus } from './LinkCheckStatus';
 import { buildHighDpiFaviconUrl, parseLinkUrl, resolveLinkIcon } from '@/collections/link-icons';
@@ -45,6 +47,11 @@ export const linksCollection: CollectionConfig<LinkRow> = {
   summary: (_shown, isAdmin, all) => (isAdmin ? <LinkCheckStatus links={all} /> : null),
 
   facets: [{ key: 'category', field: 'category', options: CATEGORIES }],
+
+  sortOptions: [
+    { key: 'newest', label: 'Newest first', icon: ArrowDown, compare: newestFirst },
+    { key: 'alphabetical', label: 'A to Z', icon: ArrowDownAZ, compare: byText((link) => link.name) },
+  ],
 
   card: {
     variant: 'media',

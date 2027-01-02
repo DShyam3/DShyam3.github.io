@@ -241,9 +241,9 @@ function CollectionPageView<T extends CollectionRow>({
             search={search}
             setSearch={setSearch}
             sorted={sortKey !== sortOptions[0]?.key}
-            sortControl={showSortToggle && !customViewContent ? (
+            sortControl={showSortToggle && (!customViewContent || config.customViewSorts) ? (
               <Select value={sortKey} onValueChange={setSortKey}>
-                <SelectTrigger aria-label={`Sort ${config.noun.plural.toLowerCase()}`} className="h-11 w-[168px] max-w-full shrink-0">
+                <SelectTrigger aria-label={`Sort ${config.noun.plural.toLowerCase()}`} className="h-11 w-48 max-w-full shrink-0">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

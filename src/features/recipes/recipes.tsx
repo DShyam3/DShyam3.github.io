@@ -1,6 +1,7 @@
-import { ChefHat } from '@/components/ui/icons';
+import { ArrowDown, ArrowDownAZ, ChefHat, Clock } from '@/components/ui/icons';
 import { uploadPhoto } from '@/lib/storage';
 import { parseLinkUrl } from '@/collections/link-icons';
+import { byNumber, byText, newestFirst } from '@/collections/sorting';
 import { fetchRecipe } from './recipe-import';
 import { ScaledRecipe } from './ScaledRecipe';
 import { cleanCookedOn, cleanTags, countryName, duration, recipeFormErrors } from './recipe-facts';
@@ -55,6 +56,9 @@ const COUNTRIES = LETTERS.flatMap((first) => LETTERS.map((second) => first + sec
   .map((code) => ({ key: code, label: countryName(code) }))
   .sort((a, b) => a.label.localeCompare(b.label));
 
+/** Preparation and cooking together; null when neither is known. */
+const minutesOf = (recipe: RecipeRow) => (recipe.prep_minutes ?? 0) + (recipe.cook_minutes ?? 0) || null;
+
 export const recipesCollection: CollectionConfig<RecipeRow> = {
   table: 'recipes',
   columns: 'id, title, category, description, image_url, link, is_personal, ingredients, instructions, servings, prep_minutes, cook_minutes, style, cooked_on, tags, place_country, place_name, created_at',
@@ -67,15 +71,20 @@ export const recipesCollection: CollectionConfig<RecipeRow> = {
 
   facets: [{ key: 'category', field: 'category', options: CATEGORIES }],
 
+  sortOptions: [
+    { key: 'newest', label: 'Newest first', icon: ArrowDown, compare: newestFirst },
+    { key: 'alphabetical', label: 'A to Z', icon: ArrowDownAZ, compare: byText((recipe) => recipe.title) },
+    { key: 'quickest', label: 'Quickest', icon: Clock, compare: byNumber(minutesOf, 'lowest'), has: (recipe) => minutesOf(recipe) !== null },
+  ],
+
   card: {
     variant: 'media',
     // Food photography reads better with more room than a square gives.
     aspect: '4 / 5',
     fallbackIcon: ChefHat,
     title: (recipe) => recipe.title,
-    // Preparation and cooking together; nothing when neither is known.
     subtitle: (recipe) => {
-      const minutes = (recipe.prep_minutes ?? 0) + (recipe.cook_minutes ?? 0);
+      const minutes = minutesOf(recipe);
       return minutes ? duration(minutes) : undefined;
     },
     image: (recipe) => recipe.image_url ?? undefined,

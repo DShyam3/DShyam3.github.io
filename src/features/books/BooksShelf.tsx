@@ -12,7 +12,8 @@ import { onShelf } from './shelf-book';
 /** The Books page as a shelf: the book being read, then the spines the filters leave standing. */
 export function BooksShelf({ items, allItems, loading, filters, setFilter, search }: CollectionViewContext<BookRow>) {
   const navigate = useNavigate();
-  const asked = recordIn(useLocation().search);
+  const { search: address } = useLocation();
+  const asked = recordIn(address);
   const books = useMemo(() => items.map(onShelf), [items]);
   const open = (id: string) => openRecord(navigate, id);
 
@@ -27,7 +28,8 @@ export function BooksShelf({ items, allItems, loading, filters, setFilter, searc
     <div className="space-y-4 py-2 lg:space-y-6">
       <ReadingNow books={reading} onOpen={open} onShowAll={() => setFilter('category', 'reading')} />
       {books.length
-        ? <Shelf books={books} label={status?.label ?? 'All books'} startAt={asked} onOpen={open} />
+        // Another order starts at its first book, not wherever the last one in reach now stands.
+        ? <Shelf key={new URLSearchParams(address).get('sort')} books={books} label={status?.label ?? 'All books'} startAt={asked} onOpen={open} />
         : <p className="py-12 text-center text-muted-foreground">{looking ? 'No books found. Try a different search or filter.' : 'No books on this shelf yet.'}</p>}
     </div>
   );
