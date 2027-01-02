@@ -34,6 +34,11 @@ describe('what a shop can be filed as', () => {
     expect(shopOf('a', 20, { name: 'To Jane Doe' }).guess).toBe('Friends');
     expect(shopOf('a', 20).guess).toBeUndefined();
   });
+  it('offers Cashback for money-in cashback credits, including From Rewards, but not money-out', () => {
+    expect(shopOf('a', -14.5, { name: 'Cashback Reward' }).guess).toBe('Cashback');
+    expect(shopOf('a', -2.1, { name: 'From Rewards' }).guess).toBe('Cashback');
+    expect(shopOf('a', 20, { name: 'Cashback' }).guess).toBeUndefined();
+  });
   it('knows a payment to a card company, but not one made on a card', () => {
     const paid = shopOf('a', 300, { name: 'BARCLAYCARD', bankAccountId: 'main' });
     expect([paid.paysCard, likeOf(paid).guess]).toEqual([true, OWN_MONEY]);

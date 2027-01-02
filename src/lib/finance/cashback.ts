@@ -19,7 +19,10 @@ const COUNTRY_TOKENS = new Set(['gb', 'gbr', 'uk']);
 /** Largest money-in a nameless card credit may be and still read as cashback; bigger ones are repayments. */
 const NAMELESS_MAX_PENCE = 5000;
 
-export type CashbackInput = Pick<MockTransaction, 'id' | 'name' | 'amount' | 'date' | 'bankAccountId' | 'accountId'>;
+export type CashbackInput = Pick<MockTransaction, 'id' | 'name' | 'amount' | 'date' | 'bankAccountId' | 'accountId'> & {
+  merchant?: string | null;
+  category?: string | null;
+};
 
 export interface CashbackContext {
   accounts?: readonly { id: string; issuer?: string | null; type?: string }[];
@@ -65,7 +68,7 @@ function isNamelessSantanderCredit(
 }
 
 function matches(
-  tx: { id?: string; name: string; merchant?: string | null; amount: number; bankAccountId?: string | null; accountId?: string | null },
+  tx: { id?: string; name: string; merchant?: string | null; category?: string | null; amount: number; bankAccountId?: string | null; accountId?: string | null },
   accountById: ReadonlyMap<string, CashbackAccount>,
   excludedIds: ReadonlySet<string> | undefined,
 ): boolean {
@@ -73,6 +76,7 @@ function matches(
   const name = bankWording(tx).trim();
   if (EXCLUDE_RE.test(name)) return false;
   if (CASHBACK_RES.some(re => re.test(name))) return true;
+  if (tx.category?.trim().toLowerCase() === 'cashback' && !(tx.id !== undefined && excludedIds?.has(tx.id))) return true;
   return isNamelessSantanderCredit(tx, accountById, excludedIds);
 }
 
@@ -80,7 +84,7 @@ const indexAccounts = (context?: CashbackContext) =>
   new Map((context?.accounts ?? []).map(a => [a.id, a] as const));
 
 export function isCashbackTransaction(
-  tx: { id?: string; name: string; merchant?: string | null; amount: number; bankAccountId?: string | null; accountId?: string | null },
+  tx: { id?: string; name: string; merchant?: string | null; category?: string | null; amount: number; bankAccountId?: string | null; accountId?: string | null },
   context?: CashbackContext,
 ): boolean {
   return matches(tx, indexAccounts(context), context?.excludedIds);

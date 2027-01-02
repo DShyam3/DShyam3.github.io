@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { isUncategorisedTransaction } from '@/lib/finance/review';
 import { useFinanceData } from '../../FinanceDataContext';
-import { FRIENDS, type CategoryOption } from './categories';
+import { CASHBACK, FRIENDS, type CategoryOption } from './categories';
 import { likeliestFirst, type FiledLike } from './category-order';
 
 /** Each budget group, then its items: a group with no items is still somewhere to file a payment. */
@@ -18,7 +18,7 @@ export function useCategoryOptions(): CategoryOption[] {
       add(category.name);
       for (const item of category.items) add(item.name, category.name);
     }
-    for (const name of ['Income', FRIENDS, 'Family Expense', 'Business Expense', 'Other']) add(name);
+    for (const name of ['Income', CASHBACK, FRIENDS, 'Family Expense', 'Business Expense', 'Other']) add(name);
     return [...options.values()];
   }, [budgetCategories]);
 }

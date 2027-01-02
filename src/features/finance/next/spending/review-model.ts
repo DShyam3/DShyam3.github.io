@@ -1,6 +1,7 @@
 /** What Spending, Review lists, and the words for it. Pure: rows in, rows out. */
 
 import type { BankAccount } from '@/lib/finance/types';
+import { isCashbackTransaction } from '@/lib/finance/cashback';
 import { matchesCategoryRule, type CategoryRule } from '@/lib/finance/category-rules';
 import { bankWording, canonicalMerchantName } from '@/lib/finance/merchant';
 import { merchantPatternFor, unfiledMerchants, wordsAfterBankWording, type UnfiledMerchant } from '@/lib/finance/merchant-category';
@@ -14,7 +15,7 @@ import {
 } from '@/lib/finance/transfer-detection';
 import type { TransactionFix } from '@/lib/finance/tx-fixes';
 import type { MockTransaction } from '../../finance-types';
-import { FRIENDS, OWN_MONEY, type CategoryOption } from './categories';
+import { CASHBACK, FRIENDS, OWN_MONEY, type CategoryOption } from './categories';
 
 /* ---- No category ---- */
 
@@ -64,10 +65,11 @@ export function unfiledShops(
     const key = shopKey(shop.pattern, shop.direction);
     const [best] = [...(votes.get(key) ?? [])].sort((a, b) => b[1] - a[1]);
     const rows = payments.get(key) ?? [];
+    const cashbackGuess = shop.direction === 'income' && rows.length > 0 && rows.every(tx => isCashbackTransaction(tx)) ? CASHBACK : undefined;
     return {
       ...shop,
       key,
-      guess: best?.[0] ?? (rows.every(tx => parsePayee(tx, onCard(tx))) ? FRIENDS : undefined),
+      guess: best?.[0] ?? cashbackGuess ?? (rows.length > 0 && rows.every(tx => parsePayee(tx, onCard(tx))) ? FRIENDS : undefined),
       ids: rows.map(tx => tx.id),
       paysCard: shop.direction === 'spend' && rows.every(tx => !onCard(tx) && CARD_COMPANY.test(tx.merchant || tx.name)),
     };

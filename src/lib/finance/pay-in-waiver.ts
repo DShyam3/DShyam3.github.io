@@ -28,8 +28,10 @@ const daysInMonth = (year: number, month: number): number =>
 
 const isQualifyingCredit = (tx: MockTransaction): boolean => {
   if (!Number.isFinite(tx.amount) || tx.amount >= 0) return false;
-  if (tx.category?.trim().toLowerCase() === 'interest') return false;
   const text = `${tx.merchant ?? ''} ${tx.name}`.trim();
+  const cat = tx.category?.trim().toLowerCase();
+  if (cat === 'interest') return false;
+  if (cat === 'cashback' && !/\b(saver|savings|transfer)\b/i.test(text)) return false;
   return !NON_QUALIFYING_CREDIT.test(text);
 };
 

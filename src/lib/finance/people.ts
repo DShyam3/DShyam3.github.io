@@ -170,7 +170,7 @@ const SYNONYMS: Readonly<Record<string, readonly string[]>> = (() => {
 })();
 
 // Money moved, not spent on something shared: card bills, transfers, savings.
-const NOT_A_SHARED_SPEND_CATEGORY = new Set(['Transfers', 'Savings', 'Income']);
+const NOT_A_SHARED_SPEND_CATEGORY = new Set(['Transfers', 'Savings', 'Income', 'Cashback']);
 const NOT_A_SHARED_SPEND = /\b(?:transfer|american express|amex|direct debit|standing order|repayment|credit card|payment received|interest)\b|^\s*\d[\d\s]{5,}/i;
 
 // Capitals after a hyphen or apostrophe too: "George-Jones", "O'Neil".

@@ -20,8 +20,8 @@ interface DraftPart {
 }
 
 const pounds = (text: string): number => (text.trim() === '' ? NaN : Number(text));
-/** Income and transfers are not things a payment is spent on. */
-const NOT_A_PART = /^(income|transfers?)$/i;
+/** Income, cashback and transfers are not things a payment is spent on. */
+const NOT_A_PART = /^(income|cashback|transfers?)$/i;
 
 /** Splits one payment across categories. Mount it with a new `key` per payment so the form starts from `saved`. */
 export function SplitSheet({ payment, saved, categories, open, onOpenChange, onSave }: {

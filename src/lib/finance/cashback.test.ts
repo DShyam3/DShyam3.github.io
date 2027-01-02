@@ -25,6 +25,15 @@ describe('isCashbackTransaction', () => {
     expect(isCashbackTransaction({ name: 'B/CARD REWARDS', amount: 30 })).toBe(false);
     expect(isCashbackTransaction({ name: 'From Rewards Saver', amount: -5 })).toBe(false);
   });
+
+  it('accepts money-in rows filed under the Cashback category, while still rejecting money-out, refunds and transfer-excluded rows', () => {
+    expect(isCashbackTransaction({ name: 'Reward Payout', amount: -12.5, category: 'Cashback' })).toBe(true);
+    expect(isCashbackTransaction({ name: 'Reward Payout', amount: -12.5, category: ' cashback ' })).toBe(true);
+    expect(isCashbackTransaction({ name: 'Reward Payout', amount: 12.5, category: 'Cashback' })).toBe(false);
+    expect(isCashbackTransaction({ name: 'Cashback refund', amount: -5, category: 'Cashback' })).toBe(false);
+    expect(isCashbackTransaction({ id: 'tr-1', name: 'From Rewards Saver', amount: -50, category: 'Cashback' }, { excludedIds: new Set(['tr-1']) })).toBe(false);
+    expect(summarizeCashback([{ ...tx('Reward Payout', -12.5, '2026-04-01', 'a'), category: 'Cashback' }]).total).toBe(12.5);
+  });
 });
 
 describe('summarizeCashback', () => {

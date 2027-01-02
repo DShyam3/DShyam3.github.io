@@ -34,6 +34,8 @@ describe('pay-in-waiver', () => {
       tx('t4', '2027-01-15', -2000, 'Future dated transfer'), // future date ignored
       tx('t5', '2027-01-02', -5, 'Club Fee Waived', { category: 'Other' }), // waiver credit ignored
       tx('t6', '2027-01-02', -2.4, 'Gross Interest', { category: 'Interest' }), // interest ignored
+      tx('t7', '2027-01-03', -4.25, 'Reward Payout', { category: 'Cashback' }), // cashback ignored
+      tx('t8', '2027-01-04', -250, 'From Rewards Saver', { category: 'Cashback' }), // saver transfer still counts even if a broad rule tagged it
     ], '2027-01-05');
 
     expect(status).toEqual({
@@ -41,8 +43,8 @@ describe('pay-in-waiver', () => {
       accountName: 'Otter Current',
       target: 2000,
       monthlyFee: 5,
-      paidIn: 750,
-      remaining: 1250,
+      paidIn: 1000,
+      remaining: 1000,
       met: false,
       daysLeft: 26,
       month: '2027-01',

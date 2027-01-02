@@ -63,8 +63,8 @@ export function CashbackSummaryCard() {
               )}
             </h4>
             <InfoTip title="Cashback earned">
-              <p>Sums money-in cashback, rebate, and Chase rewards payouts across all synced accounts. Till cashback withdrawals, refunds, and reversals are excluded.</p>
-              <p>Chase payouts count when the bank names them From Rewards. A bonus paid that way is in the total but not marked as one. A bonus paid under another name is not counted.</p>
+              <p>Sums money-in cashback, rebate, and Chase rewards payouts, plus any money-in payment filed under Cashback, across all synced accounts. Till cashback withdrawals, refunds, and reversals are excluded.</p>
+              <p>Chase payouts count when the bank names them From Rewards. A bonus paid that way is in the total but not marked as one. A bonus paid under another name counts once filed as Cashback.</p>
             </InfoTip>
           </div>
           {summary.count > 0 ? (
