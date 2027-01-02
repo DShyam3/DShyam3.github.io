@@ -55,7 +55,6 @@ interface BillsPageProps {
   onPayEarly?: (id: string) => void;
   onEditRecurring: (bill: RecurringBill) => void;
   onDeleteRecurring: (id: string) => void;
-  onUndismissRecurring: (id: string) => void;
 }
 
 const monthName = new Intl.DateTimeFormat('en-GB', { month: 'long' });
@@ -98,7 +97,6 @@ export default function BillsPage({
   onPayEarly,
   onEditRecurring,
   onDeleteRecurring,
-  onUndismissRecurring,
 }: BillsPageProps) {
   const { unloaded, bankAccounts } = useFinanceData();
   const { exclusionsUnreliable } = useSpendingLedger();
@@ -144,7 +142,6 @@ export default function BillsPage({
     return billsThisMonth(atThisMonthsPrice(filtered, today), currentMonth, settled, weeks).total;
   }, [activeAccount, totals.total, recurrings, accountsById, paymentEvidence, today, currentMonth, settled, weeks]);
   const usedTo = recurrings.filter(b => b.status === 'inactive');
-  const dismissed = recurrings.filter(b => b.status === 'dismissed');
   const months = useMemo(() => monthsAhead(recurrings, today, evidence), [recurrings, today, evidence]);
   const subs = yearTotals(subscriptions);
 
@@ -202,29 +199,14 @@ export default function BillsPage({
           {row && onPayEarly && early && (
             <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => onPayEarly(bill.id)}>Paid {formatDayMonth(early)} early</DropdownMenuItem>
           )}
-          {bill.status !== 'dismissed' && (
-            <>
-              <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => onEditRecurring(bill)}>Edit</DropdownMenuItem>
-              <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => { onSetStatus(bill.id, bill.status === 'inactive' ? 'active' : 'inactive'); monthHeading.current?.focus({ preventScroll: true }); }}>
-                {bill.status === 'inactive' ? 'Paying it again' : 'Stopped paying it'}
-              </DropdownMenuItem>
-              {bill.detectionKey && (
-                <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => { onSetStatus(bill.id, 'dismissed'); monthHeading.current?.focus({ preventScroll: true }); }}>Not recurring</DropdownMenuItem>
-              )}
-            </>
+          <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => onEditRecurring(bill)}>Edit</DropdownMenuItem>
+          <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => { onSetStatus(bill.id, bill.status === 'inactive' ? 'active' : 'inactive'); monthHeading.current?.focus({ preventScroll: true }); }}>
+            {bill.status === 'inactive' ? 'Paying it again' : 'Stopped paying it'}
+          </DropdownMenuItem>
+          {bill.detectionKey && (
+            <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => { onSetStatus(bill.id, 'dismissed'); monthHeading.current?.focus({ preventScroll: true }); }}>Not recurring</DropdownMenuItem>
           )}
-          {bill.status === 'dismissed' ? (
-            <>
-              <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => { onSetStatus(bill.id, 'inactive'); monthHeading.current?.focus({ preventScroll: true }); }}>Used to pay</DropdownMenuItem>
-              {bill.detectionKey ? (
-                <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => { onUndismissRecurring(bill.id); monthHeading.current?.focus({ preventScroll: true }); }}>Show as suggestion again</DropdownMenuItem>
-              ) : (
-                <DropdownMenuItem className="min-h-11 text-destructive" disabled={busy} onSelect={() => onDeleteRecurring(bill.id)}>Delete</DropdownMenuItem>
-              )}
-            </>
-          ) : (
-            <DropdownMenuItem className="min-h-11 text-destructive" disabled={busy} onSelect={() => onDeleteRecurring(bill.id)}>Delete</DropdownMenuItem>
-          )}
+          <DropdownMenuItem className="min-h-11 text-destructive" disabled={busy} onSelect={() => onDeleteRecurring(bill.id)}>Delete</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     );
@@ -399,20 +381,6 @@ export default function BillsPage({
                       true,
                       paidFrom(bill),
                       true,
-                    ))}
-                  </ul>
-                </details>
-              )}
-              {dismissed.length > 0 && (
-                <details>
-                  <summary className={SUMMARY}>Not recurring ({dismissed.length})</summary>
-                  <ul className="text-sm">
-                    {dismissed.map(bill => otherRow(
-                      bill,
-                      lastPaid(bill) ? `Last paid ${formatDate(lastPaid(bill)!)}` : 'Not recurring',
-                      false,
-                      paidFrom(bill),
-                      false,
                     ))}
                   </ul>
                 </details>

@@ -718,14 +718,6 @@ function FinanceView() {
       onConfirm: () => { void performDeleteRecurring(id); },
     });
 
-  // The dismissed row is what hides the suggestion, so removing it is an undo,
-  // not a delete: no confirm, and "Not recurring" puts it straight back.
-  const undismissRecurring = async (id: string) => {
-    if (await persistRecurringReview(recurrings.filter(r => r.id !== id))) {
-      toast({ title: 'Back in suggestions', description: 'Review it or mark it not recurring again.' });
-    }
-  };
-
   // `before` is an undo: the bill goes back exactly as it was, which untickRecurring cannot know.
   const toggleRecurringPaid = (id: string, before?: PaidFields) => {
     // Bank evidence stays separate: clearing a tick does not erase lastPaidDate.
@@ -996,7 +988,6 @@ function FinanceView() {
                   onPayEarly={recordEarlyPayment}
                   onEditRecurring={linkActions.editBill}
                   onDeleteRecurring={handleDeleteRecurring}
-                  onUndismissRecurring={(id) => { void undismissRecurring(id); }}
                 />
               )}
               {activeTab === 'subscriptions' && (
