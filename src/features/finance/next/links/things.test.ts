@@ -119,7 +119,15 @@ describe('views', () => {
     expect(links.view(keyOf('account', 'everyday'))!.links).toContain('payslip:p1');
   });
   it('says where a bill stands and what it pays', () => {
-    expect(links.view(keyOf('bill', 'b1'))).toMatchObject({ note: 'a month, paid', bad: false, payments: ['t7'], more: '£30.00 paid so far · < 1 month (1 payment, since December)' });
+    expect(links.view(keyOf('bill', 'b1'))).toMatchObject({
+      note: 'a month, paid',
+      bad: false,
+      payments: ['t7'],
+      stats: [
+        { label: 'Paid so far', value: '£30.00', sub: '1 payment' },
+        { label: 'Had for', value: '< 1 month', sub: 'Since Dec 2026' },
+      ],
+    });
     expect(links.view(keyOf('bill', 'b2'))).toMatchObject({ note: 'a month, due 24 Dec', more: 'No bank payments matched yet' });
     expect(links.view(keyOf('bill', 'b3'))).toMatchObject({ note: 'a month, late, was due 20 Dec', bad: true });
     expect(links.view(keyOf('bill', 'b3'))!.links).toContain('debt:d1');
@@ -155,25 +163,40 @@ describe('views', () => {
       figure: '£20.00',
       note: 'a month, used to pay',
       bad: false,
-      more: '£38.00 paid in all · 1 year (2 payments, December 2023 – December 2024)',
+      stats: [
+        { label: 'Paid in all', value: '£38.00', sub: '2 payments' },
+        { label: 'Paid for', value: '1 year', sub: 'Dec 2023–Dec 2024' },
+      ],
       payments: ['h1', 'h2'],
     });
     expect(withHistory.view(keyOf('bill', 'b6'))).toMatchObject({
       figure: '£45.00',
       note: 'not recurring, paid in all',
       bad: false,
-      more: '1 payment (June 2025)',
+      stats: [
+        { label: 'Paid in all', value: '£45.00', sub: '1 payment' },
+        { label: 'Paid on', value: 'Jun 2025' },
+      ],
       payments: ['h3'],
     });
     expect(withHistory.view(keyOf('bill', 'b6'))!.links).not.toContain(keyOf('bills', 'all'));
     expect(withHistory.view(keyOf('bill', 'b7'))).toMatchObject({
-      more: '£21.98 paid so far · 1 year 3 months (2 payments, since September 2025)',
+      stats: [
+        { label: 'Paid so far', value: '£21.98', sub: '2 payments' },
+        { label: 'Had for', value: '1 yr 3 mos', sub: 'Since Sept 2025' },
+      ],
     });
     expect(withHistory.view(keyOf('bill', 'b7'))!.links.slice(0, 2)).toEqual([keyOf('account', 'card'), keyOf('account', 'everyday')]);
     expect(withHistory.mark(keyOf('bill', 'b7'))).toBe('APPLE.COM/BILL');
-    expect(withHistory.view(keyOf('bill', 'b8'))!.more).toBe('£10.00 paid in all · < 1 month (2 payments, January – February)');
+    expect(withHistory.view(keyOf('bill', 'b8'))!.stats).toEqual([
+      { label: 'Paid in all', value: '£10.00', sub: '2 payments' },
+      { label: 'Paid for', value: '< 1 month', sub: 'Jan 2026–Feb 2026' },
+    ]);
     expect(withHistory.view(keyOf('bills', 'all'))!.figure).toBe('£240.99');
-    expect(buildLinks(data({ billsReady: false })).view(keyOf('bill', 'b1'))).toMatchObject({ payments: [], more: undefined });
+    const unready = buildLinks(data({ billsReady: false })).view(keyOf('bill', 'b1'))!;
+    expect(unready.payments).toEqual([]);
+    expect(unready.stats).toBeUndefined();
+    expect(unready.more).toBeUndefined();
   });
   it('does not read a payment as a bill paid until everything has loaded', () => {
     expect(buildLinks(data({ billsReady: false })).view(keyOf('bill', 'b1'))!.note).toBe('a month, late, was due 3 Dec');

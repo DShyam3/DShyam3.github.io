@@ -109,6 +109,17 @@ export function ThingDetails({ thing, view, today, onPick = nothing, onGone = no
       {share && <ShareBar {...share} />}
       {bars && <MonthBars bars={bars} today={today} onPick={onPick} />}
       {parts && <PayParts parts={parts} />}
+      {view.stats && view.stats.length > 0 && (
+        <dl className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-2">
+          {view.stats.map(stat => (
+            <div key={stat.label} className="flex min-w-0 flex-col gap-1 rounded-xl bg-well px-3 py-2">
+              <dt className="truncate text-xs text-muted-foreground">{stat.label}</dt>
+              <dd className="truncate text-sm font-bold tabular-nums">{stat.value}</dd>
+              {stat.sub && <dd className="truncate text-xs tabular-nums text-muted-foreground">{stat.sub}</dd>}
+            </div>
+          ))}
+        </dl>
+      )}
       {view.more && <p className="text-xs tabular-nums text-muted-foreground">{view.more}</p>}
       <ThingEdits thing={thing} onGone={onGone} />
       {view.links.length > 0 && (

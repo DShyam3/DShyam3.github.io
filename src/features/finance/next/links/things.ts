@@ -24,7 +24,7 @@ import { sumPayslips, type Payslip } from '@/lib/finance/payslip';
 import { isActiveRecurring, recurringPayments } from '@/lib/finance/recurring-detection';
 import { isUncategorisedTransaction } from '@/lib/finance/review';
 import { planGoals, savedParts } from '@/lib/finance/goal-plan';
-import { formatDayMonth } from '@/lib/format-date';
+import { formatDayMonth, formatMonthYear } from '@/lib/format-date';
 import { monthRange, shopId } from '../spending/activity-model';
 import { carryText, leftText } from '../spending/spending-model';
 import type { BankAccount, BudgetCategory, Debt, Goal, MockTransaction, RecurringBill } from '../../finance-types';
@@ -103,6 +103,12 @@ export interface MonthValue {
   expected?: boolean;
 }
 
+export interface ThingStat {
+  label: string;
+  value: string;
+  sub?: string;
+}
+
 export interface ThingView {
   name: string;
   figure: string;
@@ -112,6 +118,8 @@ export interface ThingView {
   bad?: boolean;
   /** One quiet line under it. */
   more?: string;
+  /** Compact stat tiles under the chart (e.g. total paid and tenure on a bill). */
+  stats?: ThingStat[];
   /** Twelve months ending with the newest that matters, the chosen one named. */
   bars?: { what: string; months: MonthValue[]; on: string };
   /** How full: a goal, a debt paid off, a card's limit, a budget. */
@@ -151,34 +159,37 @@ export const formatYearsMonths = (months: number): string => {
   if (safe === 0) return '< 1 month';
   const years = Math.floor(safe / 12);
   const rem = safe % 12;
-  const parts: string[] = [];
-  if (years > 0) parts.push(`${years} ${years === 1 ? 'year' : 'years'}`);
-  if (rem > 0) parts.push(`${rem} ${rem === 1 ? 'month' : 'months'}`);
-  return parts.join(' ');
+  if (years === 0) return `${rem} ${rem === 1 ? 'month' : 'months'}`;
+  if (rem === 0) return `${years} ${years === 1 ? 'year' : 'years'}`;
+  return `${years} ${years === 1 ? 'yr' : 'yrs'} ${rem} ${rem === 1 ? 'mo' : 'mos'}`;
 };
 export const elapsedMonths = (fromIso: string, toIso: string): number => {
   const [sy, sm, sd] = [Number(fromIso.slice(0, 4)), Number(fromIso.slice(5, 7)), Number(fromIso.slice(8, 10))];
   const [ey, em, ed] = [Number(toIso.slice(0, 4)), Number(toIso.slice(5, 7)), Number(toIso.slice(8, 10))];
   return Math.max(0, (ey - sy) * 12 + (em - sm) - (ed < sd ? 1 : 0));
 };
-const billHistoryLine = (paid: readonly MockTransaction[], status: RecurringBill['status'], today: string): string => {
-  if (paid.length === 0) return 'No bank payments matched yet';
+const billStats = (paid: readonly MockTransaction[], status: RecurringBill['status'], today: string): ThingStat[] | undefined => {
+  if (paid.length === 0) return undefined;
   const sum = money(total(paid));
   const count = plural(paid.length, 'payment');
   const firstIso = paid[paid.length - 1]!.date.slice(0, 10);
   const lastIso = paid[0]!.date.slice(0, 10);
-  const firstMonth = firstIso.slice(0, 7);
-  const lastMonth = lastIso.slice(0, 7);
-  const firstLabel = monthName(firstMonth, today);
+  const firstLabel = formatMonthYear(firstIso);
+  const lastLabel = formatMonthYear(lastIso);
   if (!status || status === 'active') {
-    const months = elapsedMonths(firstIso, today);
-    return `${sum} paid so far · ${formatYearsMonths(months)} (${count}, since ${firstLabel})`;
+    return [
+      { label: 'Paid so far', value: sum, sub: count },
+      { label: 'Had for', value: formatYearsMonths(elapsedMonths(firstIso, today)), sub: `Since ${firstLabel}` },
+    ];
   }
-  const lead = status === 'dismissed' ? '' : `${sum} paid in all · `;
-  if (paid.length === 1) return `${lead}1 payment (${firstLabel})`;
-  const months = elapsedMonths(firstIso, lastIso);
-  const range = firstMonth === lastMonth ? firstLabel : `${firstLabel} – ${monthName(lastMonth, today)}`;
-  return `${lead}${formatYearsMonths(months)} (${count}, ${range})`;
+  const second: ThingStat = paid.length === 1
+    ? { label: 'Paid on', value: firstLabel }
+    : {
+      label: status === 'dismissed' ? 'Span' : 'Paid for',
+      value: formatYearsMonths(elapsedMonths(firstIso, lastIso)),
+      sub: firstLabel === lastLabel ? firstLabel : `${firstLabel}–${lastLabel}`,
+    };
+  return [{ label: 'Paid in all', value: sum, sub: count }, second];
 };
 const push = <T>(map: Map<string, T[]>, key: string, value: T) => {
   const list = map.get(key);
@@ -625,6 +636,7 @@ export function buildLinks(data: LinkData): Links {
         const every = { monthly: 'a month', annually: 'a year', quarterly: 'a quarter', weekly: 'a week' }[bill.frequency];
         const latestAccountId = paid[0] ? accountOf(paid[0]) : '';
         const dismissed = bill.status === 'dismissed';
+        const stats = data.billsReady ? billStats(paid, bill.status, today) : undefined;
         return {
           name,
           figure: dismissed ? (paid.length ? money(total(paid)) : '—') : formatGBP(priceOn(bill, today)),
@@ -632,7 +644,7 @@ export function buildLinks(data: LinkData): Links {
           note: dismissed
             ? (paid.length ? 'not recurring, paid in all' : 'not recurring')
             : active ? `${every}, ${dueText(bill)}` : `${every}, used to pay`,
-          more: data.billsReady ? billHistoryLine(paid, bill.status, today) : undefined,
+          ...(stats ? { stats } : data.billsReady ? { more: 'No bank payments matched yet' } : {}),
           bars: chart,
           links: links(self, [
             latestAccountId && keyOf('account', latestAccountId),
