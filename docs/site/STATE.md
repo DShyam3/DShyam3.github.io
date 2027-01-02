@@ -2,6 +2,9 @@
 
 Updated 2027-01-02 · [Site plan](PLAN.md) · [All apps](../README.md) · [Audit](../FEATURE_AUDIT.md) · [Roadmap](../ROADMAP.md)
 
+## Fixed, not published: taps through the loading screen
+On `claude/elegant-mccarthy-x2jil7`. The screen let taps through while it faded, so a second tap pressed the page behind it. It now catches them until it is gone. Reproduced, then checked in Chromium with and without Reduce Motion; not on a real iPhone. **Publishing needs the owner's yes.**
+
 ## Live: FIN-F9, FIN-F10, NEW-F7, PHO-F4, part of REC-F12
 Live since 2027-01-02, `main` at `c06adb22`; [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53268666864) passed. No database change.
 Next: SIT-F32 on an opened recipe. SIT-F15, iPhone testing, is on hold until the owner brings it up.
