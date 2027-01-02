@@ -279,7 +279,7 @@ describe('payPoints', () => {
     expect(points[drop]!.pay - points[drop - 1]!.pay).toBe(1);
   });
 
-  it('ends the axis at a round figure above the pay', () => {
-    expect([0, 30_000, 60_000, 190_000, 260_000].map(payAxisMax)).toEqual([60_000, 60_000, 100_000, 200_000, 300_000]);
+  it('ends the axis at £200k, and above the pay when that is higher', () => {
+    expect([0, 30_000, 60_000, 200_000, 260_000].map(payAxisMax)).toEqual([200_000, 200_000, 200_000, 200_000, 300_000]);
   });
 });

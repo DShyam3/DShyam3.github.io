@@ -13,6 +13,7 @@ FIN-F53, and the ISA figure by hand (FIN-B9, with `20261227173000_finance_isa_pa
 
 ## Now
 
+- Published to `main` on 2027-01-02: the Calculator's "What happens as you earn more" graph always runs to £200k. Lint, typecheck, 5,629 tests and the build passed; opened in Chrome at 430px and 1440px.
 - Published to `main` on 2027-01-02, with the site's [other changes of the day](../site/STATE.md): FIN-F35 (banks refreshed when Finance opens and the last sync is over six hours old) and FIN-F46 (each account's last payment date, and From a file). No migration, no function deployed. Pressed in Chrome with invented rows and a stand-in for the banks; no real sync was run. First thing to look at: open Finance six hours after the last sync.
 - Live since 2027-01-02, `main` at `4201c71a`: a Finance card on the site's [Today](../today/FEATURES.md) page, drawn by the same session. Not seen on real rows.
 - The January batch is on `main` at `eee354bb` since 2027-01-01. Its [Pages run](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53133255683) passed. No finance table changed.

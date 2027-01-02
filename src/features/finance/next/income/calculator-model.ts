@@ -411,9 +411,9 @@ export const payPoint = (input: UkTaxInput, pay: number): PayPoint => {
   };
 };
 
-/** Where the pay axis ends: a round figure well above the salary, £60k to £200k, further only for a salary past that. */
+/** Where the pay axis ends: £200k, and a round figure above the salary for one past that. */
 export const payAxisMax = (salary: number): number =>
-  salary > 200_000 ? Math.ceil((salary * 1.1) / 50_000) * 50_000 : clamp(Math.ceil((salary * 1.4) / 20_000) * 20_000, 60_000, 200_000);
+  salary > 200_000 ? Math.ceil((salary * 1.1) / 50_000) * 50_000 : 200_000;
 
 const EVEN_SAMPLES = 48;
 
