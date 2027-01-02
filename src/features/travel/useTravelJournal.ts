@@ -310,9 +310,14 @@ export function useTravelJournal() {
     if (backup.spots) await refreshPlanner();
   }, [mutateAsync, refreshPlanner]);
 
-  return useMemo(() => ({ data: isAuthLoading ? EMPTY_JOURNAL : query.data ?? EMPTY_JOURNAL, loading: isAuthLoading || query.isLoading,
+  // Read since the page opened. Rows kept from before, or a failed read, cannot say a record is missing.
+  const checked = !isAuthLoading && query.isSuccess && query.isFetchedAfterMount && !query.isFetching;
+  const { refetch } = query;
+  const recheck = useCallback(() => { if (!isAuthLoading) void refetch({ cancelRefetch: false }); }, [isAuthLoading, refetch]);
+
+  return useMemo(() => ({ checked, recheck, data: isAuthLoading ? EMPTY_JOURNAL : query.data ?? EMPTY_JOURNAL, loading: isAuthLoading || query.isLoading,
     error: query.error, busy: mutation.isPending, refresh, save, remove, importItinerary, enrichItinerary, saveTrack, publishFlights, unpublishFlights, restore }),
-  [isAuthLoading, query.data, query.isLoading, query.error, mutation.isPending, refresh, save, remove, importItinerary, enrichItinerary, saveTrack, publishFlights, unpublishFlights, restore]);
+  [checked, recheck, isAuthLoading, query.data, query.isLoading, query.error, mutation.isPending, refresh, save, remove, importItinerary, enrichItinerary, saveTrack, publishFlights, unpublishFlights, restore]);
 }
 
 export type JournalController = ReturnType<typeof useTravelJournal>;

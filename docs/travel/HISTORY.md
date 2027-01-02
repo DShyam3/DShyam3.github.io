@@ -311,3 +311,13 @@ Reason: sources name the same flight differently, so a guess must stay the owner
 Every completed journey gets one sticker, for the place it arrived. Its shape, colour and lean come from a number made from the journey itself, so nothing is stored and it never changes. The pages are an ordinary sideways scroll that comes to rest on a page: the phone does the turning, which stays smooth under the finger, and the tilt is added only where the browser can tie it to the scroll.
 
 The shared picture leaves private journeys out until the owner switches them on, as a picture once sent cannot be taken back.
+
+### A city or booking is one Back step, and a private link looks like a dead one — 2027-01-02
+
+A city or booking opens over a page, so opening one adds one step to the browser's history. Whatever is opened from it uses that step again, and closing it goes back. Otherwise reading through a trip's bookings leaves a pile of steps between the owner and the page they started on. One reached by a link has no page of Travel beneath it, so closing it only tidies the address.
+
+The address is the only record of what is open. Before, the page kept its own copy, and Back could change the address while the page stayed.
+
+A link that finds nothing is tidied without a message, whether the record was deleted, misspelt or is private. A message such as “this trip is private” would confirm that it exists. The address waits until it is known who is reading and the rows are in, so the owner's own link is not thrown away while it loads.
+
+Rejected: remembering the open city or booking between visits, as views and filters are. Travel would open on top of something the owner had finished with.

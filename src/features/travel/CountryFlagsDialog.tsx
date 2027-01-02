@@ -59,14 +59,14 @@ interface CountryFlagsDialogProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     visitedCodes: ReadonlySet<string>;
-    onSelectVisitedCountry?: (code: string, name: string) => void;
+    onSelectCountry: (code: string, name: string) => void;
 }
 
 export function CountryFlagsDialog({
     open,
     onOpenChange,
     visitedCodes,
-    onSelectVisitedCountry,
+    onSelectCountry,
 }: CountryFlagsDialogProps) {
     const [countries, setCountries] = useState<CountryEntry[]>([]);
     const [loading, setLoading] = useState(false);
@@ -245,31 +245,25 @@ export function CountryFlagsDialog({
                                 'flex h-full w-full flex-col gap-2 rounded-xl border p-2 text-left transition-colors',
                                 entry.visited
                                     ? 'border-primary bg-primary/10 shadow-sm ring-1 ring-primary/40 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-primary/15'
-                                    : 'border-border/40 bg-muted/20',
+                                    : 'border-border/40 bg-muted/20 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted/50',
                             );
 
                             return (
                                 <li key={entry.code} className="min-w-0">
-                                    {entry.visited && onSelectVisitedCountry ? (
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                onOpenChange(false);
-                                                onSelectVisitedCountry(entry.code, entry.name);
-                                            }}
-                                            aria-label={`${entry.name}, capital ${entry.capital}, visited. Open on map`}
-                                            className={cn(
-                                                cardClass,
-                                                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-                                            )}
-                                        >
-                                            {cardBody}
-                                        </button>
-                                    ) : (
-                                        <div className={cardClass}>
-                                            {cardBody}
-                                        </div>
-                                    )}
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            onOpenChange(false);
+                                            onSelectCountry(entry.code, entry.name);
+                                        }}
+                                        aria-label={`${entry.name}, capital ${entry.capital}, ${entry.visited ? 'visited' : 'not visited'}. Open on map`}
+                                        className={cn(
+                                            cardClass,
+                                            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+                                        )}
+                                    >
+                                        {cardBody}
+                                    </button>
                                 </li>
                             );
                         })}

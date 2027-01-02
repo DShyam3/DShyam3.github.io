@@ -9,11 +9,13 @@ import { useTravelPhoto, useTravelPhotos } from './journal-media';
 import { TravelJournalEditor, type JournalEdit } from './TravelJournalEditor';
 import { isMemoryLink, type CityIdentity, type TravelMemory, type TravelVisit } from './journal-types';
 import type { JournalController } from './useTravelJournal';
+import { countryName } from './journal-flights';
+import { OpenName } from './OpenName';
 
 const ALL = '__all';
 const FILTER_TRIGGER = 'h-9 min-h-9 px-2 [@media(pointer:coarse)]:min-h-11';
 
-interface Props { city: CityIdentity; journal: JournalController; isAdmin: boolean; legacyVisited: boolean }
+interface Props { city: CityIdentity; journal: JournalController; isAdmin: boolean; legacyVisited: boolean; onOpenCountry: (code: string) => void; onOpenTrip: (id: string) => void }
 
 function Photo({ memory, url, loading, onOpen }: { memory: TravelMemory; url?: string; loading: boolean; onOpen: () => void }) {
   const [failed, setFailed] = useState<string>();
@@ -62,7 +64,7 @@ function PhotoView({ album, index, onSelect, onClose }: {
   </Dialog>;
 }
 
-export function TravelJournalPanel({ city, journal, isAdmin, legacyVisited }: Props) {
+export function TravelJournalPanel({ city, journal, isAdmin, legacyVisited, onOpenCountry, onOpenTrip }: Props) {
   const id = useId();
   const [tab, setTab] = useState('Overview');
   const [edit, setEdit] = useState<JournalEdit | null>(null);
@@ -116,7 +118,7 @@ export function TravelJournalPanel({ city, journal, isAdmin, legacyVisited }: Pr
   };
 
   return <div className="space-y-4">
-    <header className="space-y-2"><p className="readout-label text-primary">City journal · {city.country_code}</p><h2 className="text-xl font-semibold">{city.city_name}</h2><p className="text-sm text-muted-foreground">{summary.count === 0 && legacyVisited ? 'Visited · dates not recorded' : `${summary.count} recorded ${summary.count === 1 ? 'visit' : 'visits'}`}</p>{summary.first && <p className="text-xs text-muted-foreground">First recorded: {summary.first} · Latest: {summary.last ?? summary.first}</p>}<p className="text-xs text-muted-foreground">Earlier travel may be undated. This is a record of confirmed visits, not a lifetime total.</p></header>
+    <header className="space-y-2"><h2 className="text-xl font-semibold">{city.city_name}</h2><OpenName className="text-sm" onOpen={() => onOpenCountry(city.country_code)}>{countryName(city.country_code)}</OpenName><p className="text-sm text-muted-foreground">{summary.count === 0 && legacyVisited ? 'Visited · dates not recorded' : `${summary.count} recorded ${summary.count === 1 ? 'visit' : 'visits'}`}</p>{summary.first && <p className="text-xs text-muted-foreground">First recorded: {summary.first} · Latest: {summary.last ?? summary.first}</p>}<p className="text-xs text-muted-foreground">Earlier travel may be undated. This is a record of confirmed visits, not a lifetime total.</p></header>
     {journal.loading && <p role="status" className="text-sm text-muted-foreground">Loading your journal…</p>}
     {journal.error ? <div role="alert" className="space-y-2 text-sm"><p>Could not load the travel journal.</p><Button variant="outline" size="sm" onClick={() => { void journal.refresh(); }}>Try again</Button></div> : null}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
@@ -132,7 +134,7 @@ export function TravelJournalPanel({ city, journal, isAdmin, legacyVisited }: Pr
       {tab === 'Visits' && <>
         {isAdmin && <Button size="sm" variant="outline" disabled={journal.busy || Boolean(journal.error)} onClick={() => setEdit({ table: 'visits', city })}><Plus className="h-3 w-3" />Add visit</Button>}
         {visits.length === 0 && <p className="text-sm text-muted-foreground">Dates not recorded. Add a stay or day visit when you know it; airport connections do not count.</p>}
-        {visits.map(visit => <article key={visit.id} className="space-y-2 rounded-xl border border-border/60 p-3"><div className="flex items-center gap-2"><MapPin className="h-3 w-3 shrink-0" /><h3 className="text-sm font-medium">{visit.start_date ?? 'Dates not recorded'}{visit.end_date && visit.end_date !== visit.start_date ? ` – ${visit.end_date}` : ''}</h3></div><p className="text-xs text-muted-foreground">{visit.status}{isAdmin ? ` · ${visit.is_public ? 'Published' : 'Private'}` : ''}</p>{visit.trip_id && <p className="text-xs">{journal.data.trips.find(trip => trip.id === visit.trip_id)?.title ?? 'Linked trip'}</p>}{visit.notes && <p className="text-sm whitespace-pre-wrap break-words">{visit.notes}</p>}{isAdmin && <div className="flex gap-1"><Button size="sm" variant="ghost" disabled={journal.busy} onClick={() => setEdit({ table: 'visits', row: visit, city })}>Edit</Button><Button size="sm" variant="ghost" disabled={journal.busy} onClick={() => removeVisit(visit)} aria-label={`Delete visit ${visit.start_date ?? 'without dates'}`}><Trash2 className="h-3 w-3" /></Button></div>}</article>)}
+        {visits.map(visit => <article key={visit.id} className="space-y-2 rounded-xl border border-border/60 p-3"><div className="flex items-center gap-2"><MapPin className="h-3 w-3 shrink-0" /><h3 className="text-sm font-medium">{visit.start_date ?? 'Dates not recorded'}{visit.end_date && visit.end_date !== visit.start_date ? ` – ${visit.end_date}` : ''}</h3></div><p className="text-xs text-muted-foreground">{visit.status}{isAdmin ? ` · ${visit.is_public ? 'Published' : 'Private'}` : ''}</p>{/* A trip this reader may not see is not hinted at. */}{journal.data.trips.filter(trip => trip.id === visit.trip_id).map(trip => <OpenName key={trip.id} className="block text-xs" onOpen={() => onOpenTrip(trip.id)}>{trip.title}</OpenName>)}{visit.notes && <p className="text-sm whitespace-pre-wrap break-words">{visit.notes}</p>}{isAdmin && <div className="flex gap-1"><Button size="sm" variant="ghost" disabled={journal.busy} onClick={() => setEdit({ table: 'visits', row: visit, city })}>Edit</Button><Button size="sm" variant="ghost" disabled={journal.busy} onClick={() => removeVisit(visit)} aria-label={`Delete visit ${visit.start_date ?? 'without dates'}`}><Trash2 className="h-3 w-3" /></Button></div>}</article>)}
       </>}
       {tab === 'Favourites' && <>{isAdmin && <Button size="sm" variant="outline" disabled={journal.busy || Boolean(journal.error)} onClick={() => setEdit({ table: 'memories', city, kind: 'favourite' })}><Plus className="h-3 w-3" />Add favourite</Button>}{favourites.length > 0 ? favourites.map(memoryItem) : <p className="text-sm text-muted-foreground">Save the places and experiences you would come back for.</p>}</>}
       {tab === 'Photos' && <>

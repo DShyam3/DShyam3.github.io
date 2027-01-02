@@ -56,7 +56,7 @@ describe('travel-wrapped', () => {
 
     expect(wrapped.totalLegs).toBe(3);
     expect(wrapped.uniqueStops).toBe(3);
-    expect(wrapped.uniqueCountries).toBe(3);
+    expect(wrapped.countries).toHaveLength(3);
     expect(wrapped.newStopsUnlocked.map(s => s.code).sort()).toEqual(['HND', 'JFK']);
     expect(wrapped.newCountriesUnlocked).toEqual(['JP', 'US']);
     expect(wrapped.totalDurationMinutes).toBe(455 + 420 + 780);

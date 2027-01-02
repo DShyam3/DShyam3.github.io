@@ -14,6 +14,8 @@ import { compareItineraryStart } from './journal-summary';
 import type { JournalController } from './useTravelJournal';
 import { useTravelPhoto } from './journal-media';
 import { TripHero } from './TripHero';
+import { OpenName } from './OpenName';
+import { countryName } from './journal-flights';
 import { tripHeroLine, tripHeroPhoto } from './trip-hero';
 import { leadTrip } from './lead-trip';
 import { toISODate } from '@/lib/finance/dates';
@@ -31,6 +33,7 @@ interface Props {
   /** The item whose detail is open in the inspector. */
   selectedItemId: string | null;
   onSelectItem: (item: TravelItinerary) => void;
+  onOpenCountry: (code: string) => void;
 }
 
 function dateRange({ start_date, end_date }: Pick<TravelTrip, 'start_date' | 'end_date'>) {
@@ -38,7 +41,7 @@ function dateRange({ start_date, end_date }: Pick<TravelTrip, 'start_date' | 'en
   return end_date ? `${start} – ${formatDayMonth(end_date, { withYear: true })}` : start;
 }
 
-export function TravelJournalWorkspace({ owner, journal, isAdmin, cities = [], onSelectCity, selectedItemId, onSelectItem }: Props) {
+export function TravelJournalWorkspace({ owner, journal, isAdmin, cities = [], onSelectCity, selectedItemId, onSelectItem, onOpenCountry }: Props) {
   const [query, setQuery] = useState('');
   const [logOpen, setLogOpen] = useState<boolean | null>(null);
   const heading = useRef<HTMLHeadingElement | null>(null);
@@ -102,7 +105,7 @@ export function TravelJournalWorkspace({ owner, journal, isAdmin, cities = [], o
   return <section tabIndex={-1} className="min-w-0 space-y-4 outline-none [overflow-wrap:anywhere] lg:space-y-6" aria-label="Travel trips and itineraries">
     {hero && trip && <TripHero src={photo.url} line={tripHeroLine(trip, visits)} back={back} action={editTrip} onError={() => setFailedPhoto(photoPath)}
       title={<h2 ref={headingRef} data-travel-heading tabIndex={-1} className="line-clamp-3 max-w-full text-2xl font-bold">{trip.title}</h2>} />}
-    {isAdmin && !journal.error && <TravelDidItHappen journal={journal} />}
+    {isAdmin && !journal.error && <TravelDidItHappen journal={journal} onOpenTrip={openTrip} onOpenItem={onSelectItem} onOpenCity={city => onSelectCity?.(city)} onOpenCountry={onOpenCountry} />}
     {(!hero || isAdmin) && <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       {!hero && back}
       {!hero && <h2 ref={headingRef} data-travel-heading tabIndex={-1} className={`min-w-0 flex-1 basis-44 font-bold ${trip ? 'text-2xl' : 'text-lg'}`}>{trip?.title ?? 'Trips & memories'}</h2>}
@@ -122,7 +125,7 @@ export function TravelJournalWorkspace({ owner, journal, isAdmin, cities = [], o
       <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-base font-bold">City visits</h3>{isAdmin && <Button size="sm" variant="outline" disabled={journal.busy || availableCities.length === 0} onClick={() => setEdit({ table: 'visits', tripId: trip.id })}><MapPin className="h-3 w-3" />Add visit</Button>}</div>
       {availableCities.length === 0 && isAdmin && <p className="text-xs text-muted-foreground">Choose a city in Places first, then record its visit here.</p>}
       {tripVisits.length === 0 && <p className="text-sm text-muted-foreground">No city stays recorded. Flights and airport connections do not create visits automatically.</p>}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">{tripVisits.map(visit => <article key={visit.id} className="space-y-2 border-t border-border/60 py-4"><button type="button" onClick={() => onSelectCity?.(visit)} className="journal-entry min-h-11 text-left text-sm font-bold underline underline-offset-4">{visit.city_name} · {visit.country_code}</button><p className="text-xs text-muted-foreground">{dateRange(visit)} · {visit.status}</p>{visit.notes && <p className="whitespace-pre-wrap break-words text-sm">{visit.notes}</p>}{isAdmin && <Button size="sm" variant="ghost" disabled={journal.busy} onClick={() => setEdit({ table: 'visits', row: visit, city: visit })}>Edit visit</Button>}</article>)}</div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">{tripVisits.map(visit => <article key={visit.id} className="space-y-2 border-t border-border/60 py-4"><div className="flex flex-wrap items-center gap-x-4 text-sm"><OpenName className="font-bold" onOpen={() => onSelectCity?.(visit)}>{visit.city_name}</OpenName><OpenName onOpen={() => onOpenCountry(visit.country_code)}>{countryName(visit.country_code)}</OpenName></div><p className="text-xs text-muted-foreground">{dateRange(visit)} · {visit.status}</p>{visit.notes && <p className="whitespace-pre-wrap break-words text-sm">{visit.notes}</p>}{isAdmin && <Button size="sm" variant="ghost" disabled={journal.busy} onClick={() => setEdit({ table: 'visits', row: visit, city: visit })}>Edit visit</Button>}</article>)}</div>
       <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-base font-bold">Itinerary</h3>{isAdmin && <Button size="sm" variant="outline" disabled={journal.busy} onClick={() => setEdit({ table: 'itinerary', tripId: trip.id })}><Plus className="h-3 w-3" />Add item</Button>}</div>
       {tripItems.length === 0 ? <p className="text-sm text-muted-foreground">{isAdmin ? 'Add journeys, stays or activities to this trip.' : 'No itinerary items published.'}</p> : <div className="border-y border-border/60"><ItineraryRows items={tripItems} selectedId={selectedItemId} onSelect={onSelectItem} /></div>}
       {memories.some(memory => memory.trip_id === trip.id) && <><h3 className="text-base font-bold">Connected memories</h3><div className="flex flex-wrap gap-2">{memories.filter(memory => memory.trip_id === trip.id).map(memory => <Button key={memory.id} variant="outline" size="sm" onClick={() => onSelectCity?.(memory)}>{memory.title} · {memory.city_name}</Button>)}</div></>}

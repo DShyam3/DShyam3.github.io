@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Pencil, Route, Trash2, Upload } from '@/components/ui/icons';
 import { BoardingPass } from './boarding-pass';
+import { OpenName } from './OpenName';
 import { Button } from '@/components/ui/button';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { formatDate } from '@/lib/format-date';
@@ -17,8 +18,12 @@ interface Props {
   isAdmin: boolean;
   airports: AirportCountries | null;
   onDeleted: () => void;
+  onOpenCountry: (code: string) => void;
+  onOpenTrip: (id: string) => void;
 }
 
+/** As tall as a finger, in a row that is not. */
+const IN_ROW = 'text-right [@media(pointer:coarse)]:-my-2';
 const statusLabel = { planned: 'Planned / unconfirmed', completed: 'Completed', cancelled: 'Cancelled' } as const;
 
 function moment(date: string | null, time: string | null, zone: string | null): string {
@@ -27,7 +32,7 @@ function moment(date: string | null, time: string | null, zone: string | null): 
 }
 
 /** An itinerary item in the inspector: what the compact list leaves out, and its edit and delete. */
-export function TravelItineraryDetail({ item, journal, isAdmin, airports, onDeleted }: Props) {
+export function TravelItineraryDetail({ item, journal, isAdmin, airports, onDeleted, onOpenCountry, onOpenTrip }: Props) {
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState('');
   const trackInputRef = useRef<HTMLInputElement>(null);
@@ -54,21 +59,21 @@ export function TravelItineraryDetail({ item, journal, isAdmin, airports, onDele
     if (!value) return 'Not recorded';
     // Only a flight's ends are airport codes; a stay's location is a place name.
     const country = item.kind === 'flight' ? airportCountry(value, airports) : null;
-    return country ? `${value} · ${countryName(country)}` : value;
+    return country ? <>{value} · <OpenName className={IN_ROW} onOpen={() => onOpenCountry(country)}>{countryName(country)}</OpenName></> : value;
   };
   // Only a journey departs and has two ends.
   const [starts, ends, from] = isTransportKind(item.kind) ? ['Departs', 'Arrives', 'From'] : item.kind === 'stay' ? ['Check in', 'Check out', 'Location'] : ['Starts', 'Ends', 'Location'];
-  const rows: [string, string][] = [
+  const rows: [string, ReactNode][] = [
     [starts, moment(item.start_date, item.start_time, item.time_zone)],
-    ...(item.end_date || item.end_time ? [[ends, moment(item.end_date, item.end_time, item.arrival_time_zone)] as [string, string]] : []),
-    ...(isTransportKind(item.kind) ? item.origin || item.destination : item.origin) ? [[from, place(item.origin)] as [string, string]] : [],
-    ...(isTransportKind(item.kind) ? item.origin || item.destination : item.destination) ? [['To', place(item.destination)] as [string, string]] : [],
-    ['Trip', trip?.title ?? 'Not assigned'],
+    ...(item.end_date || item.end_time ? [[ends, moment(item.end_date, item.end_time, item.arrival_time_zone)] as [string, ReactNode]] : []),
+    ...(isTransportKind(item.kind) ? item.origin || item.destination : item.origin) ? [[from, place(item.origin)] as [string, ReactNode]] : [],
+    ...(isTransportKind(item.kind) ? item.origin || item.destination : item.destination) ? [['To', place(item.destination)] as [string, ReactNode]] : [],
+    ['Trip', trip ? <OpenName className={IN_ROW} onOpen={() => onOpenTrip(trip.id)}>{trip.title}</OpenName> : 'Not assigned'],
     ['Status', statusLabel[item.status]],
-    ...(track ? [['Recorded track', `${track.length} pts${item.distance_km ? ` · ${Math.round(item.distance_km).toLocaleString('en-GB')} km` : ''}`] as [string, string]] : []),
-    ...(isAdmin && hasTrack && !track ? [['Recorded track', 'Invalid coordinates. Replace or clear the track.'] as [string, string]] : []),
-    ...(isAdmin ? [['Visibility', item.is_public ? 'Published' : 'Private'] as [string, string]] : []),
-    ...(isAdmin && item.source_name ? [['Source', item.source_name] as [string, string]] : []),
+    ...(track ? [['Recorded track', `${track.length} pts${item.distance_km ? ` · ${Math.round(item.distance_km).toLocaleString('en-GB')} km` : ''}`] as [string, ReactNode]] : []),
+    ...(isAdmin && hasTrack && !track ? [['Recorded track', 'Invalid coordinates. Replace or clear the track.'] as [string, ReactNode]] : []),
+    ...(isAdmin ? [['Visibility', item.is_public ? 'Published' : 'Private'] as [string, ReactNode]] : []),
+    ...(isAdmin && item.source_name ? [['Source', item.source_name] as [string, ReactNode]] : []),
   ];
 
   function remove() {
@@ -123,6 +128,7 @@ export function TravelItineraryDetail({ item, journal, isAdmin, airports, onDele
         cabin={item.cabin || undefined}
         seat={item.seat || undefined}
         tripName={trip?.title}
+        onOpenTrip={trip && (() => onOpenTrip(trip.id))}
         notes={item.notes || undefined}
         source={isAdmin ? item.source_name ?? undefined : undefined}
       />
@@ -130,7 +136,7 @@ export function TravelItineraryDetail({ item, journal, isAdmin, airports, onDele
     <dl className="divide-y divide-border/40 rounded-xl border border-border/50 bg-background/45 px-3 py-1">
       {rows.map(([label, value]) => <div key={label} className="flex items-baseline justify-between gap-3 py-2 text-xs">
         <dt className="shrink-0 text-muted-foreground">{label}</dt>
-        <dd className="text-right font-medium">{value}</dd>
+        <dd className="min-w-0 text-right font-medium">{value}</dd>
       </div>)}
     </dl>
     {item.notes && <p className="whitespace-pre-wrap text-sm text-muted-foreground">{item.notes}</p>}

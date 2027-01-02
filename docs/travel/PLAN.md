@@ -19,7 +19,7 @@ Completed trip dates are enough for the first days-away total. Country nights ne
 | 2. Dated visits and imports | [Flight and calendar review](../../src/features/travel/TravelImportDialog.tsx), [suggested stays](../../src/features/travel/TravelStaySuggestion.tsx), [confirmed city visits](../../src/features/travel/journal-summary.ts) | Use confirmed stays for nights, map shading and Europe totals. |
 | 3. Global mobility and stay limits | [British passport entry guidance](../../src/features/travel/EntryGuide.tsx), dated visits, trip planner and atlas | One set of sourced rules for all travellers, documents, comparisons and map views. Review border dates separately from city visits. |
 | 4. City Guides and trip planning | [Planner](../../src/features/travel/TravelPlanner.tsx) with city guides, Notes review, map links, batch assignment, a day plan, preview and packing | Group saved stops and favourites without copying them. Extend one import review and one scheduling flow. |
-| 5. Atlas, Wrapped and passport | [Atlas](../../src/features/travel/globe/DotMatrixGlobe.tsx), [Wrapped](../../src/features/travel/TravelWrappedDeck.tsx) and the [souvenir passport](../../src/features/travel/TravelPassport.tsx) | Reuse recorded journeys and confirmed stays for milestones. Extend links from the existing country, city, trip and item views. |
+| 5. Atlas, Wrapped and passport | [Atlas](../../src/features/travel/globe/DotMatrixGlobe.tsx), [Wrapped](../../src/features/travel/TravelWrappedDeck.tsx) and the [souvenir passport](../../src/features/travel/TravelPassport.tsx) | Reuse recorded journeys and confirmed stays for milestones. Link new figures to the country, city, trip and booking addresses that exist. |
 | 6. Stories, photos and replay | [City albums](../../src/features/travel/TravelJournalPanel.tsx), [local heatmap](../../src/features/travel/TravelPhotoMap.tsx), [replay](../../src/features/travel/JourneyMap.tsx) with Follow and transport markers | Use one dated trip sequence for the journal and replay. Folder indexing and recording a video each need separate work. |
 
 ### Counting once
@@ -78,7 +78,6 @@ No open bug rows. See the verification list below.
 |---|---|---|---|---|
 | TRA-F33 | P2 | M | Add repeat-visit gaps, wishlist visits and other personal milestones to Wrapped. | Use TRA-F30 for first work trip and TRA-F20 for saved places. Existing year comparisons, routes, aircraft and operators stay in Wrapped. |
 | TRA-F32 | P2 | M | Check trackpad and phone zoom, globe transitions, label accuracy and satellite lighting on real devices. Record reproducible issues before proposing fixes. | All four behaviours already exist. Keep stars, the daylight switch and the six map styles. |
-| TRA-F29 | P2 | S | **Everything named opens.** A country in a trip or in Wrapped opens that country; the trip on a boarding pass opens the trip; "N cities" opens a list of them; a city gets an address | the rule *What stands for something opens it* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction). `?country=` and `?trip=` exist. `?city=` and `?item=` open one from a link and then leave the address, so neither can be shared from the page yet |
 
 ### 6. Stories, photos and replay
 
@@ -100,7 +99,7 @@ No open bug rows. See the verification list below.
 | TRA-C1 | S | Delete what nothing uses: `CONTINENT_LABEL`, `WorldHubPoint`, `CountryRegion`, unused figures in `travel-wrapped.ts:37` |
 | TRA-C2 | S | One time formatter instead of three; one flag address (`getFlagUrl`) |
 | TRA-C3 | S | Check whether the existing owner and trip indexes cover both foreign keys before proposing additional indexes |
-| TRA-C4 | M | Split `TravelPage.tsx` (about 890 lines) |
+| TRA-C4 | M | Split `TravelPage.tsx` (about 1,000 lines) |
 | TRA-C5 | S | The place search asks the public Nominatim service as you type. Check its usage policy |
 
 ## Decisions that bind

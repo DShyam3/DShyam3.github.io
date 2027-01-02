@@ -57,7 +57,8 @@ export interface TravelWrappedSummary {
   totalDurationMinutes: number;
   hasEstimatedDuration: boolean;
   uniqueStops: number;
-  uniqueCountries: number;
+  /** ISO codes of every country a journey began or ended in. */
+  countries: string[];
   newStopsUnlocked: ResolvedStop[];
   newCountriesUnlocked: string[];
   routes: AggregatedRoute[];
@@ -292,7 +293,7 @@ export function buildTravelWrapped(
     totalDurationMinutes,
     hasEstimatedDuration,
     uniqueStops: stops.length,
-    uniqueCountries: countries.size,
+    countries: [...countries].sort(),
     newStopsUnlocked,
     newCountriesUnlocked,
     routes,
