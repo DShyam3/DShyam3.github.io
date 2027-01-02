@@ -12,6 +12,21 @@ function fakeClock() {
 }
 
 describe('createCallPacer', () => {
+  it('reports the tighter limit without consuming a slot and expires calls on read', async () => {
+    const clock = fakeClock();
+    const slot = createCallPacer(4, 1000, clock.now, clock.sleep);
+    const page = { kind: 'page', limit: 3 };
+    await slot();
+    await slot();
+    expect(slot.remaining(page)).toBe(2);
+    await slot(page);
+    expect(slot.remaining(page)).toBe(1);
+    expect(slot.remaining({ ...page, limit: 1 })).toBe(0);
+    clock.advance(1000);
+    expect(slot.remaining(page)).toBe(3);
+    expect(slot.remaining()).toBe(4);
+  });
+
   it('lets calls through up to the limit, then waits for the oldest to age out', async () => {
     const clock = fakeClock();
     const slot = createCallPacer(2, 1000, clock.now, clock.sleep);

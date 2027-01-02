@@ -44,7 +44,7 @@ function Requirements({ slug }: { slug: string }) {
   });
   const url = directory + '/' + slug;
   return <>
-    <div className="flex flex-wrap gap-x-5 text-sm">
+    <div className="flex flex-wrap gap-x-4 text-sm">
       <a className={link} target="_blank" rel="noreferrer" href={url + '/entry-requirements'}>Full entry rules on GOV.UK</a>
       <a className={link} target="_blank" rel="noreferrer" href={url}>Travel warnings</a>
     </div>
@@ -55,7 +55,7 @@ function Requirements({ slug }: { slug: string }) {
         <p className="py-2 text-xs text-muted-foreground">Foreign, Commonwealth &amp; Development Office{query.data.updated && ' · Advice updated ' + formatDayMonth(query.data.updated, { withYear: true })}</p>
         {query.data.groups.map(({ heading, lines }, index) => <details key={index} open={/visa|length of stay|duration of stay/i.test(heading)}>
           <summary className="min-h-11 cursor-pointer rounded py-3 font-bold focus-visible:ring-2 focus-visible:ring-ring">{heading}</summary>
-          {lines.map((line, i) => <p className="mb-3" key={i}>{line}</p>)}
+          {lines.map((line, i) => <p className="mb-2" key={i}>{line}</p>)}
         </details>)}
         <p className="pt-2 text-xs text-muted-foreground">Contains public sector information licensed under the <a className={link} target="_blank" rel="noreferrer" href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>.</p>
       </div>}

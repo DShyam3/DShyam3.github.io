@@ -156,7 +156,7 @@ function PastePlaces({ plan, close }: { plan: TravelPlan; close: () => void }) {
       <DialogTitle>Paste from Notes</DialogTitle>
       <DialogDescription>Paste one place or map link per line. Set a default city to include names on their own. Untick any headings before saving. Guides stay as links.</DialogDescription>
       <Textarea aria-label="Places from Notes" rows={5} maxLength={50000} placeholder={'Paris – Café\nMadrid – Brunch'} value={text} onChange={e => setText(e.target.value)} />
-      <div className="grid gap-3 text-sm sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
         <label>Default city<Input maxLength={200} placeholder="Where missing" value={city} onChange={e => setCity(e.target.value)} /></label>
         <label>Place category<select className={field} value={category} onChange={e => setCategory(e.target.value)}>
           {Object.entries(categories).filter(([id]) => id !== 'guide').map(([id, name]) => <option key={id} value={id}>{name}</option>)}

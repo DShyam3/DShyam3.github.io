@@ -711,6 +711,19 @@ describe('popular genre matches', () => {
     expect(more.spareCount).toBe(0);
   });
 
+  it('holds early genre matches and leaves the rest of the batch for stronger late matches', () => {
+    const seen = new Map<string, number>();
+    const early = Array.from({ length: 12 }, (_, i) => film(i + 1, { original_language: 'fr' }));
+    const late = Array.from({ length: 12 }, (_, i) => film(i + 21));
+    const grid = (pool: DiscoveryItem[], target: number) =>
+      fillMatches('movie', [], pool, taste, new Set(['movie:1']), new Set(), seen, target, today).items;
+    const preview = grid(early, 4);
+    expect(preview.map(item => item.id)).toEqual([2, 3, 4, 5]);
+    const final = grid([...early, ...late], 12);
+    expect(final.slice(0, 4)).toEqual(preview);
+    expect(final.slice(4)).toEqual(late.slice(0, 8));
+  });
+
   it('matches each medium separately in All even when ids coincide', () => {
     const pool = [film(1), series(1), film(2, { genre_ids: [28] }), series(3, { genre_ids: [35] })];
     const grid = fillMatches('all', [], pool, taste, new Set(), new Set(), new Map(), 12, today);

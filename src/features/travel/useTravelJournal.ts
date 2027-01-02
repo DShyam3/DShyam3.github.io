@@ -61,6 +61,10 @@ export function useTravelJournal() {
   // Kept between renders: a new key made a new journal, and an open city's detail then docked itself without end.
   const queryKey = useMemo(() => travelJournalQuery(userId, isAdmin).queryKey, [userId, isAdmin]);
   const refresh = useCallback(() => client.invalidateQueries({ queryKey: ['travel-journal'] }), [client]);
+  const refreshPlanner = useCallback(() => Promise.all([
+    client.invalidateQueries({ queryKey: ['travel-plan', userId] }),
+    client.invalidateQueries({ queryKey: purposeKey(userId) }),
+  ]), [client, userId]);
   const patchCache = useCallback(
     (updater: (prev: TravelJournal) => TravelJournal) => {
       client.setQueryData<TravelJournal>(queryKey, (prev) => (prev ? updater(prev) : prev));
@@ -148,9 +152,11 @@ export function useTravelJournal() {
         ...prev,
         [table]: (prev[table] as JournalRows[K][]).filter((item) => item.id !== row.id),
       }));
+      // Deleting a trip also deletes its packing list and private purpose.
+      if (table === 'trips') await refreshPlanner();
       return false;
     });
-  }, [mutateAsync, patchCache, userId]);
+  }, [mutateAsync, patchCache, refreshPlanner, userId]);
 
   const importItinerary = useCallback(async (rows: JournalDraft<TravelItinerary>[], leftOut: ImportLeftOut = NOTHING_LEFT_OUT) => {
     if (rows.length > 2000 || leftOut.decline.length > 2000 || (!rows.length && !leftOut.decline.length)) throw new Error('Choose between 1 and 2,000 rows.');
@@ -301,11 +307,8 @@ export function useTravelJournal() {
       const { error } = await supabase.rpc(backup.spots ? 'travel_restore_plan' : 'travel_restore', { payload: backup as unknown as Json });
       if (error) throw new Error('Restore was not saved. Existing records or missing photo files may conflict with this backup.');
     });
-    if (backup.spots) await Promise.all([
-      client.invalidateQueries({ queryKey: ['travel-plan', userId] }),
-      client.invalidateQueries({ queryKey: purposeKey(userId) }),
-    ]);
-  }, [mutateAsync, client, userId]);
+    if (backup.spots) await refreshPlanner();
+  }, [mutateAsync, refreshPlanner]);
 
   return useMemo(() => ({ data: isAuthLoading ? EMPTY_JOURNAL : query.data ?? EMPTY_JOURNAL, loading: isAuthLoading || query.isLoading,
     error: query.error, busy: mutation.isPending, refresh, save, remove, importItinerary, enrichItinerary, saveTrack, publishFlights, unpublishFlights, restore }),

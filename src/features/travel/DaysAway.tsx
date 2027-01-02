@@ -28,7 +28,7 @@ function useLocalDate() {
 export function DaysAway({ trips }: { trips: TravelTrip[] }) {
   const today = useLocalDate();
   const { away, thisYear, undated } = travelDays(trips, today);
-  return <section aria-label="Days away from home" className="border-y border-border py-3">
+  return <section aria-label="Days away from home" className="border-y border-border py-4">
     <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
       <h3 className="flex flex-wrap items-baseline gap-x-2 text-sm">
         <strong className="text-3xl tabular-nums">{count(away)}</strong> {away === 1 ? 'day' : 'days'} away
@@ -61,7 +61,7 @@ export function LifeInDays({ owner }: { owner: string }) {
       setError(false);
     } catch { setError(true); }
   }
-  return <section aria-label="Life in days" className="clear-both mt-5 space-y-2 border-t border-border pt-4 text-sm">
+  return <section aria-label="Life in days" className="clear-both mt-4 space-y-2 border-t border-border pt-4 text-sm">
     <div className="flex flex-wrap items-center justify-between gap-x-4">
       <h3 className="font-bold">Life in days</h3>
       <Link to="/travel?view=trips" className={link}>Trips &amp; memories <ArrowUpRight size={16} aria-hidden="true" /></Link>
@@ -77,7 +77,7 @@ export function LifeInDays({ owner }: { owner: string }) {
     <details>
       <summary className="min-h-11 cursor-pointer rounded py-3 text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring">{saved ? 'Manage birth date' : 'Calculate from your birth date'}</summary>
       <p className="text-xs text-muted-foreground">Only used here. Remembering saves your birth date in this browser on this device.</p>
-      <div className="mt-3 flex flex-wrap items-end gap-2">
+      <div className="mt-2 flex flex-wrap items-end gap-2">
         <label className="min-w-0">Birth date
           <Input className="h-11" name="birthday" autoComplete="off" type="date" min="0001-01-01" max={today} value={date} onChange={e => setDate(e.target.value)} />
         </label>

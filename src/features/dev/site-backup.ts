@@ -44,6 +44,7 @@ export const KEYS: Record<string, string[]> = {
   recipe_book_entries: ['recipe_id', 'recipe_book_id'],
   site_content: ['key'],
   travel_import_declined: ['owner_id', 'source_key'],
+  travel_trip_purposes: ['trip_id'],
   uk_bank_holidays: ['region', 'date'],
   watchlist_collection_parts: ['collection_id', 'tmdb_id'],
   watchlist_subscriptions: ['platform'],
