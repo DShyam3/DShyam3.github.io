@@ -698,13 +698,6 @@ function TodayPanel({ newsType, newsWindow }: { newsType: LibraryType; newsWindo
     today,
   );
 
-  const arrivals = serviceArrivals(events, subscribedPlatforms, today).filter((event) => {
-    const item = watchlistByKey.get(`${event.entity_type}:${event.entity_id}`);
-    return typeMatches(event.entity_type) && isFollowing(event.entity_type, event.entity_id) && !!item && libraryShelf(item, today) !== 'Finished';
-  });
-  // The shelf says it, so Updates does not say it again.
-  const arrivalKeys = new Set(arrivals.map((event) => `platform-${event.id}`));
-
   // One title per feed. The featured slot goes to something watchable now,
   // then the pinned countdown, then the next release; the lists below skip
   // whatever it took.
@@ -759,6 +752,16 @@ function TodayPanel({ newsType, newsWindow }: { newsType: LibraryType; newsWindo
     }
     return result;
   };
+  const arrivals = takeUnique(
+    serviceArrivals(events, subscribedPlatforms, today).filter((event) => {
+      const item = watchlistByKey.get(`${event.entity_type}:${event.entity_id}`);
+      return typeMatches(event.entity_type) && !!item && libraryShelf(item, today) !== 'Finished';
+    }),
+    (event) => ({ entityType: event.entity_type, entityId: event.entity_id }),
+    Infinity,
+  );
+  // The shelf says it, so Updates does not say it again.
+  const arrivalKeys = new Set(arrivals.map((event) => `platform-${event.id}`));
   const visibleOutNow = takeUnique(
     typedOutNow,
     (row) => ({ entityType: row.kind === 'movie' ? 'movie' : 'tv_show', entityId: row.entityId }),
