@@ -39,6 +39,12 @@ describe('every subscription there has been', () => {
     expect(short([row('EE Roadside Cafe', 9, '2025-01-04'), row('Three Example Pubs', 9, '2025-01-04')])).toEqual([]);
   });
 
+  it('joins an older price on another card to the same place when the bank prints a code after its name', () => {
+    const name = 'Everyone Active AB12345678';
+    const ledger = [...months(name, 20, 2025, 1, 6, 'old'), ...months(name, 35, 2026, 9, 12), ...months(name, 35, 2027, 1, 3)];
+    expect(every(ledger, [bill('Swimming', { amount: 35, detectionKey: recurringPaymentKey(name, 'card') })])).toHaveLength(1);
+  });
+
   it('counts what a store charged only once it is named', () => {
     const passes = months('Apple / iTunes', 6.49, 2025, 1, 6);
     const later = (rows: MockTransaction[]) => rows.map(one => ({ ...one, date: one.date.replace(/05$/, '18') }));

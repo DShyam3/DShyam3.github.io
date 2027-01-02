@@ -3,7 +3,7 @@
  * payment the bank knows of. Pure: rows in, figures out. Money is added in pence.
  */
 import { brandOf } from './merchant-category';
-import { resolveMerchant } from './merchant';
+import { shopSlugOf } from './merchant';
 import { candidateMatchesBill, detectionKeys, isTransferLike, joinDetectionKeys, priceInKey, pricedCandidate, recurringPaymentKey, type RecurringCandidate } from './recurring-detection';
 import { isLivingCost, type SubscriptionLifecycle } from './subscription-lifecycle';
 import { KIND_LABEL, nameOf, namesAtBank, planAtPrice, planNamed, planOf, type Kind, type SubscriptionPlan } from './subscription-plans';
@@ -87,7 +87,7 @@ export const everySubscription = ({ bills, paidByBill, ledger, today }: Pick<Sub
 
   // Any other brand that kept a rhythm: with anyone else it is as likely a friend. Another price at the same shop is
   // the same one, but for a store's.
-  const shops = new Map([...groups].filter(([, group]) => !group.plan && !isStore(group.rows[0]!)).map(([id, group]) => [resolveMerchant(payee(group.rows[0]!)).slug, id]));
+  const shops = new Map([...groups].filter(([, group]) => !group.plan && !isStore(group.rows[0]!)).map(([id, group]) => [shopSlugOf(payee(group.rows[0]!)), id]));
   for (const one of rhythms) {
     const rows = one.paymentIds.flatMap(id => known.get(id) ?? []);
     const last = byNewest(rows)[0];

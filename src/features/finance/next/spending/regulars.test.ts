@@ -40,7 +40,7 @@ describe('regularsOf', () => {
     expect(names(twice('AMZNMktplace*AB12C amazon.co.uk'))).toEqual(['Amazon']);
   });
   it('sorts places by the brand, or by how they are filed', () => {
-    const { places } = of(on('01', NOW, 'Tesco Stores', 50), on('02', NOW, 'Subway', 40), on('03', NOW, 'Kiln Cafe', 30, 'Eating out'), on('04', NOW, 'Greenleaf Market', 20, 'Groceries'));
+    const { places } = of(on('01', NOW, 'Tesco Stores', 50), on('02', NOW, 'SUBWAY12345', 40), on('03', NOW, 'Kiln Cafe', 30, 'Eating out'), on('04', NOW, 'Greenleaf Market', 20, 'Groceries'));
     expect(places.map(place => place.kind)).toEqual(['groceries', 'eating', 'eating', 'groceries']);
   });
   it('leaves a supermarket’s phone network and bank out of its groceries', () => {

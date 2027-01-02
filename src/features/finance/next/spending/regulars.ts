@@ -5,7 +5,7 @@
 
 import { epochDay } from '@/lib/finance/dates';
 import { brandOf, merchantCategoryFor, namesOtherBusiness } from '@/lib/finance/merchant-category';
-import { canonicalMerchantName } from '@/lib/finance/merchant';
+import { canonicalMerchantName, cleanPayeeName } from '@/lib/finance/merchant';
 import { hideFingerprint, parsePayee } from '@/lib/finance/people';
 import { payeeMark } from '@/lib/finance/payee-mark';
 import { planNamed } from '@/lib/finance/subscription-plans';
@@ -85,7 +85,7 @@ export function regularsOf({ ledger, cardIds, dismissed, today }: {
   let first = today;
   for (const tx of ledger) {
     const date = tx.date.slice(0, 10);
-    const text = (tx.merchant || tx.name).trim();
+    const text = cleanPayeeName((tx.merchant || tx.name).trim());
     if (tx.amount <= 0 || date > today || !text) continue;
     if (!known.has(text)) known.set(text, isPlace(text));
     if (!known.get(text)) continue;
