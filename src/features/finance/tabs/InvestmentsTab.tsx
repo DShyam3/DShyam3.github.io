@@ -1,5 +1,4 @@
 import { cellGround } from '@/components/ui/chart-cells';
-import { AsciiArt } from '@/components/ui/ascii-art';
 import { BarList } from '@/components/ui/bar-list';
 import { axisGBP } from '@/features/finance/utils/calculations';
 import React, { useState, useMemo } from 'react';
@@ -374,16 +373,15 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
               <CardTitle className="text-sm font-semibold text-foreground">
                 Asset allocation
               </CardTitle>
-              <CardDescription className="text-xs text-muted-foreground">
-                <span>{formatGBP(totalAllocated)}</span> across {sortedAllocationData.length} classes
-              </CardDescription>
+              {sortedAllocationData.length > 0 && (
+                <CardDescription className="text-xs text-muted-foreground">
+                  <span>{formatGBP(totalAllocated)}</span> across {sortedAllocationData.length} {sortedAllocationData.length === 1 ? 'class' : 'classes'}
+                </CardDescription>
+              )}
             </div>
 
             {sortedAllocationData.length === 0 ? (
-              <div className="flex-1 flex flex-col items-center justify-center py-12 text-center text-muted-foreground">
-                <AsciiArt name="chest" className="mb-4" />
-                <span className="text-xs">Add holding assets or cash to view allocation</span>
-              </div>
+              <p className="mb-auto rounded-xl bg-well p-4 text-center text-xs text-muted-foreground">Add a holding or cash to see how your money is split.</p>
             ) : (
               <BarList
                 className="flex-1 py-2"

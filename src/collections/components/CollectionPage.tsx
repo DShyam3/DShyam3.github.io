@@ -179,7 +179,9 @@ function CollectionPageView<T extends CollectionRow>({
   });
 
   const [visible, setVisible] = useShown('shown', FIRST_SHOWN);
-  const hasMore = !customViewContent && !groups && count > visible;
+  // A catalogue is browsed by scrolling, so it is never cut short.
+  const whole = config.presentation === 'catalogue';
+  const hasMore = !whole && !customViewContent && !groups && count > visible;
   const showAll = () => {
     const first = visible;
     flushSync(() => setVisible(count));
@@ -328,16 +330,16 @@ function CollectionPageView<T extends CollectionRow>({
           ) : (
             <CardGrid>
               {pinnedCards}
-              {cardsFor(items.slice(0, visible))}
+              {cardsFor(whole ? items : items.slice(0, visible))}
             </CardGrid>
           )}
           {hasMore && (
-            <Button variant="outline" className="mx-auto mt-4 flex min-h-11" onClick={showAll}>
+            <Button variant="outline" className="mx-auto mb-4 flex min-h-11 sm:mb-6" onClick={showAll}>
               Show all · {count}
             </Button>
           )}
           {holding && heldBack > 0 && (
-            <Button variant="ghost" className="mx-auto mt-4 flex min-h-11 text-muted-foreground" onClick={() => setFilter(holding.key, ALL)}>
+            <Button variant="ghost" className="mx-auto mb-4 flex min-h-11 sm:mb-6 text-muted-foreground" onClick={() => setFilter(holding.key, ALL)}>
               Show {heldBack} {holding.heldBack}
             </Button>
           )}

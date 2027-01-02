@@ -141,7 +141,7 @@ export function JourneyMap({ children, legs, filtered, onReplayStart, ...map }: 
                         <Button type="button" variant="ghost" size="icon" className="aria-pressed:bg-card aria-pressed:text-primary" aria-label="Follow journey" aria-pressed={follow} title={follow ? 'Release camera' : 'Follow journey'} onClick={() => setFollow(v => !v)}>
                             <Crosshair aria-hidden="true" />
                         </Button>
-                        <Button type="button" variant="ghost" size="icon" aria-label={`Playback speed ${speed}x. Switch speed`} onClick={() => setSpeed(v => v === 1 ? 2 : 1)}>
+                        <Button type="button" variant="ghost" size="icon" aria-label={`Playback speed ${speed}x. Switch speed`} onClick={() => setSpeed(v => v === 4 ? 1 : v * 2)}>
                             {speed}×
                         </Button>
                     </div>

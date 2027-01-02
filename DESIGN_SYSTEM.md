@@ -68,8 +68,9 @@ Things that carry the theme:
   paper, cream ink, the same gold.
 - **Ink is chosen, red is action.** See [Palette](#palette).
 - **ASCII engravings** (`AsciiArt`) stand in for illustrations, few and large:
-  the galleon on Home and the loader, the sea serpent on 404 and error pages,
-  the chest on an empty investments page. Each was matched to Space Mono's own
+  the galleon on Home and the loader, the sea serpent on 404 and error pages.
+  Never inside a card: a treasure chest on an empty Asset allocation card looked
+  poor to the owner and was removed. Each was matched to Space Mono's own
   letter shapes, so it is only right in that face at line height 1. Draw a new
   one the same way; three or four lines of slashes looked poor and was rejected.
 - **One icon set.** `src/components/ui/icons.tsx` wraps Pixelarticons, and
@@ -87,7 +88,8 @@ app, page, card and form, those not built yet included:
 - **It comes up when it matters.** A bill due, a warranty ending or a job that failed shows itself, then goes when
   dealt with. Not a permanent card for something that is fine.
 - **Say a thing once.** The same rows never appear twice on one page in two forms.
-- **A long list starts short**: about five rows, then "Show all" with the count.
+- **A long list starts short**: about five rows, then "Show all" with the count. Inventory is the exception: it is
+  browsed like a catalogue, so the owner wants it all there to scroll.
 - **Controls arrive with their use.** Filters behind one button, edit and delete inside the opened card, extra
   fields under More.
 - **Hidden is not lost.** What is folded away has a named, visible way in, works by keyboard, and stays open or

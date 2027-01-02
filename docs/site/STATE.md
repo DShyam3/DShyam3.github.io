@@ -2,6 +2,10 @@
 
 Updated 2027-01-02 · [Site plan](PLAN.md) · [All apps](../README.md) · [Audit](../FEATURE_AUDIT.md) · [Roadmap](../ROADMAP.md)
 
+## Small fixes the owner pointed at
+Published to `main` on 2027-01-02: no picture on an empty Asset allocation card, 4× on the Travel replay, every Inventory item without "Show all", even space round the buttons under a list, and a turned book that stands on the shelf's line. Lint, typecheck, 5,629 tests and the build pass; `check:layout` passed on the five changed pages before three small review fixes, which were tried in Chrome alone. Not tried in Safari, on a phone or with real covers.
+Open: 72 card headings are too small for Doto and show in Space Mono. The owner has not said whether to change them.
+
 ## Banks on opening, names that open, order of a list
 FIN-F35, FIN-F46, TRA-F29 and SIT-F6, joined and published to `main` on 2027-01-02. Check the [Pages workflow](https://github.com/DShyam3/DShyam3.github.io/actions/workflows/deploy.yml) for the pushed commit. No database or server change. Details are in [Finance](../finance/STATE.md) and [Travel](../travel/STATE.md).
 Joined: lint 0/0, both typechecks, 5,629 app and 279 Edge tests, the build and Impeccable pass. `check:layout` passes on every page at five widths and both text sizes; the pages that reloaded during the first, cold run passed on a second. A second review (Opus) of the whole found two small points, both fixed.

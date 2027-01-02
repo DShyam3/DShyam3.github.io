@@ -16,8 +16,8 @@ icons come from one pixel-drawn set. Emoji picked for a category or a list print
 in the same ink as the words beside them; brand logos keep their own colours.
 
 A striped chart rule runs under the header and above the footer. Pictures made of
-typed characters appear in a few places: a galleon on Home and while an app opens,
-a sea serpent on the 404 and error pages, and a chest on an empty investments page.
+typed characters appear in a few places: a galleon on Home and while an app opens, and
+a sea serpent on the 404 and error pages.
 
 Charts share one style. Amounts are columns of small ink squares, shares and
 progress are rows of ticks, and money labels are short. Shares are never pies.
@@ -136,7 +136,7 @@ an optional field in the edit form removes its value. An empty list tells only t
 
 Media cards show the category badge on the artwork, truncating rather than overlaying text. Admin edit and delete buttons are in the opened card on a phone or a touch screen. With a mouse they sit in a row beneath the card text, shown on hover or focus.
 
-A long list starts with twelve cards and a "Show all" button that shows the count. On a phone, the filters fold into one Filters button that names the choice in use. An empty section is left out.
+A long list starts with twelve cards and a "Show all" button that shows the count. Inventory shows every item at once. On a phone, the filters fold into one Filters button that names the choice in use. An empty section is left out.
 
 Search and filter controls wrap into available space. Cards keep readable widths
 as the number of columns changes.

@@ -76,27 +76,7 @@ const SERPENT = [
   '           ~~    ~     ~~~      ~~    ~     ~~~      ~~    ~     ~~~',
 ];
 
-const CHEST = [
-  '         _ywMMMM@MMMMMMMMMMMMMMMMM@MMMMwy_',
-  '       _MP"..gMMP"..............."TMMy .`3M_',
-  '      _M`"""Q@M"""""""""""""""""""""N@M""" ML',
-  '      W"... MM ..................... MM ... M',
-  '     _M""""H@M""""""""^^^^^^^""""""""N@P""""NL',
-  '     gE    y@E        M@@M@@M        g@L    gE',
-  '    dMRRRRM@MRRRRRRRRRM@E 3@MRRRRRRRRRM@MRRRRME',
-  '    dE....U@M.........M@M M@M.........W@L....gE',
-  '    dE....U@M.........M@MyM@M.........W@L....gE',
-  '    dNuuuum@MuuuuuuuuuMMMMMMMuuuuuuuuuW@HuuuugE',
-  '    dE....U@M.........................W@L....gE',
-  '    dE....U@M.........................W@L....gE',
-  '    dNllllq@MlllllllllllllllllllllllllW@pllllgE',
-  '    dE....U@M.........................W@L....gE _,y_',
-  '    dE....U@M.........................W@L....gE %ggUT',
-  'gMMMMgyyyyg@MyyyyyyyyyyyyyyyyyyyyyyyyyW@gyyyygMM@@@M',
-  '`"T"""""""""""""""""""""""""""""""""""""""""""` """',
-];
-
-const ART = { ship: SHIP, serpent: SERPENT, chest: CHEST };
+const ART = { ship: SHIP, serpent: SERPENT };
 
 export type AsciiArtName = keyof typeof ART;
 

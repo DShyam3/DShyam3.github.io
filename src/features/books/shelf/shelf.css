@@ -193,7 +193,7 @@
   --book-h: clamp(15rem, min(62vw, 34dvh), 21rem);
   /* Half of what a turned book takes over its own thickness. The one in reach moves by it, the rest of the
      shelf after it by twice as much, so going from one book to the next moves those two alone. */
-  --spread: calc(var(--book-h) * 0.32 + 0.25rem);
+  --spread: calc(var(--book-h) * 0.29 + 0.25rem);
 }
 .shelf-caption {
   display: grid;
@@ -224,6 +224,11 @@
   margin-inline: auto;
   border-bottom: 1px solid hsl(var(--border));
 }
+/* On the shelf a book turns where it stands. Brought nearer it grows past the shelf's line, and the scrolling box
+   cuts its foot off. A thicker one still comes a little nearer, so it is lifted by that much. */
+.shelf .book[data-turned="true"] {
+  transform: perspective(70rem) translateY(calc(var(--thick) * -0.17 - var(--book-h) * 0.009)) rotateX(-7deg) rotateY(-68deg);
+}
 /* Books stand away from their slots once one is turned, and an empty slot must not take a press meant for one. */
 .shelf-slot { flex: none; pointer-events: none; }
 .shelf-slot[data-far] .book { visibility: hidden; }
@@ -240,8 +245,17 @@
   -webkit-tap-highlight-color: transparent;
 }
 .shelf-slot[data-leans="true"] > .shelf-book { transform: rotate(-2.8deg); }
-.shelf-book:focus-visible .book-spine,
+/* The faces carry the ring: the button keeps the spine's place, and its own ring showed under a turned book. */
+.app-shell .shelf .shelf-book:focus-visible { outline: none; box-shadow: none; }
 .shelf-book:focus-visible .book-cover { outline: 3px solid hsl(var(--ring)); outline-offset: -3px; }
+/* Over the spine's picture and words, which an outline of its own is painted under. */
+.shelf-book:focus-visible .book-spine::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border: 3px solid hsl(var(--ring));
+}
 
 @media (prefers-reduced-motion: no-preference) {
   .book,
