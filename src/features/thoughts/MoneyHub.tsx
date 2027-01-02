@@ -26,7 +26,7 @@ import { MONEY_HUB_PAYROLL_SCOPES, type MoneyHubPayrollOptions } from '@/lib/fin
 import { DE_AVERAGE_HEALTH_ADDITIONAL_RATE } from '@/lib/finance/de-tax-calculator';
 import { UK_AUTO_ENROLMENT, type UkPensionBasis, type UkPensionMethod, type UkUndergradPlan } from '@/lib/finance/uk-tax-calculator';
 import { PillSwitch } from '@/components/shared/PillSwitch';
-import { Fold } from './Fold';
+import { Fold } from '@/components/shared/Fold';
 
 type SalaryMode = 'converted' | 'local-number' | 'offers';
 

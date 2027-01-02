@@ -2,12 +2,14 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { ClipboardList, Minus, Plus } from '@/components/ui/icons';
 import { NameLink } from '@/collections/components/NameLink';
 import { DetailSection } from '@/components/cards/CardDetailDialog';
+import { Fold } from '@/components/shared/Fold';
 import { PillSwitch } from '@/components/shared/PillSwitch';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/hooks/use-toast';
 import { Aside, CookMode } from './CookMode';
 import { MadeIt } from './MadeIt';
+import { cookSteps } from './cook-steps';
 import { latestNote } from './made-it';
 import { useCooks } from './useCooks';
 import { otherMeasures } from './compare-measures';
@@ -22,6 +24,11 @@ const MULTIPLES = [{ key: '0.5', label: '½×' }, { key: '1', label: '1×' }, { 
 let last: { of: string; chosen: number | null } | undefined;
 // Kept from one recipe to the next, until the site is left.
 let comparing = false;
+const unfolded = { ingredients: false, method: false };
+
+const counted = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`;
+/** A section of one line shows as it is: folding it would hide nothing worth a press. */
+const folds = (text: string) => text.trim().includes('\n');
 
 /** An opened recipe, with its amounts scaled for this visit. Nothing is saved. */
 export function ScaledRecipe({ recipe, owner }: { recipe: RecipeRow; owner: boolean }) {
@@ -31,6 +38,14 @@ export function ScaledRecipe({ recipe, owner }: { recipe: RecipeRow; owner: bool
   const of = `${recipe.id}:${servings}`;
   const [chosen, setChosen] = useState(() => (last?.of === of ? last.chosen : null));
   const [compare, setCompare] = useState(comparing);
+  const [open, setOpen] = useState({ ...unfolded });
+  const fold = (part: keyof typeof unfolded) => ({
+    open: open[part],
+    onOpenChange: (next: boolean) => {
+      unfolded[part] = next;
+      setOpen((before) => ({ ...before, [part]: next }));
+    },
+  });
   const more = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     last = { of, chosen };
@@ -73,6 +88,76 @@ export function ScaledRecipe({ recipe, owner }: { recipe: RecipeRow; owner: bool
   // The page's filters, as far as this recipe uses them.
   const listed = { ...recipesCollection, facets: [...recipesCollection.facets, ...recipeFacets([recipe])] };
 
+  const ingredientsBody = (
+    <>
+      {scalable && (
+        <div className="flex flex-wrap items-center gap-2 py-2">
+          {servings ? (
+            <>
+              <Button variant="outline" size="icon" aria-label="Fewer servings" disabled={serves <= 1} onClick={() => setChosen(serves - 1)}>
+                <Minus />
+              </Button>
+              <span aria-live="polite" className="min-w-20 text-center font-medium tabular-nums">Serves {serves}</span>
+              <Button ref={more} variant="outline" size="icon" aria-label="More servings" disabled={serves >= RECIPE_NUMBERS.servings} onClick={() => setChosen(serves + 1)}>
+                <Plus />
+              </Button>
+              {serves !== servings && (
+                <Button
+                  variant="ghost"
+                  className="text-muted-foreground"
+                  onClick={() => {
+                    // This button goes, so focus moves to one that stays.
+                    more.current?.focus();
+                    setChosen(null);
+                  }}
+                >
+                  Back to {servings}
+                </Button>
+              )}
+            </>
+          ) : (
+            <PillSwitch
+              label="Amounts"
+              options={MULTIPLES}
+              value={String(factor) as (typeof MULTIPLES)[number]['key']}
+              onChange={(key) => setChosen(Number(key))}
+            />
+          )}
+        </div>
+      )}
+      {comparable && (
+        <Button
+          variant={compare ? 'default' : 'outline'}
+          aria-pressed={compare}
+          className="my-2"
+          onClick={() => {
+            comparing = !compare;
+            setCompare(!compare);
+          }}
+        >
+          Compare measures
+        </Button>
+      )}
+      <p className="whitespace-pre-wrap break-words">
+        {ingredients.map(({ text, aside }, index) => (
+          <Fragment key={index}>{index > 0 && '\n'}{text}<Aside>{aside}</Aside></Fragment>
+        ))}
+      </p>
+      {list && (
+        <Button variant="outline" className="mt-4" onClick={() => void copyList()}>
+          <ClipboardList />
+          Copy shopping list
+        </Button>
+      )}
+    </>
+  );
+  const methodBody = (
+    <>
+      {methodNote && <p className="pb-2 text-muted-foreground">{methodNote}</p>}
+      <p className="whitespace-pre-wrap break-words">{recipe.instructions}</p>
+    </>
+  );
+
   return (
     <>
       {chips.length > 0 && (
@@ -95,75 +180,20 @@ export function ScaledRecipe({ recipe, owner }: { recipe: RecipeRow; owner: bool
           <p className="whitespace-pre-wrap">{recipe.description}</p>
         </DetailSection>
       )}
-      {recipe.ingredients && (
-        <DetailSection label="Ingredients">
-          {scalable && (
-            <div className="flex flex-wrap items-center gap-2 py-2">
-              {servings ? (
-                <>
-                  <Button variant="outline" size="icon" aria-label="Fewer servings" disabled={serves <= 1} onClick={() => setChosen(serves - 1)}>
-                    <Minus />
-                  </Button>
-                  <span aria-live="polite" className="min-w-20 text-center font-medium tabular-nums">Serves {serves}</span>
-                  <Button ref={more} variant="outline" size="icon" aria-label="More servings" disabled={serves >= RECIPE_NUMBERS.servings} onClick={() => setChosen(serves + 1)}>
-                    <Plus />
-                  </Button>
-                  {serves !== servings && (
-                    <Button
-                      variant="ghost"
-                      className="text-muted-foreground"
-                      onClick={() => {
-                        // This button goes, so focus moves to one that stays.
-                        more.current?.focus();
-                        setChosen(null);
-                      }}
-                    >
-                      Back to {servings}
-                    </Button>
-                  )}
-                </>
-              ) : (
-                <PillSwitch
-                  label="Amounts"
-                  options={MULTIPLES}
-                  value={String(factor) as (typeof MULTIPLES)[number]['key']}
-                  onChange={(key) => setChosen(Number(key))}
-                />
-              )}
-            </div>
-          )}
-          {comparable && (
-            <Button
-              variant={compare ? 'default' : 'outline'}
-              aria-pressed={compare}
-              className="my-2"
-              onClick={() => {
-                comparing = !compare;
-                setCompare(!compare);
-              }}
-            >
-              Compare measures
-            </Button>
-          )}
-          <p className="whitespace-pre-wrap">
-            {ingredients.map(({ text, aside }, index) => (
-              <Fragment key={index}>{index > 0 && '\n'}{text}<Aside>{aside}</Aside></Fragment>
-            ))}
-          </p>
-          {list && (
-            <Button variant="outline" className="mt-4" onClick={() => void copyList()}>
-              <ClipboardList />
-              Copy shopping list
-            </Button>
-          )}
-        </DetailSection>
-      )}
-      {recipe.instructions && (
-        <DetailSection label="Instructions">
-          {methodNote && <p className="pb-2 text-muted-foreground">{methodNote}</p>}
-          <p className="whitespace-pre-wrap">{recipe.instructions}</p>
-        </DetailSection>
-      )}
+      {recipe.ingredients && (folds(recipe.ingredients) ? (
+        <Fold title="Ingredients" line={counted(shoppingList(recipe.ingredients.split('\n')).split('\n').filter(Boolean).length, 'item')} {...fold('ingredients')} level={4}>
+          <div className="text-sm">{ingredientsBody}</div>
+        </Fold>
+      ) : (
+        <DetailSection label="Ingredients">{ingredientsBody}</DetailSection>
+      ))}
+      {recipe.instructions && (folds(recipe.instructions) ? (
+        <Fold title="Instructions" line={counted(cookSteps(recipe.instructions).length, 'step')} {...fold('method')} level={4}>
+          <div className="text-sm">{methodBody}</div>
+        </Fold>
+      ) : (
+        <DetailSection label="Instructions">{methodBody}</DetailSection>
+      ))}
     </>
   );
 }

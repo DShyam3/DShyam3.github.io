@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { GlobeView } from '@/features/travel/globe/globeProjection';
 import { countriesNear, decodeHexTierBin } from '@/features/travel/globe/hexMapData';
 import { getMapProjection } from '@/features/travel/globe/mapProjections';
 import { groupPins } from '@/features/travel/globe/plannerOverlay';
+import { loadTowns } from '@/features/travel/useCityMap';
 import { recipePlace, type PlaceLabel } from './recipe-places';
 
 const labels: PlaceLabel[] = [
@@ -38,6 +39,46 @@ describe('recipePlace', () => {
   it('has no point without a country or a label for it', () => {
     expect(place(null)).toBeNull();
     expect(place('CC', 'Sampleton')).toBeNull();
+  });
+});
+
+describe('recipePlace with the long list of towns', () => {
+  const town = (name: string, lat: number, pop = 100, ascii = name) => ({ name, ascii, lat, lon: lat, pop });
+  const towns: Record<string, ReturnType<typeof town>[]> = {
+    AA: [town('Smallton', 12), town('Łittle Brúk', 13, 100, 'Little Bruk'), town('Twice', 14, 10), town('Twice', 15, 900), town('Sampleton', 16, 1e6)],
+    BB: [town('Elsewhere', 52)],
+  };
+  const listed = (place_name: string, place_country = 'AA', list: typeof towns | null = towns) =>
+    recipePlace({ place_country, place_name }, labels, countriesAt, list ? (code) => list[code] ?? [] : undefined);
+
+  it('finds a town the atlas lacks, by name or ascii, whatever the case and accents', () => {
+    expect(listed('smallton')).toEqual({ id: '12,12', lat: 12, lon: 12, city: 'Smallton' });
+    expect(listed('LITTLE BRUK')).toMatchObject({ lat: 13, city: 'Łittle Brúk' });
+    expect(listed('łittle bruk')).toMatchObject({ lat: 13 });
+    expect(listed('Smálltón')).toMatchObject({ lat: 12 });
+  });
+
+  it('keeps the atlas city where it finds one', () => {
+    expect(listed('Sampleton')).toMatchObject({ lat: 11 });
+  });
+
+  it('takes the part before a comma, and the most populous of two', () => {
+    expect(listed('Smallton, Some Region')).toMatchObject({ city: 'Smallton' });
+    expect(listed('Sampleton, Some Region')).toMatchObject({ lat: 11 });
+    expect(listed('Twice')).toMatchObject({ lat: 15 });
+  });
+
+  it('never takes a town from another country, and waits for the list', () => {
+    expect(listed('Elsewhere')).toEqual({ id: '10,10', lat: 10, lon: 10 });
+    expect(listed('Smallton', 'AA', null)).toEqual({ id: '10,10', lat: 10, lon: 10 });
+  });
+
+  it('finds an island the city list does not have', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ index: {} })));
+    const townsIn = await loadTowns();
+    vi.unstubAllGlobals();
+    const italy: PlaceLabel[] = [['country', 'IT', 42, 12, 2]];
+    expect(recipePlace({ place_country: 'IT', place_name: 'sicily' }, italy, () => [], townsIn)).toMatchObject({ city: 'Sicily' });
   });
 });
 
