@@ -702,13 +702,32 @@ export function createAdditions({
 
   const removeFavourite = async (id: string) => {
     try {
-      const { error } = await supabase.from('favourites')
+      const { data: rows, error } = await supabase.from('favourites')
         .delete()
-        .eq('id', parseInt(id));
+        .eq('id', parseInt(id))
+        .select();
       if (error) throw error;
+      const removed = favourites.find((f) => f.id === id);
       setFavourites((prev) => prev.filter((f) => f.id !== id));
       void queryClient.invalidateQueries({ queryKey: ['favourites'] });
-      toast({ title: 'Success', description: 'Removed from favourites' });
+      const putBack = async () => {
+        // It may have been hearted again meanwhile, and nothing in the table refuses a second one.
+        const { data: again, error: unread } = await supabase.from('favourites')
+          .select('id').eq('media_type', rows[0].media_type).eq('title', rows[0].title).limit(1);
+        if (again?.length) return;
+        // The same row, so it keeps the date it was added.
+        const { error: refused } = unread ? { error: unread } : await supabase.from('favourites').insert(rows);
+        if (refused) {
+          toast({ title: 'Could not put it back', variant: 'destructive' });
+          return;
+        }
+        if (removed) setFavourites((prev) => [...prev, removed]);
+        void queryClient.invalidateQueries({ queryKey: ['favourites'] });
+      };
+      toast({
+        title: removed ? `${removed.title} removed from favourites` : 'Removed from favourites',
+        action: rows.length ? { label: 'Undo', onClick: () => void putBack() } : undefined,
+      });
     } catch (error) {
       toast({
         title: 'Error',

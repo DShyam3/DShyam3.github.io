@@ -480,6 +480,7 @@ export default function WatchlistFavourites() {
                             onClick={() =>
                               askDelete({
                                 name: fav.title,
+                                description: 'You can undo this for ten seconds.',
                                 onConfirm: () => removeFavourite(fav.id),
                               })
                             }
