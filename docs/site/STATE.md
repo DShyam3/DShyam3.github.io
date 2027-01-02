@@ -2,6 +2,12 @@
 
 Updated 2027-01-02 · [Site plan](PLAN.md) · [All apps](../README.md) · [Audit](../FEATURE_AUDIT.md) · [Roadmap](../ROADMAP.md)
 
+## In progress: FIN-F9, FIN-F10, NEW-F7, PHO-F4, REC-F12
+Approved to build by the owner, 2027-01-02. **Publishing needs a new yes.** None needs a database change.
+On `claude/elegant-mccarthy-x2jil7`, from `main` at `54ed2197`. One `builder` (Sonnet) each, in its own copy: `claude/r-finance`, `claude/r-news`, `claude/r-photos`, `claude/r-recipes`; the lead merges them here. No file is in two briefs.
+Left out on purpose: moving the globe to shared code, since Travel is being worked on elsewhere.
+Next: merge each branch, run every check and the layout check, then `reviewer`, then ask the owner. If a branch has no commits, its builder did not finish: start that one again from its plan row.
+
 ## Arrivals, map pins and camera details
 Live since 2027-01-02, `main` at `c6ce43d6`; [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53236305946) passed: WAT-F6, the pins, grouping and country search of REC-F12, and PHO-F2. Shared links now show a picture, and name projects too. Hosted migration `20270102100000` was applied first and matches the file; asked as a visitor, the date taken is refused.
 Lint 0/0, typecheck, build, 5,523 tests, Impeccable 0 and the SQL tests passed; layout passed on Recipes, Photos, Today, Travel and Watchlist at five widths. The reviewer (Opus) found two bugs and six smaller points; all are fixed and not reviewed again.
