@@ -266,8 +266,9 @@ attack surface of this site is Supabase, and it was audited separately
   the picture (with a HEIC's own thumbnail and depth pictures), its colour
   profile and a JPEG's orientation out of it before it is
   uploaded, and a file it cannot follow is refused. Covers in other lists are
-  redrawn, which has the same effect. The camera and date are kept in
-  `photo_camera_details`, which only the administrator can read; the place is not
+  redrawn, which has the same effect. The camera, lens, settings and date are kept in
+  `photo_camera_details`. Visitors can read the camera, lens and settings of a photo
+  on the wall, never the date, which only the administrator can; the place is not
   kept. Like the file checks below, this runs in the browser only.
 - **Stored links and uploads (checked in the browser, 2026-10-25)**: a saved
   link becomes an `href` only if it parses as an absolute `http:`, `https:` or

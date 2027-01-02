@@ -89,3 +89,7 @@ Decision: a piece with no date is a draft. The access rule on `thoughts` decides
 Reason: a draft hidden only by the page would still be sent to every visitor's browser. The day is the UK's because the database's own clock setting can be changed by the caller. Showing stored HTML would need a cleaning library and a promise that it is never wrong; building elements needs neither.
 
 Boundary: Thoughts is no longer among the lists saved in the browser, since the owner's copy holds drafts. The visit counter skips what the owner opens there, since an address is made of its title. Pictures stay in the public store.
+
+### A shared piece's preview is made at release, not when it is published — 2027-01-02
+
+A chat app reads the page without running it, and GitHub Pages can only hand over files, so each piece needs a file of its own with its words in it (THO-F15). The build asks the database as a visitor, which keeps drafts out. The cost is that a new, renamed or withdrawn piece waits for the next release. If the database does not answer, the release goes on without the files and says so. A function that answers each address was not built: it would put every shared link on another domain.

@@ -75,7 +75,7 @@ export async function removeUnusedFiles(urls: (string | null | undefined)[]): Pr
       const display = displayPaths(url);
       const { error } = await supabase.storage.from(PHOTOS_BUCKET).remove([...paths, ...display]);
       if (error) throw error;
-      // A gallery photo's camera and date are saved at upload; with no record ever saved, no trigger clears them.
+      // A gallery photo's camera details are saved at upload; with no record ever saved, no trigger clears them.
       if (display.length) {
         const { error: kept } = await supabase.from('photo_camera_details').delete().eq('image_url', url!);
         if (kept) throw kept;

@@ -8,14 +8,14 @@ App folder: `src/features/recipes/`.
 
 ## Next, in order
 
-1. **REC-F12**, the map's pins and country search.
+1. **REC-F12**, more towns, and ingredients and method that fold.
 
 ## Features
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
 | REC-F7 | P3 | S | The kit used, from Inventory | the shared links table |
-| REC-F12 | P3 | S | **The map, and finding a country.** Round food pictures as the pins (every pin is a plain dot now). Close pins gather into one with a count, and spread apart as the map moves in (only pins from one place stack now). A search that finds a country by name (now a row of country buttons). More towns: the atlas names about 1,580 cities, and a recipe's town must match one of them, else its pin is the country's. A recipe's ingredients and method fold under it and open from a line, as the show-less rule asks (both show in full now). Moving the globe out of `src/features/travel/` to shared code, as the map plan said | a picture for each recipe (`image_url`) already exists; the atlas's city list limits the towns |
+| REC-F12 | P3 | S | **More towns, and less at once.** The atlas names about 1,580 cities, and a recipe's town must match one of them, else its pin is the country's. A recipe's ingredients and method fold under it and open from a line, as the show-less rule asks (both show in full now). Moving the globe out of `src/features/travel/` to shared code, as the map plan said | the atlas's city list limits the towns |
 
 ## Decisions that bind
 

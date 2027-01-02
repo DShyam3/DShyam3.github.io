@@ -10,7 +10,7 @@ opens it on that day, at midnight in the UK. The owner sees Draft or the opening
 Visitors are refused drafts by the database, and drafts stay off Home, out of the browser's saved copies and out of
 the visit counter.
 
-A link to a published piece shows its title and summary in a chat app, and the piece is in the site map for search engines. Both are
+A link to a published piece shows its title, summary and picture in a chat app, and the piece is in the site map for search engines. Both are
 made with each release of the site, so a piece published since the last one shows the site's own title until the next. One taken back to a draft or deleted cannot
 be read from that moment, but its title and summary stay in that file, and in the site map, until the next release.
 

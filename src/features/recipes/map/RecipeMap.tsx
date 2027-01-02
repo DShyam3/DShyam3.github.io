@@ -5,9 +5,11 @@ import { ChefHat, X } from '@/components/ui/icons';
 import { openRecord } from '@/collections/record-address';
 import type { CollectionViewContext } from '@/collections/types';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAtlasLabels } from '@/features/travel/globe/atlasLabels';
 import { countriesNear, loadHexTier } from '@/features/travel/globe/hexMapData';
+import { searchPlaces } from '@/features/travel/place-search';
 import { safeImageSrc } from '@/lib/safe-url';
 import { cn } from '@/lib/utils';
 import { countryName, duration } from '../recipe-facts';
@@ -38,17 +40,18 @@ function RecipeButton({ recipe, detail }: { recipe: RecipeRow; detail?: string }
   );
 }
 
-/** The recipes on a map, one pin to a place, with the same recipes listed under it. */
+/** The recipes on a map as picture pins, close ones gathered, with the same recipes listed under it. */
 export default function RecipeMap({ items, allItems, loading, isAdmin }: CollectionViewContext<RecipeRow>) {
   const labels = useAtlasLabels();
   // Says which country a point is in. Without it every pin goes to its country's own point.
   const tier = useQuery({ queryKey: ['recipe-map-tier'], queryFn: () => loadHexTier(3), staleTime: Infinity, retry: false });
-  const [openPin, setOpenPin] = useState<string | null>(null);
+  const [openPins, setOpenPins] = useState<string[] | null>(null);
+  const [find, setFind] = useState('');
   const [chosen, setChosen] = useState<string | null>(null);
   const close = useRef<HTMLButtonElement>(null);
   const map = useRef<HTMLDivElement>(null);
   const closePin = () => {
-    setOpenPin(null);
+    setOpenPins(null);
     map.current?.focus({ preventScroll: true });
   };
 
@@ -65,7 +68,15 @@ export default function RecipeMap({ items, allItems, loading, isAdmin }: Collect
     }
     return found;
   }, [items, labels, tier.isPending, tier.data]);
-  const pins = useMemo(() => [...places.values()].map(({ place }) => ({ id: place.id, lat: place.lat, lon: place.lon })), [places]);
+  const pins = useMemo(
+    () => [...places.values()].map(({ place, recipes }) => ({
+      id: place.id,
+      lat: place.lat,
+      lon: place.lon,
+      pictures: recipes.map((recipe) => safeImageSrc(recipe.image_url)),
+    })),
+    [places],
+  );
 
   const countries = useMemo(
     () => [...new Set(items.flatMap((recipe) => recipe.place_country ?? []))].sort((a, b) => countryName(a).localeCompare(countryName(b))),
@@ -76,10 +87,10 @@ export default function RecipeMap({ items, allItems, loading, isAdmin }: Collect
     const label = labels?.find(([kind, code]) => kind === 'country' && code === country);
     return label ? { lat: label[2], lon: label[3] } : null;
   }, [labels, country]);
-  const shown = openPin ? places.get(openPin) : undefined;
+  const shown = openPins?.flatMap((id) => places.get(id) ?? []) ?? [];
   useEffect(() => {
-    if (openPin) close.current?.focus({ preventScroll: true });
-  }, [openPin]);
+    if (openPins) close.current?.focus({ preventScroll: true });
+  }, [openPins]);
 
   if (loading) return <Skeleton className="h-64 rounded-2xl" />;
   if (!allItems.some((recipe) => recipe.place_country)) {
@@ -99,20 +110,40 @@ export default function RecipeMap({ items, allItems, loading, isAdmin }: Collect
     })),
     ...(country ? [] : [{ key: 'none', label: 'No place yet', recipes: items.filter((recipe) => !recipe.place_country) }]),
   ].filter((group) => group.recipes.length);
-  const heading = shown && [shown.place.city, countryName(shown.recipes[0].place_country ?? '')].filter(Boolean).join(', ');
+  const placeLabel = (city: string | null | undefined, recipe: RecipeRow) =>
+    [city, countryName(recipe.place_country ?? '')].filter(Boolean).join(', ');
+  const heading = shown.length > 1 ? `${shown.length} places` : shown[0] && placeLabel(shown[0].place.city, shown[0].recipes[0]);
+  // A search only once the row is too long to take in.
+  const search = countries.length > 6 ? find.trim() : '';
+  const found = new Set(searchPlaces(search, countries.map((code) => ({ code, name: countryName(code) })), [], new Set()).map((match) => match.country.code));
+  const buttons = search ? countries.filter((code) => code === country || found.has(code)) : countries;
 
   return (
     <div className="space-y-4 pb-4 lg:space-y-6">
-      {countries.length > 0 && (
+      {countries.length > 6 && (
+        <Input
+          type="search"
+          name="country"
+          autoComplete="off"
+          aria-label="Find a country"
+          placeholder="Find a country"
+          className="min-h-11 sm:max-w-xs"
+          value={find}
+          onChange={(event) => setFind(event.target.value)}
+          onKeyDown={(event) => event.key === 'Escape' && setFind('')}
+        />
+      )}
+      {search && !found.size && <p role="status" className="text-sm text-muted-foreground">No country by that name</p>}
+      {buttons.length > 0 && (
         <div role="group" aria-label="Countries" className="flex gap-2 overflow-x-auto p-1">
-          {countries.map((code) => (
+          {buttons.map((code) => (
             <Button
               key={code}
               variant="outline"
               aria-pressed={code === country}
               className={cn('min-h-11 shrink-0', code === country && 'border-ribbon bg-ribbon text-ribbon-foreground hover:bg-ribbon hover:text-ribbon-foreground')}
               onClick={() => {
-                setOpenPin(null);
+                setOpenPins(null);
                 setChosen(code === country ? null : code);
               }}
             >
@@ -127,12 +158,12 @@ export default function RecipeMap({ items, allItems, loading, isAdmin }: Collect
             plain
             visitedCountryCodes={NO_COUNTRIES}
             savedPins={pins}
-            onPinClick={setOpenPin}
+            onPinClick={(id, ids) => setOpenPins(ids ?? [id])}
             focusedCountryCode={country}
             focusedCountryPoint={point}
           />
         </Suspense>
-        {shown && (
+        {shown.length > 0 && (
           <div
             role="dialog"
             aria-label={`Recipes from ${heading}`}
@@ -146,7 +177,9 @@ export default function RecipeMap({ items, allItems, loading, isAdmin }: Collect
               </Button>
             </div>
             <ul className="min-h-0 overflow-y-auto">
-              {shown.recipes.map((recipe) => <RecipeButton key={recipe.id} recipe={recipe} />)}
+              {shown.flatMap(({ recipes }) => recipes.map((recipe) => (
+                <RecipeButton key={recipe.id} recipe={recipe} detail={shown.length > 1 ? placeLabel(recipe.place_name, recipe) : undefined} />
+              )))}
             </ul>
           </div>
         )}

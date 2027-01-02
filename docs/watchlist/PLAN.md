@@ -22,7 +22,6 @@ App folder: `src/features/watchlist/`.
 |---|---|---|---|---|
 | WAT-F4 | P2 | S | A one-line note on a title or a watch | a column |
 | WAT-F5 | P2 | S | Pin a countdown. The reading side exists; nothing sets it | nothing |
-| WAT-F6 | P2 | M | "Now on your services" when something on the list arrives there | what the sync already stores |
 | WAT-F7 | P2 | M | Custom lists, such as "Comfort rewatches" | two tables |
 | WAT-F8 | P2 | S | Export the diary and ratings as CSV | nothing |
 | WAT-F9 | P3 | M | Edit several titles at once | nothing |

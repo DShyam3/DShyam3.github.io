@@ -34,3 +34,10 @@ from an iPhone, which reads HEIC itself.
 
 Safari cannot encode WebP, and a PNG of a photo is several MB. A JPEG copy
 opens on every browser and stays small.
+
+**Visitors may read a photo's camera, lens and settings, never its date — 2027-01-02.**
+
+This changes part of the 2026-12-26 decision, which kept the camera private and did not keep the lens, aperture, shutter
+or ISO. They say how a picture was made and nothing about where or when, so they show under it (PHO-F2). The date taken
+stays with the owner: visitors are given the other columns one by one, and only for a file whose photo is on the wall.
+Photos uploaded before this have no details, because the published original no longer holds any.

@@ -2,11 +2,16 @@
 
 Updated 2027-01-02 · [Site plan](PLAN.md) · [All apps](../README.md) · [Audit](../FEATURE_AUDIT.md) · [Roadmap](../ROADMAP.md)
 
+## Waiting for the owner: WAT-F6, part of REC-F12, PHO-F2
+Built on `claude/elegant-mccarthy-x2jil7`, joined with `main` at `4acb1111`, 2027-01-02. **Nothing is live.** Shared links to projects, and pictures in previews, join THO-F15's live rule.
+Lint 0/0, typecheck, build, 5,523 tests, Impeccable 0, and the SQL tests on a database built from the migrations and one from the schemas passed. The reviewer (Opus) found two bugs and six smaller points; all are fixed and not reviewed again.
+Next, only with the owner's yes: run `20270102100000_photo_camera_settings.sql` on hosted **before** the push, or an upload loses its camera and date. It lets visitors read a photo's camera, lens and settings, not its date. Then push to `main`.
+Not tried: a real phone's photo, a real iPhone, signed in on the live site.
+
 ## Today and shared links to pieces
 Live since 2027-01-02, `main` at `4201c71a`; [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53222832231) passed: the private [Today](../today/FEATURES.md) page with a line on Home (IDE-1, ABO-F2), and a shared link to a piece of Thoughts that shows its own title (THO-F15). No database or server change. The reviewer (Opus) found seven points; all are fixed and not reviewed again. A second rewatch log was built here at the same time as the live one and dropped.
 Opened live as a visitor: Home without the owner's line, `/today` and `/finance` sent Home, Thoughts and the Diary, without errors. Thoughts holds no published piece, so no real one has a page of its own yet.
 Tried in Chromium with invented rows: signed in, as a visitor, with nothing to show, with lists that fail, and going between Today and Finance. Not tried: real rows, offline, a real iPhone, a screen reader, a real shared link.
-Project pages still share the site's own title: `scripts/public-pages.mjs` does this for pieces only.
 
 ## Live since 2027-01-01
 - **Rewatches, kits and project pages** (WAT-F3, INV-F6, PRO-F1), `main` at `0540adcd`, [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53218701905) passed; hosted migrations `20270102090500`, `20270102091000` and `20270102092000`. The last seven review fixes were not reviewed again. Not tried signed in on the live site, nor with a real picture upload.

@@ -23,7 +23,3 @@ export const pieceMeta = (piece: { slug: string; title: string; excerpt: string 
   title: `${piece.title} · Thoughts`,
   description: piece.excerpt?.trim() || appDescription,
 });
-
-/** The rows a build may turn into files: an address is also a file name there, so it has to look like one. */
-export const piecePages = (rows: readonly { slug: string; title: string; excerpt: string | null }[], appDescription: string) =>
-  rows.filter(({ slug }) => slug !== '' && slug === slugOf(slug) && !RESERVED.includes(slug)).map((row) => pieceMeta(row, appDescription));

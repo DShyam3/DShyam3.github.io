@@ -13,8 +13,8 @@ to 50 MB, as JPEG, PNG, WebP, GIF or HEIC. The wall shows a smaller copy. The
 download is the uploaded picture at full quality, without its place, camera and
 date.
 
-Camera and date are kept where only the owner can read them, and the page does not show them yet. The place is not
-kept.
+An opened photo shows its camera, lens, aperture, shutter speed and ISO, read from the file as it is uploaded. What a file
+does not say is left out. The date taken shows to the owner alone. The place is not read or kept.
 
 HEIC is accepted from a browser that can read it, such as Safari on an iPhone.
 Other browsers say so and do not store the file.
