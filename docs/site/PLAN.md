@@ -74,6 +74,7 @@ Anything about the whole site, or that two apps share. An idea for one app goes 
 | SIT-C5 | S | Run `test:sql`, `check:layout` and the check that hosted matches the schema files in CI; all three are run by hand |
 | SIT-C9 | M | Is there too much of our own? List each control built here beside what the browser or an installed part already gives, and drop what earns nothing |
 | SIT-C11 | S | **One part that opens from a line.** Finance's `OpenRow`, News's `NewsSection`, and the two `Fold.tsx` in Thoughts and Dev do the same thing. Share one from `src/components/` |
+| SIT-C12 | S | **A local database runs the live timetable.** The migrations schedule jobs at the hosted address, so a local stack calls the live functions too. They refuse it (seen 2027-01-02), but it fills the logs. Switch the jobs off in a local copy, after `npm run db:reset` |
 | SIT-C6 | S | The function files load `supabase-js` 2.39.8, which matches a low-severity notice (GHSA-8r88-6cj9-9fh5). No function calls the part concerned; raise it at the next deploy of all eleven |
 
 ## Owner's own steps, outside the code

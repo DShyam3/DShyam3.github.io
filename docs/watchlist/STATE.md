@@ -3,7 +3,7 @@ Updated 2027-01-02 · `main` at `c6ce43d6` · [Plan](PLAN.md)
 
 WAT-F28, WAT-B13 and WAT-B14 are live since 2027-01-01, `main` at `85c513f4`, [Pages run](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53139188449) passed. `watchlist-cron-sync` v67 and `tmdb-proxy` v37 are deployed from that commit; migration `20270101123000` was applied first. A removed title asked through the live proxy answered 404 and was recorded as ok.
 
-Not yet seen: the next 06:00 UTC run. Check for no TMDB `HTTP 404` errors, `imdb_checked_at` set on the refused OMDb episode, and episode rating repairs in Dev. Earlier losses cannot be reconstructed. The outage guard added after review was not reviewed again.
+Seen at 06:00 UTC on 2027-01-02, on v69: all three parts finished with no failed title, TMDB's 404s were recorded as ok, the refused OMDb episode has `imdb_checked_at`, and 15 episode ratings changed by 0.2 at most with none lost. One OMDb and one Wikidata call failed and will be asked again. The rating panel in Dev was not seen signed in. Earlier losses cannot be reconstructed. The outage guard added after review was not reviewed again.
 
 WAT-F27 holds ambiguous episode IDs across seasons. No historical ratings corrected. The [main release](../site/STATE.md#hosted-backfill-follow-up) including `140e38dd` passed Pages. Signed-in Dev matched the hosted title totals.
 
