@@ -1,4 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { Image as ImageIcon, Loader2, Pencil, Plus, Upload, X } from '@/components/ui/icons';
 import { toast } from 'sonner';
 import { beginSave } from '@/lib/load-metrics';
@@ -33,7 +34,10 @@ import type {
   CollectionRow,
   FieldDef,
   FormValues,
+  SeveralAdds,
 } from '../types';
+import { addEach, MAX_FILES } from '../add-each';
+import { SeveralFiles, type ChosenFile } from './SeveralFiles';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { formChanged } from '../form-changed';
 import { removeUnusedFiles } from '../stored-files';
@@ -48,12 +52,15 @@ function FileField<T extends CollectionRow>({
   preview,
   fileName,
   onPick,
+  onPickSeveral,
 }: {
   id: string;
   field: FieldDef<T>;
   preview?: string;
   fileName?: string;
   onPick: (file: File) => void;
+  /** Given where several may be chosen at once. */
+  onPickSeveral?: (files: File[]) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -88,12 +95,15 @@ function FileField<T extends CollectionRow>({
         ref={inputRef}
         type="file"
         accept={field.accept}
+        multiple={Boolean(onPickSeveral)}
         className="hidden"
         onChange={(e) => {
-          const file = e.target.files?.[0];
+          // Copied first: clearing the input empties the list it handed out.
+          const picked = [...(e.target.files ?? [])];
           // The browser reports no change when the same file is picked twice.
           e.target.value = '';
-          if (file) onPick(file);
+          if (picked.length > 1 && onPickSeveral) onPickSeveral(picked);
+          else if (picked[0]) onPick(picked[0]);
         }}
       />
     </>
@@ -145,6 +155,8 @@ interface EntityFormDialogProps<T extends CollectionRow> {
   /** Required in edit mode; the row being edited. */
   item?: T;
   onSubmit: (values: FormValues) => void | Promise<unknown>;
+  /** For a `multiple` file field when adding; without it one file is taken. */
+  several?: SeveralAdds;
   /**
    * What opens the form. Defaults to the pencil that sits over a card; the
    * detail dialog passes a labelled button instead, since it has the room and
@@ -168,6 +180,14 @@ function initialValues<T extends CollectionRow>(
   );
 }
 
+/** Why a file cannot be taken, by the field's own rules. */
+function fileProblem<T extends CollectionRow>(field: FieldDef<T>, file: File): string | undefined {
+  if (field.accept && !matchesAccept(file, field.accept)) return 'Unsupported file type';
+  if (field.maxBytes && file.size > field.maxBytes) {
+    return `Maximum file size is ${Math.round(field.maxBytes / 1024 / 1024)}MB`;
+  }
+}
+
 /**
  * One dialog for both adding and editing. Previously every collection shipped
  * an AddXDialog and an EditXDialog that were near-copies of each other, and
@@ -180,6 +200,7 @@ export function EntityFormDialog<T extends CollectionRow>({
   config,
   item,
   onSubmit,
+  several,
   trigger,
   shared,
   onShared,
@@ -195,6 +216,10 @@ export function EntityFormDialog<T extends CollectionRow>({
   const [files, setFiles] = useState<Record<string, File>>({});
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const uploadedFiles = useRef(new WeakMap<File, string>());
+  // Several files chosen for one `multiple` field, until each is added.
+  const [chosen, setChosen] = useState<ChosenFile[]>([]);
+  const chosenKey = useRef(0);
+  const [progress, setProgress] = useState('');
   // Uploads no saved record holds yet; deleted when the form closes.
   const unsavedUploads = useRef<string[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -258,6 +283,8 @@ export function EntityFormDialog<T extends CollectionRow>({
       setImageFailed({});
       setFiles({});
       setPreviews({});
+      setChosen([]);
+      setProgress('');
       if (sharedIn.current) latestFill.current(sharedIn.current);
       sharedIn.current = null;
     }
@@ -320,13 +347,9 @@ export function EntityFormDialog<T extends CollectionRow>({
   };
 
   const pickFile = (field: FieldDef<T>, file: File) => {
-    if (field.accept && !matchesAccept(file, field.accept)) {
-      setErrors((prev) => ({ ...prev, [field.name]: 'Unsupported file type' }));
-      return;
-    }
-    if (field.maxBytes && file.size > field.maxBytes) {
-      const mb = Math.round(field.maxBytes / 1024 / 1024);
-      setErrors((prev) => ({ ...prev, [field.name]: `Maximum file size is ${mb}MB` }));
+    const problem = fileProblem(field, file);
+    if (problem) {
+      setErrors((prev) => ({ ...prev, [field.name]: problem }));
       return;
     }
     setErrors((prev) => ({ ...prev, [field.name]: '' }));
@@ -335,6 +358,74 @@ export function EntityFormDialog<T extends CollectionRow>({
     reader.onloadend = () =>
       setPreviews((prev) => ({ ...prev, [field.name]: reader.result as string }));
     reader.readAsDataURL(file);
+  };
+
+  const dropSingle = (name: string) => {
+    const without = <V,>(prev: Record<string, V>) => {
+      const next = { ...prev };
+      delete next[name];
+      return next;
+    };
+    setFiles(without);
+    setPreviews(without);
+  };
+
+  const pickSeveral = (field: FieldDef<T>, picked: File[]) => {
+    dropSingle(field.name);
+    setErrors((prev) => ({
+      ...prev,
+      [field.name]: picked.length > MAX_FILES ? `${MAX_FILES} at a time: ${picked.length - MAX_FILES} left out` : '',
+    }));
+    setChosen(picked.slice(0, MAX_FILES).map((file) => ({ key: ++chosenKey.current, file, error: fileProblem(field, file) })));
+  };
+
+  const removeChosen = (field: FieldDef<T>, index: number) => {
+    const id = `${mode}-${config.table}-${field.name}`;
+    const next = chosen.filter((_, at) => at !== index);
+    // One good file left is an ordinary single add, with its caption again.
+    const single = next.length === 1 && !next[0].error;
+    flushSync(() => {
+      setChosen(single ? [] : next);
+      if (single) pickFile(field, next[0].file);
+    });
+    const beside = single ? undefined : next[Math.min(index, next.length - 1)];
+    document.getElementById(beside ? `${id}-remove-${beside.key}` : id)?.focus();
+  };
+
+  /** One after another: big pictures decoded side by side run a phone out of memory. */
+  const addSeveral = async (field: FieldDef<T>, shared: Record<string, unknown>) => {
+    const { uploadFile } = config;
+    if (!several || !uploadFile) return;
+    setUploading(true);
+    setSaveError('');
+    const total = chosen.length;
+    let added = 0;
+    const failed = await addEach(chosen.map((entry) => entry.file), uploadedFiles.current, {
+      start: (index) => setProgress(`${index + 1} of ${total}`),
+      upload: async (file) => {
+        const problem = fileProblem(field, file);
+        if (problem) throw new Error(problem);
+        const url = await uploadFile(file);
+        unsavedUploads.current.push(url);
+        return url;
+      },
+      recorded: (url) => several.recorded(field.name, url),
+      add: (url) => several.add({ ...shared, [field.name]: url }),
+      added: (file, url) => {
+        added += 1;
+        unsavedUploads.current = unsavedUploads.current.filter((unsaved) => unsaved !== url);
+        setChosen((prev) => prev.filter((entry) => entry.file !== file));
+      },
+    });
+    setChosen((prev) => prev.map((entry) => ({ ...entry, error: failed.get(entry.file) })));
+    if (added) {
+      await several.done();
+      toast.success(`${added} ${(added === 1 ? config.noun.singular : config.noun.plural).toLowerCase()} added`);
+    }
+    setProgress('');
+    setUploading(false);
+    if (failed.size) setSaveError(`${failed.size} of ${total} not added. Press the button again to retry.`);
+    else setOpen(false);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -346,7 +437,7 @@ export function EntityFormDialog<T extends CollectionRow>({
     // A file field counts as filled if a file is staged or a URL already exists.
     const missing = config.fields.filter((f) =>
       f.required && f.type === 'file'
-        ? !files[f.name] && !values[f.name]?.trim()
+        ? !files[f.name] && !chosen.length && !values[f.name]?.trim()
         : f.required && !values[f.name]?.trim(),
     );
     if (missing.length) {
@@ -383,6 +474,16 @@ export function EntityFormDialog<T extends CollectionRow>({
 
     const changesOnly = mode === 'edit' && config.savesChangesOnly;
     if (changesOnly && !formChanged(opened.current, values, Object.keys(files).length)) return setOpen(false);
+
+    const many = chosen.length ? config.fields.find((f) => f.type === 'file' && f.multiple) : undefined;
+    if (many) {
+      return addSeveral(many, Object.fromEntries(
+        config.fields.filter((f) => f !== many && !f.singleOnly && (f.shownWhen?.(values) ?? true)).map((f) => {
+          const value = values[f.name]?.trim() ?? '';
+          return [f.name, toSavedValue(f.clean ? f.clean(value, values) : value, f.emptyOption, undefined)];
+        }),
+      ));
+    }
 
     // Upload any staged files first; the public URL becomes the column value.
     const uploaded: FormValues = {};
@@ -449,7 +550,7 @@ export function EntityFormDialog<T extends CollectionRow>({
   // Cancel closes at once; a stray tap outside, Escape or the corner button asks first.
   const requestClose = () => {
     if (saving || uploading) return;
-    if (!formChanged(opened.current, values, Object.keys(files).length)) return setOpen(false);
+    if (!formChanged(opened.current, values, Object.keys(files).length + chosen.length)) return setOpen(false);
     askDelete({
       title: 'Discard your changes?',
       description: 'What you entered has not been saved.',
@@ -505,6 +606,13 @@ export function EntityFormDialog<T extends CollectionRow>({
               ))}
             </SelectContent>
           </Select>
+        ) : field.type === 'file' && field.multiple && chosen.length ? (
+          <SeveralFiles
+            id={id}
+            files={chosen}
+            noun={config.noun}
+            onRemove={(index) => removeChosen(field, index)}
+          />
         ) : field.type === 'file' ? (
           <FileField
             id={id}
@@ -512,6 +620,7 @@ export function EntityFormDialog<T extends CollectionRow>({
             preview={previews[field.name] ?? values[field.name]}
             fileName={files[field.name]?.name}
             onPick={(file) => pickFile(field, file)}
+            onPickSeveral={field.multiple && mode === 'add' && several ? (picked) => pickSeveral(field, picked) : undefined}
           />
         ) : field.type === 'image' ? (
           <div className="flex items-center gap-2">
@@ -533,18 +642,7 @@ export function EntityFormDialog<T extends CollectionRow>({
             <ImageUploadButton
               onPick={(file) => pickFile(field, file)}
               hasFile={Boolean(files[field.name])}
-              onClear={() => {
-                setFiles((prev) => {
-                  const next = { ...prev };
-                  delete next[field.name];
-                  return next;
-                });
-                setPreviews((prev) => {
-                  const next = { ...prev };
-                  delete next[field.name];
-                  return next;
-                });
-              }}
+              onClear={() => dropSingle(field.name)}
             />
             {(previews[field.name] || (value && !imageFailed[field.name])) && (
               <img
@@ -661,7 +759,7 @@ export function EntityFormDialog<T extends CollectionRow>({
           <fieldset disabled={saving || uploading} className="min-w-0 space-y-4">
           {saveError && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{saveError}</p>}
           <div className={config.formLayout === 'wide' ? 'grid grid-cols-1 gap-4 sm:grid-cols-2' : 'space-y-4'}>
-            {config.fields.filter((field) => !field.advanced && (mode === 'edit' || !field.editOnly) && (field.shownWhen?.(values) ?? true)).map(renderField)}
+            {config.fields.filter((field) => !field.advanced && (mode === 'edit' || !field.editOnly) && !(chosen.length && field.singleOnly) && (field.shownWhen?.(values) ?? true)).map(renderField)}
           </div>
           {config.formEnhancement?.({ values, onChange: (picked) => setValues((prev) => ({ ...prev, ...picked })), mode })}
           {config.fields.some((field) => field.advanced) && (
@@ -689,8 +787,10 @@ export function EntityFormDialog<T extends CollectionRow>({
             {uploading || saving ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                {uploading ? 'Uploading…' : 'Saving…'}
+                {progress || (uploading ? 'Uploading…' : 'Saving…')}
               </>
+            ) : chosen.length ? (
+              `Add ${chosen.length} ${chosen.length === 1 ? config.noun.singular : config.noun.plural}`
             ) : mode === 'add' ? (
               `Add ${config.noun.singular}`
             ) : (
@@ -698,6 +798,7 @@ export function EntityFormDialog<T extends CollectionRow>({
             )}
           </Button>
         </div>
+        <p role="status" className="sr-only">{progress && `Adding ${progress}`}</p>
       </DialogContent>
     </Dialog>
     {deleteDialog}

@@ -1,9 +1,10 @@
-import { MapPin, Image as ImageIcon } from '@/components/ui/icons';
+import { ArrowDown, History, MapPin, Image as ImageIcon } from '@/components/ui/icons';
 import { DetailSection } from '@/components/cards/CardDetailDialog';
 import { uploadPhoto } from '@/lib/storage';
 import { saveCameraDetails } from './camera-details';
 import { CameraDetails } from './CameraDetails';
 import { PhotoViewer } from './PhotoViewer';
+import { newestFirst, oldestFirst } from './sorting';
 import { NameLink } from '@/collections/components/NameLink';
 import type { CollectionConfig, CollectionRow } from '@/collections/types';
 
@@ -39,6 +40,12 @@ export const photosCollection: CollectionConfig<PhotoRow> = {
 
   facets: [],
 
+  // The owner's page adds "Date taken" (PhotosPage): visitors may not read it.
+  sortOptions: [
+    { key: 'newest', label: 'Newest first', icon: ArrowDown, compare: newestFirst },
+    { key: 'oldest', label: 'Oldest first', icon: History, compare: oldestFirst },
+  ],
+
   card: {
     variant: 'media',
     imageFit: 'contain',
@@ -60,6 +67,7 @@ export const photosCollection: CollectionConfig<PhotoRow> = {
       label: 'Image',
       type: 'file',
       required: true,
+      multiple: true,
       accept: 'image/jpeg,image/png,image/webp,image/gif,image/heic,.heic,.heif',
       maxBytes: 50 * 1024 * 1024,
       placeholder: 'JPEG, PNG, WebP, GIF or HEIC up to 50MB',
@@ -68,6 +76,7 @@ export const photosCollection: CollectionConfig<PhotoRow> = {
       name: 'caption',
       label: 'Caption',
       type: 'text',
+      singleOnly: true,
       placeholder: 'Describe this moment...',
     },
     {
@@ -86,6 +95,7 @@ export const photosCollection: CollectionConfig<PhotoRow> = {
       name: 'description',
       label: 'Description',
       type: 'textarea',
+      singleOnly: true,
       rows: 4,
       placeholder: 'What was happening, why it was worth taking...',
     },
