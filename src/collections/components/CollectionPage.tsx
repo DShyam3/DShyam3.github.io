@@ -84,6 +84,7 @@ function CollectionPageView<T extends CollectionRow>({
     setSearch,
     countFor,
     addItem,
+    several,
     updateItem,
     removeItem,
   } = useCollection(config, details);
@@ -223,6 +224,7 @@ function CollectionPageView<T extends CollectionRow>({
                     mode="add"
                     config={config}
                     onSubmit={(values) => addItem(values)}
+                    several={several}
                     shared={shared}
                     onShared={() => navigate({ search: '' }, { replace: true })}
                     trigger={<ActionButton icon={Plus} label="Add" aria-label={`Add ${config.noun.singular}`} className="max-sm:min-w-11" labelClassName="max-sm:hidden" />}

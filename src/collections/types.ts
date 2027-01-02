@@ -142,6 +142,18 @@ export interface FieldDef<T> {
   /** `file` only: accepted MIME types, and the size cap in bytes. */
   accept?: string;
   maxBytes?: number;
+  /** `file` only, on a form with one file field: several may be chosen when adding, one row each. */
+  multiple?: boolean;
+  /** About one file alone: hidden while several are chosen. */
+  singleOnly?: boolean;
+}
+
+/** Saves the rows of a batch without a notice each; `done` once at the end puts them on the page. */
+export interface SeveralAdds {
+  add: (values: Record<string, unknown>) => Promise<void>;
+  /** Whether a row already holds this address: a save whose answer was lost must not be repeated. */
+  recorded: (field: string, url: string) => Promise<boolean>;
+  done: () => Promise<unknown>;
 }
 
 /** Values the form holds while being edited -- every input is a string. */

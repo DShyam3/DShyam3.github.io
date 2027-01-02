@@ -1,8 +1,12 @@
 import { useMemo, useCallback, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { supabase } from '@/integrations/supabase/client';
+import { flushPublicQueryPersistence } from '@/lib/query-cache-persistence';
 import { putInAddress, useChoice, useSearchText } from '@/hooks/useChoice';
 import { supabaseTableQuery, useSupabaseTable, type TableReadOptions } from '@/hooks/useSupabaseTable';
-import type { CollectionConfig, CollectionRow, OwnerDetails } from './types';
+import type { CollectionConfig, CollectionRow, OwnerDetails, SeveralAdds } from './types';
 import { attachedPictures, pictureFields, removeUnusedFiles } from './stored-files';
 import { matchesWords } from './record-search';
 import { ALL, applyFacets, countFilters, filtersIn, filtersOut, nextFilters, searchFilters } from './facets';
@@ -119,6 +123,23 @@ export function useCollection<T extends CollectionRow>(config: CollectionConfig<
     [config.facets, data, search, searched, filters, applied],
   );
 
+  const queryClient = useQueryClient();
+  const several: SeveralAdds = {
+    add: async (values) => {
+      const { error } = await (supabase as unknown as SupabaseClient).from(config.table).insert(values);
+      if (error) throw error;
+    },
+    recorded: async (field, url) => {
+      const { data, error } = await (supabase as unknown as SupabaseClient).from(config.table).select('id').eq(field, url).limit(1);
+      if (error) throw error;
+      return data.length > 0;
+    },
+    done: async () => {
+      await refresh();
+      await flushPublicQueryPersistence(queryClient);
+    },
+  };
+
   const picturesOf = (id: string) => {
     const row = data.find((item) => item.id === id);
     return pictureFields(config).flatMap((field) => (row?.[field] ? [String(row[field])] : []));
@@ -142,6 +163,7 @@ export function useCollection<T extends CollectionRow>(config: CollectionConfig<
     setSearch,
     countFor,
     addItem: details?.add ?? addItem,
+    several,
     updateItem: async (id: string, updates: Partial<T>) => {
       const before = picturesOf(id);
       const save = (changes: Partial<T>) => updateItem({ id, updates: changes });
