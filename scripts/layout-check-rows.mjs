@@ -74,6 +74,9 @@ const subscriptions = [
   ['Example Bank Account', 5, 'monthly', { id: 'club-lloyds', pick: 'vue', tickets: [{ left: 1, of: 6, until: day(-40) }, { left: 6, of: 6, until: day(-400) }] }], ['Disney+', 99.9, 'annually', null],
 ].map(([name, amount, frequency, plan]) => ({ ...money(), name, amount, frequency, plan, due_date: 9, due_month: 4, category: 'Subscriptions', detection_key: null, is_paid: false, last_paid_date: null, linked_account_id: accounts[0].id, linked_budget_item_id: null, paid_for_due_date: null, pays_account_id: null, provider: null, status: 'active', tag: null }));
 const hiding = [...times(5, i => payment('Example Dental Plan', 'Health', 14.2, day(i * 30 + 2), i * 3)), payment('Cashback Reward', 'Income', -12.34, day(3), 0),
+  // A phone network that took over from another, and three that ended: one known, one a brand, one an app store's.
+  payment('Lebara', 'Utilities', 4.1, day(20), 0), ...times(5, i => payment('O2 - D11111111', 'Utilities', 13.3, day(i * 30 + 38), 0)),
+  ...times(7, i => payment('EE Limited', 'Utilities', 21.5, day(i * 30 + 400), 0)), ...times(6, i => payment('PureGym', 'Health', 24.5, day(i * 30 + 300), 0)), ...times(5, i => payment('Apple / iTunes', 'Entertainment', 6.49, day(i * 30 + 200), 0)),
   // One just started, one that comes yearly, and a card known only from a file that ends weeks ago.
   payment('Netflix', 'Entertainment', 7.5, day(4), 0), payment('Vehicle Tax', 'Transport', 33, day(150), 0),
   { ...payment('Mock Books', 'Hobbies', 9, day(40), 0), id: 'statement_example', account_id: filed.id, bank_account_id: filed.id }];

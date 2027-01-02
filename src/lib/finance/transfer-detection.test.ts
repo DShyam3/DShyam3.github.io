@@ -472,6 +472,22 @@ describe('isHighConfidenceTransferPair', () => {
     expect(isHighConfidenceTransferPair(pair!)).toBe(true);
   });
 
+  it('still pairs a transfer whose reference says refund', () => {
+    expect(findTransferPairCandidates([
+      tx({ id: 'out', amount: 50, accountId: 'chase', name: 'To Example Bank', providerCategory: 'transfer' }),
+      tx({ id: 'in', amount: -50, accountId: 'lloyds', name: 'Trip refund', providerCategory: 'transfer' }),
+    ])).toHaveLength(1);
+  });
+
+  it('never pairs money a shop or bank gave back with a purchase', () => {
+    for (const name of ['CLUB LLOYDS WAIVED', '(Refund) - Example Shop']) {
+      expect(findTransferPairCandidates([
+        tx({ id: 'out', amount: 5, accountId: 'chase', accountType: 'checking', name: 'Example Photo Booth' }),
+        tx({ id: 'in', amount: -5, accountId: 'lloyds', accountType: 'credit', accountName: 'Club Lloyds', name }),
+      ])).toEqual([]);
+    }
+  });
+
   it('marks account-name matches as high confidence', () => {
     const [pair] = findTransferPairCandidates([
       tx({ id: 'out', amount: 200, accountId: 'hsbc', accountName: 'HSBC Current', name: 'To Revolut' }),

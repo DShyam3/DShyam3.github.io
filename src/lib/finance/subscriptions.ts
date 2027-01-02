@@ -17,13 +17,17 @@ const PERIOD_DAYS: Record<RecurringBill['frequency'], number> = { weekly: 7, mon
 const PER_YEAR: Record<RecurringBill['frequency'], number> = { weekly: 52, monthly: 12, quarterly: 4, annually: 1 };
 /** A bank that stopped sending payments is waited for this long before its subscriptions count as stopped. */
 const BANK_LAG_DAYS = 92;
+/** One that began within this long is new. */
+const NEW_DAYS = 92;
+/** A new one starts up to this long after the last payment of the one it took over from. A phone network may still send a final bill. */
+const HANDOVER_DAYS = { gap: 62, finalBill: 35 };
 /** People settle up within about this long. */
 const PAY_BACK_DAYS = 14;
 
 const dayOf = (date: string): number => epochDay(date) ?? 0;
 const pence = (row: MockTransaction): number => Math.round((row.chargedAmount ?? row.amount) * 100);
-const accountOf = (row: MockTransaction): string => row.bankAccountId || row.accountId || '';
-const byNewest = (rows: readonly MockTransaction[]): MockTransaction[] => [...rows].sort((a, b) => b.date.localeCompare(a.date));
+export const accountOf = (row: MockTransaction): string => row.bankAccountId || row.accountId || '';
+export const byNewest = (rows: readonly MockTransaction[]): MockTransaction[] => [...rows].sort((a, b) => b.date.localeCompare(a.date));
 
 /** Whether a rhythm was still going at the last payment its account sent. */
 export const stillPaid = (payments: readonly MockTransaction[], frequency: RecurringBill['frequency'], newest: ReadonlyMap<string, string>, today: string): boolean => {
@@ -108,7 +112,11 @@ export interface Subscription {
   paidBack: { total: number; people: number };
   /** Missing once it is saved. */
   found?: { by: FoundBy; candidate?: RecurringCandidate };
+  /** What did the same job and was last paid as this one began: it may have taken over. */
+  replaces?: Replaced;
 }
+
+export interface Replaced { plan: SubscriptionPlan; bill?: RecurringBill; payments: MockTransaction[] }
 
 export interface SubscriptionRows {
   bills: readonly RecurringBill[];
@@ -137,19 +145,19 @@ const BANKS: ReadonlySet<string> = new Set(['lloyds', 'barclaycard', 'barclays',
 
 const MORE_BANKS = /\b(starling|halifax|mbna|capital one|first direct|virgin money)\b/i;
 /** Money the bank says went to somebody, whatever their name also means. */
-const isToPerson = (name: string): boolean => /^((bill )?payment |sent )?to\s/i.test(name.trim());
+export const isToPerson = (name: string): boolean => /^((bill )?payment |sent )?to\s/i.test(name.trim());
 
 /** A shop, a card being paid off, or a person: paid often, subscribed to never. */
-const isNoSubscription = (name: string): boolean => {
+export const isNoSubscription = (name: string): boolean => {
   const slug = brandOf(name)?.slug;
   return slug !== undefined && (NON_SUBSCRIPTION_SLUGS.has(slug) || BANKS.has(slug)) || MORE_BANKS.test(name) || ['Food & Drink', 'Transportation'].includes(merchantCategoryFor(name) ?? '')
     || !['brand', 'initials'].includes(payeeMark(name).kind) || isToPerson(name);
 };
 
 /** Brands that bill for other people's subscriptions under their own name. */
-const STORES: ReadonlySet<string> = new Set(['apple', 'google', 'paypal', 'amazon']);
+export const STORES: ReadonlySet<string> = new Set(['apple', 'google', 'paypal', 'amazon']);
 
-const payee = (row: MockTransaction): string => row.merchant?.trim() || row.name;
+export const payee = (row: MockTransaction): string => row.merchant?.trim() || row.name;
 
 /** Payments no bill and no suggestion accounts for. */
 const unexplained = ({ paidByBill, candidates, ledger, today }: SubscriptionRows): MockTransaction[] => {
@@ -172,9 +180,16 @@ const atKnownPrices = ({ bills, today }: SubscriptionRows, rest: readonly MockTr
     .filter(candidate => !bills.some(bill => candidateMatchesBill(candidate, bill)));
 };
 
+/** Its latest stretch: what came before a gap this long was another time. */
+const latestRun = (oldestFirst: readonly MockTransaction[], gapDays: number): MockTransaction[] => {
+  let from = oldestFirst.length - 1;
+  while (from > 0 && dayOf(oldestFirst[from]!.date) - dayOf(oldestFirst[from - 1]!.date) <= gapDays) from -= 1;
+  return oldestFirst.slice(Math.max(0, from));
+};
+
 /** From here one payment is a year of it, not a month, but for those that reach this by the month. */
 const YEAR_PRICE_PENCE = 4000;
-const DEAR_BY_THE_MONTH: ReadonlySet<string> = new Set(['chatgpt', 'claude', 'google-ai-pro', 'o2']);
+const DEAR_BY_THE_MONTH: ReadonlySet<string> = new Set(['chatgpt', 'claude', 'google-ai-pro', 'cursor']);
 
 /**
  * Ones too new to have a rhythm, so they are asked about before they have cost much: a first payment to a service sold
@@ -190,25 +205,52 @@ const justStarted = ({ bills, paidByBill, today }: SubscriptionRows, rest: reado
     groups.set(key, [...(groups.get(key) ?? []), row]);
   }
   return [...groups].flatMap(([key, group]) => {
-    const payments = byNewest(group).reverse();
-    const [before, last] = [payments[payments.length - 2], payments[payments.length - 1]!];
+    const ever = byNewest(group).reverse();
+    const run = latestRun(ever, NEW_DAYS);
+    const [before, last] = [run[run.length - 2], run[run.length - 1]!];
     const name = payee(last);
     const store = STORES.has(brandOf(name)?.slug ?? '');
     const plan = planNamed(name);
     if (isToPerson(name) || (plan ? outPlans.has(plan.id) : !store && outNames.has((JSON.parse(key) as string[])[0]!))) return [];
     const apart = before ? dayOf(last.date) - dayOf(before.date) : 0;
-    const twice = payments.length === 2 && pence(before!) === pence(last) && apart >= 26 && apart <= 35;
+    const twice = run.length === 2 && pence(before!) === pence(last) && apart >= 26 && apart <= 35;
     // A shop's own price repeats by chance.
     if (!plan && (!twice || ['Shopping', 'Travel'].includes(merchantCategoryFor(name) ?? '') && !store)) return [];
-    const yearly = plan?.yearly || plan && !twice && !DEAR_BY_THE_MONTH.has(plan.id) && pence(last) >= YEAR_PRICE_PENCE;
+    const yearly = plan?.yearly || plan && !twice && !DEAR_BY_THE_MONTH.has(plan.id) && plan.kind !== 'phone' && pence(last) >= YEAR_PRICE_PENCE;
+    const payments = yearly ? ever : run;
     // Two paid on one day renew together.
     const amount = yearly ? payments.filter(row => row.date === last.date).reduce((sum, row) => sum + pence(row), 0) / 100 : pence(last) / 100;
+    // A last bill after it was stopped is not a new start.
+    if (run.length === 1 && plan && bills.some(bill => bill.status === 'inactive' && planOf(bill)?.id === plan.id
+      && (paidByBill.get(bill.id) ?? []).some(row => row.date <= last.date && dayOf(last.date) - dayOf(row.date) <= HANDOVER_DAYS.gap))) return [];
     const priced = pricedCandidate(payments);
     // A store keeps its price in the key: its bare name is every subscription it bills for.
     const candidate: RecurringCandidate = { ...priced, key: store ? priced.key : key, amount, frequency: yearly ? 'annually' : 'monthly' };
     return stillPaid(payments, candidate.frequency, newest, today) && !bills.some(bill => candidateMatchesBill(candidate, bill))
       && (plan || !billLikeCandidate(candidate, bills, paidByBill)) ? [{ candidate, plan }] : [];
   });
+};
+
+/** The one a new one may have taken over from: a phone network for another, say. */
+const replacedBy = ({ plan, payments }: Subscription, { bills, ledger, today }: SubscriptionRows): Replaced | undefined => {
+  if (!plan?.kind) return undefined;
+  const others = new Map<SubscriptionPlan, MockTransaction[]>();
+  for (const row of ledger) {
+    const other = row.amount > 0 && row.date <= today && !isToPerson(payee(row)) ? planNamed(payee(row)) : undefined;
+    if (other?.kind === plan.kind) others.set(other, [...(others.get(other) ?? []), row]);
+  }
+  // From every payment to it: a network whose reference changes is not new each time.
+  const began = latestRun([...byNewest([...payments, ...others.get(plan) ?? []])].reverse(), NEW_DAYS)[0];
+  if (!began || dayOf(today) - dayOf(began.date) > NEW_DAYS) return undefined;
+  others.delete(plan);
+  return [...others].map(([other, rows]) => ({ plan: other, payments: byNewest(rows) })).filter(old => {
+    const gap = dayOf(began.date) - dayOf(old.payments[0]!.date);
+    return gap <= HANDOVER_DAYS.gap && gap >= (plan.kind === 'phone' ? -HANDOVER_DAYS.finalBill : 0)
+      && latestRun([...old.payments].reverse(), NEW_DAYS)[0]!.date < began.date;
+  }).sort((a, b) => b.payments[0]!.date.localeCompare(a.payments[0]!.date)).map(old => {
+    const own = bills.filter(bill => !bill.paysAccountId && planOf(bill)?.id === old.plan.id);
+    return { ...old, bill: own.find(isActiveRecurring) ?? own[0] };
+  }).find(old => old.bill?.status !== 'inactive');
 };
 
 /** Every subscription, saved or not, dearest first. */
@@ -278,7 +320,10 @@ export const subscriptionsOf = (rows: SubscriptionRows): Subscription[] => {
     return sub.free ? [] : [sub];
   });
 
-  return [...known, ...started].sort((a, b) => b.yearly - a.yearly || a.name.localeCompare(b.name));
+  const every = [...known, ...started].map(sub => (sub.found ? { ...sub, replaces: replacedBy(sub, rows) } : sub));
+  // The new one's question settles the old one, so it is not asked about as well.
+  const handedOver = new Set(every.flatMap(sub => sub.replaces?.plan.id ?? []));
+  return every.filter(sub => !sub.found || !sub.plan || !handedOver.has(sub.plan.id)).sort((a, b) => b.yearly - a.yearly || a.name.localeCompare(b.name));
 };
 
 const addUp = (subs: readonly Subscription[]): number => subs.reduce((sum, sub) => sum + Math.round(sub.yearly * 100), 0) / 100;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { asBillPlan, atThisMonthsPrice, fullOn, priceOn, settlePrice } from './bill-plan';
-import { detectRecurringPayments, recurringPayments } from './recurring-detection';
+import { candidateMatchesBill, detectRecurringPayments, recurringPaymentKey, recurringPayments } from './recurring-detection';
 import { benefitsOf, costInYear, coveredBy, risesAhead, sameJob, storageOf, subscriptionsOf, ticketsOf, yearTotals } from './subscriptions';
 import type { MockTransaction, RecurringBill } from './types';
 
@@ -18,7 +18,7 @@ const read = (bills: RecurringBill[], all: MockTransaction[], today = TODAY) => 
   return subscriptionsOf({
     bills, ledger, all, today,
     paidByBill: new Map(bills.map(one => [one.id, recurringPayments(ledger, one, today)])),
-    candidates: detectRecurringPayments(ledger, today).filter(c => !bills.some(one => one.name.toLowerCase() === c.name.toLowerCase())),
+    candidates: detectRecurringPayments(ledger, today).filter(c => !bills.some(one => one.name.toLowerCase() === c.name.toLowerCase() || candidateMatchesBill(c, one))),
   });
 };
 
@@ -181,6 +181,30 @@ describe('what Finance had missed', () => {
     }
     expect(read([], two('Example Pot', 'Transfers'))).toEqual([]);
     expect(read([], [row('DISNEY STORE LEEDS', 25, '2027-03-02')])).toEqual([]);
+  });
+
+  it('asks whether a new network took over, in place of asking about the old one', () => {
+    const O2 = 'O2 - D11111111';
+    const o2 = months(O2, 14, '04', ['2026-10', '2026-11', '2026-12', '2027-01', '2027-02']);
+    // Charged twice at the start and one handed back; once years before too.
+    const lebara = [row('Lebara', 3, '2023-01-09'), row('Lebara', 3, '2027-02-20'), row('Lebara', 3, '2027-02-20'), row('Lebara', -3, '2027-03-02')];
+    const no = bill(O2, 14, { id: 'no', status: 'dismissed', detectionKey: recurringPaymentKey(O2, 'card') });
+    const asked = (bills: RecurringBill[], all: MockTransaction[], today = TODAY) => read(bills, all, today).map(sub => [sub.name, sub.found?.by, sub.replaces?.plan.name, sub.replaces?.bill?.id]);
+    expect(asked([no], [...o2, ...lebara])).toEqual([['Lebara', 'new', 'O2', 'no']]);
+    expect(read([no], [...o2, ...lebara])[0]).toMatchObject({ yearly: 33, usual: null, payments: [{ date: '2027-02-20' }, { date: '2027-02-20' }] });
+    expect(asked([], [...o2, ...lebara])).toEqual([['Lebara', 'new', 'O2', undefined]]);
+    // A saved one stays until the answer, and a stopped one is not asked about.
+    expect(asked([{ ...no, status: 'active' }], [...o2, ...lebara]).sort()).toEqual([['Lebara', 'new', 'O2', 'no'], ['O2', undefined, undefined, undefined]]);
+    expect(asked([{ ...no, status: 'inactive' }], [...o2, ...lebara])).toEqual([['Lebara', 'new', undefined, undefined]]);
+    // Still paid a month on for something else: two at once.
+    expect(asked([], [...months('OPENAI', 20, '04', LAST_SIX), row('ANTHROPIC', 18, '2027-02-20')]).map(([name, , old]) => [name, old]).sort()).toEqual([['ChatGPT', undefined], ['Claude', undefined]]);
+    // A last bill under a new reference is not a new start, before the switch is answered or after.
+    const last = row('O2 - D22222222', 7, '2027-03-02');
+    expect(asked([{ ...no, status: 'inactive' }], [...o2, ...lebara, last])).toEqual([['Lebara', 'new', undefined, undefined]]);
+    const ee = ['2026-10', '2026-11', '2026-12', '2027-01', '2027-02'].map((month, i) => row(`EE Limited - Q1000000${i}`, 15 + i, `${month}-24`));
+    expect(asked([], [...ee, row('Lebara', 5, '2027-02-10')]).map(([name, , old]) => [name, old])).toEqual([['Lebara', 'EE']]);
+    // Two new at once cannot each have replaced the other.
+    expect(asked([], [row('OPENAI', 20, '2027-02-20'), row('ANTHROPIC', 18, '2027-02-20')])).toHaveLength(2);
   });
 
   it('tells a dear month from a year, and adds two yearly ones paid on one day', () => {

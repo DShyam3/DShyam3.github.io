@@ -36,7 +36,7 @@ const withPrice = (key: string, pence: number): string => JSON.stringify([...(JS
 const partsOfKey = (key: string): unknown[] => {
   try { const parts: unknown = JSON.parse(key); return Array.isArray(parts) ? parts : []; } catch { return []; }
 };
-const priceInKey = (key: string): number | undefined => { const price = partsOfKey(key)[2]; return typeof price === 'number' ? price : undefined; };
+export const priceInKey = (key: string): number | undefined => { const price = partsOfKey(key)[2]; return typeof price === 'number' ? price : undefined; };
 const withoutPrice = (key: string): string => (priceInKey(key) === undefined ? key : JSON.stringify(partsOfKey(key).slice(0, 2)));
 /** A name with no price means every payment under it, those of one price included. */
 const keysMeet = (a: string, b: string): boolean => a === b || withoutPrice(a) === b || a === withoutPrice(b);
@@ -480,8 +480,9 @@ export const detectRecurringPayments = (
   // visited twice in a month is a habit.
   const { min, max } = rhythm('monthly');
   for (const key of new Set(loose.map(paymentKey))) {
-    const rows = groups.get(key)!;
-    if (rows.some(row => claimed.has(row.id))) continue;
+    // What it cost before may be a series already, which ended.
+    const rows = groups.get(key)!.filter(row => !claimed.has(row.id));
+    if (rows.length < 3 || rows[rows.length - 1] !== groups.get(key)!.at(-1)) continue;
     const payments = rows.filter((row, index) => index === 0 || row.date !== rows[index - 1]!.date);
     if (new Set(payments.slice(-3).map(pricePence)).size !== 1) continue;
     const cameBack = (series: MockTransaction[]) => {

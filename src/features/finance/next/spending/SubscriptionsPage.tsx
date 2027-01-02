@@ -6,33 +6,43 @@ import { latestCashback } from '@/lib/finance/cashback';
 import { toISODate } from '@/lib/finance/dates';
 import { auditSubscriptions } from '@/lib/finance/subscription-audit';
 import { detectSubscriptionLifecycles, subscriptionPayments } from '@/lib/finance/subscription-lifecycle';
+import { everySubscription, pastOf, type SubscriptionSpend } from '@/lib/finance/subscription-history';
 import { KIND_LABEL, storageSize, type Kind } from '@/lib/finance/subscription-plans';
 import { benefitsOf, sameJob, yearTotals, type Subscription } from '@/lib/finance/subscriptions';
-import type { RecurringBill } from '@/lib/finance/types';
+import type { MockTransaction, RecurringBill } from '@/lib/finance/types';
 import { formatMonthYear } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 import { MerchantAvatar } from '../../components/MerchantAvatar';
 import { useFinanceData } from '../../FinanceDataContext';
 import { useSpendingLedger } from '../../useSpendingLedger';
 import { formatGBP, formatWholeGBP } from '../../utils/calculations';
-import { ThingName } from '../links/pieces';
-import { keyOf } from '../links/things';
 import { filesBehind, lastPayments } from '../accounts/accounts-model';
 import { PageHead } from '../PageHead';
 import { CARD, FIGURE, OpenRow, STACK } from '../ui';
 import { Overlaps, PriceRises, YoursToUse } from './SubscriptionExtras';
 import { SubscriptionCheck } from './SubscriptionCheck';
+import { AllTime, UsedToHave } from './SubscriptionHistory';
 import { SubscriptionSheet } from './SubscriptionSheet';
 import { dayText, priceText, sizeText } from './subscription-words';
 
 interface SubscriptionsPageProps {
   subs: readonly Subscription[];
+  bills: readonly RecurringBill[];
+  /** The bank payments of each bill, by its id. */
+  paidByBill: ReadonlyMap<string, readonly MockTransaction[]>;
   busy: boolean;
   /** Why the figures cannot be trusted yet, if they cannot. */
   unavailable: string | null;
   onAdd: () => void;
   /** Saves one that was found, under the name shown. */
   onSaveFound: (sub: Subscription) => void;
+  /** Saves one that was found, and stops the one it took over from. */
+  onReplace: (sub: Subscription) => void;
+  /** No longer paid: kept with those there used to be. */
+  onStop: (sub: Subscription) => void;
+  onPayAgain: (bill: RecurringBill) => void;
+  onNamePast: (one: SubscriptionSpend) => void;
+  onLeaveOutPast: (one: SubscriptionSpend) => void;
   /** Opens the bill card for one that was found, to say what it is. */
   onName: (sub: Subscription) => void;
   /** Not a subscription: never asked about again. */
@@ -55,13 +65,15 @@ const why = ({ found, plan, paidBack, payments, bill }: Subscription): string =>
     case 'price': { const size = storageSize(bill, plan); return size ? `The price of ${sizeText(size)} of ${plan!.name}.` : `A price ${plan!.name} charges.`; }
     case 'new': {
       if (bill.frequency === 'annually') return `Paid in ${formatMonthYear(last.date)}. This usually comes once a year.`;
-      return payments.length > 1 ? 'The same price twice, a month apart.' : 'Paid once so far. This is usually monthly.';
+      return payments.some(row => row.date !== last.date) ? 'The same price twice, a month apart.' : 'Paid once so far. This is usually monthly.';
     }
     default: return payments.length > 1 ? `Paid ${payments.length} times since ${formatMonthYear(payments[payments.length - 1]!.date)}.` : 'Never saved.';
   }
 };
 
-export default function SubscriptionsPage({ subs, busy, unavailable, onAdd, onSaveFound, onName, onLeaveOut, onEditBill, onSaveBill }: SubscriptionsPageProps) {
+export default function SubscriptionsPage({
+  subs, bills, paidByBill, busy, unavailable, onAdd, onSaveFound, onReplace, onStop, onPayAgain, onNamePast, onLeaveOutPast, onName, onLeaveOut, onEditBill, onSaveBill,
+}: SubscriptionsPageProps) {
   const { bankAccounts, mockTransactions, transferExcludedIds } = useFinanceData();
   const { ledger } = useSpendingLedger();
   const today = toISODate(new Date());
@@ -71,13 +83,15 @@ export default function SubscriptionsPage({ subs, busy, unavailable, onAdd, onSa
 
   const totals = yearTotals(subs);
   const found = subs.filter(sub => sub.found);
-  const asked = found[0];
+  // One that settles two at once comes first.
+  const asked = found.find(sub => sub.replaces) ?? found[0];
   const edited = subs.find(sub => sub.id === editing && !sub.found);
 
   const radar = useMemo(() => {
     const all = detectSubscriptionLifecycles(subscriptionPayments(ledger), today).subscriptions;
-    return { all, stopped: all.filter(one => one.status === 'cancelled'), rises: new Map(auditSubscriptions(all, today).priceRises.map(rise => [rise.id, rise])) };
+    return { all, rises: new Map(auditSubscriptions(all, today).priceRises.map(rise => [rise.id, rise])) };
   }, [ledger, today]);
+  const every = useMemo(() => everySubscription({ bills, paidByBill, ledger, today }, subs, radar.all), [bills, paidByBill, ledger, today, subs, radar]);
   const cashback = useMemo(() => {
     const last = latestCashback(mockTransactions, { accounts: bankAccounts, excludedIds: transferExcludedIds }, today);
     const account = last && bankAccounts.find(one => one.id === last.accountId);
@@ -120,7 +134,7 @@ export default function SubscriptionsPage({ subs, busy, unavailable, onAdd, onSa
   );
 
   if (unavailable) return <div className={STACK}>{head}<p className={cn(CARD, 'p-4 text-sm text-muted-foreground sm:p-6')}>{unavailable}, so subscriptions cannot be worked out.</p></div>;
-  if (subs.length === 0) return <div className={STACK}>{head}<p className={cn(CARD, 'p-4 text-sm text-muted-foreground sm:p-6')}>No subscriptions yet. Add one, or they show here once your bank has sent a few months of payments.</p></div>;
+  if (subs.length === 0 && every.length === 0) return <div className={STACK}>{head}<p className={cn(CARD, 'p-4 text-sm text-muted-foreground sm:p-6')}>No subscriptions yet. Add one, or they show here once your bank has sent a few months of payments.</p></div>;
 
   return (
     <div className={STACK}>
@@ -158,19 +172,28 @@ export default function SubscriptionsPage({ subs, busy, unavailable, onAdd, onSa
                     <b className="[overflow-wrap:anywhere]">{paidWith(asked)}</b>
                     <span className="[overflow-wrap:anywhere]">{priceText(asked, today)}, last on {dayText(asked.payments[0]!.date, today)}{account(asked) ? `, from ${account(asked)}` : ''}</span>
                     <span className="text-muted-foreground [overflow-wrap:anywhere]">{why(asked)}</span>
+                    {asked.replaces && <span className="[overflow-wrap:anywhere]"><b>Did {asked.name} replace {asked.replaces.plan.name}?</b> You last paid {asked.replaces.plan.name} on {dayText(asked.replaces.payments[0]!.date, today)}.</span>}
                   </div>
                 </div>
                 {/* A held Enter presses again and again, and would answer the next one unseen. */}
                 <div className="flex flex-wrap gap-2" onKeyDown={event => { if (event.repeat) event.preventDefault(); }}>
-                  {asked.found!.by === 'dismissed' ? (
+                  {asked.replaces ? (
+                    <>
+                      <Button type="button" className="h-auto min-h-11 whitespace-normal aria-disabled:opacity-50" aria-disabled={busy} onClick={() => answer(onReplace)}>Yes, it did</Button>
+                      <Button type="button" variant="outline" className={choice} aria-disabled={busy} onClick={() => answer(onSaveFound)}>No, I have both</Button>
+                      <Button type="button" variant="outline" className={choice} aria-disabled={busy} onClick={() => answer(onLeaveOut)}>Not a subscription</Button>
+                    </>
+                  ) : asked.found!.by === 'dismissed' ? (
                     <>
                       <Button type="button" className="h-11 aria-disabled:opacity-50" aria-disabled={busy} onClick={() => answer(onSaveFound)}>Save it</Button>
+                      <Button type="button" variant="outline" className={choice} aria-disabled={busy} onClick={() => answer(onStop)}>I stopped it</Button>
                       <Button type="button" variant="outline" className={choice} aria-disabled={busy} onClick={() => answer(onLeaveOut)}>Leave it out</Button>
                     </>
                   ) : (
                     <>
                       <Button type="button" className="h-auto min-h-11 whitespace-normal aria-disabled:opacity-50" aria-disabled={busy} onClick={() => answer(onSaveFound)}>{asked.plan ? asked.name : 'Save it'}</Button>
                       {asked.plan && <Button type="button" variant="outline" className={choice} aria-disabled={busy} onClick={() => { if (!busy) onName(asked); }}>Something else</Button>}
+                      {asked.found!.by !== 'new' && <Button type="button" variant="outline" className={choice} aria-disabled={busy} onClick={() => answer(onStop)}>I stopped it</Button>}
                       <Button type="button" variant="outline" className={choice} aria-disabled={busy} onClick={() => answer(onLeaveOut)}>Not a subscription</Button>
                     </>
                   )}
@@ -212,29 +235,22 @@ export default function SubscriptionsPage({ subs, busy, unavailable, onAdd, onSa
                       ))}
                     </dl>
                     {!sub.found && (
-                      <Button type="button" variant="outline" className="h-11 self-start bg-card" disabled={busy} aria-label={`Edit ${sub.name}`} onClick={() => setEditing(sub.id)}>Edit</Button>
+                      <div className="flex flex-wrap gap-2">
+                        <Button type="button" variant="outline" className="h-11 bg-card" disabled={busy} aria-label={`Edit ${sub.name}`} onClick={() => setEditing(sub.id)}>Edit</Button>
+                        <Button type="button" variant="outline" className="h-11 bg-card" disabled={busy} aria-label={`I stopped ${sub.name}`} onClick={() => { onStop(sub); document.getElementById(HEADING)?.focus({ preventScroll: true }); }}>I stopped it</Button>
+                      </div>
                     )}
                   </div>
                 </OpenRow>
               ))}
             </ul>
-            {radar.stopped.length > 0 && (
-              <details>
-                <summary className={'flex min-h-11 cursor-pointer items-center rounded-lg text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'}>Stopped ({radar.stopped.length})</summary>
-                <ul aria-label="Stopped" className="text-sm">
-                  {radar.stopped.map(one => (
-                    <li key={one.id} className="flex items-center justify-between gap-3 border-t border-border py-2">
-                      <ThingName thing={keyOf('shop', one.slug)} className="min-w-0 truncate">{one.canonicalName}</ThingName>
-                      <span className="shrink-0 text-right text-xs text-muted-foreground">{formatGBP(one.currentAmount)} on {dayText(one.lastPaidDate, today)}</span>
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            )}
           </section>
+
+          <UsedToHave past={pastOf(every)} today={today} busy={busy} onAgain={one => onPayAgain(one.bill!)} onName={onNamePast} onLeaveOut={onLeaveOutPast} />
         </div>
 
         <div className="flex min-w-0 flex-col gap-4 lg:gap-6">
+          <AllTime every={every} today={today} />
           <PriceRises subs={subs} today={today} />
           <Overlaps subs={subs} ledger={ledger} today={today} onEdit={sub => setEditing(sub.id)} />
           <YoursToUse

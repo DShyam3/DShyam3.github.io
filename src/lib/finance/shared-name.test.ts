@@ -177,6 +177,9 @@ describe('yearly and paused subscriptions', () => {
     const longer = [...paid('Example Lenses - D100', 21, ['2025-01-24', '2025-02-24', '2025-03-24', '2025-04-24']), ...back];
     const found = detectRecurringPayments([...longer, ...paid('Example Lenses - D100', 80, ['2025-10-30'])], TODAY);
     expect(found.map(c => [c.frequency, c.payments.length])).toEqual([['monthly', 10]]);
+    // Nor does a steady year at an older price.
+    const older = paid('PureGym - D100', 19, ['2024-01-24', '2024-02-26', '2024-03-25', '2024-04-24', '2024-05-24', '2024-06-24']);
+    expect(detectRecurringPayments([...older, ...back.map(row => ({ ...row, name: 'PureGym - D100' }))], TODAY).filter(c => !c.stale)).toMatchObject([{ amount: 21, lastPaidDate: '2026-11-24' }]);
   });
 });
 

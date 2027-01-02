@@ -2277,3 +2277,17 @@ Reason: no bank sends any of it. Apple offers no way to ask how full iCloud is, 
 Decision: a price change is kept with its date, and every sum asks for the price on a day. The new price becomes the bill's amount from the month after it starts, so what was paid that month still reads as it was.
 
 Reason: typing the new price early made this month wrong, and waiting for the day meant the months ahead were wrong until then.
+
+### Old subscriptions are found from the payments, and a store's guess is not counted — 2027-01-02
+
+Decision: a subscription that ended is read from the payments each time, and nothing is saved for it unless the owner names it, stops it or takes it off. Only known plans and known brands that kept a rhythm count. Ones with the same job are added up together, so a switch reads as one line.
+
+Reason: most old ones ended before the site existed, so nobody would have saved them. Without the brand rule, money sent to a person each month and a credit card paid off both read as subscriptions.
+
+Decision: what a store such as Apple used to charge monthly is shown but left out of the total until it is named, unless it leads up to a subscription still paid.
+
+Reason: a game's pass bought by hand each month has the same name, price and day as a subscription. Only the receipt tells them apart: a subscription says when it renews, a pass says In-App Purchase. Reading the owner's mail from the site was turned down for now: Google treats it as restricted access, and it would put receipts, which carry a home address, within reach of the site.
+
+Decision: money in whose name says refund or waived never pairs with a purchase as a transfer.
+
+Reason: a bank's waived fee matched an unrelated purchase of the same amount, which then dropped out of spending.

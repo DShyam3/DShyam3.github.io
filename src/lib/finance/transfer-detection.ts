@@ -115,6 +115,9 @@ const AUTO_INTERNAL_PLATFORM_PATTERN = /\b(trading\s*212|trading\s*two\s*one\s*t
 /** Credit card repayment inflows (e.g. "PAYMENT RECEIVED - THANK YOU") when the paying bank account is untracked. */
 const CREDIT_CARD_REPAYMENT_NAME = /\b(payment\s+received|direct\s+debit\s+payment|card\s+payment|thank\s+you)\b/i;
 
+/** Money a shop or bank gave back. It matches someone's purchase by chance, and was never moved between accounts. */
+const GIVEN_BACK = /\b(refund(ed)?|waived)\b/i;
+
 const suggestsTransfer = (name: string): boolean => TRANSFER_NAME_PATTERN.test(name);
 
 const normaliseToken = (value: string): string =>
@@ -511,6 +514,8 @@ export const findTransferPairCandidates = (
     const outflowPence = pence(outflow.amount);
     for (const inflow of inflowsByPence.get(outflowPence) ?? []) {
       if (outflow.accountId === inflow.accountId) continue;
+      if (GIVEN_BACK.test(inflow.name) && ![outflow, inflow].some(row => row.providerCategory === 'transfer')
+        && !suggestsTransfer(outflow.name) && !mentionsCounterpartyAccount(outflow.name, inflow.accountName, inflow.accountIssuer)) continue;
       if (excludedPairs.has(transferPairKey(outflow.id, inflow.id))) continue;
       const daysApart = Math.abs(outflow.timestamp - inflow.timestamp) / 86_400_000;
       if (daysApart > windowDays) continue;

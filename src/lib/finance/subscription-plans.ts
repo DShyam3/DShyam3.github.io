@@ -8,8 +8,8 @@ import { subscriptionBrand } from './shared-name';
 import type { RecurringBill } from './types';
 
 /** What two subscriptions can both do. */
-export type Kind = 'ai' | 'music';
-export const KIND_LABEL: Record<Kind, string> = { ai: 'AI assistants', music: 'Music' };
+export type Kind = 'ai' | 'music' | 'phone';
+export const KIND_LABEL: Record<Kind, string> = { ai: 'AI assistants', music: 'Music', phone: 'Phone' };
 
 export interface Benefit {
   id: string;
@@ -41,6 +41,16 @@ export interface SubscriptionPlan {
   store?: { brand: string; prices: Readonly<Record<number, number | null>> };
 }
 
+/** Phone networks: people move between them, and one payment is enough to know one. Some banks add a new reference each month. */
+const NETWORKS: readonly SubscriptionPlan[] = ([
+  ['o2', 'O2', /^o2( d\d+| uk| mobile)?$/], ['ee', 'EE', /^ee( limited| ltd| mobile)?( \w*\d\w*)*$/], ['vodafone', 'Vodafone', /\bvodafone\b(?! (broadband|home))/],
+  ['three', 'Three', /^(three( uk| mobile| co uk)?|h3g( uk)?)( \w*\d\w*)*$/], ['lebara', 'Lebara', /\blebara\b/], ['giffgaff', 'giffgaff', /\bgiffgaff\b/],
+  ['voxi', 'VOXI', /\bvoxi\b/], ['smarty', 'SMARTY', /^smarty( mobile)?( \w*\d\w*)*$/], ['tesco-mobile', 'Tesco Mobile', /\btesco mobile\b/],
+  ['id-mobile', 'iD Mobile', /\bid mobile\b/], ['lyca', 'Lyca Mobile', /\blyca ?mobile\b/],
+] as const).map(([id, name, match]) => ({
+  id, name, match, kind: 'phone', gives: id === 'o2' ? [{ id: 'priority', name: 'O2 Priority', to: 'https://www.o2.co.uk/priority' }] : undefined,
+}));
+
 export const SUBSCRIPTION_PLANS: readonly SubscriptionPlan[] = [
   {
     id: 'google-ai-pro', name: 'Google AI Pro', match: /\bgoogle ai pro\b/, storage: true, sizeGb: 5000,
@@ -54,9 +64,10 @@ export const SUBSCRIPTION_PLANS: readonly SubscriptionPlan[] = [
   { id: 'apple-music', name: 'Apple Music', match: /\bapple music\b/, kind: 'music', store: { brand: 'apple', prices: { 599: null, 1099: null, 1199: null, 1699: null } } },
   { id: 'spotify', name: 'Spotify', match: /\bspotify\b/, kind: 'music' },
   { id: 'youtube-premium', name: 'YouTube Premium', match: /\byoutube ?premium\b(?! lite)/, gives: [{ id: 'youtube-music', name: 'YouTube Music', kind: 'music' }] },
-  { id: 'disney', name: 'Disney+', match: /\bdisney\b(?! (store|world|land|parks?)\b)/ },
+  { id: 'disney', name: 'Disney+', match: /\bdisney\b(?! (store|world|land|parks?|on ice)\b)/ },
   { id: 'chatgpt', name: 'ChatGPT', match: /\b(chatgpt|openai)\b/, kind: 'ai' },
   { id: 'claude', name: 'Claude', match: /\b(claude|anthropic)\b/, kind: 'ai' },
+  { id: 'cursor', name: 'Cursor', match: /\bcursor\b/, kind: 'ai' },
   {
     id: 'club-lloyds', name: 'Club Lloyds', match: /\bclub lloyds\b/,
     choose: [
@@ -73,7 +84,7 @@ export const SUBSCRIPTION_PLANS: readonly SubscriptionPlan[] = [
   { id: 'car-tax', name: 'Car tax', match: /\bdvla (evl|vehicle)\b|\bvehicle tax\b/, yearly: true },
   { id: 'tv-licence', name: 'TV Licence', match: /\btv licen[cs](e|ing)\b/ },
   { id: 'domain', name: 'Website name', match: /\b(cloudflare|namecheap|godaddy)\b/, yearly: true },
-  { id: 'o2', name: 'O2', match: /^o2( d\d+| uk| mobile)?$/, gives: [{ id: 'priority', name: 'O2 Priority', to: 'https://www.o2.co.uk/priority' }] },
+  ...NETWORKS,
 ];
 
 const byId = new Map(SUBSCRIPTION_PLANS.map(plan => [plan.id, plan]));

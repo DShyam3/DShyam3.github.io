@@ -47,11 +47,12 @@ import { useSpendingLedger } from './useSpendingLedger';
 import { useRecurringEvidence } from './useRecurringEvidence';
 import {
   assignPaidPeriod, bankNames, billsFromSameShop, billLikeCandidate, candidateMatchesBill, coverageAfterEdit, detectionKeys, draftFromCandidate, detectRecurringPayments, isRecurringPaidForPeriod,
-  joinCandidates, joinDetectionKeys, joinSameShop, linkCandidate, payRecurringEarly, tickRecurring, untickRecurring,
+  joinCandidates, joinDetectionKeys, joinSameShop, linkCandidate, payRecurringEarly, refusedKeys, tickRecurring, untickRecurring,
   type BankName, type PaidFields, type RecurringCandidate,
   HOW_OFTEN,
 } from '@/lib/finance/recurring-detection';
 import { settlePrice } from '@/lib/finance/bill-plan';
+import { candidateOfPast, type SubscriptionSpend } from '@/lib/finance/subscription-history';
 import type { Subscription } from '@/lib/finance/subscriptions';
 import type { BillPlan } from '@/lib/finance/types';
 import { useSubscriptions } from './next/spending/useSubscriptions';
@@ -393,12 +394,37 @@ function FinanceView() {
   };
 
   /** One the Subscriptions page found: a suggestion, or a bill turned down before that is still being paid. */
-  const saveFound = async ({ name, bill, plan, found }: Subscription) => {
+  const withFound = (list: RecurringBill[], { name, bill, plan, found }: Subscription, status: 'active' | 'inactive'): RecurringBill[] => {
     const candidate = found?.candidate;
-    if (candidate && recurrings.some(b => candidateMatchesBill(candidate, b))) return;
-    await persistRecurringReview(candidate
-      ? [...recurrings, { ...billFrom(candidate), name, plan: bill.plan, id: crypto.randomUUID() }]
-      : recurrings.map(r => r.id === bill.id ? { ...r, name, status: 'active', amount: bill.amount, plan: plan ? { ...r.plan, id: plan.id } : r.plan } : r));
+    if (candidate) return list.some(b => candidateMatchesBill(candidate, b)) ? list : [...list, { ...billFrom(candidate), name, status, plan: bill.plan, id: crypto.randomUUID() }];
+    return list.map(r => r.id === bill.id ? { ...r, name, status, amount: bill.amount, plan: plan ? { ...r.plan, id: plan.id } : r.plan } : r);
+  };
+  const saveFound = async (sub: Subscription) => { await persistRecurringReview(withFound(recurrings, sub, 'active')); };
+  /** Both halves of a switch are saved together, or neither. */
+  const saveReplacement = async (sub: Subscription) => {
+    const old = sub.replaces!;
+    const ended = old.bill
+      ? recurrings.map(r => r.id === old.bill!.id ? { ...r, status: 'inactive' as const, plan: { ...r.plan, out: undefined } } : r)
+      : [...recurrings, { ...billFrom(candidateOfPast(old)), name: old.plan.name, status: 'inactive' as const, plan: { id: old.plan.id }, id: crypto.randomUUID() }];
+    if (await persistRecurringReview(withFound(ended, sub, 'active'))) toast({ title: `${sub.name} saved, ${old.plan.name} stopped` });
+  };
+  const stopSubscription = async (sub: Subscription) => {
+    const saved = await persistRecurringReview(sub.found ? withFound(recurrings, sub, 'inactive') : recurrings.map(r => r.id === sub.bill.id ? { ...r, status: 'inactive' } : r));
+    if (saved) toast({ title: `${sub.name} stopped` });
+  };
+  /** The old answer takes the newer names and prices too, or it would not cover what was pressed. */
+  const widen = (bill: RecurringBill, { key }: RecurringCandidate) => ({ ...bill, detectionKey: joinDetectionKeys([...detectionKeys(bill.detectionKey), ...detectionKeys(key)], refusedKeys(bill.detectionKey)) });
+  const namePast = (one: SubscriptionSpend) => {
+    const candidate = candidateOfPast(one);
+    const own = recurrings.find(b => b.status === 'dismissed' && candidateMatchesBill(candidate, b));
+    setBillCard({ draft: { ...(own ? widen(own, candidate) : billFrom(candidate)), status: 'inactive', plan: undefined }, names: bankNames(candidate.key, candidate.payments) });
+  };
+  const leaveOutPast = async (one: SubscriptionSpend) => {
+    const candidate = candidateOfPast(one);
+    const own = new Set(recurrings.filter(b => b.status === 'dismissed' && candidateMatchesBill(candidate, b)).map(b => b.id));
+    await persistRecurringReview(own.size > 0
+      ? recurrings.map(r => own.has(r.id) ? { ...widen(r, candidate), plan: { ...r.plan, out: true } } : r)
+      : [...recurrings, { ...draftFromCandidate(candidate), id: crypto.randomUUID(), status: 'dismissed', plan: { out: true } }]);
   };
   const leaveOut = async ({ bill, found }: Subscription) => {
     if (found?.candidate) { await dismissRecurringCandidate(found.candidate); return; }
@@ -940,12 +966,19 @@ function FinanceView() {
                 <SubscriptionsPage
                   key={profileId}
                   subs={subscriptions}
+                  bills={recurrings}
+                  paidByBill={paymentEvidence}
                   busy={recurringBusy || loadingDb || !recurringDataReady}
                   unavailable={unloaded.includes('recurring_bills') ? 'Bills did not load'
                     : unloaded.includes('transactions') ? 'Payments did not load'
                     : exclusionsUnreliable ? 'Transfers did not load' : null}
                   onAdd={openAddBill}
                   onSaveFound={sub => { void saveFound(sub); }}
+                  onReplace={sub => { void saveReplacement(sub); }}
+                  onStop={sub => { void stopSubscription(sub); }}
+                  onPayAgain={bill => setRecurringStatus(bill.id, 'active')}
+                  onNamePast={namePast}
+                  onLeaveOutPast={one => { void leaveOutPast(one); }}
                   onName={sub => { if (sub.found?.candidate) reviewRecurringCandidate(sub.found.candidate, { id: 'none' }); }}
                   onLeaveOut={sub => { void leaveOut(sub); }}
                   onEditBill={editBill}
