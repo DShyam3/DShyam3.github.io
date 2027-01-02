@@ -4,11 +4,15 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { billNameFrom, HOW_OFTEN, type RecurringCandidate } from '@/lib/finance/recurring-detection';
+import { toISODate } from '@/lib/finance/dates';
 import type { RecurringBill } from '@/lib/finance/types';
 import { formatDate, formatDayMonth, formatMonthYear } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 import { MerchantAvatar } from '../../components/MerchantAvatar';
+import { elapsedMonths, formatYearsMonths } from '../links/things';
 import { CARD, LINK } from '../ui';
+import { PayingAccountBadge } from './PayingAccount';
+import type { PayingAccountInfo } from './paying-account';
 
 export interface RepeatSuggestionsProps {
   candidates: readonly RecurringCandidate[];
@@ -16,6 +20,8 @@ export interface RepeatSuggestionsProps {
   likeBill: ReadonlyMap<string, RecurringBill>;
   /** Bills a suggestion can be linked to by hand. */
   bills: readonly RecurringBill[];
+  /** Paying account resolved from the suggestion's newest payment or accountId. */
+  accountOf?: (candidate: RecurringCandidate) => PayingAccountInfo | null;
   unavailable: boolean;
   busy: boolean;
   formatGBP: (num: number) => string;
@@ -35,9 +41,10 @@ const partsText = (parts: readonly RecurringCandidate[]): string => {
 };
 
 /** Payments that repeat and are not a bill yet. Ones still being paid come first; the rest fold away. */
-export function RepeatSuggestions({ candidates, likeBill, bills, unavailable, busy, formatGBP, onAdd, onAddStopped, onDismiss, onLink, onJoin }: RepeatSuggestionsProps) {
+export function RepeatSuggestions({ candidates, likeBill, bills, accountOf, unavailable, busy, formatGBP, onAdd, onAddStopped, onDismiss, onLink, onJoin }: RepeatSuggestionsProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [history, setHistory] = useState<string | null>(null);
+  const today = toISODate(new Date());
   const live = candidates.filter(candidate => !candidate.stale);
   const stopped = candidates.filter(candidate => candidate.stale);
   const linkable = bills.filter(bill => bill.status !== 'dismissed');
@@ -60,15 +67,23 @@ export function RepeatSuggestions({ candidates, likeBill, bills, unavailable, bu
     const same = likeBill.get(candidate.key);
     const others = candidates.filter(other => other !== candidate);
     const open = history === candidate.key;
+    const account = accountOf ? accountOf(candidate) : null;
+    const paidTotal = candidate.payments.reduce((sum, payment) => sum + Math.round(Math.abs(payment.amount) * 100), 0) / 100;
+    const firstDate = candidate.payments[0]?.date.slice(0, 10);
+    const lastDate = candidate.payments[candidate.payments.length - 1]?.date.slice(0, 10);
+    const span = firstDate && lastDate && (!candidate.stale || candidate.payments.length > 1)
+      ? formatYearsMonths(elapsedMonths(firstDate, candidate.stale ? lastDate : today))
+      : null;
     return (
       <li key={candidate.key} className="border-t border-border py-3 first:border-t-0">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 [@container(min-width:26rem)]:flex-nowrap">
-          <MerchantAvatar merchant={candidate.name} />
-          <span className="flex min-w-0 flex-1 flex-col">
+        <div className="flex flex-wrap items-start gap-x-3 gap-y-2 [@container(min-width:26rem)]:flex-nowrap [@container(min-width:26rem)]:items-center">
+          <MerchantAvatar merchant={candidate.name} className="mt-1 size-8 [@container(min-width:26rem)]:mt-0 [@container(min-width:26rem)]:size-9" />
+          <span className="flex min-w-[10rem] flex-1 flex-col gap-1">
             <span className="line-clamp-2 font-bold [overflow-wrap:anywhere]">{name}</span>
             <span className="text-xs text-muted-foreground">
               {formatGBP(candidate.amount)} {HOW_OFTEN[candidate.frequency]}, last {candidate.stale ? formatMonthYear(candidate.lastPaidDate) : formatDayMonth(candidate.lastPaidDate)}
             </span>
+            {accountOf && <PayingAccountBadge account={account} showMissing />}
             {same && <span className="text-xs font-medium text-foreground">Looks like your {same.name} bill</span>}
           </span>
           <span className="ml-auto flex shrink-0 flex-wrap justify-end gap-2">
@@ -85,7 +100,7 @@ export function RepeatSuggestions({ candidates, likeBill, bills, unavailable, bu
               )}
           </span>
         </div>
-        <div className="flex flex-wrap items-center gap-4 pl-12">
+        <div className="flex flex-wrap items-center gap-4 pl-11 [@container(min-width:26rem)]:pl-12">
           <button type="button" aria-expanded={open} onClick={() => setHistory(open ? null : candidate.key)} className={cn(LINK, 'text-xs')}>
             {candidate.payments.length} payments{candidate.parts ? partsText(candidate.parts) : ''}
           </button>
@@ -115,14 +130,19 @@ export function RepeatSuggestions({ candidates, likeBill, bills, unavailable, bu
           )}
         </div>
         {open && (
-          <ul aria-label={`${name} payments`} className="flex flex-col gap-1 rounded-xl bg-well p-3 text-xs text-muted-foreground">
-            {[...candidate.payments].reverse().map(payment => (
-              <li key={payment.id} className="flex justify-between gap-2 tabular-nums">
-                <span className="min-w-0 [overflow-wrap:anywhere]">{formatDate(payment.date)}{candidate.parts ? ` · ${payment.merchant?.trim() || payment.name}` : ''}</span>
-                <span className="shrink-0">{formatGBP(Math.abs(payment.amount))}</span>
-              </li>
-            ))}
-          </ul>
+          <div className="mt-2 flex flex-col gap-2 rounded-xl bg-well p-3 text-xs text-muted-foreground">
+            <p className="border-b border-border pb-2 font-medium tabular-nums text-foreground">
+              {formatGBP(paidTotal)} {candidate.stale ? 'paid in all' : 'paid so far'}{span ? ` · ${span}` : ''}
+            </p>
+            <ul aria-label={`${name} payments`} className="flex flex-col gap-1">
+              {[...candidate.payments].reverse().map(payment => (
+                <li key={payment.id} className="flex justify-between gap-2 tabular-nums">
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{formatDate(payment.date)}{candidate.parts ? ` · ${payment.merchant?.trim() || payment.name}` : ''}</span>
+                  <span className="shrink-0">{formatGBP(Math.abs(payment.amount))}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </li>
     );

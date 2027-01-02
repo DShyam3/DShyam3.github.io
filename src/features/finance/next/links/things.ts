@@ -146,7 +146,7 @@ export const monthName = (month: string, today: string): string =>
 
 const newestFirst = (a: MockTransaction, b: MockTransaction): number => b.date.localeCompare(a.date);
 const plural = (n: number, one: string): string => `${n.toLocaleString('en-GB')} ${one}${n === 1 ? '' : 's'}`;
-const formatYearsMonths = (months: number): string => {
+export const formatYearsMonths = (months: number): string => {
   const safe = Math.max(0, Math.floor(months));
   if (safe === 0) return '< 1 month';
   const years = Math.floor(safe / 12);
@@ -156,7 +156,7 @@ const formatYearsMonths = (months: number): string => {
   if (rem > 0) parts.push(`${rem} ${rem === 1 ? 'month' : 'months'}`);
   return parts.join(' ');
 };
-const elapsedMonths = (fromIso: string, toIso: string): number => {
+export const elapsedMonths = (fromIso: string, toIso: string): number => {
   const [sy, sm, sd] = [Number(fromIso.slice(0, 4)), Number(fromIso.slice(5, 7)), Number(fromIso.slice(8, 10))];
   const [ey, em, ed] = [Number(toIso.slice(0, 4)), Number(toIso.slice(5, 7)), Number(toIso.slice(8, 10))];
   return Math.max(0, (ey - sy) * 12 + (em - sm) - (ed < sd ? 1 : 0));

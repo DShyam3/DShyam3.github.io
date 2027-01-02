@@ -437,6 +437,7 @@ export default function BillsPage({
               candidates={candidates}
               likeBill={likeBill}
               bills={recurrings}
+              accountOf={candidate => payingAccountOf(accountsById, candidate.accountId) ?? payingAccountOf(accountsById, undefined, candidate.payments[candidate.payments.length - 1])}
               unavailable={detectionUnavailable}
               busy={busy}
               formatGBP={formatGBP}
