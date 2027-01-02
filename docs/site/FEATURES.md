@@ -228,8 +228,12 @@ The menu offers persistent Standard and Larger display sizes. Larger increases
 text and controls while retaining ordinary browser keyboard navigation.
 Every page fits its window in both, from a 320px phone to a laptop.
 
+Everything that scrolls has the same scroll bar: a slim rounded pill in the
+border colour with no track, darker while the pointer is over its box. Phones
+and tablets keep their own, which fades away.
+
 Dialogs maintain rounded corners and a gutter at all screen widths. A dialog
-body that scrolls shows a thin scrollbar, which on dialogs with the default
+body that scrolls shows its bar, which on dialogs with the default
 padding sits in the right padding, clear of the content. Tapping or clicking
 the backdrop of a dialog closes it without activating anything behind it.
 Dragging across the backdrop does not dismiss it. Dialog and sheet headers keep

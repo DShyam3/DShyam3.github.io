@@ -53,21 +53,15 @@
     border-radius: 1.5rem;
     background-color: hsl(var(--card) / .22);
   }
-  /* Keep the main card's scrollbar inset from the edge and clear of both
-     1.5rem rounded corners (and below any pinned toolbar). */
-  .app-frame::-webkit-scrollbar {
-    width: 12px;
-  }
+  /* Keep the scroll bars of the menu and the main card clear of both 1.5rem
+     rounded corners (and below any pinned toolbar). */
+  .workspace-left-rail ::-webkit-scrollbar-track,
   .app-frame::-webkit-scrollbar-track {
     margin-top: 20px;
     margin-bottom: 20px;
   }
   .app-frame[data-toolbar-pin="on"]::-webkit-scrollbar-track {
     margin-top: calc(var(--toolbar-h, 0px) + 8px);
-  }
-  .app-frame::-webkit-scrollbar-thumb {
-    border: 4px solid transparent;
-    background-clip: content-box;
   }
 }
 /* round() is Chrome 125+, Firefox 118+; before it the gutters would compute to 0. */
@@ -225,9 +219,6 @@ footer.app-footer { padding-block: .75rem; }
   .travel-remove-btn, .city-remove-btn { min-height: 2.75rem; min-width: 2.75rem; }
   .item-card:hover { transform: none; }
 }
-/* Supplemental rails keep a visible scrollbar and a keyboard focus target. */
-.content-rail { scrollbar-width: thin; scrollbar-color: hsl(var(--muted-foreground)) transparent; scroll-snap-type: x proximity; }
-.content-rail > * { scroll-snap-align: start; }
 /* All modal sizes have an outer gutter, even when a caller requests a wide panel. */
 .glass-dialog { width: calc(100vw - 2rem); }
 
