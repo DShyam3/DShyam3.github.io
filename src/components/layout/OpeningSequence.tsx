@@ -112,6 +112,9 @@ export const OpeningSequence = ({ onComplete }: OpeningSequenceProps) => {
         setShowPressStart(false);
 
         if (prefersReducedMotion) {
+            // Gone to the eye at once, but still there to catch a second tap.
+            screenRef.current?.classList.add('screen-hidden');
+            await wait(400);
             document.body.style.overflow = '';
             onComplete();
             return;

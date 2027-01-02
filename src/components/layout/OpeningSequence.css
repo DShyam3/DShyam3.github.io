@@ -8,7 +8,7 @@
     justify-content: center;
     align-items: center;
     z-index: 100;
-    transition: opacity 0.8s ease-in-out, visibility 0.8s;
+    transition: opacity 0.8s ease-in-out;
     cursor: pointer;
     padding: 1.5rem;
     font-family: var(--font-matrix, 'Doto', monospace);
@@ -111,10 +111,9 @@
     }
 }
 
+/* Only see-through: it goes on catching taps until it leaves the page, or a second one presses what is behind it. */
 .screen-hidden {
     opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
 }
 
 /* Mobile adjustments */
