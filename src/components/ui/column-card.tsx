@@ -33,7 +33,7 @@ export function ColumnCard({ title, unit, names, short = names, values, format, 
               <li key={names[i]} className="min-w-0 flex-1 text-center text-xs tabular-nums">
                 <span className="sr-only">{names[i]}: {value === null ? none : spoken(value, i)}</span>
                 <span aria-hidden="true" className="relative mt-4 block h-32 border-b border-border">
-                  {value !== null && <CellColumn value={value} high={high} index={i} className={most ? 'bg-ribbon' : 'bg-input'} />}
+                  {value !== null && <CellColumn value={value} high={high} index={i} className={most ? 'bg-ribbon' : 'bg-chart-4 dark:opacity-50'} />}
                   <span
                     className={cn('absolute inset-x-0 leading-4', most ? 'font-semibold text-foreground' : 'text-muted-foreground', value !== null && 'whitespace-nowrap')}
                     style={{ bottom: `calc(${((value ?? 0) / high) * 100}% + 4px)` }}

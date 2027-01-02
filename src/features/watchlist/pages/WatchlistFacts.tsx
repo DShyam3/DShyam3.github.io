@@ -238,6 +238,7 @@ export default function WatchlistFacts() {
 
                 <MetricTile
                   label="Films watched"
+                  ink="bg-chart-1"
                   value={facts.watchedMoviesCount}
                   icon={<Film className="h-4 w-4" aria-hidden="true" />}
                   detail={
@@ -248,18 +249,21 @@ export default function WatchlistFacts() {
                 />
                 <MetricTile
                   label="Series started"
+                  ink="bg-chart-2"
                   value={facts.watchedShowsCount}
                   icon={<Tv className="h-4 w-4" aria-hidden="true" />}
                   detail={`${showHours.toLocaleString('en-GB')}h of episodes`}
                 />
                 <MetricTile
                   label="Series finished"
+                  ink="bg-positive"
                   value={facts.completedShowsCount}
                   icon={<CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
                   detail={facts.watchedShowsCount > 0 ? `${finishedPct}% of series started` : undefined}
                 />
                 <MetricTile
                   label="Episodes watched"
+                  ink="bg-chart-4"
                   value={facts.watchedEpisodesCount}
                   icon={<ListVideo className="h-4 w-4" aria-hidden="true" />}
                   detail={episodesPerSeries > 0 ? `avg ${episodesPerSeries} per series` : undefined}

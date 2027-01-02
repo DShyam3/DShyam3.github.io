@@ -30,7 +30,8 @@ export function YearInHoursCard() {
       className="item-card group relative flex h-full flex-col overflow-hidden"
     >
       <div
-        className="missing-art relative flex shrink-0 items-center justify-center overflow-hidden p-4"
+        // Its bar is in several colours, which only paper shows.
+        className="relative flex border-b border-border bg-well shrink-0 items-center justify-center overflow-hidden p-4"
         // Set by the collection page on the grid, so this box matches its neighbours'.
         style={{ aspectRatio: 'var(--card-aspect)' }}
       >

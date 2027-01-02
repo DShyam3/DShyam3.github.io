@@ -38,7 +38,7 @@ function TodayView() {
       <div className="grid grid-cols-1 items-start gap-4 py-4 lg:grid-cols-2 lg:gap-6">
         <div className="flex min-w-0 flex-col gap-4 lg:gap-6">
           {(loading || rows.length > 0 || failed.length > 0) && (
-            <TodayCard title="Needs you">
+            <TodayCard app="today" title="Needs you">
               {rows.length > 0 && <TodayList>{rows.map(({ key, ...row }) => <TodayRow key={key} {...row} />)}</TodayList>}
               {loading && rows.length === 0 && <div role="status" aria-label="Loading what needs you"><Skeleton className="h-11 rounded-xl" /></div>}
               {failed.length > 0 && (
@@ -53,7 +53,7 @@ function TodayView() {
         </div>
         <div className="flex min-w-0 flex-col gap-4 lg:gap-6">
           {trip && (
-            <TodayCard title={trip.label} to={trip.to}>
+            <TodayCard app="travel" title={trip.label} to={trip.to}>
               <h3 className="text-2xl font-bold [overflow-wrap:anywhere]">{trip.title}</h3>
               <p className="text-sm text-muted-foreground">{trip.line}</p>
               {trip.booking && <p className="text-sm [overflow-wrap:anywhere]">{trip.booking.title} · {trip.booking.when}</p>}

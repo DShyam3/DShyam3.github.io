@@ -67,7 +67,7 @@ export function WorkspaceRail() {
             icon={SectionIcon}
             className={cn(
               'h-4 w-4 shrink-0',
-              active ? 'text-ribbon-foreground' : 'text-current',
+              active ? 'text-ribbon-foreground' : 'text-[hsl(var(--section-colour))]',
             )}
           />
           {!railCompact && (
@@ -142,7 +142,7 @@ export function WorkspaceRail() {
               )}
             >
               <span className={cn('flex items-center min-w-0 truncate', railCompact ? 'justify-center' : 'gap-2')}>
-                <AppIcon icon={Terminal} className="h-4 w-4 shrink-0" />
+                <AppIcon icon={Terminal} className={cn('h-4 w-4 shrink-0', !devActive && 'text-[hsl(var(--section-colour))]')} />
                 {!railCompact && <DotMatrixText text="Dev" size="ui" wrap={false} />}
               </span>
               {devActive && !railCompact ? (

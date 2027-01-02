@@ -374,27 +374,30 @@ export default function BillsPage({
       </PageHead>
 
       <div className="grid grid-cols-2 gap-4 lg:gap-6 [@container(min-width:56rem)]:grid-cols-4">
-        <Tile label="Left to pay" value={notReady ? '–' : formatGBP(totals.left)} detail={notReady ?? (nextUp || 'Nothing left this month')} onOpen={rows.length > 0 ? () => goTo(MONTH) : undefined} />
+        <Tile label="Left to pay" ink="bg-chart-4" value={notReady ? '–' : formatGBP(totals.left)} detail={notReady ?? (nextUp || 'Nothing left this month')} onOpen={rows.length > 0 ? () => goTo(MONTH) : undefined} />
         <Tile
           label="Paid"
+          ink="bg-positive"
           onOpen={rows.length > 0 ? () => goTo(MONTH) : undefined}
           value={notReady ? '–' : formatGBP(totals.paid)}
           detail={notReady ?? `${rows.length - unpaid.length} of ${rows.length} ${rows.length === 1 ? 'bill' : 'bills'}`}
         />
         <Tile
           label="Subscriptions"
+          ink="bg-chart-2"
           to={pathForTab('subscriptions')}
           value={notReady ? '–' : formatGBP(subs.total)}
           detail={notReady ?? (subs.missed > 0 ? `in ${today.slice(0, 4)}, ${formatGBP(subs.missed)} not saved yet` : `in ${today.slice(0, 4)}`)}
         />
         <Tile
           label="Dearest month ahead"
+          ink={dearest ? 'bg-chart-5' : undefined}
           onOpen={!noBills && anyAhead ? () => goTo(BILLS_AHEAD) : undefined}
           value={noBills || !anyAhead ? '–' : dearest ? monthName.format(new Date(dearest.year, dearest.month - 1, 1)) : 'Same every month'}
           detail={noBills ? 'Bills did not load'
             : !anyAhead ? 'No bills ahead'
             : dearest ? (
-              <span className="font-bold text-chart-4 [overflow-wrap:anywhere]">
+              <span className="font-bold [overflow-wrap:anywhere]">
                 {formatGBP(dearest.total)}{dearest.extras[0] ? ` with ${dearest.extras[0].name}` : ''}
               </span>
             ) : `${formatGBP(months[0].total)} a month`}

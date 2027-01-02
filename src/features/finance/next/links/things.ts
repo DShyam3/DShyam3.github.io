@@ -146,6 +146,8 @@ export interface Brief {
   figure: string;
   /** The owner's own picture for it. */
   emoji?: string;
+  /** A category's place in the owner's list of budgets, or its budget's. Its colour goes by this. */
+  place?: number;
 }
 
 /** The calendar steps eleven months on, and shows a week or so of the one after. */
@@ -467,7 +469,9 @@ export function buildLinks(data: LinkData): Links {
       }
       case 'category': {
         const category = categoryOf(id);
-        return category && { name: category.name, emoji: category.emoji, figure: `${money(total(inMonth(rowsIn(category.names), thisMonth)))} this month` };
+        if (!category) return null;
+        const place = data.budgetCategories.findIndex(b => b.id === (category.id ?? category.group?.id));
+        return { name: category.name, emoji: category.emoji, ...(place >= 0 && { place }), figure: `${money(total(inMonth(rowsIn(category.names), thisMonth)))} this month` };
       }
       case 'account': {
         const account = accountById.get(id);

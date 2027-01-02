@@ -81,7 +81,7 @@ function AnswerRow({
         {details?.poster ? (
           <img src={details.poster} alt="" loading="lazy" className="h-full w-full object-cover" />
         ) : (
-          <div className="flex h-full w-full items-center justify-center text-muted-foreground">
+          <div data-section="watchlist" className="missing-art flex h-full w-full items-center justify-center">
             {entry.media === 'movie' ? <Film className="h-4 w-4" aria-hidden="true" /> : <Tv className="h-4 w-4" aria-hidden="true" />}
           </div>
         )}

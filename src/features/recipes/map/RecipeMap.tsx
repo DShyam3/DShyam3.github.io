@@ -31,7 +31,7 @@ function RecipeButton({ recipe, detail }: { recipe: RecipeRow; detail?: string }
       <button type="button" role="button" onClick={() => openRecord(navigate, recipe.id)} className="flex min-h-14 w-full items-center gap-3 rounded-lg py-2 text-left">
         {image
           ? <img src={image} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
-          : <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-muted"><ChefHat aria-hidden="true" className="h-4 w-4 text-muted-foreground" /></span>}
+          : <span className="flex h-12 w-12 shrink-0 items-center justify-center missing-art rounded-lg"><ChefHat aria-hidden="true" className="h-4 w-4" /></span>}
         <span className="min-w-0">
           <span className="block break-words text-sm font-medium">{recipe.title}</span>
           {line && <span className="block break-words text-xs text-muted-foreground">{line}</span>}

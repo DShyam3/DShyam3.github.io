@@ -352,10 +352,10 @@ Charts must preserve series identity when their data is filtered or reordered.
 The owner, on 2 January 2027, of an Income page drawn in brown on cream: "this is
 lacking some colour in general. I dont like any ypage without muchg colour".
 
-- **A page's headline tiles are filled.** `Tile` takes `ink`: `bg-positive`,
-  `bg-chart-2`, `bg-chart-4` or `bg-chart-5`. The words turn to `card`, which
-  clears 4.5:1 on all four (day 9.84, 4.74, 4.64, 8.30; night 6.44, 5.29, 8.19,
-  4.68). One flat ink to a tile; still no gradient, glow or pastel.
+- **A page's headline tiles are filled.** `Tile`, and Watchlist's `MetricTile`,
+  take `ink`: `bg-positive`, `bg-chart-1`, `bg-chart-2`, `bg-chart-4` or
+  `bg-chart-5`. The words turn to `card`, which clears 4.5:1 on all five (day
+  9.84, 6.75, 4.74, 4.64, 8.30; night 6.44, 4.91, 5.29, 8.19, 4.68). One flat ink to a tile; still no gradient, glow or pastel.
 - **A colour keeps its meaning down the page.** On Income, take-home is green, tax
   claret and pension blue in the tiles and again in the split under them.
   Take-home's month bars are teal, the other money-in ink, because the chosen
@@ -364,6 +364,14 @@ lacking some colour in general. I dont like any ypage without muchg colour".
   button, which is told apart by being a pill.
 - **A small box inside a card may be tinted** `bg-positive/10`, with its figure in
   `text-positive`.
+- **Each app has a colour**, and wears it where there is nothing else to show: an
+  empty picture (`.missing-art`), its menu icon, its card on Today and its part of
+  Home's Lately row. They are in [the theme's README](src/theme/README.md). Gold
+  reads as brown on a large panel, so no app with a wall of cards has it. At night
+  an empty picture is a deeper mix, because a wall of the pale night inks is pink.
+- **Spending is gold and money put away is teal**, in Today's month strip, Cash
+  flow and Spending's bars. A budget category takes its colour from its place in
+  the owner's list (`categoryInk`), never claret, which means over budget.
 - **The large cards stay paper**, so the filled tiles and the charts stand out.
 - **Chosen is still ink**, and each colour is still named in words.
 

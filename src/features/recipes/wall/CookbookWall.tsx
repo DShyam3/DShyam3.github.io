@@ -20,6 +20,7 @@ import { AddBookDialog, EditBookDialog } from './BookDialogs';
 import { ChecklistDialog } from './ChecklistDialog';
 import { sortIntoBooks, standing, type WallBook } from './cookbook-wall';
 import { useRecipeBooks } from './useRecipeBooks';
+import { cn } from '@/lib/utils';
 
 /** The part of an address that names the open book. */
 const KEY = 'book';
@@ -174,10 +175,10 @@ function Page({ recipe, onOpen }: { recipe: RecipeRow; onOpen: () => void }) {
         className="flex w-full flex-col gap-2 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         onClick={onOpen}
       >
-        <span className="flex aspect-[4/5] w-full items-center justify-center overflow-hidden rounded-lg bg-muted">
+        <span className={cn('flex aspect-[4/5] w-full items-center justify-center overflow-hidden rounded-lg', picture && picture !== failed ? 'bg-muted' : 'missing-art')}>
           {picture && picture !== failed
             ? <img src={picture} alt="" loading="lazy" className="size-full object-cover" onError={() => setFailed(picture)} />
-            : <ChefHat aria-hidden="true" className="size-8 text-primary" />}
+            : <ChefHat aria-hidden="true" className="size-8" />}
         </span>
         <span className="line-clamp-2 text-sm font-bold [overflow-wrap:anywhere]">{recipe.title}</span>
       </button>

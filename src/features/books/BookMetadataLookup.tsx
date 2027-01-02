@@ -7,6 +7,7 @@ import { useGoogleBooks, type GoogleBookResult } from './useGoogleBooks';
 import { bookshopLinks, completeBookMetadata, editionFacts } from './book-metadata';
 import { safeHref } from '@/lib/safe-url';
 import type { FormValues } from '@/collections/types';
+import { cn } from '@/lib/utils';
 
 /** Preview a matching edition before filling empty metadata in the editor. */
 export function BookMetadataLookup({ values, onChange }: {
@@ -93,8 +94,8 @@ export function BookMetadataLookup({ values, onChange }: {
             const cover = safeHref(info.imageLinks?.thumbnail?.replace(/^http:/, 'https:'));
             return (
               <div key={result.id} className="flex items-start gap-4 border-t pt-4">
-                <div className="flex h-24 w-16 shrink-0 items-center justify-center rounded bg-secondary">
-                  {cover ? <img src={cover} alt="" className="h-full w-full object-contain" /> : <BookOpen className="h-6 w-6 text-muted-foreground" />}
+                <div data-section="books" className={cn('flex h-24 w-16 shrink-0 items-center justify-center rounded', cover ? 'bg-secondary' : 'missing-art')}>
+                  {cover ? <img src={cover} alt="" className="h-full w-full object-contain" /> : <BookOpen className="h-6 w-6" />}
                 </div>
                 <div className="min-w-0 space-y-2">
                   <p className="text-sm font-semibold">{info.title}</p>

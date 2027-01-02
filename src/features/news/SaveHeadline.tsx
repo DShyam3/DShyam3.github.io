@@ -40,7 +40,7 @@ export function SaveHeadline({ headline, source }: { headline: HeadlineRow; sour
           to={recordAddress('/articles', saved.id)}
           aria-label={`Open ${headline.title} in Articles`}
         >
-          <BookmarkCheck aria-hidden="true" className="text-primary" />
+          <BookmarkCheck aria-hidden="true" />
         </Link>
       </Button>
     );

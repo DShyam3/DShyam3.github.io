@@ -212,7 +212,8 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
   const gain = (value: number, words: (value: number) => string) => (comparableHoldings === 0 ? '–' : `${value > 0 ? '+' : ''}${words(value)}`);
   const gainDetail = comparableHoldings === 0 ? (holdings.length === 0 ? 'No holdings yet' : 'Needs a cost and a price')
     : comparableHoldings === holdings.length ? 'On what you paid' : `On ${comparableHoldings} of ${holdings.length} holdings`;
-  const gainTone = comparableHoldings === 0 || portfolioStats.profitLoss === 0 ? undefined : portfolioStats.profitLoss > 0 ? 'text-positive' : 'text-destructive';
+  // A loss is money out, so claret; nothing either way stays paper.
+  const gainInk = comparableHoldings === 0 || portfolioStats.profitLoss === 0 ? undefined : portfolioStats.profitLoss > 0 ? 'bg-positive' : 'bg-chart-5';
 
   return (
     <div className="space-y-4 lg:space-y-6">
@@ -242,13 +243,14 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
         <div className="grid grid-cols-2 gap-4 lg:gap-6 [@container(min-width:56rem)]:grid-cols-4">
           <Tile
             label="Total portfolio"
+            ink="bg-chart-2"
             value={formatGBP(portfolioStats.totalPortfolioValue)}
             detail={holdings.length === 0 ? 'Account balances only'
               : `${portfolioStats.valuatedHoldings === holdings.length ? '' : `${portfolioStats.valuatedHoldings} of ${holdings.length} priced, `}${formatGBP(portfolioStats.investmentAccountsCash)} cash`}
           />
-          <Tile label="Paid in" value={holdings.length === 0 ? '–' : formatGBP(portfolioStats.totalCost)} detail={holdings.length === 0 ? 'No holdings yet' : 'What the holdings cost'} />
-          <Tile label="Gain or loss" value={gain(portfolioStats.profitLoss, formatGBP)} detail={gainDetail} tone={gainTone} />
-          <Tile label="Return" value={gain(portfolioStats.totalReturnPercent, value => `${value.toFixed(2)}%`)} detail={gainDetail} tone={gainTone} />
+          <Tile label="Paid in" ink="bg-chart-4" value={holdings.length === 0 ? '–' : formatGBP(portfolioStats.totalCost)} detail={holdings.length === 0 ? 'No holdings yet' : 'What the holdings cost'} />
+          <Tile label="Gain or loss" value={gain(portfolioStats.profitLoss, formatGBP)} detail={gainDetail} ink={gainInk} />
+          <Tile label="Return" value={gain(portfolioStats.totalReturnPercent, value => `${value.toFixed(2)}%`)} detail={gainDetail} ink={gainInk} />
         </div>
       </div>
 

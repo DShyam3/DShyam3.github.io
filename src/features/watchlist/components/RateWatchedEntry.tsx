@@ -165,7 +165,7 @@ function RateWatchedDialog({ queue, onSkip, onClose, entry }: {
         {item ? (
           <div className="min-w-0 space-y-4">
             <div className="flex min-w-0 items-center gap-4">
-              <div className="aspect-[2/3] w-20 shrink-0 overflow-hidden rounded-lg bg-muted">
+              <div data-section="watchlist" className="aspect-[2/3] w-20 shrink-0 overflow-hidden rounded-lg bg-muted">
                 {poster ? (
                   <img src={poster} alt="" className="h-full w-full object-cover" onError={() => setImageFailed(poster)} />
                 ) : (

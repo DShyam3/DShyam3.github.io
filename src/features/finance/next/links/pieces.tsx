@@ -19,8 +19,16 @@ const ICON: Record<ThingKind, typeof Tag> = {
   goal: Target, debt: CreditCard, payslip: Wallet, month: CalendarRange, day: CalendarDays, safe: Gauge,
 };
 const TINT: Partial<Record<ThingKind, string>> = {
-  category: 'bg-chart-2/15 text-chart-2', goal: 'bg-chart-1/15 text-positive', debt: 'bg-chart-5/15 text-chart-5', payslip: 'bg-chart-3/15 text-chart-3',
+  goal: 'bg-chart-1/15 text-positive', debt: 'bg-chart-5/15 text-chart-5', payslip: 'bg-chart-3/15 text-chart-3',
 };
+
+/** A coloured bar that is not the chosen one. The night inks are as pale as the chosen bar's, so it steps back. */
+export const NIGHT_BAR = 'dark:opacity-50';
+
+/** Claret is left out: on a category it means over budget. */
+const CATEGORY_INKS = ['bg-chart-2', 'bg-chart-1', 'bg-chart-4', 'bg-positive'] as const;
+/** A budget's colour, by its place in the owner's list: the same on its mark and its bar. Undefined with no budget. */
+export const categoryInk = (place: number | undefined) => (place === undefined ? undefined : CATEGORY_INKS[place % CATEGORY_INKS.length]);
 
 /** The picture that stands for a thing: its logo, the owner's emoji, or a plain sign for its kind. */
 export function ThingFace({ thing, className }: { thing: ThingKey; className?: string }) {
@@ -29,10 +37,12 @@ export function ThingFace({ thing, className }: { thing: ThingKey; className?: s
   const mark = links().mark(thing);
   if (mark && kind === 'account') return <BankLogo name={mark} className={className} />;
   if (mark) return <MerchantAvatar merchant={mark} {...links().money(thing)} className={className} />;
-  const emoji = links().brief(thing)?.emoji;
+  const brief = links().brief(thing);
+  const emoji = brief?.emoji;
+  const ink = categoryInk(brief?.place);
   const Icon = ICON[kind];
   return (
-    <span aria-hidden="true" className={cn('grid size-9 shrink-0 place-items-center', MARK_SHAPE, TINT[kind] ?? 'bg-muted text-muted-foreground', className)}>
+    <span aria-hidden="true" className={cn('grid size-9 shrink-0 place-items-center', MARK_SHAPE, ink ? cn(ink, 'text-card') : TINT[kind] ?? 'bg-muted text-muted-foreground', className)}>
       {emoji ? <span className="text-sm leading-none">{emoji}</span> : <Icon className="size-1/2" />}
     </span>
   );
@@ -129,7 +139,7 @@ export function MonthBars({ bars, today, onPick, tall, first, ink }: {
                     className={cn(
                       'transition-colors duration-150',
                       // Not paid yet, so paler; striped would read as written off.
-                      expected && 'opacity-50', chosen ? (bad ? 'bg-destructive' : 'bg-ribbon') : ink ? cn(ink, !expected && '[@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-80') : 'bg-input [@media(hover:hover)_and_(pointer:fine)]:group-hover:bg-muted-foreground/70',
+                      expected && 'opacity-50', chosen ? (bad ? 'bg-destructive' : 'bg-ribbon') : ink ? cn(ink, NIGHT_BAR, expected ? 'dark:opacity-25' : '[@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-80') : 'bg-input [@media(hover:hover)_and_(pointer:fine)]:group-hover:bg-muted-foreground/70',
                     )}
                   />
                 </span>
@@ -164,9 +174,9 @@ export function MonthBars({ bars, today, onPick, tall, first, ink }: {
 export const lineAt = (share: number) => ({ '--of': share }) as CSSProperties;
 
 /** How full something is. */
-export const ShareBar = ({ value, of, over, thin }: { value: number; of: number; over?: boolean; thin?: boolean }) => (
+export const ShareBar = ({ value, of, over, thin, ink = 'bg-chart-2' }: { value: number; of: number; over?: boolean; thin?: boolean; ink?: string }) => (
   <span aria-hidden="true" className={cn('ticks block overflow-hidden bg-muted', thin ? 'h-2' : 'h-4')}>
-    <span className={cn('block h-full', over ? 'bg-destructive' : 'bg-chart-2')} style={{ width: `${of > 0 ? Math.min(100, Math.max(0, (value / of) * 100)) : 0}%` }} />
+    <span className={cn('block h-full', over ? 'bg-destructive' : ink)} style={{ width: `${of > 0 ? Math.min(100, Math.max(0, (value / of) * 100)) : 0}%` }} />
   </span>
 );
 

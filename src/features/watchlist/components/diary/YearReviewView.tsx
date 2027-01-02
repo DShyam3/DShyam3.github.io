@@ -34,7 +34,7 @@ function PosterThumb({ src, alt, kind }: { src: string | null; alt: string; kind
           className="h-full w-full object-cover"
         />
       ) : (
-        <div className="flex h-full w-full items-center justify-center text-muted-foreground">
+        <div className="missing-art flex h-full w-full items-center justify-center">
           {kind === 'movie' ? <Film className="h-5 w-5" aria-hidden="true" /> : <Tv className="h-5 w-5" aria-hidden="true" />}
         </div>
       )}
@@ -272,19 +272,22 @@ export function YearReviewView({ review }: { review: YearReview }) {
 
         <MetricTile
           label="Films"
+          ink="bg-chart-1"
           value={totals.films}
           icon={<Film className="h-4 w-4" aria-hidden="true" />}
           detail={totals.filmMinutes > 0 ? formatMinutes(totals.filmMinutes) : undefined}
         />
         <MetricTile
           label="Episodes"
+          ink="bg-chart-2"
           value={totals.episodes}
           icon={<Tv className="h-4 w-4" aria-hidden="true" />}
           detail={totals.episodeMinutes > 0 ? formatMinutes(totals.episodeMinutes) : undefined}
         />
-        <MetricTile label="Shows" value={totals.shows} />
+        <MetricTile label="Shows" ink="bg-chart-4" value={totals.shows} />
         <MetricTile
           label="Active days"
+          ink="bg-positive"
           value={totals.days}
           icon={<Calendar className="h-4 w-4" aria-hidden="true" />}
         />

@@ -278,9 +278,9 @@ export function Calculator() {
               <span className="text-xs text-muted-foreground">Figures are hidden, so this starts empty.</span>
             )}
           </label>
-          <div className="flex min-w-0 flex-col items-end gap-1 text-right" aria-live="polite">
+          <div className="flex min-w-0 flex-col items-end gap-1 rounded-xl bg-positive p-4 text-right text-card [--muted-foreground:var(--card)] max-sm:w-full sm:px-6" aria-live="polite">
             <Heading>You take home</Heading>
-            <span className="text-4xl font-bold tracking-tight tabular-nums text-positive">
+            <span className="text-4xl font-bold tracking-tight tabular-nums">
               {formatWholeGBP(result.takeHome / 12)}
               <span className="text-lg font-normal text-muted-foreground"> a month</span>
             </span>
@@ -289,7 +289,7 @@ export function Calculator() {
               {change && (
                 <>
                   {' · '}
-                  <b className={vsNow < 0 ? 'text-destructive' : 'text-positive'}>{signed(vsNow)} a month vs now</b>
+                  <b>{signed(vsNow)} a month vs now</b>
                 </>
               )}
             </span>

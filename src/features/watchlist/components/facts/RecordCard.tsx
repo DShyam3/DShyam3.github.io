@@ -44,8 +44,8 @@ export function RecordCard({
             className="aspect-[2/3] w-20 shrink-0 rounded-sm border border-border/60 bg-muted object-cover shadow-md sm:w-24"
           />
         ) : (
-          <span className="flex aspect-[2/3] w-20 shrink-0 items-center justify-center rounded-sm bg-muted sm:w-24">
-            <Icon className="h-6 w-6 text-muted-foreground" aria-hidden="true" />
+          <span className="flex aspect-[2/3] w-20 shrink-0 items-center justify-center rounded-sm missing-art sm:w-24">
+            <Icon className="h-6 w-6" aria-hidden="true" />
           </span>
         )}
         <div className="min-w-0 flex-1 space-y-2">

@@ -344,8 +344,8 @@ export function People() {
                           <span className="truncate">{p.name}</span>
                         </button>
                       </th>
-                      <td className="py-1 pl-3">{formatGBP(p.paidIn)}</td>
-                      <td className={cn('py-1 pl-3', WIDE)}>{formatGBP(p.paidOut)}</td>
+                      <td className={cn('py-1 pl-3', p.paidIn > 0 && 'text-positive')}>{formatGBP(p.paidIn)}</td>
+                      <td className={cn('py-1 pl-3', WIDE, p.paidOut > 0 && !active && 'text-chart-5')}>{formatGBP(p.paidOut)}</td>
                       <td className={cn('py-1 pl-3', ROOM, p.medianDaysToRepay === null && 'text-muted-foreground')}>
                         {p.medianDaysToRepay === null ? '–' : `${p.medianDaysToRepay} days`}
                       </td>

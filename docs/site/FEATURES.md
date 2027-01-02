@@ -7,7 +7,8 @@ instrument. By day the page is coffee-stained paper with dark brown ink. By nigh
 it is the same chart by candlelight. Gold marks rules and edges, and wax red marks
 the main action on a page. Whatever is chosen in a row of tabs or filters is a
 solid ink pill. Cards are plain paper with large
-rounded corners and a soft shadow. Menus, dialogs, messages and tips are frosted
+rounded corners and a soft shadow. Each app has a colour of its own: it is on the app's icon
+in the menu, and fills the place of a picture that an item does not have. Menus, dialogs, messages and tips are frosted
 glass, so the page shows faintly through them; they turn to plain paper for
 anyone whose device asks for less transparency or more contrast.
 

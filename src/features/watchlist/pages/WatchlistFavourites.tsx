@@ -463,8 +463,8 @@ export default function WatchlistFavourites() {
                           loading="lazy"
                         />
                       ) : (
-                        <div className="w-full h-full flex items-center justify-center bg-secondary/30">
-                          <Heart className="h-8 w-8 text-muted-foreground/30" />
+                        <div className="missing-art w-full h-full flex items-center justify-center">
+                          <Heart className="h-8 w-8" />
                         </div>
                       )}
                       {isAdmin && (

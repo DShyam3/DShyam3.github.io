@@ -5,7 +5,7 @@ import { TodayCard } from '@/features/today/pieces';
 
 /** The card Finance fills on the Today page, before it can, and when it could not. */
 export const FinanceCard = ({ aside, children }: { aside?: ReactNode; children: ReactNode }) => (
-  <TodayCard title="Bills and pay" to="/finance" aside={aside}>{children}</TodayCard>
+  <TodayCard app="finance" title="Bills and pay" to="/finance" aside={aside}>{children}</TodayCard>
 );
 
 export const FinancePartLoading = () => (

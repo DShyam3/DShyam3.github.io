@@ -19,7 +19,7 @@ interface ImportReviewProps {
 function Poster({ url }: { url: string | null }) {
   return url
     ? <img src={url} alt="" loading="lazy" className="h-14 w-10 shrink-0 rounded object-cover" />
-    : <div aria-hidden="true" className="h-14 w-10 shrink-0 rounded bg-muted" />;
+    : <div aria-hidden="true" data-section="watchlist" className="missing-art h-14 w-10 shrink-0 rounded" />;
 }
 
 const yearText = (year: number | null) => year ? ` (${year})` : '';

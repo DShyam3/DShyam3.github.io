@@ -85,6 +85,9 @@ describe('views', () => {
     expect([food.name, food.figure, food.note, food.bad]).toEqual(['Food', '£90.10', 'in December, £45.10 over £45.00', true]);
     expect(food.payments).toEqual(['t1', 't4', 't2']);
     expect(food.links).toContain('category:Groceries');
+    // Its line has its budget's colour, and a name with no budget has none.
+    expect([categoryKey('food'), categoryKey('Groceries'), categoryKey('Gifts')].map(key => links.brief(key)!.place)).toEqual([0, 0, undefined]);
+    expect(links.brief(categoryKey(budgetCategories[1]!.name))!.place).toBe(1);
     expect(links.view(categoryKey('Gifts'))!.figure).toBe('£60.00');
   });
   it('leads to Spending on the month it shows', () => {

@@ -159,7 +159,7 @@ export function TmdbSearchDialog({
                             className="h-full w-full object-cover"
                           />
                         ) : (
-                          <div className="h-full w-full flex items-center justify-center text-xs text-muted-foreground p-2 text-center bg-muted">
+                          <div data-section="watchlist" className="missing-art h-full w-full flex items-center justify-center text-xs p-2 text-center">
                             No Poster
                           </div>
                         )}

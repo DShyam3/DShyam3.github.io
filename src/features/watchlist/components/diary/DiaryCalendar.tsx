@@ -86,8 +86,8 @@ function MiniPoster({ row }: { row: DiaryRow }) {
           className="h-full w-full object-cover"
         />
       ) : (
-        <span className="flex h-full w-full items-center justify-center">
-          <Tv className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
+        <span className="missing-art flex h-full w-full items-center justify-center">
+          <Tv className="h-3 w-3" aria-hidden="true" />
         </span>
       )}
       {row.rewatch && (

@@ -269,7 +269,7 @@ function FeaturedCard({ featured, run, onOpen }: { featured: FeaturedRow; run: S
           <button type="button" onClick={onOpen} aria-label={`${featured.title} — open details`} className="aspect-[2/3] w-24 shrink-0 overflow-hidden rounded-2xl bg-muted shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-32">
             {featured.poster && !broken
               ? <img src={featured.poster} alt="" onError={() => setBroken(true)} className="h-full w-full object-cover" />
-              : <span className="flex h-full items-center justify-center"><Tv className="h-6 w-6 text-muted-foreground" /></span>}
+              : <span className="missing-art flex h-full items-center justify-center"><Tv className="h-6 w-6" /></span>}
           </button>
           <div className="min-w-0 max-w-xl flex-1 space-y-4">
             <h2 id="news-featured-title" className="text-xl font-semibold leading-tight sm:text-2xl" style={{ textWrap: 'balance' }}>{featured.title}</h2>

@@ -54,6 +54,8 @@ const PAGE = { models: 6, headlines: 5, leaderboard: 15 } as const;
 
 /** Hover tints only where a fine pointer can hover, so a tap never leaves one stuck. */
 const HOVER_CARD = '[@media(hover:hover)_and_(pointer:fine)]:hover:bg-secondary/50';
+/** The newest story, on the app's own colour with its words in paper. */
+const LEAD = 'bg-[hsl(var(--section-ink))] text-card [--muted-foreground:var(--card)]';
 
 type LicenceFilter = 'all' | 'open' | 'closed';
 const LICENCE_FILTERS = [
@@ -380,7 +382,7 @@ function Headlines({ items, sources, syncedAt, loading, failed }: {
             const leadBody = (
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                  <span className="inline-flex min-h-5 items-center rounded-full bg-primary/10 px-2 font-medium text-primary">
+                  <span className="inline-flex min-h-5 items-center rounded-full bg-card px-2 font-medium text-foreground">
                     {sourceName.get(lead.source_id) ?? lead.source_id}
                   </span>
                   <span className="flex items-center gap-1 font-mono tabular-nums">
@@ -388,21 +390,21 @@ function Headlines({ items, sources, syncedAt, loading, failed }: {
                     {href && <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />}
                   </span>
                 </div>
-                <p className="break-words text-lg font-semibold leading-snug text-foreground sm:text-2xl">{lead.title}</p>
+                <p className="break-words text-lg font-semibold leading-snug sm:text-2xl">{lead.title}</p>
                 {lead.summary && (
                   <p className="line-clamp-2 break-words text-xs leading-relaxed text-muted-foreground">{lead.summary}</p>
                 )}
               </div>
             );
             return href ? (
-              <div className="flex items-start rounded-xl bg-well">
+              <div className={cn('flex items-start rounded-xl', LEAD)}>
                 <a
                   href={href}
                   target="_blank"
                   rel="noopener noreferrer"
                   className={cn(
-                    'block min-w-0 flex-1 rounded-xl p-4 transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                    HOVER_CARD,
+                    'block min-w-0 flex-1 rounded-xl p-4 underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-card',
+                    '[@media(hover:hover)_and_(pointer:fine)]:hover:underline',
                   )}
                 >
                   {leadBody}
@@ -410,7 +412,7 @@ function Headlines({ items, sources, syncedAt, loading, failed }: {
                 {isAdmin && <SaveHeadline headline={lead} source={sourceName.get(lead.source_id) ?? lead.source_id} />}
               </div>
             ) : (
-              <div className="rounded-xl bg-well p-4">{leadBody}</div>
+              <div className={cn('rounded-xl p-4', LEAD)}>{leadBody}</div>
             );
           })()}
 

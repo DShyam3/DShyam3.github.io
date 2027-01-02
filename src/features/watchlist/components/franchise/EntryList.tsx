@@ -61,12 +61,12 @@ export function Poster({ src, mediaType, className }: { src: string | null; medi
   const [failed, setFailed] = useState<string | null>(null);
   const Icon = mediaType === 'tv' ? Tv : Film;
   return (
-    <span className={cn('block aspect-[2/3] shrink-0 overflow-hidden rounded bg-muted', className)}>
+    <span data-section="watchlist" className={cn('block aspect-[2/3] shrink-0 overflow-hidden rounded bg-muted', className)}>
       {src && src !== failed ? (
         <img src={src} alt="" loading="lazy" onError={() => setFailed(src)} className="h-full w-full object-contain" />
       ) : (
         <span className="missing-art flex h-full w-full items-center justify-center">
-          <Icon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+          <Icon className="h-4 w-4" aria-hidden="true" />
         </span>
       )}
     </span>

@@ -12,7 +12,7 @@ import { pathForTab } from '../../surfaces';
 import { useSpendingLedger } from '../../useSpendingLedger';
 import { formatGBP } from '../../utils/calculations';
 import { useThings } from '../links/context';
-import { MonthBars, PRESS, ShareBar, ThingFace, ThingName } from '../links/pieces';
+import { categoryInk, MonthBars, NIGHT_BAR, PRESS, ShareBar, ThingFace, ThingName } from '../links/pieces';
 import { categoryKey, keyOf, monthName } from '../links/things';
 import { PageHead } from '../PageHead';
 import { CARD, FIGURE, Leading, LINK, Press, Seg, STACK } from '../ui';
@@ -219,9 +219,11 @@ export default function SpendingPage({ possibleTransfers, toReview }: {
               {why && <p className="text-xs tabular-nums text-muted-foreground">{why}</p>}
             </div>
             {year ? (
-              <YearBars what={saved ? 'Put away' : 'Spent'} years={spentByYear(view.months, firstMonth, thisMonth)} on={year} onPick={next => change(yearRange(next))} />
+              <YearBars ink={saved ? 'bg-chart-1' : 'bg-chart-4'} what={saved ? 'Put away' : 'Spent'} years={spentByYear(view.months, firstMonth, thisMonth)} on={year} onPick={next => change(yearRange(next))} />
             ) : <MonthBars
               tall
+              // As the month strip on Today: spending is gold, what is put away is teal.
+              ink={saved ? 'bg-chart-1' : 'bg-chart-4'}
               bars={{
                 what: saved ? 'Put away' : 'Spent',
                 on: month ?? '',
@@ -273,7 +275,7 @@ function Pill({ to, label, note }: { to: string; label: string; note?: ReactNode
 const NAME = '-my-3 font-medium text-foreground';
 
 /** A bar for each year, with its amount and its usual month. Pressing one shows that year. */
-function YearBars({ what, years, on, onPick }: { what: string; years: readonly YearSpend[]; on: string; onPick: (year: string) => void }) {
+function YearBars({ ink, what, years, on, onPick }: { ink: string; what: string; years: readonly YearSpend[]; on: string; onPick: (year: string) => void }) {
   const most = Math.max(...years.map(y => y.total));
   return (
     <ul aria-label={`${what} by year`} className="-mx-2 -mb-2">
@@ -282,7 +284,7 @@ function YearBars({ what, years, on, onPick }: { what: string; years: readonly Y
           <button type="button" aria-pressed={year === on} onClick={() => onPick(year)} className={cn('flex min-h-12 w-full min-w-0 items-center gap-3 rounded-xl px-2 py-1 text-sm', PRESS)}>
             <span className={cn('w-9 shrink-0 tabular-nums', year === on && 'font-bold')}>{year}</span>
             <span aria-hidden="true" className="min-w-0 flex-1">
-              <span className={cn('block h-5 min-w-1 rounded-r-md transition-colors duration-150', year === on ? 'bg-chart-2' : 'bg-input')} style={{ width: `${most > 0 ? Math.max(0, (total / most) * 100) : 0}%` }} />
+              <span className={cn('block h-5 min-w-1 rounded-r-md transition-colors duration-150', year === on ? 'bg-ribbon' : cn(ink, NIGHT_BAR))} style={{ width: `${most > 0 ? Math.max(0, (total / most) * 100) : 0}%` }} />
             </span>
             <span className="shrink-0 text-right tabular-nums">
               <b className="block">{formatGBP(total)}</b>
@@ -304,6 +306,7 @@ const Amount = ({ amount, share }: { amount: number; share: number | null }) => 
 );
 
 function Categories({ groups, wholes, picked, onPick }: { groups: readonly CategoryGroup[]; wholes: readonly CategoryPick[]; picked: CategoryPick | null; onPick: (pick: CategoryPick | null) => void }) {
+  const { links } = useThings();
   return (
     <section aria-label="Categories" className={cn(CARD, 'flex min-w-0 flex-col gap-4 p-4 sm:p-6')}>
       <div className="flex items-center justify-between gap-3">
@@ -334,7 +337,7 @@ function Categories({ groups, wholes, picked, onPick }: { groups: readonly Categ
                     </span>
                     {row.budget && (
                       <span className="flex w-full flex-col gap-1 pl-11">
-                        <ShareBar thin value={row.spent} of={row.budget.total} over={over} />
+                        <ShareBar thin value={row.spent} of={row.budget.total} over={over} ink={categoryInk(links().brief(categoryKey(row.name))?.place)} />
                         <span className={cn('text-xs tabular-nums', over ? 'text-destructive' : 'text-muted-foreground')}>
                           {group.key === 'savings' ? `of ${formatGBP(row.budget.total)} planned` : leftText(row.spent, row.budget)}
                         </span>

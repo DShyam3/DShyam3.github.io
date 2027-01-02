@@ -22,7 +22,7 @@ The Overview runs in this order: the introduction, Today, for you (the owner onl
 [Today](../today/FEATURES.md). Nothing of it is read or shown for a visitor.
 
 A **Lately** row shows the book being read, the last series watched, the project being built, the city added to
-the Travel map last (once it has been there 30 days) and the latest essay. Each opens its section; a project and the
+the Travel map last (once it has been there 30 days) and the latest essay. Each is filled with the colour of its app and opens its section; a project and the
 essay open their own pages. It uses only what any visitor
 can read, and leaves out a part with nothing to show.
 

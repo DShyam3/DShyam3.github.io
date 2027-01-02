@@ -173,9 +173,9 @@ function MediaFace({
         ) : (
           // No title: it is on the next line, and a wide tile is too short to hold it as well.
           <div className={cn('missing-art w-full h-full flex flex-col items-center justify-center gap-2 px-3 text-center', badge ? 'pt-8 pb-2' : 'py-3')}>
-            <Fallback className="h-9 w-9 text-primary" aria-hidden="true" />
+            <Fallback className="h-9 w-9" aria-hidden="true" />
             {brokenImage && (
-              <span className="text-xs font-medium text-destructive">
+              <span className="text-xs font-medium">
                 Image no longer loads. Edit to replace it.
               </span>
             )}

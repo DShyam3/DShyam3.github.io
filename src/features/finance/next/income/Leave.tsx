@@ -61,9 +61,9 @@ const loadPrefs = (year: number): PlanPrefs => {
 
 const BAR_CLASS = { booked: 'bg-chart-1', plan: 'bg-positive', last: 'bg-muted-foreground' } as const;
 
-function Tile({ label, value, children }: { label: string; value: string; children?: React.ReactNode }) {
+function Tile({ label, value, ink, children }: { label: string; value: string; ink: string; children?: React.ReactNode }) {
   return (
-    <div className={cn(CARD, 'flex min-w-0 flex-col gap-2 p-4 sm:p-6')}>
+    <div className={cn(CARD, 'flex min-w-0 flex-col gap-2 p-4 text-card [--muted-foreground:var(--card)] sm:p-6', ink)}>
       <Label>{label}</Label>
       <span className="text-2xl font-bold tracking-tight tabular-nums sm:text-3xl">{value}</span>
       {children}
@@ -296,22 +296,22 @@ export function Leave({ asked, onEditSetup }: {
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-6">
-        <Tile label="Left" value={`${fmtDays(insight.remaining)} days`}>
-          <div role="img" aria-label={`${fmtDays(insight.allowanceUsed)} of ${fmtDays(effectiveAllowance)} days used`} className="h-2 overflow-hidden bar-track">
-            <div className="h-full bg-chart-1" style={{ width: `${usedPct}%` }} />
+        <Tile label="Left" ink="bg-chart-4" value={`${fmtDays(insight.remaining)} days`}>
+          <div role="img" aria-label={`${fmtDays(insight.allowanceUsed)} of ${fmtDays(effectiveAllowance)} days used`} className="h-2 ticks overflow-hidden bg-card/30">
+            <div className="h-full bg-card" style={{ width: `${usedPct}%` }} />
           </div>
         </Tile>
-        <Tile label="Booked" value={`${fmtDays(insight.allowanceUsed)} days`}>
+        <Tile label="Booked" ink={BAR_CLASS.booked} value={`${fmtDays(insight.allowanceUsed)} days`}>
           <span className="text-xs text-muted-foreground">{insight.sickDays > 0 ? `plus ${daysLabel(insight.sickDays)} sick, never taken from leave` : 'annual leave this year'}</span>
         </Tile>
-        <Tile label="Planned" value={`${fmtDays(openLeave)} days`}>
+        <Tile label="Planned" ink={BAR_CLASS.plan} value={`${fmtDays(openLeave)} days`}>
           <span className="text-xs text-muted-foreground">
             {open.length > 0
               ? `across ${open.length} suggested ${open.length === 1 ? 'break' : 'breaks'}${openUsesBirthday ? ' + birthday' : ''}${openNextYearLeave > 0 ? ` (+ ${fmtDays(openNextYearLeave)} next yr)` : ''}`
               : 'nothing suggested'}
           </span>
         </Tile>
-        <Tile label="Allowance" value={birthdayEnabled ? `${fmtDays(effectiveAllowance)} + 1` : fmtDays(effectiveAllowance)}>
+        <Tile label="Allowance" ink="bg-chart-2" value={birthdayEnabled ? `${fmtDays(effectiveAllowance)} + 1` : fmtDays(effectiveAllowance)}>
           <span className="text-xs text-muted-foreground">
             {carriedInDays > 0
               ? `${fmtDays(allowance)} + ${fmtDays(carriedInDays)} carried in${birthdayEnabled ? ' + birthday' : ''}`

@@ -167,8 +167,8 @@ export function PersonFilmographyDialog({
               className="h-14 w-10 rounded-md object-cover shrink-0 bg-muted"
             />
           ) : (
-            <div className="h-14 w-10 rounded-md bg-muted flex items-center justify-center shrink-0">
-              {credit.mediaType === 'tv' ? <Tv className="h-4 w-4 text-muted-foreground" /> : <Film className="h-4 w-4 text-muted-foreground" />}
+            <div data-section="watchlist" className="missing-art h-14 w-10 rounded-md flex items-center justify-center shrink-0">
+              {credit.mediaType === 'tv' ? <Tv className="h-4 w-4" /> : <Film className="h-4 w-4" />}
             </div>
           )}
           <div className="min-w-0 flex-1">
@@ -275,8 +275,8 @@ export function PersonFilmographyDialog({
                                   className="h-14 w-10 rounded-md object-cover shrink-0 bg-muted"
                                 />
                               ) : (
-                                <div className="h-14 w-10 rounded-md bg-muted flex items-center justify-center shrink-0">
-                                  {isTv ? <Tv className="h-4 w-4 text-muted-foreground" /> : <Film className="h-4 w-4 text-muted-foreground" />}
+                                <div data-section="watchlist" className="missing-art h-14 w-10 rounded-md flex items-center justify-center shrink-0">
+                                  {isTv ? <Tv className="h-4 w-4" /> : <Film className="h-4 w-4" />}
                                 </div>
                               )}
                               <div className="min-w-0 flex-1">

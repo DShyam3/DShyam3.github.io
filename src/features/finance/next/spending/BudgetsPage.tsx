@@ -239,7 +239,7 @@ export default function BudgetsPage() {
           {group.map(row => {
             const { category } = row;
             return (
-              <BudgetRow key={category.id} row={row} month={month} yearly={inYear} unknown={unknown} open={open.has(category.id)} onToggle={() => show(category.id, !open.has(category.id))}>
+              <BudgetRow key={category.id} row={row} place={budgetCategories.findIndex(c => c.id === category.id)} month={month} yearly={inYear} unknown={unknown} open={open.has(category.id)} onToggle={() => show(category.id, !open.has(category.id))}>
                 {inYear ? <YearPanel category={category} year={years.get(category.id)!} today={today} onLine={line => edit({ kind: 'line', category, line })} /> : <BudgetPanel
                   row={row} month={month} unknown={unknown} plan={plan} more={more}
                   text={typed[category.id]}

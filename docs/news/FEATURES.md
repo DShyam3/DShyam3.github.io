@@ -26,7 +26,7 @@ table rows show at a time.
 **Headlines** shows the newest headlines from nine AI feeds: OpenAI, Google AI,
 Google DeepMind, Hugging Face, Mistral AI, Simon Willison's blog, The Verge (AI),
 Ars Technica (AI) and MIT Technology Review (AI), and from any site the owner follows. The newest leads with its
-summary. Each opens the article in a new tab. Buttons filter by the five sources
+summary, on a gold panel. Each opens the article in a new tab. Buttons filter by the five sources
 with the most headlines. Five show at first, and "Show more headlines" adds five at a time, up to the 60 the page loads. The info button lists the sources.
 
 For the owner, a bookmark on each headline saves it to Articles as unread, with the

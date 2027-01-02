@@ -16,8 +16,8 @@ export const GOALS = 'goals';
 /** What the goals on Plan get a month, as one row of Put away. The amounts are the goals' own, so changing one changes it on both pages. */
 export function GoalsRow({ goals, total, unknown, open, onToggle }: { goals: readonly Goal[]; total: number; unknown: boolean; open: boolean; onToggle: () => void }) {
   const face = (
-    <span className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-3">
-      <span aria-hidden="true" className="text-center text-lg leading-5">🎯</span>
+    <span className="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3">
+      <span aria-hidden="true" className="grid size-8 place-items-center rounded-lg bg-chart-4 text-sm text-card">🎯</span>
       <span className="flex justify-between gap-3 text-sm font-bold">Goals<span className="shrink-0 whitespace-nowrap tabular-nums">{unknown ? 'Did not load' : `${glance(total)} a month`}</span></span>
     </span>
   );

@@ -120,7 +120,7 @@ export function BookSearchDialog({ config, books, onAdd }: BookSearchDialogProps
               return (
                 <div key={result.id} className="flex items-start gap-4 py-6">
                   <div className="h-32 w-20 shrink-0 bg-secondary rounded-md overflow-hidden">
-                    {info.imageLinks?.thumbnail ? <img src={info.imageLinks.thumbnail.replace('http:', 'https:')} alt="" className="h-full w-full object-contain" /> : <div className="h-full flex items-center justify-center"><BookOpen className="h-6 w-6 text-muted-foreground" /></div>}
+                    {info.imageLinks?.thumbnail ? <img src={info.imageLinks.thumbnail.replace('http:', 'https:')} alt="" className="h-full w-full object-contain" /> : <div data-section="books" className="missing-art h-full flex items-center justify-center"><BookOpen className="h-6 w-6" /></div>}
                   </div>
                   <div className="min-w-0 flex-1 space-y-2">
                     <p className="text-lg font-semibold leading-tight break-words">{info.title}</p>

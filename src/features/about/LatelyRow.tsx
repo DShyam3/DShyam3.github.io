@@ -77,7 +77,7 @@ export function LatelyRow() {
         <ul role="list" className="lately-row surface-card">
           {items.map((item) => (
             <li key={item.label}>
-              <Link to={item.to} className="lately-item">
+              <Link to={item.to} data-section={item.to.split(/[/?]/)[1]} className="lately-item">
                 <span className="lately-label">{item.label}</span>
                 <span className="lately-value">{item.value}</span>
               </Link>

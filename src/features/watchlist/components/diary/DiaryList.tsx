@@ -156,7 +156,7 @@ function Row({
         {row.poster && !broken ? (
           <img src={row.poster} alt="" loading="lazy" onError={() => setBroken(true)} className="h-full w-full object-contain" />
         ) : (
-          <span className="flex h-full items-center justify-center"><Tv className="h-3.5 w-3.5" /></span>
+          <span className="missing-art flex h-full items-center justify-center"><Tv className="h-3.5 w-3.5" /></span>
         )}
       </span>
       <span className="min-w-0 flex-1">

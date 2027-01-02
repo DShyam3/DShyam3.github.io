@@ -16,7 +16,7 @@ export function MoneyHubCard() {
         style={{ aspectRatio: 'var(--card-aspect)' }}
       >
         <Landmark
-          className="h-12 w-12 text-muted-foreground transition-transform duration-300 motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-105"
+          className="h-12 w-12 transition-transform duration-300 motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-105"
           aria-hidden="true"
         />
       </div>

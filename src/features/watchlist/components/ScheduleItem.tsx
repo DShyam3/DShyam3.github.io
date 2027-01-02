@@ -128,11 +128,11 @@ export function ScheduleItem({
               />
             </div>
           ) : (
-            <div className="h-10 w-8 flex-shrink-0 rounded bg-muted flex items-center justify-center">
+            <div className="h-10 w-8 flex-shrink-0 rounded missing-art flex items-center justify-center">
               {item.category === 'TV Shows' ? (
-                <Tv className="h-3 w-3 opacity-40" />
+                <Tv className="h-3 w-3" />
               ) : (
-                <Film className="h-3 w-3 opacity-40" />
+                <Film className="h-3 w-3" />
               )}
             </div>
           )}

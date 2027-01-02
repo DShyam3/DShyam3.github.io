@@ -104,7 +104,7 @@ export function HighestRatedSection({
                   className="h-full w-full object-cover"
                 />
               ) : (
-                <div className="flex h-full w-full items-center justify-center text-muted-foreground">
+                <div className="missing-art flex h-full w-full items-center justify-center">
                   {entry.category === 'Movies' ? <Film className="h-5 w-5" /> : <Tv className="h-5 w-5" />}
                 </div>
               )}

@@ -2,6 +2,11 @@
 
 Updated 2027-01-02 · [Site plan](PLAN.md) · [All apps](../README.md) · [Audit](../FEATURE_AUDIT.md) · [Roadmap](../ROADMAP.md)
 
+## Colour on every page
+SIT-F34. Published to `main` on 2027-01-02; check the [Pages workflow](https://github.com/DShyam3/DShyam3.github.io/actions/workflows/deploy.yml) for the pushed commit. No database change. Each app has its own colour on its menu icon and empty pictures; coloured tiles and bars in Finance, Watchlist and Books; Today's card signs, the News lead story and Home's Lately row. The rule is in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md), *Colour on every page*.
+`npm run ci` passes with the newest Bills change joined in. One review (Opus): no bugs, eleven smaller points fixed, the fixes not reviewed again. Seen in Chromium with invented rows by day and night, and at 320, 440 and 820px on some pages.
+Not checked: `check:layout` (Playwright was not installed in that checkout), real rows, Safari, a real iPhone, the import and search cards that open over a page.
+
 ## Pre-push CI gate
 Published to `main` on 2027-01-02: added `npm run ci` in `package.json`, switched both `.github/workflows/deploy.yml` and `.github/workflows/ci.yml` to run it as one shared source of truth, added `.githooks/pre-push` (requiring clean `HEAD` and passing `npm run ci` before any push to `main`, enabled via `prepare` when `core.hooksPath` is unset), and updated `AGENTS.md`. One review (Pro): findings fixed, the fixes verified by `npm run ci` and the live `pre-push` hook during push, not reviewed again. Note: older worktrees checked out before `.githooks/` existed do not run the relative hook until rebased/merged onto `main`.
 

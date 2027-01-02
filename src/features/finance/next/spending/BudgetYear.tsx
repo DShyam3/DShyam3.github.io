@@ -48,7 +48,7 @@ export function YearPanel({ category, year, today, onLine }: { category: BudgetC
   const months = year.months.map(({ month, limit, spent }) => ({ month, value: spent, ...(limit > 0 && { limit }) }));
   return (
     <>
-      <MonthBars bars={{ what: 'Spent', months, on }} today={today} onPick={setOn} />
+      <MonthBars ink="bg-chart-4" bars={{ what: 'Spent', months, on }} today={today} onPick={setOn} />
       <ThingName thing={categoryKey(category.name)} className={cn(SMALL_LINK, '-my-2 self-end')}>Payments<span className="sr-only"> in {category.name}</span></ThingName>
       <section aria-label={`Lines in ${category.name}`} className="border-t border-border pt-4">
         <h3 className="flex justify-between gap-3 text-xs"><b>Lines</b>{category.items.length > 0 && <span className="text-muted-foreground">usual cost a year</span>}</h3>

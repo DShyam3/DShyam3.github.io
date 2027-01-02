@@ -8,7 +8,7 @@
   box-shadow: none;
 }
 .collection-cards[data-presentation="catalogue"] .item-card:hover { transform: none; }
-.collection-cards[data-presentation="catalogue"] :is(.bg-muted, .missing-art) { background: hsl(var(--card)); border-bottom: 0; }
+.collection-cards[data-presentation="catalogue"] .bg-muted { background: hsl(var(--card)); }
 /* The dark theme keeps its lit stage, which a black product needs to stand against. */
 html:not(.dark) .collection-cards[data-presentation="catalogue"] .media-stage { background: hsl(var(--card)); }
 .collection-cards[data-presentation="catalogue"] .item-card > :first-child { border-radius: var(--radius-xl); }

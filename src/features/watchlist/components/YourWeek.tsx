@@ -107,10 +107,10 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
           onClick={() => setSelectedEvent(event)}
         >
           <span className="schedule-card-row flex min-w-0 items-center gap-2">
-            <span className="flex h-10 w-8 flex-shrink-0 items-center justify-center overflow-hidden rounded bg-muted">
+            <span className={cn('flex h-10 w-8 flex-shrink-0 items-center justify-center overflow-hidden rounded', event.item.image_url ? 'bg-muted' : 'missing-art')}>
               {event.item.image_url
                 ? <img src={event.item.image_url} alt="" loading="lazy" className="h-full w-full object-cover" />
-                : event.item.category === 'TV Shows' ? <Tv className="h-3 w-3 opacity-40" /> : <Film className="h-3 w-3 opacity-40" />}
+                : event.item.category === 'TV Shows' ? <Tv className="h-3 w-3" /> : <Film className="h-3 w-3" />}
             </span>
             <span className="schedule-card-text line-clamp-2 min-w-0 flex-1 break-words text-xs font-medium leading-tight" title={event.item.title}>{event.item.title}</span>
           </span>

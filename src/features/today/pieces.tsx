@@ -1,12 +1,15 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { AppIcon, getSectionIcon } from '@/components/ui/icon';
 import { ChevronRight } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
 
 const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
-/** One part of the day. Its heading opens the page it comes from. */
-export function TodayCard({ title, to, aside, className, children }: {
+/** One part of the day, wearing the colour and sign of the app it comes from. Its heading opens that page. */
+export function TodayCard({ app, title, to, aside, className, children }: {
+  /** The app's id in `src/apps/manifests.ts`. */
+  app: string;
   title: string;
   to?: string;
   aside?: ReactNode;
@@ -16,7 +19,8 @@ export function TodayCard({ title, to, aside, className, children }: {
   return (
     <section aria-label={title} className={cn('flex min-w-0 flex-col gap-2 rounded-2xl bg-card p-4 shadow-card sm:p-6', className)}>
       <div className="flex min-h-11 items-center justify-between gap-2">
-        <h2 className="min-w-0 text-base font-bold">
+        <h2 data-section={app} className="flex min-w-0 items-center gap-3 text-base font-bold">
+          <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-xl bg-[hsl(var(--section-ink))] text-card"><AppIcon icon={getSectionIcon(`/${app}`)} className="size-5" /></span>
           {to ? (
             <Link to={to} className={cn('inline-flex min-h-11 items-center gap-1 rounded-lg', FOCUS)}>
               {title}

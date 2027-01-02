@@ -7,7 +7,7 @@ import { axisStep, yearTotal, type AheadMonth } from './bills-model';
 
 const day = (m: AheadMonth) => new Date(m.year, m.month - 1, 1);
 const short = new Intl.DateTimeFormat('en-GB', { month: 'short' });
-const fill = (m: AheadMonth) => (m.extras.length ? 'bg-chart-4' : 'bg-chart-2');
+const fill = (m: AheadMonth) => (m.extras.length ? 'bg-chart-5' : 'bg-chart-2');
 const more = (m: AheadMonth) => (m.extras.length > 1 ? `+${m.extras.length - 1} more` : null);
 
 /** Its heading, for what leads here. */

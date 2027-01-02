@@ -141,7 +141,7 @@ export function TonightSection({ type, onSelect, whenEmpty = null }: TonightSect
                   onClick={() => onSelect({ entityType: pick.entityType, entityId: pick.entityId })}
                   className="flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg"
                 >
-                  <div className="aspect-[2/3] w-12 shrink-0 overflow-hidden rounded-md bg-muted">
+                  <div className={cn('aspect-[2/3] w-12 shrink-0 overflow-hidden rounded-md', pick.item.image_url ? 'bg-muted' : 'missing-art')}>
                     {pick.item.image_url ? (
                       <img
                         src={pick.item.image_url}

@@ -324,22 +324,24 @@
   min-height: 2.75rem;
   padding: 0.75rem;
   border-radius: calc(var(--radius-2xl) - 0.5rem);
+  /* The colour of the app it opens, set by its `data-section`. */
+  background: hsl(var(--section-ink));
+  color: hsl(var(--card));
 }
 
 .lately-item:focus-visible {
-  outline: 2px solid hsl(var(--ring));
-  outline-offset: -2px;
+  outline: 2px solid hsl(var(--card));
+  outline-offset: -4px;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .lately-item:hover { background: hsl(var(--primary) / 0.08); }
+  .lately-item:hover .lately-value { text-decoration: underline; text-underline-offset: 4px; }
 }
 
 .lately-label {
   flex-shrink: 0;
   max-width: 50%;
   font-size: 0.75rem;
-  color: hsl(var(--muted-foreground));
 }
 
 .lately-value {
@@ -348,7 +350,6 @@
   font-weight: 600;
   line-height: 1.4;
   text-align: right;
-  color: hsl(var(--foreground));
   overflow-wrap: anywhere;
 }
 

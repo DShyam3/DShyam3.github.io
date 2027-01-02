@@ -1,41 +1,49 @@
 /* The decorative palette is independent of success/error colours. A page's
-   colour identifies its subject; only labelled status indicators convey state. */
+   colour identifies its subject; only labelled status indicators convey state.
+   `--section-colour` draws edges and icons. `--section-ink` fills a panel, and
+   `card` words on it clear 4.5:1 by day and by night. Gold reads as brown on a
+   large panel, so no app with a wall of cards has it. */
 [data-section='about'],
-[data-section='today'],
 [data-section='finance'],
 [data-section='recipes'],
+[data-section='thoughts'],
+[data-section='projects'],
 [data-palette='sage'] {
   --section-colour: var(--sage);
+  --section-ink: var(--chart-1);
 }
 
 [data-section='travel'],
 [data-section='links'],
 [data-section='inventory'],
 [data-section='dev'],
+[data-section='articles'],
 [data-palette='sky'] {
   --section-colour: var(--sky);
+  --section-ink: var(--chart-2);
 }
 
 [data-section='books'],
-[data-section='articles'],
 [data-section='auth'],
-[data-section='watchlist'],
 [data-palette='lavender'] {
   --section-colour: var(--lavender);
+  --section-ink: var(--lavender);
 }
 
-[data-section='inspiration'],
-[data-section='thoughts'],
-[data-section='projects'],
+[data-section='today'],
 [data-section='news'],
 [data-palette='peach'] {
   --section-colour: var(--peach);
+  --section-ink: var(--chart-4);
 }
 
 [data-section='photos'],
 [data-section='beliefs'],
+[data-section='watchlist'],
+[data-section='inspiration'],
 [data-palette='rose'] {
   --section-colour: var(--rose);
+  --section-ink: var(--chart-5);
 }
 
 .app-shell {
@@ -215,9 +223,17 @@
 }
 
 /* The second pass: readable content, purposeful inspectors and input feedback. */
+/* No picture: the app's own colour, and whatever is on it in paper. */
 .missing-art {
-  background: hsl(var(--well));
-  border-bottom: 1px solid hsl(var(--border));
+  background: hsl(var(--section-ink, var(--chart-1)));
+  color: hsl(var(--card));
+}
+/* The night inks are pale, for words and tiles. A wall of them is pink, so a panel is sunk into the card. */
+@supports (background-color: color-mix(in srgb, white 50%, black)) {
+  .dark .missing-art {
+    background: color-mix(in srgb, hsl(var(--section-ink, var(--chart-1))) 45%, hsl(var(--card)));
+    color: hsl(var(--foreground));
+  }
 }
 /* A cleaned card image (lib/images/image-cache.ts) has no background of its
    own, so it sits on a stage in the theme's colours rather than on white: the
@@ -300,7 +316,7 @@ button:focus-visible,
   .glass-dialog, [data-tx-row] { animation: none; transition: none; }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .missing-art, .collection-cards .item-card { background: hsl(var(--card)); }
+  .collection-cards .item-card { background: hsl(var(--card)); }
 }
 .collection-cards[data-presentation="reading"] .card-grid > *,
 .collection-cards[data-presentation="gallery"] .card-grid > * { max-width: none; }

@@ -564,19 +564,21 @@ export default function WatchlistFranchises() {
             />
             <MetricTile
               label="In progress"
+              ink="bg-chart-4"
               value={overviewStats.inProgress}
               loading={loading}
               detail="Started with entries still to watch"
             />
             <MetricTile
               label="Completed"
+              ink="bg-positive"
               value={overviewStats.completed}
-              tone={overviewStats.completed > 0 ? 'positive' : 'neutral'}
               loading={loading}
               detail="Every listed installment watched"
             />
             <MetricTile
               label="Entries watched"
+              ink="bg-chart-2"
               value={overviewStats.watchedEntries}
               suffix={overviewStats.totalEntries > 0 ? ` / ${overviewStats.totalEntries}` : undefined}
               loading={loading}

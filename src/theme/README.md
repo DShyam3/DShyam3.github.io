@@ -78,16 +78,19 @@ The palette is **Voyager's Chart**: coffee paper and sepia ink by day, the same
 chart by candlelight at night. `--ribbon` (ink) marks what is selected, `--seal`
 (wax red) the button that acts, `--brass` (gold) rules and marks. The five
 section pigments keep their old token names (`sage`, `sky`, `lavender`, `peach`,
-`rose`). `AppShell` publishes `data-section` from the route, and the pigment
-shows as the line along the top edge of a collection card:
+`rose`). `AppShell` publishes `data-section` from the route, and links in the
+menu, Today's cards and Home's Lately row carry it too. `--section-colour` is the
+pigment, for the top edge of a collection card and the menu's icons.
+`--section-ink` is the `chart-*` ink beside it, for a filled panel, such as one
+with no picture (`.missing-art`), because `card` words on it clear 4.5:1 in both themes:
 
-| Token | Pages |
-|---|---|
-| `sage` | About, Finance, Recipes |
-| `sky` | Travel, Links, Inventory |
-| `lavender` | Books, Articles, Watchlist, Auth |
-| `peach` | Inspiration, Thoughts, Projects |
-| `rose` | Photos, Beliefs |
+| Token | Fill | Pages |
+|---|---|---|
+| `sage` | `chart-1` teal | About, Finance, Recipes, Thoughts, Projects |
+| `sky` | `chart-2` blue | Travel, Links, Inventory, Articles, Dev |
+| `lavender` | itself, brown | Books, Auth |
+| `peach` | `chart-4` gold | Today, News |
+| `rose` | `chart-5` claret | Photos, Beliefs, Watchlist, Inspiration |
 
 Every surface on the page is a solid fill with no gradient wash. Whatever floats
 over it takes `.glass`, set once in `surfaces.css`. `ambient-card` and

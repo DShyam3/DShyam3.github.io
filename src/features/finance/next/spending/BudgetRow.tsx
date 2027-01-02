@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils';
 import type { BudgetCategory, BudgetItem } from '../../finance-types';
 import { formatGBP, getCategoryDefaultEmoji, poundsOf } from '../../utils/calculations';
 import { percentOf } from '../income/overview-model';
-import { FOCUS, PRESS, ThingName } from '../links/pieces';
+import { categoryInk, FOCUS, PRESS, ThingName } from '../links/pieces';
 import { categoryKey, monthName } from '../links/things';
 import { LINK, OpenRow } from '../ui';
 import type { Plan } from './BudgetForms';
@@ -29,14 +29,14 @@ export interface CategoryMonth {
 }
 
 /** Full at the budget. Past it, the bar is all that went, and the part over is red. */
-export function BudgetBar({ spent, total, thick }: { spent: number; total: number; thick?: boolean }) {
+export function BudgetBar({ spent, total, thick, ink = 'bg-chart-2' }: { spent: number; total: number; thick?: boolean; ink?: string }) {
   const over = spent > total;
   const share = over ? (Math.max(0, total) / spent) * 100 : total > 0 ? (spent / total) * 100 : 0;
   const height = thick ? 'h-3' : 'h-2';
-  if (!over) return <span aria-hidden="true" className={cn('ticks block overflow-hidden bg-muted', height)}><span className="block h-full bg-chart-2" style={{ width: `${share}%` }} /></span>;
+  if (!over) return <span aria-hidden="true" className={cn('ticks block overflow-hidden bg-muted', height)}><span className={cn('block h-full', ink)} style={{ width: `${share}%` }} /></span>;
   return (
     <span aria-hidden="true" className={cn('flex gap-1', height)}>
-      {share > 0 && <span className="ticks min-w-2 bg-chart-2" style={{ flex: `${share} 0 0` }} />}
+      {share > 0 && <span className={cn('ticks min-w-2', ink)} style={{ flex: `${share} 0 0` }} />}
       <span className="ticks min-w-2 bg-destructive" style={{ flex: `${100 - share} 0 0` }} />
     </span>
   );
@@ -63,8 +63,10 @@ export const focusRow = (id: string, show = false) => requestAnimationFrame(() =
 });
 
 /** A category as one press: what is left, how much of it has gone, and what came over. */
-export function BudgetRow({ row: { category, budget, spent, usual }, month, yearly, unknown, open, onToggle, children }: {
+export function BudgetRow({ row: { category, budget, spent, usual }, place, month, yearly, unknown, open, onToggle, children }: {
   row: CategoryMonth;
+  /** In the owner's list, which its colour goes by. */
+  place: number;
   month: string;
   /** The row holds a whole year, where what was spent says more than what is left. */
   yearly?: boolean;
@@ -84,14 +86,14 @@ export function BudgetRow({ row: { category, budget, spent, usual }, month, year
         : yearly && budget.left >= 0 ? `${glance(spent)} spent`
           : `${glance(budget.left)} ${budget.left < 0 ? 'over' : 'left'}`;
   const face = (
-    <span id={`budget-${category.id}`} className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-3 gap-y-1">
-      <span aria-hidden="true" className="row-span-3 text-center text-lg leading-5">{category.emoji || getCategoryDefaultEmoji(category.name)}</span>
+    <span id={`budget-${category.id}`} className="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3 gap-y-1">
+      <span aria-hidden="true" className={cn('row-span-3 grid size-8 place-items-center rounded-lg text-sm text-card', categoryInk(place))}>{category.emoji || getCategoryDefaultEmoji(category.name)}</span>
       {/* The name keeps its longest word whole; the figure goes under it when both do not fit. */}
       <span className="flex flex-wrap justify-between gap-x-3 text-sm font-bold">
         <span className="w-min min-w-0 max-w-full grow break-words">{category.name}</span>
         <span className={cn('shrink-0 whitespace-nowrap tabular-nums', !plain && !none && (away ? budget.left <= 0 && 'text-positive' : budget.left < 0 && 'text-destructive'))}>{figure}</span>
       </span>
-      {!plain && !none && <span className="py-1"><BudgetBar spent={away ? Math.min(spent, budget.total) : spent} total={budget.total} /></span>}
+      {!plain && !none && <span className="py-1"><BudgetBar spent={away ? Math.min(spent, budget.total) : spent} total={budget.total} ink={categoryInk(place)} /></span>}
       {!plain && (none
         ? <span className="text-xs text-muted-foreground">No budget yet{usual !== null && <>, usually <span className="whitespace-nowrap">{glance(usual)}</span></>}</span>
         : yearly ? <span className="text-xs tabular-nums text-muted-foreground">{percentOf(spent, budget.total)}% of {glance(budget.total)}</span>
