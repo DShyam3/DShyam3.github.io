@@ -557,8 +557,18 @@ export const joinCandidates = (parts: readonly RecurringCandidate[]): RecurringC
   };
 };
 
+/**
+ * One service a bank prints under its name or its maker's. Listed by hand, not read from the logo: one brand can sell
+ * two (Google One and Workspace), and joining those hides the one still paid. An API is billed apart from the plan.
+ */
+const ONE_SERVICE: readonly (readonly [RegExp, string])[] = [
+  [/^(openai|chatgpt)\b(?!.*\bapi\b)/, 'openai'],
+  [/^(anthropic|claude (ai|sub|pro|max))\b(?!.*\bapi\b)/, 'anthropic'],
+];
+
 /** A name with no letters the shop rules know, such as an account number, is its own shop. */
-const shopOf = (name: string): string => resolveMerchant(name).slug || name.trim().toLowerCase();
+const shopOf = (name: string): string =>
+  ONE_SERVICE.find(([says]) => says.test(normalizeName(name)))?.[1] ?? (resolveMerchant(name).slug || name.trim().toLowerCase());
 
 /**
  * Joins suggestions from the same shop, on any account, that never pay side by side. Any that do stay apart, and so

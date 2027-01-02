@@ -1107,6 +1107,28 @@ describe('one subscription under several bank names', () => {
     const alongside = run('Netflix', 'current', 10, ['2026-09-19', '2026-10-19', '2026-11-19']);
     expect(billLikeCandidate(renamed!, [films], new Map([['films', alongside]]))).toBeUndefined();
   });
+  it('knows one brand under two names, unless both are being paid', () => {
+    const chat = run('ChatGPT Subscription', 'current', 15, ['2026-02-08', '2026-03-08', '2026-04-08']);
+    const open = run('OpenAI', 'current', 15.5, ['2026-05-08', '2026-06-08', '2026-07-08']);
+    const card = run('OPENAI *CHATGPT SUBSCR LEEDS GB', 'card', 17, ['2026-10-10', '2026-11-10', '2026-12-10']);
+    expect(joinSameShop(found([...chat, ...open]))).toHaveLength(1);
+    const pays = bill({ id: 'chat', name: 'ChatGPT', detectionKey: recurringPaymentKey('OPENAI *CHATGPT SUBSCR LEEDS GB', 'card') });
+    expect(billLikeCandidate(joinSameShop(found([...chat, ...open]))[0]!, [pays], new Map([['chat', card]]))?.id).toBe('chat');
+    const beside = run('OpenAI', 'current', 15.5, ['2026-02-20', '2026-03-20', '2026-04-20']);
+    expect(joinSameShop(found([...chat, ...beside]))).toHaveLength(2);
+  });
+  it('keeps another product of one brand apart, though the first has stopped or has no payment yet', () => {
+    const pairs = [['Google One', 'Google Workspace'], ['Adobe Creative Cloud', 'Adobe Stock'], ['ChatGPT Subscription', 'OpenAI API']] as const;
+    for (const [old, now] of pairs) {
+      const ended = run(old, 'card', 12, ['2026-07-08', '2026-08-08', '2026-09-08']);
+      const live = run(now, 'card', 15, ['2026-10-20', '2026-11-20', '2026-12-20']);
+      expect(joinSameShop(found([...ended, ...live])), now).toHaveLength(2);
+      const [candidate] = found(live);
+      const saved = bill({ id: 'old', name: old, amount: 15, detectionKey: recurringPaymentKey(old, 'card') });
+      expect(billLikeCandidate(candidate!, [saved], new Map([['old', ended]])), now).toBeUndefined();
+      expect(billLikeCandidate(candidate!, [saved], new Map()), now).toBeUndefined();
+    }
+  });
   it('asks for the same price when the bank has shown no payment for the bill yet', () => {
     const [renamed] = found(third);
     const typed = bill({ id: 'typed', name: 'Netflix', amount: 12 });

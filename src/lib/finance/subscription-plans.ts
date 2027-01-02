@@ -3,6 +3,7 @@
  * The bank only sends a name and a price. Kept by hand, read on 2027-01-02: a plan not here still works, and the
  * owner can type what it gives. UK prices, used only to guess which of a store's plans a payment is.
  */
+import { canonicalMerchantName } from './merchant';
 import { billNameFrom, detectionKeys } from './recurring-detection';
 import { subscriptionBrand } from './shared-name';
 import type { RecurringBill } from './types';
@@ -124,6 +125,16 @@ export const planOf = (bill: RecurringBill): SubscriptionPlan | undefined => {
 /** What to call it: the owner's name for it, unless that is only the bank's wording carried over. */
 export const nameOf = (bill: RecurringBill, plan: SubscriptionPlan | undefined): string =>
   (namesAtBank(bill).includes(plain(bill.name)) ? plan?.name ?? billNameFrom(bill.name) : bill.name);
+
+/** What only a bank adds to a name: a long reference, its short word for a subscription, a web address, a country. */
+const BANK_WORDING = /\d{6,}|\bsubscr\b|\.com\b|\s(gb|us|ie)$/i;
+
+/** A saved bill's name to show. Only the bank's own additions come off: Adobe Stock is not just Adobe. */
+export const savedNameOf = (bill: RecurringBill): string => {
+  if (!BANK_WORDING.test(bill.name) || !namesAtBank(bill).includes(plain(bill.name))) return bill.name;
+  const plan = planNamed(bill.name);
+  return plan && plan.id !== 'domain' ? plan.name : canonicalMerchantName(bill.name, {}) || bill.name;
+};
 
 /** How much a bill's storage holds: what the owner typed, else what the plan or its price says. */
 export const storageSize = (bill: RecurringBill, plan: SubscriptionPlan | undefined): number | undefined =>

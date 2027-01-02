@@ -25,6 +25,7 @@ import {
 } from 'react';
 import { asBillPlan, settlePrice } from '@/lib/finance/bill-plan';
 import { detectRecurringPayments, followBills, isActiveRecurring, isRecurringPaidForPeriod } from '@/lib/finance/recurring-detection';
+import { savedNameOf } from '@/lib/finance/subscription-plans';
 import defaultPresets from '@/data/presets.json';
 import { SITE } from '@/config/site';
 import { supabase } from '@/integrations/supabase/client';
@@ -1541,7 +1542,7 @@ function useProvideFinanceData() {
           lastPaidDate: r.last_paid_date || undefined,
           paidForDueDate: r.paid_for_due_date || undefined,
           plan: asBillPlan(r.plan),
-        }));
+        } satisfies RecurringBill)).map(bill => ({ ...bill, name: savedNameOf(bill) }));
         if (!recurringBillsRes.error) {
           const loadedBills = materialiseRecurringsForProfile(
             mappedRecurrings,

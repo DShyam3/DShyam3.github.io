@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { asBillPlan, atThisMonthsPrice, fullOn, priceOn, settlePrice } from './bill-plan';
 import { candidateMatchesBill, detectRecurringPayments, recurringPaymentKey, recurringPayments } from './recurring-detection';
+import { savedNameOf } from './subscription-plans';
 import { benefitsOf, costInYear, coveredBy, risesAhead, sameJob, storageOf, subscriptionsOf, ticketsOf, yearTotals } from './subscriptions';
 import type { MockTransaction, RecurringBill } from './types';
 
@@ -218,6 +219,12 @@ describe('what Finance had missed', () => {
   it('calls one by its plan where the name saved is only the bank’s wording', () => {
     const wording = bill('Openai Chatgpt Subscr Leeds Gb', 20, { detectionKey: '["openai chatgpt subscr leeds gb","card"]' });
     expect(read([wording, { ...wording, id: 'mine', name: 'My robot' }], []).map(sub => sub.name).sort()).toEqual(['ChatGPT', 'My robot']);
+    expect(savedNameOf(wording)).toBe('ChatGPT');
+    expect(savedNameOf({ ...wording, name: 'My robot' })).toBe('My robot');
+    expect(savedNameOf(bill('Example Pictures - 0001234567 1234567', 9, { detectionKey: '["example pictures 0001234567 1234567","card"]' }))).toBe('Example Pictures');
+    for (const name of ['Google Workspace', 'Adobe Stock', 'OpenAI API', 'Cloudflare', 'Apple / iTunes']) {
+      expect(savedNameOf(bill(name, 2.99, { detectionKey: recurringPaymentKey(name, 'card') }))).toBe(name);
+    }
   });
 
   it('adds the known and the missed in pence', () => {
