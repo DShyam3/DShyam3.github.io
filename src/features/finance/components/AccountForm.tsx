@@ -27,6 +27,8 @@ export function AccountForm({ account, fromBank = false, saving, onSave, onClose
   const [name, setName] = useState(account?.name ?? '');
   const card = type === 'credit';
   const [balance, setBalance] = useState(account ? String(typedBalance(account.type, account.balance)) : '');
+  // Typed again at the same figure is still today's figure.
+  const [retyped, setRetyped] = useState(false);
   const [limit, setLimit] = useState(account?.creditLimit == null ? '' : String(account.creditLimit));
   const [rate, setRate] = useState(account?.interestRate == null ? '' : String(account.interestRate));
   const [fee, setFee] = useState(account?.annualFee ? String(account.annualFee) : '');
@@ -69,7 +71,7 @@ export function AccountForm({ account, fromBank = false, saving, onSave, onClose
       openedOn: openedOn || null,
       closedOn: closedOn || null,
       useCase: useCase.trim() || undefined,
-    }, account?.id, account?.balance));
+    }, account?.id, retyped ? undefined : account?.balance));
   };
   const nameBox = <Field label="Name it anything" className="flex-1"><Input value={name} onChange={e => setName(e.target.value)} required={!!account} placeholder={suggested} maxLength={80} autoComplete="off" className={BOX} /></Field>;
 
@@ -84,7 +86,7 @@ export function AccountForm({ account, fromBank = false, saving, onSave, onClose
         {!account && <Choices label="Kind of account" value={type} options={TYPES} onChange={next => setType(next)} />}
         <div className="grid grid-cols-2 gap-4">
           {/* Not a decimal keypad: a phone's has no minus sign, and an overdraft needs one. */}
-          {!fromBank && <Field label={BALANCE[type]}><Input type="number" step="0.01" required={type !== 'investment'} value={balance} onChange={e => setBalance(e.target.value)} className={cn(BOX, 'tabular-nums')} /></Field>}
+          {!fromBank && <Field label={BALANCE[type]}><Input type="number" step="0.01" required={type !== 'investment'} value={balance} onChange={e => { setBalance(e.target.value); setRetyped(true); }} className={cn(BOX, 'tabular-nums')} /></Field>}
           {card && (!fromBank || account?.creditLimit == null) && <Field label="Limit (£)"><Input inputMode="decimal" value={limit} onChange={e => setLimit(e.target.value)} aria-invalid={!!wrong.limit} aria-describedby={wrong.limit ? message : undefined} className={cn(BOX, 'tabular-nums')} /></Field>}
           {hasRate && <Field label="Interest (% a year)"><Input inputMode="decimal" value={rate} onChange={e => setRate(e.target.value)} aria-invalid={!!wrong.rate} aria-describedby={wrong.rate ? message : undefined} className={cn(BOX, 'tabular-nums')} /></Field>}
         </div>

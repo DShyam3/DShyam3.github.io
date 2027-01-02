@@ -14,7 +14,7 @@ import type { BankAccount } from '../../finance-types';
 import { useFinanceData } from '../../FinanceDataContext';
 import { trueLayerConnectionQuery } from '../../useTrueLayer';
 import { poundsOf } from '../../utils/calculations';
-import { lastPayments, linksByBank, pounds } from '../accounts/accounts-model';
+import { filesByBank, lastPayments, linksByBank, pounds } from '../accounts/accounts-model';
 import { FeedSign, type Feeds } from '../accounts/BankList';
 import { useSaveAccounts } from '../accounts/useSaveAccounts';
 import { useThings } from '../links/context';
@@ -59,7 +59,7 @@ export function CreditOverview() {
   if (unloaded.includes('bank_accounts') || (cards.length === 0 && !estimate)) return null;
 
   const links = linksByBank(status?.connections ?? [], Date.now());
-  const feeds: Feeds = { linksKnown: status !== null, followed: NONE, last, today };
+  const feeds: Feeds = { linksKnown: status !== null, followed: NONE, last, sharesKnown: true, files: filesByBank(bankAccounts, last), today };
   const byId = new Map(cards.map(a => [a.id, a]));
   const rows = [...(use?.cards ?? []).map(c => ({ account: byId.get(c.id)!, use: c })), ...missing.map(account => ({ account, use: null }))];
 
@@ -115,7 +115,7 @@ export function CreditOverview() {
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-sm font-medium">{account.name}</span>
                     <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
-                      <FeedSign account={account} link={links.get(bankOf(account.issuer || account.name).key)} feeds={feeds} />
+                      <FeedSign row={{ account, shares: 0 }} link={links.get(bankOf(account.issuer || account.name).key)} feeds={feeds} />
                     </span>
                   </span>
                 </>

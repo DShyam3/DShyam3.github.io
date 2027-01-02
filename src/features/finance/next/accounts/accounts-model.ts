@@ -1,6 +1,6 @@
 import { formatIsoMonthYear } from '@/lib/finance/account-spend';
 import { bankOf } from '@/lib/finance/bank-groups';
-import { epochDay, getDaysInMonth, toISODate } from '@/lib/finance/dates';
+import { epochDay, getDaysInMonth, isoOfEpochDay, toISODate } from '@/lib/finance/dates';
 import type { NetWorthPoint } from '@/lib/finance/history';
 import { isPensionAccount } from '@/lib/finance/net-worth';
 import type { NetWorthHistoryPoint } from '@/lib/finance/net-worth-history';
@@ -142,8 +142,8 @@ export function banksBehind(connections: readonly TrueLayerConnection[], account
 export interface LastPayment {
   /** The day, `YYYY-MM-DD`. */
   on: string;
-  /** One of that day's payments came from a statement file. */
-  fromFile: boolean;
+  /** The newest payment that came from a file, which one typed since does not hide. */
+  fileOn?: string;
 }
 
 /** Each account's newest payment up to today, in or out. One dated ahead has not happened yet. */
@@ -153,8 +153,8 @@ export function lastPayments(transactions: readonly MockTransaction[], today: st
     const account = bankAccountId || accountId;
     if (!account || !date || date > today) continue;
     const was = last.get(account);
-    if (was && was.on > date) continue;
-    last.set(account, { on: date, fromFile: isFromFile(id) || (was?.on === date && was.fromFile) });
+    const fileOn = isFromFile(id) && date > (was?.fileOn ?? '') ? date : was?.fileOn;
+    last.set(account, { on: was && was.on > date ? was.on : date, fileOn });
   }
   return last;
 }
@@ -168,20 +168,76 @@ export function filesBehind(accounts: readonly BankAccount[], last: ReadonlyMap<
   for (const account of open) {
     const paid = last.get(account.id);
     const { key, name } = bank(account);
-    if (!paid?.fromFile || linked.has(key)) continue;
-    if (paid.on > (banks.get(key)?.on ?? '')) banks.set(key, { name, on: paid.on });
+    if (!paid?.fileOn || linked.has(key)) continue;
+    if (paid.fileOn > (banks.get(key)?.on ?? '')) banks.set(key, { name, on: paid.fileOn });
   }
   return [...banks.values()].filter(bank => epochDay(today) - epochDay(bank.on) > 14);
 }
 
 /** `28 Dec`, with the year once it is over half a year back and the day alone could mean another one. */
-export const lastPaymentDay = ({ on }: LastPayment, today: string): string => formatDayMonth(on, { withYear: epochDay(today) - epochDay(on) > 183 });
+export const lastPaymentDay = ({ on }: Pick<LastPayment, 'on'>, today: string): string => formatDayMonth(on, { withYear: epochDay(today) - epochDay(on) > 183 });
 
 /** Whether the bank keeps an account up to date. Only accounts it made, ids `tl_`, can be. */
 export const feedOf = (account: BankAccount, link: BankLink | undefined, follows = false, last?: LastPayment): 'linked' | 'stopped' | 'payments' | 'file' | 'hand' =>
-  (!account.id.startsWith('tl_') ? (follows ? 'payments' : last?.fromFile ? 'file' : 'hand') : link && link.state !== 'stopped' ? 'linked' : 'stopped');
+  (!account.id.startsWith('tl_') ? (follows ? 'payments' : last?.fileOn ? 'file' : 'hand') : link && link.state !== 'stopped' ? 'linked' : 'stopped');
 
 export const FEED_WORDS = { linked: 'Linked', stopped: 'Not updating', payments: 'From payments', file: 'From a file', hand: 'By hand' } as const;
+export type Feed = keyof typeof FEED_WORDS;
+
+/** A month and a couple of days. A file does not say which days it covers, so its newest payment stands in for its end. */
+const FILE_DAYS = 33;
+/** An empty account this far behind its bank's newest file is taken to be out of use. */
+const QUIET_DAYS = 31;
+/** A balance typed longer ago than this is asked for again. */
+const TYPED_DAYS = 31;
+
+/** About when the next statement is out, early where a statement's last days had no payments. */
+export const nextFileDay = (fileOn: string): string => isoOfEpochDay(epochDay(fileOn)! + FILE_DAYS);
+
+export interface Upkeep {
+  feed: Feed;
+  /** What the owner has to bring now. */
+  due?: 'file' | 'balance';
+  /** The next statement's day, where none is due. */
+  nextFile?: string;
+}
+
+/**
+ * How an account is kept, and whether it is the owner's turn. `files` is from `filesByBank`:
+ * an empty account its bank's files have moved on from is not asked for. A card is, as one paid off is still in use.
+ * Savings can go weeks without a payment, so they wait for the bank's next file, not their own. `shares` is null when not known.
+ */
+export function upkeepOf({ account, shares }: { account: BankAccount; shares: number | null }, feed: Feed, last: LastPayment | undefined, files: ReadonlyMap<string, string>, today: string): Upkeep {
+  const daysSince = (day: string) => epochDay(today)! - epochDay(day)!;
+  if (feed === 'file' && last?.fileOn) {
+    const { fileOn } = last;
+    const bankFileOn = files.get(bankKey(account)) ?? fileOn;
+    if (!account.balance && account.type !== 'credit' && daysSince(fileOn) - daysSince(bankFileOn) > QUIET_DAYS) return { feed };
+    const nextFile = nextFileDay(account.type === 'savings' ? bankFileOn : fileOn);
+    return nextFile <= today ? { feed, due: 'file' } : { feed, nextFile };
+  }
+  // No day is kept for a card's typed balance, and shares carry prices of their own.
+  const typed = feed === 'hand' && account.type !== 'credit' && shares === 0;
+  return typed && (!account.balanceTypedOn || daysSince(account.balanceTypedOn) > TYPED_DAYS) ? { feed, due: 'balance' } : { feed };
+}
+
+const bankKey = (account: BankAccount): string => bankOf(account.issuer?.trim() || account.name).key;
+
+/** The newest day any open account of each bank has from a file, by the key `groupByBank` gives it. */
+export function filesByBank(accounts: readonly BankAccount[], last: ReadonlyMap<string, LastPayment> | null): Map<string, string> {
+  const files = new Map<string, string>();
+  for (const account of accounts) {
+    const fileOn = account.closedOn ? undefined : last?.get(account.id)?.fileOn;
+    if (fileOn && fileOn > (files.get(bankKey(account)) ?? '')) files.set(bankKey(account), fileOn);
+  }
+  return files;
+}
+
+/** `File to add`, or `2 files to add` for a bank with more than one. Never "balance due", which is money owed. */
+export const dueWords = (due: 'file' | 'balance', count = 1): string => {
+  const what = count === 1 ? (due === 'file' ? 'File' : 'Balance') : plural(count, due);
+  return `${what} to ${due === 'file' ? 'add' : 'update'}`;
+};
 
 /** For a row: `stopped 2 Dec`, `renew soon`, or nothing. */
 export const linkNote = (link: BankLink | undefined): string =>

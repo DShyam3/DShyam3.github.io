@@ -17,7 +17,7 @@ import { formatRelativeTime } from '@/lib/format-date';
 import { accountWorth, bankOf, groupByBank } from '@/lib/finance/bank-groups';
 import { toISODate } from '@/lib/finance/dates';
 import { holdingsMarketValue } from '@/lib/finance/net-worth';
-import { bankLink, followedAccounts, lastPayments, linksByBank, plural } from '../next/accounts/accounts-model';
+import { bankLink, filesByBank, followedAccounts, lastPayments, linksByBank, plural } from '../next/accounts/accounts-model';
 import { BankList } from '../next/accounts/BankList';
 import { useSaveAccounts } from '../next/accounts/useSaveAccounts';
 import { CashStrip } from '../next/accounts/CashStrip';
@@ -121,6 +121,8 @@ export default function BankAccountsSection() {
   const followed = useMemo(() => followedAccounts(bankAccounts, mockTransactions), [bankAccounts, mockTransactions]);
   const today = toISODate(new Date());
   const last = useMemo(() => (unloaded.includes('transactions') ? null : lastPayments(mockTransactions, today)), [unloaded, mockTransactions, today]);
+  const sharesKnown = !unloaded.includes('investment_holdings');
+  const files = useMemo(() => filesByBank(bankAccounts, last), [bankAccounts, last]);
   const looseShares = useMemo(() => {
     // With no accounts read, every share would look loose.
     if (unloaded.includes('bank_accounts')) return 0;
@@ -169,7 +171,7 @@ export default function BankAccountsSection() {
             {unloaded.includes('bank_accounts') ? 'Your accounts did not load. Reload to try again.' : 'No accounts yet. Connect a bank, or add one by hand.'}
           </p>
         )}
-        <BankList banks={banks} closed={closed} looseShares={looseShares} links={links} feeds={{ linksKnown: trueLayerStatus !== null, followed, last, today }} onOpen={setOpenId} onRenew={renew} renewing={linkBusy} />
+        <BankList banks={banks} closed={closed} looseShares={looseShares} links={links} feeds={{ linksKnown: trueLayerStatus !== null, followed, last, sharesKnown, files, today }} onOpen={setOpenId} onRenew={renew} renewing={linkBusy} />
       </section>
 
       <AccountInspector
@@ -179,6 +181,8 @@ export default function BankAccountsSection() {
         followed={opened !== undefined && followed.has(opened.id)}
         last={opened && last?.get(opened.id)}
         lastKnown={last !== null}
+        sharesKnown={sharesKnown}
+        files={files}
         onRenew={renew}
         renewing={linkBusy}
         saving={savingAccount}

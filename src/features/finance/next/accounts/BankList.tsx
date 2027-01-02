@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight } from '@/components/ui/icons';
+import { ChevronRight, Pencil, RefreshCw, Upload } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { creditUse } from '@/lib/finance/alerts';
 import { bankOf, type BankGroup, type HeldAccount } from '@/lib/finance/bank-groups';
@@ -11,7 +11,7 @@ import type { BankAccount } from '../../finance-types';
 import { pathForTab } from '../../surfaces';
 import { ShareBar } from '../links/pieces';
 import { OpenRow, ROW } from '../ui';
-import { accountTail, FEED_WORDS, feedOf, lastPaymentDay, linkNote, linkSentence, owedWord, plural, pounds, type BankLink, type LastPayment } from './accounts-model';
+import { accountTail, dueWords, FEED_WORDS, feedOf, lastPaymentDay, linkNote, linkSentence, owedWord, plural, pounds, upkeepOf, type BankLink, type Feed, type LastPayment, type Upkeep } from './accounts-model';
 
 const LINE = 'border-t border-border first:border-t-0';
 
@@ -40,20 +40,67 @@ export interface Feeds {
   followed: ReadonlySet<string>;
   /** Null when the payments did not load: then no day is right, and a file cannot be told from hand. */
   last: ReadonlyMap<string, LastPayment> | null;
+  /** False when what accounts hold in shares did not load. */
+  sharesKnown: boolean;
+  /** The newest payment each bank has from a file. */
+  files: ReadonlyMap<string, string>;
   today: string;
 }
 
-/** Who keeps an open account up to date, and the day of its last payment. */
-export function FeedSign({ account, link, feeds: { linksKnown, followed, last, today } }: { account: BankAccount; link: BankLink | undefined; feeds: Feeds }) {
-  if (account.closedOn) return null;
+/** How an open account is kept, or null where what tells it did not load. */
+function upkeepIn(row: Pick<HeldAccount, 'account' | 'shares'>, link: BankLink | undefined, { linksKnown, followed, last, sharesKnown, files, today }: Feeds): Upkeep | null {
+  const { account } = row;
+  if (account.closedOn || !(account.id.startsWith('tl_') ? linksKnown : last)) return null;
   const paid = last?.get(account.id);
-  const feed = (account.id.startsWith('tl_') ? linksKnown : last) ? feedOf(account, link, followed.has(account.id), paid) : null;
-  if (!feed && !paid) return null;
+  return upkeepOf({ account, shares: sharesKnown ? row.shares : null }, feedOf(account, link, followed.has(account.id), paid), paid, files, today);
+}
+
+/** The arrows keep themselves up to date; the other two wait for the owner. */
+const FEED_MARK: Record<Feed, typeof Upload> = { linked: RefreshCw, payments: RefreshCw, stopped: RefreshCw, file: Upload, hand: Pencil };
+const FeedMark = ({ feed }: { feed: Feed }) => {
+  const Mark = FEED_MARK[feed];
   return (
-    <span>
-      {feed && <span className={cn('whitespace-nowrap', feed === 'stopped' && 'text-chart-4')}>{FEED_WORDS[feed]}</span>}
-      {paid && <>{feed ? ' · last' : 'Last'} payment <span className="whitespace-nowrap">{lastPaymentDay(paid, today)}</span></>}
+    <span className={cn('inline-flex items-center gap-1 whitespace-nowrap', feed === 'stopped' && 'text-chart-4')}>
+      <Mark aria-hidden="true" className="size-3 shrink-0" />{FEED_WORDS[feed]}
     </span>
+  );
+};
+
+const Due = ({ children }: { children: string }) => (
+  <span className="inline-flex items-center gap-1 whitespace-nowrap font-medium text-chart-4">
+    <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-chart-4" />{children}
+  </span>
+);
+
+/** Who keeps an open account up to date, how far it goes, and whether the owner has something to bring. */
+export function FeedSign({ row, link, feeds }: { row: Pick<HeldAccount, 'account' | 'shares'>; link: BankLink | undefined; feeds: Feeds }) {
+  const { account } = row;
+  if (account.closedOn) return null;
+  const { last, today } = feeds;
+  const upkeep = upkeepIn(row, link, feeds);
+  const paid = last?.get(account.id);
+  const day = (on: string) => <span className="whitespace-nowrap">{lastPaymentDay({ on }, today)}</span>;
+  return (
+    <>
+      {upkeep && <FeedMark feed={upkeep.feed} />}
+      {upkeep?.feed === 'file' ? paid?.fileOn && <span>last in file {day(paid.fileOn)}</span>
+        : upkeep?.feed === 'hand' && account.balanceTypedOn ? <span>balance from {day(account.balanceTypedOn)}</span>
+          : paid && <span>last payment {day(paid.on)}</span>}
+      {upkeep?.due && <Due>{dueWords(upkeep.due)}</Due>}
+      {upkeep?.nextFile && <span>next file {day(upkeep.nextFile)}</span>}
+    </>
+  );
+}
+
+/** The same for a bank whose accounts are folded away: each way they are kept once, and how much is due. */
+function BankSign({ rows, link, feeds }: { rows: readonly HeldAccount[]; link: BankLink | undefined; feeds: Feeds }) {
+  const known = rows.map(row => upkeepIn(row, link, feeds)).filter(upkeep => upkeep !== null);
+  const count = (due: 'file' | 'balance') => known.filter(upkeep => upkeep.due === due).length;
+  return (
+    <>
+      {[...new Set(known.map(upkeep => upkeep.feed))].map(feed => <FeedMark key={feed} feed={feed} />)}
+      {(['file', 'balance'] as const).map(due => count(due) > 0 && <Due key={due}>{dueWords(due, count(due))}</Due>)}
+    </>
   );
 }
 
@@ -137,7 +184,7 @@ export function BankList({ banks, closed, looseShares, links, feeds, onOpen, onR
               <span className="truncate text-sm font-medium">{bank.name}</span>
               <span className="flex min-w-0 flex-wrap gap-x-2 text-xs text-muted-foreground">
                 <span className="max-w-full truncate">{only ? only.account.name : plural(bank.accounts.length, 'account')}</span>
-                {only && <FeedSign account={only.account} link={link} feeds={feeds} />}
+                {only ? <FeedSign row={only} link={link} feeds={feeds} /> : <BankSign rows={bank.accounts} link={link} feeds={feeds} />}
                 {note && <span className="font-medium text-chart-4">{note}</span>}
               </span>
             </span>
@@ -153,7 +200,7 @@ export function BankList({ banks, closed, looseShares, links, feeds, onOpen, onR
         }
         return (
           <Fold key={bank.key} face={face} above={link && link.state !== 'ok' && <RenewLine link={link} bank={bank.name} onRenew={onRenew} busy={renewing} />}>
-            {bank.accounts.map(row => <AccountRow key={row.account.id} row={row} sign={<FeedSign account={row.account} link={link} feeds={feeds} />} onOpen={onOpen} />)}
+            {bank.accounts.map(row => <AccountRow key={row.account.id} row={row} sign={<FeedSign row={row} link={link} feeds={feeds} />} onOpen={onOpen} />)}
           </Fold>
         );
       })}

@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils';
 import type { BankAccount, MockTransaction } from '../finance-types';
 import { useFinanceData } from '../FinanceDataContext';
 import { limitUse, Onward, RenewLine } from '../next/accounts/BankList';
-import { compact, FEED_WORDS, feedOf, kindOf, lastPaymentDay, owedWord, plural, pounds, type BankLink, type LastPayment } from '../next/accounts/accounts-model';
+import { compact, FEED_WORDS, feedOf, kindOf, lastPaymentDay, owedWord, plural, pounds, upkeepOf, type BankLink, type LastPayment } from '../next/accounts/accounts-model';
 import { FOCUS, PRESS, ShareBar, ThingLink } from '../next/links/pieces';
 import { useThings } from '../next/links/context';
 import { PaymentRow } from '../next/links/ThingCard';
@@ -45,6 +45,10 @@ interface AccountInspectorProps {
   last: LastPayment | undefined;
   /** False when the payments did not load. */
   lastKnown: boolean;
+  /** False when what accounts hold in shares did not load. */
+  sharesKnown: boolean;
+  /** The newest payment each bank has from a file. */
+  files: ReadonlyMap<string, string>;
   onRenew: (connectionId: string) => void;
   renewing: boolean;
   saving: boolean;
@@ -71,7 +75,7 @@ export function AccountInspector({ account, focusIfGone, onClose, ...rest }: Acc
   );
 }
 
-function AccountBody({ account, link, linksKnown, followed, last, lastKnown, onRenew, renewing, saving, onEdit, onToggleClosed, onDelete }: Omit<AccountInspectorProps, 'account' | 'focusIfGone' | 'onClose'> & { account: BankAccount }) {
+function AccountBody({ account, link, linksKnown, followed, last, lastKnown, sharesKnown, files, onRenew, renewing, saving, onEdit, onToggleClosed, onDelete }: Omit<AccountInspectorProps, 'account' | 'focusIfGone' | 'onClose'> & { account: BankAccount }) {
   const { mockTransactions, recurrings, investmentHoldings, transferExcludedIds, unloaded } = useFinanceData();
   const { ledger, exclusionsUnreliable } = useSpendingLedger();
   const { id, type } = account;
@@ -103,10 +107,16 @@ function AccountBody({ account, link, linksKnown, followed, last, lastKnown, onR
     : feed === 'linked' ? 'By your bank'
       : feed === 'stopped' ? <span className="text-chart-4">{link?.endsAt ? `Not since ${formatDayMonth(link.endsAt)}` : FEED_WORDS.stopped}</span>
         : FEED_WORDS[feed];
+  const today = toISODate(new Date());
+  const { due, nextFile } = updated ? upkeepOf({ account, shares: sharesKnown ? shares : null }, feed, last, files, today) : {};
 
   const facts: [string, ReactNode][] = [
     ['Updated', updated],
-    ['Last payment', last && lastPaymentDay(last, toISODate(new Date()))],
+    ['File to add', due === 'file' && last?.fileOn && <span className="text-chart-4">Payments after {lastPaymentDay({ on: last.fileOn }, today)}</span>],
+    ['Next file', nextFile && lastPaymentDay({ on: nextFile }, today)],
+    ['Balance to update', due === 'balance' && <span className="text-chart-4">Type today’s</span>],
+    ['Balance typed', (feed === 'hand' || feed === 'file') && account.balanceTypedOn && lastPaymentDay({ on: account.balanceTypedOn }, today)],
+    ['Last payment', last && lastPaymentDay(last, today)],
     ['Sort code', account.sortCode?.replace(/(\d{2})(\d{2})(\d{2})/, '$1-$2-$3')],
     [type === 'credit' ? 'Card' : 'Account', account.accountNumberLast4 && `••${account.accountNumberLast4}`],
     ['Interest', account.interestRate != null && `${account.interestRate}% AER`],
