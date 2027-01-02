@@ -122,8 +122,9 @@ const thoughts = plainRows('thoughts', 6).map((row, i) => ({ ...row, slug: i ? `
 const EDC = ['Tech', 'Wardrobe'];
 const inventory = plainRows('inventory_items', 9).map((row, i) => ({ ...row, category: EDC[i % 2], is_edc: true, is_wishlist: false, gone_on: null, gone_reason: null }));
 const kits = ['Work bag', `Weekend flight ${LONG}`, 'Desk', 'Gym', ...times(8, i => `Example kit ${i + 1}`)].map(name => ({ id: uuid(), name, created_at: NOW.toISOString() }));
+const PICTURE = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='90' height='60'><rect width='90' height='60' fill='teal'/><circle cx='45' cy='30' r='22' fill='gold'/></svg>";
 const PLACES = [['IT', 'Naples'], ['IT', `Example valley ${LONG}`], ['JP', null], [null, null]];
-const recipes = plainRows('recipes').map((row, i) => ({ ...row, category: 'main', style: i % 2 ? null : 'Curry', cooked_on: i % 2 ? null : ['oven', 'hob'], tags: i % 3 ? null : ['quick', LONG], place_country: PLACES[i % 4][0], place_name: PLACES[i % 4][1] }));
+const recipes = plainRows('recipes').map((row, i) => ({ ...row, category: 'main', style: i % 2 ? null : 'Curry', cooked_on: i % 2 ? null : ['oven', 'hob'], tags: i % 3 ? null : ['quick', LONG], place_country: PLACES[i % 4][0], place_name: PLACES[i % 4][1], image_url: i % 3 ? null : PICTURE }));
 const recipeBooks = ['sage', 'sky', 'rose'].map((color, i) => ({ id: uuid(), name: `Example cookbook ${i ? i : LONG}`, color, book_id: null, created_at: NOW.toISOString() }));
 // A project's own page: a long name, an unbroken word and many pictures.
 const WORD = 'Anextremelylongwordthatdoesnotbreakanywhereatallwhichrunsonandonforeightyletters0';
