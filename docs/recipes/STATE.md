@@ -7,7 +7,8 @@ Updated 2027-01-02 · `main` at `c6ce43d6` · [Plan](PLAN.md) · [History](HISTO
 - The January batch is on `main` at `eee354bb` since 2027-01-01. Its [Pages run](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53133255683) passed.
 - Migration `20270101120000_recipe_places_and_books.sql` is applied to hosted and verified. It adds the recipe columns (style, cooked on, tags, country, region or city) and the `recipe_books` and `recipe_book_entries` tables.
 - Built, tested and pressed in Chromium at iPhone size with invented rows; not signed in, not on a real phone: the form's new fields (REC-F6, REC-F8), the map (REC-F9), the cookbook wall (REC-F10), and the card and opened-recipe changes.
-- Picture pins, grouping and the country search are live since 2027-01-02 ([Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53236305946)). Tried in Chromium with invented recipes, slow and broken pictures included. No real recipe has a place yet. Next: the rest of REC-F12.
+- Picture pins, grouping and the country search are live since 2027-01-02 ([Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53236305946)). Tried in Chromium with invented recipes, slow and broken pictures included. No real recipe has a place yet.
+- Built on `claude/elegant-mccarthy-x2jil7`, not published: smaller pins, towns from Travel's list, and ingredients and instructions that fold. Next: REC-F7.
 
 ## Checks
 

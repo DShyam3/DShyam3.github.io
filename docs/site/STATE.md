@@ -2,11 +2,12 @@
 
 Updated 2027-01-02 · [Site plan](PLAN.md) · [All apps](../README.md) · [Audit](../FEATURE_AUDIT.md) · [Roadmap](../ROADMAP.md)
 
-## In progress: FIN-F9, FIN-F10, NEW-F7, PHO-F4, REC-F12
-Approved to build by the owner, 2027-01-02. **Publishing needs a new yes.** None needs a database change.
-On `claude/elegant-mccarthy-x2jil7`, from `main` at `54ed2197`. One `builder` (Sonnet) each, in its own copy: `claude/r-finance`, `claude/r-news`, `claude/r-photos`, `claude/r-recipes`; the lead merges them here. No file is in two briefs.
-Left out on purpose: moving the globe to shared code, since Travel is being worked on elsewhere.
-Next: merge each branch, run every check and the layout check, then `reviewer`, then ask the owner. If a branch has no commits, its builder did not finish: start that one again from its plan row.
+## Built, not published: FIN-F9, FIN-F10, NEW-F7, PHO-F4, part of REC-F12
+On `claude/elegant-mccarthy-x2jil7`, 2027-01-02. **Publishing needs the owner's yes.** No database change.
+Lint, typecheck, all tests, the build, Impeccable and `check:layout` on `/finance`, `/news`, `/photos`, `/recipes`, `/thoughts`, `/links` and `/travel` pass. Undo was proven on a local database and in Chromium with invented rows; the search's requests on hosted. `reviewer` read it once; its fixes were tested, not reviewed again.
+Also here: smaller map pins, which the owner asked for, and 44px buttons in notices.
+Not checked: signed in, a real iPhone, several real HEIC photos at once, a dropped connection during an Undo.
+Known: a payment moved by more than two days is offered again if the same line is imported from a different file.
 
 ## Arrivals, map pins and camera details
 Live since 2027-01-02, `main` at `c6ce43d6`; [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53236305946) passed: WAT-F6, the pins, grouping and country search of REC-F12, and PHO-F2. Shared links now show a picture, and name projects too. Hosted migration `20270102100000` was applied first and matches the file; asked as a visitor, the date taken is refused.
