@@ -25,7 +25,7 @@ Anything about the whole site, or that two apps share. An idea for one app goes 
 
 ## Next, in order
 
-1. **SIT-F15**, stage 1, the iPhone checks. They find the next bugs.
+1. **SIT-F32**, the big picture on an opened recipe.
 
 ## Bugs
 
@@ -48,7 +48,7 @@ Anything about the whole site, or that two apps share. An idea for one app goes 
 | SIT-F31 | P2 | M | **Give the open page first use of database reads.** Reuse queued Finance and library requests on navigation. Bound the requests a preload can start, including follow-up pages. Keep saves independent and cancel queued work at sign-out. | Check WAT-F26 with DEV-F9 first. If calendar failures recur, [test allowing work during retry waits](../../performance/dev-loading-baseline.md#corrected-browser-comparison) while protecting active attempts. Measure FIN-F54 separately. Keep public, offline and Data Saver rules. [Audit](../ROADMAP.md#first-comparison) |
 | SIT-F11 | P2 | M | Sign in with a passkey: Face ID or Touch ID, no password | Supabase has it in beta since May 2026, so its calls may change. Keep the password until it is settled. Check that it counts as the second step (`aal2`); never loosen `is_admin()` for it |
 | SIT-F12 | P3 | S | When a dead picture's page refuses to be read, find another | owner: a search provider and key |
-| SIT-F15 | P1 | L | **Every app tried on iPhone screens, start to finish**: see *Trying the site on iPhones* | stage 1 needs nothing; stage 2 needs a trial run |
+| SIT-F15 | P1 | L | **Every app tried on iPhone screens, start to finish**: see *Trying the site on iPhones* | **on hold: the owner will say when (2027-01-02).** Do not start or offer it. Stage 2 needs a trial run |
 | SIT-F16 | P2 | L | **Every app opens with no connection**, Finance and Beliefs too, showing what was last known and how old it is (SIT-F10). To look at only, at first | see *An app on the phone*. Finance is held in memory only today, as `docs/site/FEATURES.md` says; `SECURITY.md` should say what is kept once this is built |
 | SIT-F17 | P3 | L | **A real iPhone app** around the same site: see *An app on the phone* | SIT-F16; an Apple developer account |
 | SIT-F18 | P2 | M | **The dot sphere comes alive**: dots that flow into a marbled, liquid ball while something is working, and settle when done | `src/components/ui/thinking-sphere.tsx`. Still for reduced motion; stops off screen; no new library if a canvas will do |

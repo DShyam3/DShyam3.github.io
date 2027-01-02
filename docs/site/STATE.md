@@ -4,7 +4,7 @@ Updated 2027-01-02 · [Site plan](PLAN.md) · [All apps](../README.md) · [Audit
 
 ## Live: FIN-F9, FIN-F10, NEW-F7, PHO-F4, part of REC-F12
 Live since 2027-01-02, `main` at `c06adb22`; [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53268666864) passed. No database change.
-Next: SIT-F15, iPhone screen testing, then SIT-F32 on an opened recipe.
+Next: SIT-F32 on an opened recipe. SIT-F15, iPhone testing, is on hold until the owner brings it up.
 Lint, typecheck, all tests, the build, Impeccable and `check:layout` on `/finance`, `/news`, `/photos`, `/recipes`, `/thoughts`, `/links` and `/travel` pass. Undo was proven on a local database and in Chromium with invented rows; the search's requests on hosted. `reviewer` read it once; its fixes were tested, not reviewed again.
 Also here: smaller map pins, which the owner asked for, and 44px buttons in notices.
 Not checked: signed in, a real iPhone, several real HEIC photos at once, a dropped connection during an Undo.

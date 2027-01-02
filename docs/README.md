@@ -12,7 +12,7 @@ Proposed order for review, 2026-12-28. Confirm the next batch before implementat
 | Order | Work | What can be shared |
 |---|---|---|
 | 1 | [Dev](dev/PLAN.md) health and background jobs, DEV-F6 and DEV-F8 | The sections already fold. The [TV investigation](../performance/dev-loading-baseline.md#why-the-tv-read-started-late) found that a refused calendar listing delayed several apps. With a healthy listing, TV, Travel countries and Inventory items loaded before navigation. Check for real retries before changing the queue under SIT-F31. Server job progress has its own data source. |
-| 2 | [Site](site/PLAN.md) review of what to keep, combine or remove | Pair SIT-F26 with the app's own changes and SIT-F15 phone checks. Review shared search and links once. |
+| 2 | [Site](site/PLAN.md) review of what to keep, combine or remove | Pair SIT-F26 with the app's own changes. SIT-F15 is on hold. Review shared search and links once. |
 
 Another pick by size is FIN-F6 for
 investment prices. Review [Ideas](ideas/PLAN.md) against existing apps
