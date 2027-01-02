@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { ChefHat, X } from '@/components/ui/icons';
@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useAtlasLabels } from '@/features/travel/globe/atlasLabels';
 import { countriesNear, loadHexTier } from '@/features/travel/globe/hexMapData';
 import { searchPlaces } from '@/features/travel/place-search';
+import { loadTowns } from '@/features/travel/useCityMap';
 import { safeImageSrc } from '@/lib/safe-url';
 import { cn } from '@/lib/utils';
 import { countryName, duration } from '../recipe-facts';
@@ -55,19 +56,30 @@ export default function RecipeMap({ items, allItems, loading, isAdmin }: Collect
     map.current?.focus({ preventScroll: true });
   };
 
+  const countriesAt = useCallback(
+    (lat: number, lon: number) => (tier.data ? countriesNear(lat, lon, tier.data) : []),
+    [tier.data],
+  );
+  // The long list of towns is large, so it is asked for only when a town is not in the atlas.
+  const unfound = useMemo(
+    () => !!labels && !tier.isPending && items.some((recipe) => recipe.place_name && recipe.place_country && !recipePlace(recipe, labels, countriesAt)?.city),
+    [items, labels, tier.isPending, countriesAt],
+  );
+  // If it fails, those pins stay on their country's point.
+  const towns = useQuery({ queryKey: ['recipe-map-towns'], queryFn: loadTowns, enabled: unfound, staleTime: Infinity, retry: false });
+
   const places = useMemo(() => {
     const found = new Map<string, { place: RecipePlace; recipes: RecipeRow[] }>();
     if (!labels || tier.isPending) return found;
-    const countriesAt = (lat: number, lon: number) => (tier.data ? countriesNear(lat, lon, tier.data) : []);
     for (const recipe of items) {
-      const place = recipePlace(recipe, labels, countriesAt);
+      const place = recipePlace(recipe, labels, countriesAt, towns.data);
       if (!place) continue;
       const at = found.get(place.id);
       if (at) at.recipes.push(recipe);
       else found.set(place.id, { place, recipes: [recipe] });
     }
     return found;
-  }, [items, labels, tier.isPending, tier.data]);
+  }, [items, labels, tier.isPending, countriesAt, towns.data]);
   const pins = useMemo(
     () => [...places.values()].map(({ place, recipes }) => ({
       id: place.id,

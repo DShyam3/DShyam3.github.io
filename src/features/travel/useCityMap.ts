@@ -109,6 +109,20 @@ async function fetchCityMap(): Promise<CityMapData> {
     return loadPromise;
 }
 
+function citiesIn(countryCode: string): CityEntry[] {
+    const base = cachedCityMap?.index[countryCode]?.cities ?? [];
+    const extras = EXTRA_PLACES[countryCode];
+    if (!extras) return base;
+    const seen = new Set(base.map((c) => c.name.toLowerCase()));
+    return [...base, ...extras.filter((e) => !seen.has(e.name.toLowerCase()))];
+}
+
+/** Loads the city map, then gives a country's towns. */
+export async function loadTowns() {
+    await fetchCityMap();
+    return citiesIn;
+}
+
 /**
  * Lazy loads the city map data. Call `loadCityMap()` when user activates city view.
  * Returns cities for a specific country with `getCitiesForCountry(code)`.
@@ -133,13 +147,8 @@ export function useCityMap() {
         }
     }, []);
 
-    const getCitiesForCountry = useCallback((countryCode: string): CityEntry[] => {
-        const base = cachedCityMap?.index[countryCode]?.cities ?? [];
-        const extras = EXTRA_PLACES[countryCode];
-        if (!extras) return base;
-        const seen = new Set(base.map((c) => c.name.toLowerCase()));
-        return [...base, ...extras.filter((e) => !seen.has(e.name.toLowerCase()))];
-    }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+    // A new function once loaded, so what was worked out from it is worked out again.
+    const getCitiesForCountry = useCallback((countryCode: string) => citiesIn(countryCode), [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
     return { loaded, loading, loadCityMap, getCitiesForCountry };
 }

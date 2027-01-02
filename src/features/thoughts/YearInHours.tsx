@@ -4,7 +4,7 @@ import { Card } from '@/components/ui/card';
 import { AnimatedNumber } from '@/components/ui/animated-number';
 import { InfoTip } from '@/components/ui/info-tip';
 import { BreakdownMeter } from './breakdown-meter';
-import { Fold } from './Fold';
+import { Fold } from '@/components/shared/Fold';
 import { Slider } from '@/components/ui/slider';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { SPRING_PILL } from '@/theme/motion';
