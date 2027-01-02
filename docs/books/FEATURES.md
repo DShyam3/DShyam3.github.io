@@ -45,6 +45,15 @@ or highest rated first, which is offered only when a book shown has a rating;
 unrated books follow. The shelf and the list keep the same order, and the shelf
 starts again at its first book when the order changes.
 
+**Year in books** stands under the shelf and the list: books finished, pages, how
+many days a typical book takes and pages a day while reading, then the books of
+each month, their subjects and the books themselves, latest first, each opening
+its book. Books with no page count are counted and said so. A book belongs to the
+year it was finished, so one without a finish date is not in it. With more than
+one year a list picks between them. Searching and filtering do not change it.
+Visitors see it once one finished book has a date; until then the admin sees a
+line saying how it starts.
+
 Books have separate subject and reading-status filters. Reading status offers
 Completed, Currently Reading, To Read and Wishlist; admins can set it when
 adding a book or change it in the editor.

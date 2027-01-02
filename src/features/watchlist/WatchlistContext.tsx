@@ -42,6 +42,7 @@ import {
 } from './favourite-category';
 
 import { useAuth } from '@/contexts/AuthContext';
+import { notesQuery } from './notes-query';
 import { rewatchesQuery } from './rewatch-query';
 import { scheduleQuery } from './useSchedule';
 import { useWatchlistSubscriptions } from './useWatchlistSubscriptions';
@@ -720,6 +721,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
       queryClient.invalidateQueries({ queryKey: watchlistRatingsQuery.queryKey }, { throwOnError: false }),
       queryClient.invalidateQueries({ queryKey: scheduleQuery.queryKey }, { throwOnError: false }),
       queryClient.invalidateQueries({ queryKey: rewatchesQuery.queryKey }, { throwOnError: false }),
+      queryClient.invalidateQueries({ queryKey: notesQuery.queryKey }, { throwOnError: false }),
     ]);
   };
 

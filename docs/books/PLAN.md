@@ -7,13 +7,12 @@ App folder: `src/features/books/`.
 
 ## Next, in order
 
-1. **BOO-F4**, the year in books. It has dates to read as soon as books are finished in the app.
+1. **BOO-F14**, page counts and covers from Google Books: the year in books adds up pages, and most books have no page count.
 
 ## Features
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
-| BOO-F4 | P2 | M | Year in Books: books, pages, subjects, pace | finished dates, which only books finished from now on have |
 | BOO-F14 | P2 | S | **Ask Google Books as well** at night, for what Open Library does not have. 42 books have no cover and most page counts are missing | owner: a free Google Books key, kept on the server |
 | BOO-F5 | P2 | S | Series and number in it, "book 3 of 5" | two columns |
 | BOO-F6 | P2 | M | Quotes with a page number | a table |

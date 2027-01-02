@@ -20,10 +20,8 @@ App folder: `src/features/watchlist/`.
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
-| WAT-F4 | P2 | S | A one-line note on a title or a watch | a column |
 | WAT-F5 | P2 | S | Pin a countdown. The reading side exists; nothing sets it | nothing |
 | WAT-F7 | P2 | M | Custom lists, such as "Comfort rewatches" | two tables |
-| WAT-F8 | P2 | S | Export the diary and ratings as CSV | nothing |
 | WAT-F9 | P3 | M | Edit several titles at once | nothing |
 | WAT-F10 | P3 | M | Releases as a calendar feed | share the mechanism with the Finance calendar link |
 | WAT-F11 | P3 | S | A yearly goal | nothing |
@@ -84,6 +82,7 @@ Simkl's Netflix coverage needs an extension holding a logged-in session. File im
 
 ## Not checked
 
+- WAT-F19 signed in: Today, Library filters and Diary.
 - **Signed in, in a browser.** News and Library: Add, Seen it, the rating picker and prompts, the favourite
   toggle, ratings written and read back. Discover: dismissals on a second device, a skip raised to Not
   interested, skipped titles eligible again after 90 days, the taste line from the whole library, the

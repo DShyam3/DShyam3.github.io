@@ -6,6 +6,7 @@ import { ActionButton } from '@/components/shared/ActionButton';
 import { useChoice } from '@/hooks/useChoice';
 import { booksCollection, type BookRow } from './books';
 import { BooksShelf } from './BooksShelf';
+import { YearInBooks } from './YearInBooks';
 
 const VIEWS = ['shelf', 'list'] as const;
 
@@ -18,6 +19,7 @@ const Books = () => {
       : <ActionButton icon={Library} label="Shelf" aria-label="Show as a shelf" onClick={() => setView('shelf')} />,
     customView: view === 'shelf' ? (context) => <BooksShelf {...context} /> : undefined,
     customViewSorts: true,
+    footer: (all, canEdit) => <YearInBooks books={all} canEdit={canEdit} />,
   }), [view, setView]);
   return <CollectionPage config={config} />;
 };

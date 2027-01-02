@@ -19,7 +19,7 @@ before making another.
 | A heading, words, an amount | `h1` to `h4`; plain text; `font-mono tabular-nums` | Doto for headings, Space Mono for the rest, sentence case, nothing under 12px: [Typography](#typography) |
 | A colour | A token: `positive`, `destructive`, `chart-1` to `chart-5`, `brass` | Never a hex value, never red for plain data: [Palette](#palette) |
 | An icon | `@/components/ui/icons` | No other icon package; ESLint refuses it |
-| An amount over time | `MonthBars` or `CellColumn`; `<CellBar />` in Recharts | Amount beside its mark, months named: [Charts](#charts) |
+| An amount over time | `MonthBars`, `ColumnCard` for up to twelve named columns, or `CellColumn`; `<CellBar />` in Recharts | Amount beside its mark, months named: [Charts](#charts) |
 | A share, budget or progress | `BarList`, `CategoryBar`, or a `ticks` row | Drawn against the whole. No pies |
 | Totals above their chart | `FigureStrip` | Pressing one draws it |
 | Something that stands for a record | `ThingName` in Finance, a link elsewhere | What stands for something opens it: [Direction](#direction) |

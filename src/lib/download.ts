@@ -1,3 +1,6 @@
+import { csvOf, type Cell } from './csv';
+import { toISODate } from './finance/dates';
+
 /** Save bytes made or fetched here under the name given. */
 export function saveFile(blob: Blob, filename: string): void {
   const objectUrl = URL.createObjectURL(blob);
@@ -11,6 +14,15 @@ export function saveFile(blob: Blob, filename: string): void {
   // Safari reads the blob after the click returns, and on a phone only once its question is answered, so hold the URL
   // rather than revoking it immediately.
   setTimeout(() => URL.revokeObjectURL(objectUrl), 5 * 60_000);
+}
+
+/** Saves rows as a CSV file named after them and today. */
+export function saveSheet(rows: readonly (readonly Cell[])[], name: string): void {
+  saveFile(
+    // The mark at the front is what makes Excel read a £ or an é correctly.
+    new Blob(['\ufeff', csvOf(rows)], { type: 'text/csv;charset=utf-8' }),
+    `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'export'}-${toISODate(new Date())}.csv`,
+  );
 }
 
 /**

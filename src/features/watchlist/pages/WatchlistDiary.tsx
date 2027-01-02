@@ -10,6 +10,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { DiaryCalendar } from '@/features/watchlist/components/diary/DiaryCalendar';
 import { DiaryHeatmap } from '@/features/watchlist/components/diary/DiaryHeatmap';
 import { DiaryList } from '@/features/watchlist/components/diary/DiaryList';
+import { HistoryExport } from '@/features/watchlist/components/HistoryExport';
 import { WatchHistoryImport } from '@/features/watchlist/components/import/WatchHistoryImport';
 import { YearReviewView } from '@/features/watchlist/components/diary/YearReviewView';
 import { SectionFailure } from '@/features/watchlist/components/SectionFailure';
@@ -171,7 +172,8 @@ export default function WatchlistDiary() {
   const toolbar = (
     <div className="flex flex-wrap items-center justify-between gap-4">
       <WatchlistNav current="diary" />
-      <div data-slot="diary-actions" className="ml-auto">
+      <div data-slot="diary-actions" className="ml-auto flex flex-wrap gap-2">
+        <HistoryExport />
         <WatchHistoryImport />
       </div>
     </div>

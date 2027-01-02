@@ -1,8 +1,7 @@
 import { useMemo } from 'react';
 import { useToast } from '@/hooks/use-toast';
-import { csvOf, tsvOf } from '@/lib/csv';
-import { saveFile } from '@/lib/download';
-import { toISODate } from '@/lib/finance/dates';
+import { tsvOf } from '@/lib/csv';
+import { saveSheet } from '@/lib/download';
 import { useFinanceData } from '../../FinanceDataContext';
 import { paymentRows } from '../spending/activity-model';
 import { billRows, contributionRows, payslipRows, type Rows } from './export-model';
@@ -13,11 +12,7 @@ import { splitKey, type ThingKey, type ThingView } from './things';
 export function useSaveRows() {
   const { toast } = useToast();
   return {
-    save: (rows: Rows, name: string) => saveFile(
-      // The mark at the front is what makes Excel read a £ or an é correctly.
-      new Blob(['\ufeff', csvOf(rows)], { type: 'text/csv;charset=utf-8' }),
-      `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'finance'}-${toISODate(new Date())}.csv`,
-    ),
+    save: (rows: Rows, name: string) => saveSheet(rows, name),
     copy: async (rows: Rows) => {
       try {
         await navigator.clipboard.writeText(tsvOf(rows));

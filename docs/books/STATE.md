@@ -1,6 +1,10 @@
 # Books state
 Updated 2027-01-02. What is left is in [PLAN.md](PLAN.md).
 
+## Year in books (BOO-F4): on `main` since 2027-01-02
+No book has a finish date yet, so the live page shows only the admin's line until one does. Seen with invented books at 320, 402
+and 1440px. Not seen signed in, on a phone or in Safari.
+
 ## Order of the shelf and list (SIT-F6): published 2027-01-02
 Checks and what is open are in [the site's state](../site/STATE.md).
 

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { CellColumn } from '@/components/ui/cells';
+import { ColumnCard } from '@/components/ui/column-card';
 import { InfoTip } from '@/components/ui/info-tip';
 import { formatMinutes } from '@/features/watchlist/components/diary/format';
 import { TitleLink } from '@/features/watchlist/components/TitleLink';
@@ -14,53 +14,6 @@ const SHOWN_RUNS = 5;
 const days = (count: number) => `${count} day${count === 1 ? '' : 's'}`;
 /** The card names the unit; on a phone seven figures with one of their own would touch. */
 const hours = (minutes: number) => (minutes < 60 ? formatMinutes(minutes) : String(Math.round(minutes / 60)));
-
-/** A few named columns, each with its amount on top; the highest is in ink. */
-function Columns({ title, unit, names, short = names, values, format, spoken, none }: {
-  title: string;
-  unit: string;
-  names: readonly string[];
-  short?: readonly string[];
-  /** Null: nothing is known, which is not nought. */
-  values: readonly (number | null)[];
-  format: (value: number) => string;
-  spoken: (value: number) => string;
-  none?: string;
-}) {
-  const high = Math.max(...values.map((value) => value ?? 0), 1);
-  return (
-    <Card className="surface-card">
-      <CardHeader>
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <CardTitle className="text-base">{title}</CardTitle>
-          <span className="text-xs text-muted-foreground">{unit}</span>
-        </div>
-      </CardHeader>
-      <CardContent>
-        <ul className="flex gap-2 sm:gap-4">
-          {values.map((value, i) => {
-            const most = value === high;
-            return (
-              <li key={names[i]} className="min-w-0 flex-1 text-center text-xs tabular-nums">
-                <span className="sr-only">{names[i]}: {value === null ? none : spoken(value)}</span>
-                <span aria-hidden="true" className="relative mt-4 block h-32 border-b border-border">
-                  {value !== null && <CellColumn value={value} high={high} index={i} className={most ? 'bg-ribbon' : 'bg-input'} />}
-                  <span
-                    className={cn('absolute inset-x-0 leading-4', most ? 'font-semibold text-foreground' : 'text-muted-foreground', value !== null && 'whitespace-nowrap')}
-                    style={{ bottom: `calc(${((value ?? 0) / high) * 100}% + 4px)` }}
-                  >
-                    {value === null ? none : value > 0 && <span className="bg-card sm:px-1">{format(value)}</span>}
-                  </span>
-                </span>
-                <span aria-hidden="true" className={cn('block pt-2 tracking-tighter sm:tracking-normal', most ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{short[i]}</span>
-              </li>
-            );
-          })}
-        </ul>
-      </CardContent>
-    </Card>
-  );
-}
 
 function SeasonRuns({ when, wide }: { when: WhenWatched; wide: boolean }) {
   const [all, setAll] = useState(false);
@@ -127,9 +80,9 @@ export function WhenYouWatchSection({ when, showTime }: { when: WhenWatched; sho
         <p className="text-sm tabular-nums text-muted-foreground">{when.watches.toLocaleString('en-GB')} watches since {since}</p>
       </div>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(18rem,calc(50%_-_0.75rem))),1fr))] items-start gap-4 lg:gap-6">
-        <Columns title="Day of the week" unit="hours in all" names={WEEKDAYS} short={WEEKDAYS.map((name) => name.slice(0, 3))} values={when.weekdays} format={hours} spoken={formatMinutes} />
-        {seasons && <Columns title="Time of year" unit="hours a month" names={SEASONS} values={when.seasons} format={hours} spoken={(value) => `${formatMinutes(value)} a month`} none="none yet" />}
-        {dayParts && <Columns title="Time of day" unit="days" names={DAY_PARTS} values={dayParts} format={String} spoken={days} />}
+        <ColumnCard title="Day of the week" unit="hours in all" names={WEEKDAYS} short={WEEKDAYS.map((name) => name.slice(0, 3))} values={when.weekdays} format={hours} spoken={formatMinutes} />
+        {seasons && <ColumnCard title="Time of year" unit="hours a month" names={SEASONS} values={when.seasons} format={hours} spoken={(value) => `${formatMinutes(value)} a month`} none="none yet" />}
+        {dayParts && <ColumnCard title="Time of day" unit="days" names={DAY_PARTS} values={dayParts} format={String} spoken={days} />}
         {when.runs.length > 0 && <SeasonRuns when={when} wide={!dayParts} />}
       </div>
     </section>

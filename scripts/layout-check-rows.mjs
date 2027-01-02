@@ -164,6 +164,7 @@ const ROWS = {
   movies: times(12, film), tv_shows: shows, tv_show_episodes: episodes,
   tv_show_seasons: shows.flatMap(row => row.tv_show_seasons.map(season => ({ ...season, tv_shows: row }))),
   watchlist_rewatches: rewatches,
+  watchlist_notes: [{ id: 1, movie_id: null, tv_show_id: 1, note: `An invented note ${LONG}.`, updated_at: NOW.toISOString() }],
   watchlist_subscriptions: [{ platform: 'Netflix' }],
   watchlist_events: [101, 103, 105, 107, 109].map((entity_id, i) => ({ id: i + 1, entity_type: 'movie', entity_id, kind: 'platform_change', occurred_at: new Date(NOW.getTime() - (i + 1) * 864e5).toISOString(), payload: { from: null, to: 'Netflix' } })),
   inventory_items: inventory,
@@ -175,7 +176,7 @@ const ROWS = {
   inventory_uses: times(12, i => ({ item_id: inventory[0].id, used_on: day(i), created_at: NOW.toISOString() })),
   articles: plainRows('articles').map((row, i) => ({ ...row, status: ['unread', 'reading', 'finished'][i % 3], finished_on: i % 3 === 2 ? day(i) : null })),
   inventory_private: inventory.map((row, i) => ({ item_id: row.id, price: 1299.99, purchased_on: day(400), warranty_ends_on: day(i < 3 ? -20 * i : -300), bought_from: `Example shop ${LONG}`, notes: `Example note ${LONG}`, specs: i % 2 ? null : 'CPU: Example chip (£100.00)\nRAM: 64GB', description: null })),
-  books: plainRows('books').map((row, i) => ({ ...row, category: i ? 'completed' : 'reading', genre: 'Example genre', isbn: null, page_count: 100 + i * 150, current_page: i ? null : 40, rating: i ? 4 : null, takeaway: i % 2 ? `An invented takeaway ${LONG}.` : null })),
+  books: plainRows('books').map((row, i) => ({ ...row, category: i ? 'completed' : 'reading', genre: i % 2 ? 'Fiction' : 'Personal Growth & Productivity', started_on: day(i * 9 + 4 + i), finished_on: i ? day(i * 9) : null, isbn: null, page_count: 100 + i * 150, current_page: i ? null : 40, rating: i ? 4 : null, takeaway: i % 2 ? `An invented takeaway ${LONG}.` : null })),
   site_content: [
     ['experience', { title: 'Example engineer', company: 'Acme Robotics', location: 'London', start_date: 'Jan 2025', end_date: 'Present', employment_type: 'Contract', description: `Built the invented parts of a machine nobody has seen.\nTested ${LONG}.\nWrote it down.` }],
     ['experience', { title: 'Sample analyst', company: 'Apex Aerospace', location: 'Leeds', start_date: 'Mar 2023', end_date: 'Dec 2024', employment_type: 'Full-time' }],

@@ -1,4 +1,4 @@
-import { median } from './tonight-picker';
+import { median } from '@/lib/median';
 import type { Season, WatchlistItem } from './watchlist-types';
 import { dayNumber } from './year-review';
 

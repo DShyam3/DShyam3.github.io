@@ -4657,6 +4657,46 @@ export type Database = {
         }
         Relationships: []
       }
+      watchlist_notes: {
+        Row: {
+          id: number
+          movie_id: number | null
+          note: string
+          tv_show_id: number | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: never
+          movie_id?: number | null
+          note: string
+          tv_show_id?: number | null
+          updated_at?: string
+        }
+        Update: {
+          id?: never
+          movie_id?: number | null
+          note?: string
+          tv_show_id?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "watchlist_notes_movie_id_fkey"
+            columns: ["movie_id"]
+            isOneToOne: true
+            referencedRelation: "movies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "watchlist_notes_tv_show_id_fkey"
+            columns: ["tv_show_id"]
+            isOneToOne: true
+            referencedRelation: "tv_shows"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       watchlist_ratings: {
         Row: {
           episode_id: number | null

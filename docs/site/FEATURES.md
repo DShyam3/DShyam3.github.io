@@ -304,3 +304,23 @@ These are architectural, not aspirational — the reasoning is in `AGENTS.md`.
 - **Impossible birthday and benefit rows are refused by the database.** A
   Birthday Day Off is one day, a full day or a half; a birthday day must exist in
   its month, 29 February included; package benefits are stored as a list
+
+## Proposed · Ask the site
+
+A chat for the owner was built in October 2026 and never released. It is not on
+the site: the branch was deleted on 2027-01-02, and this is what it did.
+
+- **Where:** an Ask control in the header, and a button in the menu on a phone.
+  Only a signed-in admin saw it, and only when the server held a model key.
+- **Finance:** what is left this month, income, net worth, debts, days to payday,
+  a what-if spend, alerts, goals, and cash flow for a month or a range. Averages
+  used complete months only, and partial totals said so. It answered only with
+  the Finance page open.
+- **Inventory:** a search by words or category, with owned and wanted things
+  totalled apart, and a PC's parts with their total.
+- **Watchlist:** films, season premieres and episodes coming out between two dates.
+- **Limits:** it read and never changed anything. Each answer named what it was
+  read from. The conversation was forgotten on sign-out.
+
+It was never tried with a real model. How it was built, and what was left to
+decide, is in the [history](HISTORY.md#ask-the-site-was-built-never-released-and-set-aside--2027-01-02).

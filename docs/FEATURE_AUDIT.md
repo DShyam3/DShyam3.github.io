@@ -72,11 +72,11 @@ Each ID appears once in this table. A row shows where to review related work tog
 | Collections and ordering | SIT-F25 LIN-F2 LIN-F3 LIN-F4 LIN-F5 LIN-F9 LIN-C1 INV-F5 | Reuse manual order and filters. Keep owner preferences separate from public votes. |
 | Recipes and place | REC-F12 | Picture pins and the country search exist; more towns are known and a recipe folds. Moving the globe to shared code is open. The map reads a recipe's country and typed place. |
 | Boards and projects | INS-F5 INS-F1 INS-F2 INS-F3 PRO-F2 PRO-F3 PRO-F5 PRO-F6 PRO-F7 | Reuse galleries and links where useful. A project viewer has separate file needs. |
-| Books and imports | BOO-F4 BOO-F14 BOO-F5 BOO-F7 BOO-F9 BOO-F8 BOO-F11 BOO-C2 BOO-C3 | Agree on identity and reading state before adding new sources or annual counts. |
+| Books and imports | BOO-F14 BOO-F5 BOO-F7 BOO-F9 BOO-F8 BOO-F11 BOO-C2 BOO-C3 | Agree on identity and reading state before adding new sources or annual counts. |
 | Kits and sport | INV-F7 INV-F10 INV-F12 INV-F15 INV-F13 TRA-F8 TRA-F24 IDE-2 IDE-3 | Keep one item per piece of kit. Only a workout's route belongs on the map. |
 | Travel dates and counts | TRA-F2 TRA-F18 TRA-F19 TRA-F21 TRA-F23 TRA-F27 TRA-F7 TRA-F12 | Share confirmed stays. Preserve uncertain dates and unconfirmed photo suggestions. |
 | Travel journals and import | TRA-F20 TRA-F4 TRA-F5 TRA-F15 TRA-F17 TRA-C5 | Check re-import and undo together. Stickers and favourite places have no effect on country counts. |
-| Watch history | WAT-F4 WAT-F8 WAT-F9 WAT-F11 WAT-F17 WAT-F13 WAT-C2 | Preserve the first watch, extra watches and unknown dates through import and export. |
+| Watch history | WAT-F9 WAT-F11 WAT-F17 WAT-F13 WAT-C2 | Preserve the first watch, extra watches and unknown dates through import and export. |
 | Discover ranking and reasons | WAT-F24 WAT-F25 | Reuse the trend feeds and film and series scores to explain a match. Keep the current exclusions. |
 | Watchlist sources and lists | WAT-F7 WAT-F15 WAT-F18 WAT-F12 | Use existing service data first. Check source availability before new integrations. |
 | News catalogue and feeds | NEW-F2 NEW-F3 NEW-F4 NEW-F5 NEW-F6 NEW-F8 NEW-F9 NEW-C3 NEW-C4 | Reuse stored scores. Separate changed values, price history and feed freshness. |

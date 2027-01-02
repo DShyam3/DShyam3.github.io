@@ -851,3 +851,7 @@ A single slow response could hold the grid at four cards even when enough matche
 Most early rows were dated by copying the day a title came out. Charting those would show when programmes air, not when they were seen, so When you watch leaves them out, says how many, and starts at the first month with five real dates. A watch pressed on release day keeps its own time and counts. More than five hours marked within ten minutes of each other is catching up on old episodes, so it is left out too. Year in review still uses every date, as it always has.
 
 The time of day is shown to the owner only, since it says when somebody is at home. Length is given for each season of a series rather than the whole series, because no series of several seasons has a real date on every episode yet.
+
+### A note is private, in a table of its own — 2027-01-02
+
+Films and series are public rows, so a column on them would have shown every note to visitors. Notes have their own owner-only table instead. They belong to a title; a note on a single watch was left out, as the Diary already says when. Joining two shows deletes one of them, so its note moves to the one kept.

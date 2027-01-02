@@ -98,7 +98,8 @@ registry row (id, protocol, base URL, model, which secret holds the key), never 
 registry stays server-side: a client names an id, never a URL. The gate is *a* key:
 `supabase secrets set <PROVIDER>_API_KEY=...`.
 
-- **7.6 assistant**: tools, executor, context and translation are written. The edge function and a key are missing.
+- **7.6 assistant**: tools, executor, context and translation are written. The edge function and a key are missing. A whole version was built in
+  October 2026 and set aside on 2027-01-02: see [Ask the site](../site/FEATURES.md#proposed--ask-the-site).
 - **7.9 embeddings**: needs an embedding key or a self-hosted model. Embed extracted records only, see 7.F below.
 - **7.K tax news**: rates are data and shipped; news is content and needs a source and a model. Never mix it with the ledger.
 

@@ -1130,3 +1130,15 @@ Cast and directors count only when Watchlist has already loaded them: reading ev
 ### Rebuild the indexes, then refresh the recorded collation version — 2027-01-01
 
 The server's text-sorting library had moved on from the one the database was made with. Refreshing the recorded version alone would have hidden the warning over indexes that might be out of order, so the 109 indexes in `public` and `supabase_migrations` were rebuilt first (SIT-C10), then the version set to 2.40. Supabase's own indexes were checked and were in order. `template1` still logs one harmless warning a minute and belongs to Supabase.
+
+### Ask the site was built, never released, and set aside — 2027-01-02
+
+The owner closed the branch of the October 2026 chat assistant (plan 7.6). [What it did](FEATURES.md#proposed--ask-the-site) is kept as a proposal. The choices worth keeping if it is built again:
+
+- **One chat for the whole site**, not one inside Finance, as the questions worth asking cross apps: "What is in my PC?", "What comes out this year?", "How much did I make last month?"
+- **Read-only tools, run in the browser** as tested functions over rows already read. Each returned an allowlisted projection, so the model chose and phrased but never computed, and a mistake stayed a wrong sentence rather than a lost row.
+- **The Edge Function only held the key.** It checked the sign-in and `is_admin()`, rebuilt and capped the request, allowed 40 model calls in ten minutes and refused when it could not count, and returned general errors. A provider was a server-side row named by id, never by address; redirects were refused.
+- **History was only ever added to.** The date and the open page travelled with each question, as a model's thinking is tied to an unchanged start. A full history began a new conversation instead of being trimmed.
+- **Finance answered only on its own page**, which handed over what it had already worked out. Lifting that needs a read-only Finance loader, not a second copy of the page's data.
+
+Never settled: it was not tried against a real provider, so the newest request fields were unproven. Goal and spending-category names were sent, and a goal can hold somebody's name, which the never-sent list forbids. The Finance tools, their runner and the provider translation are still in the tree (`src/lib/finance/tools.ts`, `llm.ts`). The chat panel, the Inventory and Watchlist tools and the function are not.

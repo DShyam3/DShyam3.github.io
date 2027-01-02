@@ -16,6 +16,7 @@ import { tvSeedIdsOf } from '../wikidata-cache-query';
 import { WatchedWhenMenu } from './WatchedWhenMenu';
 import { FranchisePicker } from './FranchisePicker';
 import { RewatchDates, WatchedAgainMenu } from './Rewatches';
+import { TitleNote } from './TitleNote';
 
 interface LibraryActionsProps {
   item: WatchlistItem;
@@ -348,6 +349,7 @@ export function LibraryActions({
           onRemove={(rewatch) => void save(() => removeRewatch(rewatch))}
         />
       )}
+      {isAdmin && (isFilm || isShow) && <TitleNote kind={isShow ? 'show' : 'movie'} titleId={item.id} />}
       {failed && <p role="alert" className="text-xs text-destructive">Could not save this change. Please try again.</p>}
     </section>
   );

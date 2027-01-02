@@ -2289,6 +2289,10 @@ BEGIN
     IF FOUND THEN
       v_was := v_was || '{"schedule_moved": true}'::jsonb;
     END IF;
+    -- Its note stays with this title, also if the two are parted.
+    INSERT INTO public.watchlist_notes AS kept (tv_show_id, note)
+    SELECT p_id, n.note FROM public.watchlist_notes n WHERE n.tv_show_id = v_other.id
+    ON CONFLICT (tv_show_id) DO UPDATE SET note = left(kept.note || ' · ' || excluded.note, 500), updated_at = now();
     DELETE FROM public.tv_shows t WHERE t.id = v_other.id;
   END IF;
 
@@ -2707,3 +2711,33 @@ GRANT EXECUTE ON FUNCTION "public"."move_season_rewatches"() TO "service_role";
 CREATE TRIGGER "tr_move_season_rewatches" AFTER UPDATE OF "tv_show_id" ON "public"."tv_show_seasons"
     FOR EACH ROW WHEN (OLD."tv_show_id" IS DISTINCT FROM NEW."tv_show_id")
     EXECUTE FUNCTION "public"."move_season_rewatches"();
+
+CREATE TABLE "public"."watchlist_notes" (
+    "id" bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    -- Each UNIQUE is also the index for its foreign key.
+    "movie_id" integer UNIQUE REFERENCES "public"."movies"("id") ON DELETE CASCADE,
+    "tv_show_id" integer UNIQUE REFERENCES "public"."tv_shows"("id") ON DELETE CASCADE,
+    -- The form stops at 140; 500 leaves room for two joined ones.
+    "note" "text" NOT NULL,
+    "updated_at" timestamp with time zone NOT NULL DEFAULT "now"(),
+    CONSTRAINT "watchlist_notes_one_target" CHECK (num_nonnulls("movie_id", "tv_show_id") = 1),
+    CONSTRAINT "watchlist_notes_note_check" CHECK (char_length(btrim("note")) BETWEEN 1 AND 500
+        AND strpos("note", chr(10)) = 0 AND strpos("note", chr(13)) = 0)
+);
+
+ALTER TABLE "public"."watchlist_notes" OWNER TO "postgres";
+
+ALTER TABLE "public"."watchlist_notes" ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Admin Only" ON "public"."watchlist_notes"
+    TO "authenticated"
+    USING ((SELECT "public"."is_admin"()))
+    WITH CHECK ((SELECT "public"."is_admin"()));
+
+REVOKE ALL ON TABLE "public"."watchlist_notes" FROM "anon";
+REVOKE ALL ON TABLE "public"."watchlist_notes" FROM "authenticated";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "public"."watchlist_notes" TO "authenticated";
+GRANT ALL ON TABLE "public"."watchlist_notes" TO "service_role";
+
+COMMENT ON TABLE "public"."watchlist_notes" IS
+    'One private line about a film or a series. Admin only.';
