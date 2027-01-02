@@ -92,6 +92,8 @@ const trips = [[`Example weekend ${LONG}`, 'planned', -70], ['Sample rail trip',
 const visits = [['lisbon', 'Lisbon', 'PT'], ['paris', 'Paris', 'FR'], ['geneva', 'Geneva', 'CH']].map(([city_key, city_name, country_code], i) => ({ ...own(), city_key, city_name, country_code, status: i ? 'confirmed' : 'planned', start_date: trips[i].start_date, end_date: trips[i].end_date, notes: '', trip_id: trips[i].id }));
 const booking = (name, kind, trip, more) => ({ ...own(), title: name, kind, trip_id: trips[trip].id, status: trip ? 'completed' : 'planned', start_date: trips[trip].start_date, end_date: trips[trip].start_date, start_time: '09:15', end_time: '12:05', arrival_time_zone: null, time_zone: null, cabin: null, carrier: 'Example Travel', delay_minutes: null, dest_lat: null, dest_lon: null, destination: null, distance_km: null, duration_minutes: null, notes: '', origin: null, origin_lat: null, origin_lon: null, seat: null, service_number: null, source_key: null, source_name: null, track_points: null, vehicle_type: null, ...more });
 const travel = {
+  // The photo's image_url as `plainRows` makes it, so an opened photo shows the camera block.
+  photo_camera_details: [{ image_url: 'https://example.com/', camera: `Acme One ${LONG}`, lens: `Acme One ${LONG} back camera 6.7mm f/1.8`, aperture: 1.8, shutter_seconds: 0.004, iso: 12800, taken_at: '2026-01-02T03:04:05' }],
   travel_trips: trips,
   travel_visits: visits,
   travel_itinerary: [
