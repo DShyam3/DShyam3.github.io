@@ -10,6 +10,7 @@
  * Pure: rows in, summary out. No model output reaches any figure here.
  */
 
+import { bankWording } from '../../../supabase/functions/_shared/payee-name';
 import { epochDay } from './dates';
 import { merchantSlug, resolveMerchant } from './merchant';
 import { MERCHANT_DIRECTORY } from './merchant-directory';
@@ -195,7 +196,7 @@ const parseInternal = (
   tx: Pick<PeopleTransaction, 'name' | 'merchant' | 'amount'>,
   isCard: boolean,
 ): InternalPayee | null => {
-  const text = (tx.name || tx.merchant || '').trim().replace(/\s+/g, ' ');
+  const text = (bankWording(tx) || tx.merchant || '').trim().replace(/\s+/g, ' ');
   // A shop the directory recognises is never a person ("PRET A MANGER" is not "A Pret").
   const knownShop = (s: string): boolean => s !== '' && resolveMerchant(s).known;
   // A From/To payee must be a directory key or alias outright: resolveMerchant also matches
@@ -306,7 +307,7 @@ const referenceTokens = (reference: string): string[] =>
     .map(w => (w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : w));
 
 const referenceFits = (reference: string, parent: Pick<PeopleTransaction, 'name' | 'merchant'>): boolean => {
-  const words = `${parent.name} ${parent.merchant ?? ''}`.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  const words = `${bankWording(parent)} ${parent.merchant ?? ''}`.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
   return referenceTokens(reference).some(token => {
     if (words.includes(token)) return true;
     return (SYNONYMS[token] ?? []).some(syn =>
@@ -404,7 +405,7 @@ export const summarisePeople = (input: PeopleInput): PeopleSummary => {
   const nettedInflows = new Set(input.netting.map(n => n.inflowTransactionId));
   const parents = [...rows.values()].filter(r =>
     r.pence > 0 && !input.excludedIds.has(r.tx.id) && !personRows.has(r.tx.id)
-    && !NOT_A_SHARED_SPEND_CATEGORY.has(r.tx.category) && !NOT_A_SHARED_SPEND.test(`${r.tx.name} ${r.tx.merchant ?? ''}`));
+    && !NOT_A_SHARED_SPEND_CATEGORY.has(r.tx.category) && !NOT_A_SHARED_SPEND.test(`${bankWording(r.tx)} ${r.tx.merchant ?? ''}`));
   const newestFirst = <T extends Row>(a: T, b: T): number => b.day - a.day || a.tx.id.localeCompare(b.tx.id);
   const inflows = [...personRows.values()]
     .filter(r => r.pence < 0 && visibleKeys.has(r.payee.key) && !nettedInflows.has(r.tx.id)

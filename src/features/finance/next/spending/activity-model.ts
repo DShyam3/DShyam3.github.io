@@ -3,7 +3,7 @@
 import type { Cell } from '@/lib/csv';
 import { categoryName, countsUnder } from '@/lib/finance/budget-carry';
 import { epochDay, getDaysInMonth } from '@/lib/finance/dates';
-import { canonicalMerchantName, resolveMerchant, unaccented } from '@/lib/finance/merchant';
+import { canonicalMerchantName, shopSlugOf, unaccented } from '@/lib/finance/merchant';
 import { isUncategorisedTransaction } from '@/lib/finance/review';
 import { REFUND_MATCH_WINDOW_DAYS } from '@/lib/finance/tx-netting';
 import type { SplitPart } from '@/lib/finance/tx-splits';
@@ -48,7 +48,7 @@ type Guesses = ReadonlyMap<string, string>;
 
 const toPence = (amount: number): number => Math.round(amount * 100);
 /** A name with no Latin letters has no slug, and is its own shop rather than one with every other such name. */
-export const shopId = (raw: string): string => resolveMerchant(raw).slug || raw.trim().toLowerCase();
+export const shopId = (raw: string): string => shopSlugOf(raw) || raw.trim().toLowerCase();
 export const shopSlug = (tx: Pick<MockTransaction, 'merchant' | 'name'>): string => shopId(tx.merchant || tx.name);
 
 /** A payment nobody has filed: not split, and not the owner's own money moving. */

@@ -10,7 +10,7 @@
  */
 
 import { epochDay, isoOfEpochDay } from './dates';
-import { canonicalMerchantName, resolveMerchant } from './merchant';
+import { canonicalMerchantName, resolveMerchant, shopSlugOf } from './merchant';
 import { brandOf } from './merchant-category';
 import { NON_SUBSCRIPTION_SLUGS, subscriptionsByPrice } from './shared-name';
 
@@ -217,7 +217,8 @@ function lifecycleOf(txs: readonly SubscriptionInputTransaction[], todayDay: num
 
   return {
     id: first.id,
-    slug: resolveMerchant(last.rawName).slug,
+    // As the shop's own page is keyed.
+    slug: shopSlugOf(last.rawName),
     paymentIds: txs.map(tx => tx.id),
     canonicalName: brandOf(last.rawName)?.label ?? canonicalMerchantName(last.rawName),
     frequency: spec.frequency,

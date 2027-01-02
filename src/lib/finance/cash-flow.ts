@@ -25,7 +25,8 @@
  * convention as payslip-reconciliation.ts's `pence` helper.
  */
 
-import { resolveMerchant } from './merchant';
+import { cleanPayeeName } from '../../../supabase/functions/_shared/payee-name';
+import { resolveMerchant, shopSlugOf } from './merchant';
 
 export interface CashFlowTransaction {
   id: string;
@@ -389,7 +390,7 @@ export function cashFlowSankey(
     totalIncomePence += pence;
 
     const raw = (tx.payer && tx.payer.trim()) || tx.name;
-    const slug = resolveMerchant(raw).slug;
+    const slug = shopSlugOf(raw);
     const rows = bySlug.get(slug) ?? [];
     rows.push({ id: tx.id, date: tx.date, payer: raw, pence });
     bySlug.set(slug, rows);
@@ -410,7 +411,7 @@ export function cashFlowSankey(
   const sourceGroups: InternalNode[] = Array.from(bySlug, ([slug, rows]) => {
     const pence = rows.reduce((sum, row) => sum + row.pence, 0);
     const largest = rows.slice().sort(sourceRowOrder)[0];
-    return { id: `source:${slug}`, label: resolveMerchant(largest.payer).label, kind: 'source' as const, pence };
+    return { id: `source:${slug}`, label: resolveMerchant(cleanPayeeName(largest.payer)).label, kind: 'source' as const, pence };
   }).sort(nodeOrder);
 
   // The merged remainder always goes last, whatever its size: it is not a

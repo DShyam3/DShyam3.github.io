@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  bankWording,
+  cleanPayeeName,
+  shopSlugOf,
   canonicalMerchantName,
   merchantInitials,
   merchantSlug,
@@ -42,6 +45,42 @@ describe('accented names', () => {
     expect(normaliseMerchant('Bäckerei Straße Ørsted')).toBe('backerei strasse orsted');
     expect(normaliseMerchant('Bäckerei'.normalize('NFD'))).toBe('backerei');
     expect(['KÖLNER BÄCKEREI 12', 'Müller.com', 'HeavenlyBakes®'].map(canonicalMerchantName)).toEqual(['Kölner Bäckerei', 'Müller', 'Heavenlybakes']);
+  });
+});
+
+describe('cleanPayeeName', () => {
+  it('takes off the codes a bank prints around a name', () => {
+    const cleaned = {
+      'PAYPAL *EXAMPLESHOP01234567890': 'PAYPAL *EXAMPLESHOP',
+      'From PAYPAL - ABCDE12FG34567HIJK': 'From PAYPAL',
+      'Amazon.co.uk*1A2BC3DE4 AMAZON.CO.UK': 'Amazon.co.uk AMAZON.CO.UK',
+      'SUBWAY12345-0 EXAMPLETOWN GB': 'SUBWAY EXAMPLETOWN GB',
+      'CO-OP GROUP 123456EXAMPLE ST': 'CO-OP GROUP EXAMPLE ST',
+      'Example Shop, +441234567890': 'Example Shop',
+      'EXAMPLE.CO.UK 0800 123 4567': 'EXAMPLE.CO.UK',
+      "INT'L 0012345678 EXAMPLE SHOP": 'EXAMPLE SHOP',
+      'CASH IN 10:15123456XXXXXX1234': 'CASH IN 10:15',
+      'Trading TwoOneTwo 123xYzAbCd': 'Trading TwoOneTwo',
+      'O2 - D12345678': 'O2',
+      'Café Exämple 12345678': 'Café Exämple',
+      'Trading 212 1234567': 'Trading 212',
+    };
+    expect(Object.keys(cleaned).map(cleanPayeeName)).toEqual(Object.values(cleaned));
+    for (const name of Object.values(cleaned)) expect(cleanPayeeName(name)).toBe(name);
+  });
+  it('keeps what the bank sent when no code is in it, or nothing else is', () => {
+    for (const name of ['12345678', 'BOOTS 1234 EXAMPLETOWN', 'Example109, Exampletown', 'Trading212UK', '888example', '100Example', 'GB 0123456789', 'TO 12345678', 'TRANSFER TO 12345678', 'RENT JAN2026', 'BET365', '1001 Example', 'To Savings - ', '123456 12345678 INTERNET TRANSFER']) {
+      expect(cleanPayeeName(name)).toBe(name);
+    }
+  });
+  it('leaves the rules about transfers, people and cashback the text the bank sent', () => {
+    expect(bankWording({ name: 'DOE J', merchant: 'DOE J AB1234567' })).toBe('DOE J AB1234567');
+    expect(bankWording({ name: 'Rent to Jo', merchant: 'DOE J AB1234567' })).toBe('Rent to Jo');
+    expect(bankWording({ name: 'Typed by hand' })).toBe('Typed by hand');
+  });
+  it('makes one shop of payments that differ only by a code', () => {
+    expect(shopSlugOf('Example Invest ABCD1234567')).toBe(shopSlugOf('Example Invest ABCD7654321'));
+    expect(canonicalMerchantName('Example Invest ABCD1234567')).toBe('Example Invest');
   });
 });
 

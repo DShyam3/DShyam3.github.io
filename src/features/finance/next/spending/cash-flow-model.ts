@@ -2,7 +2,7 @@
 
 import type { CashFlowCategoryTotal, CashFlowMonth, CashFlowTransaction, CashFlowYear } from '@/lib/finance/cash-flow';
 import { addMonths, getDaysInMonth } from '@/lib/finance/dates';
-import { resolveMerchant } from '@/lib/finance/merchant';
+import { cleanPayeeName, resolveMerchant, shopSlugOf } from '@/lib/finance/merchant';
 import type { NetWorthHistoryPoint } from '@/lib/finance/net-worth-history';
 import type { MockTransaction } from '@/lib/finance/types';
 
@@ -117,7 +117,7 @@ export function payerShares(months: readonly CashFlowMonth[], rows: readonly Cas
     const p = -pence(row.amount);
     if (!(p > 0) || !keys.has(row.date.slice(0, 7))) continue;
     const raw = row.payer?.trim() || row.name;
-    const { slug } = resolveMerchant(raw);
+    const slug = shopSlugOf(raw);
     const group = groups.get(slug) ?? { total: 0, largest: 0, date: '', raw };
     group.total += p;
     total += p;
@@ -127,7 +127,7 @@ export function payerShares(months: readonly CashFlowMonth[], rows: readonly Cas
     groups.set(slug, group);
   }
   return [...groups.values()]
-    .map(g => ({ name: resolveMerchant(g.raw).label, amount: pounds(g.total), share: share(g.total, total) }))
+    .map(g => ({ name: resolveMerchant(cleanPayeeName(g.raw)).label, amount: pounds(g.total), share: share(g.total, total) }))
     .sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name));
 }
 

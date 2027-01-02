@@ -5,6 +5,7 @@ import type { NetWorthPoint } from '@/lib/finance/history';
 import { isPensionAccount } from '@/lib/finance/net-worth';
 import type { NetWorthHistoryPoint } from '@/lib/finance/net-worth-history';
 import type { NetWorthMilestone } from '@/lib/finance/net-worth-milestones';
+import { bankWording } from '@/lib/finance/merchant';
 import { computeLiquidCash } from '@/lib/finance/pacing';
 import { isFromFile } from '@/lib/finance/statement-import';
 import { namesOwnAccount } from '@/lib/finance/transfer-detection';
@@ -57,7 +58,7 @@ export function followedAccounts(accounts: readonly BankAccount[], transactions:
   return new Set(accounts
     .filter(account => !account.id.startsWith('tl_') && account.type === 'savings' && !account.closedOn && account.balanceTypedOn && bank(account)
       && transactions.some(tx => linkedBanks.get(tx.bankAccountId || tx.accountId || '') === bank(account)
-        && namesOwnAccount(tx.name, [account.name])))
+        && namesOwnAccount(bankWording(tx), [account.name])))
     .map(account => account.id));
 }
 

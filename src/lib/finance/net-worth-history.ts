@@ -8,6 +8,7 @@
  * ISA & £60k Pension allowances.
  */
 
+import { bankWording } from '../../../supabase/functions/_shared/payee-name';
 import { epochDay } from './dates';
 import type { BankAccount, MockTransaction } from './types';
 import type { NetWorthPoint } from './history';
@@ -272,7 +273,7 @@ export function computeUkTaxWrappers(params: {
     const day = epochDay(tx.date.slice(0, 10));
     if (day === undefined || tx.date < taxYearStart || tx.date > taxYearEnd) continue;
     const accId = tx.bankAccountId || tx.accountId;
-    const move = { day, pence: Math.round(Math.abs(tx.amount) * 100), name: tx.name, account: accId ?? '' };
+    const move = { day, pence: Math.round(Math.abs(tx.amount) * 100), name: bankWording(tx), account: accId ?? '' };
     if (accId && isaAccountIds.has(accId)) (tx.amount < 0 ? arrivals : leavingIsa).push(move);
     else (tx.amount > 0 ? leavingElsewhere : arrivingElsewhere).push(move);
   }

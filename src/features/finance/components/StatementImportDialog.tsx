@@ -17,6 +17,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { formatDate } from '@/lib/format-date';
 import {
+  cleanPayeeName,
   pairWithSaved,
   parseStatement,
   statementTransactionId,
@@ -150,7 +151,8 @@ export function StatementImportDialog({
     const pairs = pairWithSaved(
       others.map(({ transaction }) => ({ ...transaction, name: transaction.description })),
       transactions.filter(tx => !importedBefore.has(tx.id)
-        && (tx.accountId === selectedAccountId || tx.bankAccountId === selectedAccountId)),
+        && (tx.accountId === selectedAccountId || tx.bankAccountId === selectedAccountId))
+        .map(tx => ({ ...tx, name: tx.merchant || tx.name })),
     );
     const held = new Set(others.filter((_, index) => pairs.has(index)));
     return withIds.map(row => ({
@@ -185,7 +187,7 @@ export function StatementImportDialog({
       existingIds.add(row.id);
       added.push({
         id: row.id,
-        name: row.transaction.description,
+        name: cleanPayeeName(row.transaction.description),
         merchant: row.transaction.description,
         category: 'Uncategorised',
         amount: row.transaction.amount,

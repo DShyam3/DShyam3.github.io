@@ -21,7 +21,7 @@
 import {
   monthlyCashFlow, summariseCashFlow, type CashFlowTransaction,
 } from './cash-flow';
-import { resolveMerchant } from './merchant';
+import { shopSlugOf } from './merchant';
 import { merchantSpendByYear, type MerchantSpend } from './merchant-spend';
 import { netWorthMilestones, type NetWorthMilestone } from './net-worth-milestones';
 import type { NetWorthHistoryPoint } from './net-worth-history';
@@ -112,7 +112,7 @@ export function financeYearReview(input: FinanceYearReviewInput): FinanceYearRev
   const subscriptionPence = (input.payments ?? ledger)
     .filter(tx => subscriptionPaymentIds.has(tx.id) && tx.amount > 0 && tx.date.startsWith(`${year}-`) && tx.date <= today
       // A person paid every month is not a subscription.
-      && shops.has(resolveMerchant((tx.merchant?.trim() || tx.name).trim()).slug))
+      && shops.has(shopSlugOf((tx.merchant?.trim() || tx.name).trim())))
     .reduce((sum, tx) => sum + toPence(tx.amount), 0);
 
   return {

@@ -27,7 +27,7 @@
  */
 
 import type { MockTransaction } from './types';
-import { canonicalMerchantName, resolveMerchant } from './merchant';
+import { canonicalMerchantName, shopSlugOf } from './merchant';
 import { hideFingerprint, parsePayee } from './people';
 
 export type MerchantSpendRow = Pick<MockTransaction, 'id' | 'date' | 'amount' | 'merchant' | 'name' | 'category'> & {
@@ -36,7 +36,7 @@ export type MerchantSpendRow = Pick<MockTransaction, 'id' | 'date' | 'amount' | 
 };
 
 export interface MerchantSpend {
-  /** resolveMerchant's slug: spellings of a known brand share one, as in the merchant history and subscriptions. */
+  /** shopSlugOf's slug: spellings of a known brand share one, as in the merchant history and subscriptions. */
   slug: string;
   label: string;
   /** Sum of positive amounts in the year. */
@@ -155,7 +155,7 @@ export function merchantSpendByYear(
     if (!Number.isFinite(row.amount)) continue;
     const name = groupingName(row);
     if (!name) continue;
-    const slug = resolveMerchant(name).slug;
+    const slug = shopSlugOf(name);
     if (!slug) continue;
     const pence = toPence(row.amount);
     if (pence <= 0) continue;

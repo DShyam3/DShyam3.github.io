@@ -5,6 +5,7 @@ import { requireAdmin } from '../_shared/require-admin.ts'
 import { isServiceRoleRequest } from '../_shared/service-role.ts'
 import { claimCooldown, cooldownResponse, releaseCooldown } from '../_shared/cooldown.ts'
 import { groupRowsByColumns } from '../_shared/upsert-batches.ts'
+import { cleanPayeeName } from '../_shared/payee-name.ts'
 import { planSyncedTransactions } from '../_shared/synced-transaction-writes.ts'
 import { corsOriginHeader, allowedRedirectUris } from '../_shared/site-origins.ts'
 import { clientAddress } from '../_shared/client-address.ts'
@@ -1113,7 +1114,7 @@ serve(async (req) => {
               .map(tx => ({
                 is_default: false,
                 profile_id: selfProfileId,
-                name: tx.merchant_name || tx.description || 'TrueLayer Transaction',
+                name: cleanPayeeName(tx.merchant_name || tx.description || 'TrueLayer Transaction'),
                 // Falls back to the description because merchant identification
                 // is TrueLayer's paid enrichment: on the raw Data API most UK
                 // issuers return no merchant_name at all, and keying only off

@@ -547,7 +547,7 @@ const PICTURE_ROWS: typeof ROWS = [
   ['headout', 'Headout'],
   ['heavenlydesserts', 'Heavenly Desserts', 'heavenly-desserts'],
   ['homeslice', 'Homeslice'],
-  ['hotter', 'Hotter Shoes'],
+  ['hotter', 'Hotter Shoes', 'hotter-sho'],
   ['illy', 'illy', 'illy-caffe'],
   ['jameson-whiskey', 'Jameson', 'jameson-irish-whiskey'],
   ['jr-east', 'JR East'],

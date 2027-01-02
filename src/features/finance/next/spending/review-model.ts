@@ -2,7 +2,7 @@
 
 import type { BankAccount } from '@/lib/finance/types';
 import { matchesCategoryRule, type CategoryRule } from '@/lib/finance/category-rules';
-import { canonicalMerchantName } from '@/lib/finance/merchant';
+import { bankWording, canonicalMerchantName } from '@/lib/finance/merchant';
 import { merchantPatternFor, unfiledMerchants, wordsAfterBankWording, type UnfiledMerchant } from '@/lib/finance/merchant-category';
 import { logoKey, payeeMark, type PayeeMark } from '@/lib/finance/payee-mark';
 import { parsePayee } from '@/lib/finance/people';
@@ -175,7 +175,7 @@ const candidateRows = (transactions: readonly MockTransaction[], bankAccounts: r
     const accountId = tx.bankAccountId || tx.accountId || null;
     const account = accountId ? accounts.get(accountId) : undefined;
     return {
-      id: tx.id, date: tx.date, name: tx.name, amount: tx.amount, accountId,
+      id: tx.id, date: tx.date, name: bankWording(tx), amount: tx.amount, accountId,
       accountType: account?.type, accountName: account?.name, accountIssuer: account?.issuer,
       category: tx.category, providerCategory: tx.providerCategory,
     };

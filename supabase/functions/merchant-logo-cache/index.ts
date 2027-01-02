@@ -7,6 +7,7 @@ import { corsOriginHeader } from '../_shared/site-origins.ts'
 import { selectAllPages } from '../_shared/select-all-pages.ts'
 import { createUsageBatcher } from '../_shared/api-usage.ts'
 import { readCapped } from '../_shared/read-capped.ts'
+import { cleanPayeeName } from '../_shared/payee-name.ts'
 import { ownAppArtwork, pngWidth } from '../_shared/logo-sources.ts'
 
 type UsageBatcher = ReturnType<typeof createUsageBatcher>
@@ -50,9 +51,6 @@ const PLAIN_LETTER: Record<string, string> = { ß: 'ss', ø: 'o', æ: 'ae', œ: 
 const unaccented = (text: string): string =>
   text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[ßøæœłđ]/g, letter => PLAIN_LETTER[letter]!)
 
-// Mirror of withoutRunInNumber in the same file.
-const withoutRunInNumber = (raw: string): string =>
-  raw.trim().replace(/^\d{6,}(?=[a-z])/i, '').replace(/^((?:\w+\s*\*\s*)?[a-z]{4,})\d{4,}(?![a-z\d])/i, '$1')
 
 const merchantSlug = (raw: string): string =>
   unaccented(raw)
@@ -171,7 +169,7 @@ const MERCHANT_ALIASES: Record<string, string> = {
   'bookingcoml': 'booking', 'sp-cake-box': 'cake-box', 'decathlonu': 'decathlon', 'int-l-ee': 'ee',
   'payward': 'kraken', 'newlookltd': 'new-look', 'papajohnsg': 'papa-johns',
   'sportsdire': 'sports-direct', 'int-l-uber': 'uber', 'vueenterta': 'vue',
-  'team-sport-kartingfarnham': 'teamsport', 'arc-teryx': 'arcteryx', 'lets-do-this': 'letsdothis',
+  'team-sport-kartingfarnham': 'teamsport', 'hotter-sho': 'hotter', 'arc-teryx': 'arcteryx', 'lets-do-this': 'letsdothis',
   'ole-steen': 'ole-and-steen', 'vasa-museum': 'vasamuseet', 'the-ivy-winchester': 'the-ivy-collection',
   'kokoro-london': 'kokoro', 'padella-soho': 'padella', 'timpson-ltd': 'timpson', 'illy-caffe': 'illy',
 }
@@ -754,7 +752,7 @@ serve(async (req) => {
     ]
     for (const raw of names) {
       if (!raw) continue
-      const alias = merchantSlug(withoutRunInNumber(raw))
+      const alias = merchantSlug(cleanPayeeName(raw))
       if (!alias) continue
       // Unrecognised merchants are not counted, not queried and never sent.
       // The directory is the allowlist: a person, or a one-off shop that says

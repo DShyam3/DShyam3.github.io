@@ -4,6 +4,8 @@
  * `payee-mark.ts`, on top of this.
  */
 
+import { bankWording, cleanPayeeName } from '../../../supabase/functions/_shared/payee-name';
+export { bankWording, cleanPayeeName };
 import { MERCHANT_DIRECTORY, type MerchantDirectoryEntry } from './merchant-directory';
 
 /**
@@ -26,14 +28,6 @@ const PLAIN_LETTER: Record<string, string> = { ß: 'ss', ø: 'o', æ: 'ae', œ: 
 /** Lower case, accents off: `München` is `munchen`. Stripped as punctuation, the ü would leave `m nchen`. */
 export const unaccented = (text: string): string =>
   text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[ßøæœłđ]/g, letter => PLAIN_LETTER[letter]!);
-
-/**
- * A number the bank ran into a name: a branch (`SUBWAY12345`), PayPal's phone
- * number (`PAPAJOHNSG35314369001`) or an invoice in front (`123456789ACME`).
- * Taken off for pictures only: elsewhere it would regroup old payments.
- */
-export const withoutRunInNumber = (raw: string): string =>
-  raw.trim().replace(/^\d{6,}(?=[a-z])/i, '').replace(/^((?:\w+\s*\*\s*)?[a-z]{4,})\d{4,}(?![a-z\d])/i, '$1');
 
 /**
  * A merchant string reduced to the part that identifies the brand.
@@ -163,6 +157,13 @@ export const resolveMerchant = (raw: string, directory = MERCHANT_DIRECTORY): Me
   };
 };
 
+/**
+ * The shop a payment belongs to in a list of shops. Codes off first, or every
+ * order reference would be a shop of its own. Saved bills are matched on the
+ * bank's own text instead, so their keys never move.
+ */
+export const shopSlugOf = (raw: string): string => resolveMerchant(cleanPayeeName(raw)).slug;
+
 /** UK postcode pattern at the end of a card statement description (e.g. "SW1A 1AA"). */
 const UK_POSTCODE_TAIL = /\s+[a-z]{1,2}\d[a-z\d]?\s*\d[a-z]{2}\s*$/i;
 
@@ -175,7 +176,7 @@ const titleCaseWord = (word: string): string =>
  * prefixes, domains, store numbers, and trailing UK postcodes, then Title Cases.
  */
 export const canonicalMerchantName = (raw: string): string => {
-  const trimmed = raw.trim();
+  const trimmed = cleanPayeeName(raw.trim());
   if (!trimmed) return '';
   const resolved = resolveMerchant(trimmed);
   if (resolved.known) return resolved.label;

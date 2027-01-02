@@ -47,6 +47,7 @@ import {
   type TransactionFix,
 } from '@/lib/finance';
 import { buildBudgets, datedBudgets, readHistory } from '@/lib/finance/budget-carry';
+import { bankWording } from '@/lib/finance/merchant';
 import { heldByGoals } from '@/lib/finance/goal-plan';
 import { applyTransactionSplits, liveSplits, type StoredSplitPart } from '@/lib/finance/tx-splits';
 import {
@@ -2509,7 +2510,7 @@ function useProvideFinanceData() {
       return {
         id: tx.id,
         date: tx.date,
-        name: tx.name,
+        name: bankWording(tx),
         amount: tx.amount,
         accountId,
         accountType: account?.type,

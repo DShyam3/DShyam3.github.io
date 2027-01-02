@@ -78,7 +78,7 @@ describe('merchant-logo-cache, against the directory', () => {
     const site = readFileSync(resolve(process.cwd(), 'src/lib/finance/merchant.ts'), 'utf8');
     const here = patterns(site, 'const PLAIN_LETTER', '/** The normalised name as a storage-safe key').filter(line => !line.includes('gaps'));
     for (const line of here) expect(FUNCTION_SOURCE).toContain(line.replace(/;$/, ''));
-    expect(here.length).toBeGreaterThan(6);
+    expect(here.length).toBeGreaterThan(5);
   });
 
   it('states a plain domain for every brand', () => {

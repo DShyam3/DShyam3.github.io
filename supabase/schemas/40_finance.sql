@@ -438,7 +438,7 @@ CREATE TABLE IF NOT EXISTS "public"."finance_transactions" (
 ALTER TABLE "public"."finance_transactions" OWNER TO "postgres";
 
 COMMENT ON COLUMN "public"."finance_transactions"."merchant" IS
-    'Who the bank said was paid: TrueLayer''s merchant_name where the provider supplies one, otherwise the raw transaction description. Written by the sync only -- `name` is the editable display label and may diverge. NULL on manually entered rows.';
+    'Who the bank said was paid, in its own words: TrueLayer''s merchant_name where the provider supplies one, otherwise the raw transaction description. Never rewritten: saved bills are matched on it. `name` starts as the same text without its reference codes and is the editable display label. NULL on manually entered rows.';
 
 COMMENT ON COLUMN "public"."finance_transactions"."provider_transaction_id" IS
     'The provider-issued transaction ID. It is unique only within account_id; the app row ID is an independent stable key.';

@@ -6,6 +6,7 @@
  * Only money-in rows whose name looks like a cashback payout count; a
  * money-out "cashback" row is a till cash withdrawal, never an earning.
  */
+import { bankWording } from '../../../supabase/functions/_shared/payee-name';
 import { bankOf } from './bank-groups';
 import { addPounds } from './budget-plan';
 import type { BankAccount, MockTransaction } from './types';
@@ -52,11 +53,11 @@ function isNamelessName(name: string) {
 }
 
 function isNamelessSantanderCredit(
-  tx: { id?: string; name: string; amount: number; bankAccountId?: string | null; accountId?: string | null },
+  tx: { id?: string; name: string; merchant?: string | null; amount: number; bankAccountId?: string | null; accountId?: string | null },
   accountById: ReadonlyMap<string, CashbackAccount>,
   excludedIds: ReadonlySet<string> | undefined,
 ) {
-  if (!isNamelessName(tx.name)) return false;
+  if (!isNamelessName(bankWording(tx))) return false;
   if (tx.id !== undefined && excludedIds?.has(tx.id)) return false;
   if (Math.round(-tx.amount * 100) > NAMELESS_MAX_PENCE) return false;
   const acc = accountById.get(tx.bankAccountId ?? tx.accountId ?? '');
@@ -64,12 +65,12 @@ function isNamelessSantanderCredit(
 }
 
 function matches(
-  tx: { id?: string; name: string; amount: number; bankAccountId?: string | null; accountId?: string | null },
+  tx: { id?: string; name: string; merchant?: string | null; amount: number; bankAccountId?: string | null; accountId?: string | null },
   accountById: ReadonlyMap<string, CashbackAccount>,
   excludedIds: ReadonlySet<string> | undefined,
 ): boolean {
   if (!Number.isFinite(tx.amount) || tx.amount >= 0) return false;
-  const name = tx.name.trim();
+  const name = bankWording(tx).trim();
   if (EXCLUDE_RE.test(name)) return false;
   if (CASHBACK_RES.some(re => re.test(name))) return true;
   return isNamelessSantanderCredit(tx, accountById, excludedIds);
@@ -79,7 +80,7 @@ const indexAccounts = (context?: CashbackContext) =>
   new Map((context?.accounts ?? []).map(a => [a.id, a] as const));
 
 export function isCashbackTransaction(
-  tx: { id?: string; name: string; amount: number; bankAccountId?: string | null; accountId?: string | null },
+  tx: { id?: string; name: string; merchant?: string | null; amount: number; bankAccountId?: string | null; accountId?: string | null },
   context?: CashbackContext,
 ): boolean {
   return matches(tx, indexAccounts(context), context?.excludedIds);
