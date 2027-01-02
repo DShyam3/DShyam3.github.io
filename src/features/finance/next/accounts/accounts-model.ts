@@ -1,11 +1,12 @@
 import { formatIsoMonthYear } from '@/lib/finance/account-spend';
 import { bankOf } from '@/lib/finance/bank-groups';
-import { getDaysInMonth, toISODate } from '@/lib/finance/dates';
+import { epochDay, getDaysInMonth, toISODate } from '@/lib/finance/dates';
 import type { NetWorthPoint } from '@/lib/finance/history';
 import { isPensionAccount } from '@/lib/finance/net-worth';
 import type { NetWorthHistoryPoint } from '@/lib/finance/net-worth-history';
 import type { NetWorthMilestone } from '@/lib/finance/net-worth-milestones';
 import { computeLiquidCash } from '@/lib/finance/pacing';
+import { isFromFile } from '@/lib/finance/statement-import';
 import { namesOwnAccount } from '@/lib/finance/transfer-detection';
 import { formatDayMonth } from '@/lib/format-date';
 import type { BankAccount, MockTransaction, TrueLayerConnection } from '../../finance-types';
@@ -138,11 +139,34 @@ export function banksBehind(connections: readonly TrueLayerConnection[], account
   });
 }
 
-/** Whether the bank keeps an account up to date. Only accounts it made, ids `tl_`, can be. */
-export const feedOf = (account: BankAccount, link: BankLink | undefined, follows = false): 'linked' | 'stopped' | 'payments' | 'hand' =>
-  (!account.id.startsWith('tl_') ? (follows ? 'payments' : 'hand') : link && link.state !== 'stopped' ? 'linked' : 'stopped');
+export interface LastPayment {
+  /** The day, `YYYY-MM-DD`. */
+  on: string;
+  /** One of that day's payments came from a statement file. */
+  fromFile: boolean;
+}
 
-export const FEED_WORDS = { linked: 'Linked', stopped: 'Not updating', payments: 'From payments', hand: 'By hand' } as const;
+/** Each account's newest payment up to today, in or out. One dated ahead has not happened yet. */
+export function lastPayments(transactions: readonly MockTransaction[], today: string): Map<string, LastPayment> {
+  const last = new Map<string, LastPayment>();
+  for (const { id, date, bankAccountId, accountId } of transactions) {
+    const account = bankAccountId || accountId;
+    if (!account || !date || date > today) continue;
+    const was = last.get(account);
+    if (was && was.on > date) continue;
+    last.set(account, { on: date, fromFile: isFromFile(id) || (was?.on === date && was.fromFile) });
+  }
+  return last;
+}
+
+/** `28 Dec`, with the year once it is over half a year back and the day alone could mean another one. */
+export const lastPaymentDay = ({ on }: LastPayment, today: string): string => formatDayMonth(on, { withYear: epochDay(today) - epochDay(on) > 183 });
+
+/** Whether the bank keeps an account up to date. Only accounts it made, ids `tl_`, can be. */
+export const feedOf = (account: BankAccount, link: BankLink | undefined, follows = false, last?: LastPayment): 'linked' | 'stopped' | 'payments' | 'file' | 'hand' =>
+  (!account.id.startsWith('tl_') ? (follows ? 'payments' : last?.fromFile ? 'file' : 'hand') : link && link.state !== 'stopped' ? 'linked' : 'stopped');
+
+export const FEED_WORDS = { linked: 'Linked', stopped: 'Not updating', payments: 'From payments', file: 'From a file', hand: 'By hand' } as const;
 
 /** For a row: `stopped 2 Dec`, `renew soon`, or nothing. */
 export const linkNote = (link: BankLink | undefined): string =>

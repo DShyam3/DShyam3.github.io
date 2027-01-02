@@ -2251,3 +2251,11 @@ Reason: the deal runs to its end date, and the lender charges interest on the ba
 Decision: In, Out and Kept sit on the chart as one card, and pressing one draws it. They no longer jump to the tables, which are below. Each chart shows one of the three.
 
 Reason: the chart drew money in and money out together beside four tiles that repeated its totals, so the page asked two questions in one picture. The owner's references for how a dashboard should be structured all join the totals to the chart. The rule that a figure opens where it is totalled still holds: the chart adds up to the figure pressed.
+
+### Finance asks the banks by itself after six hours — 2027-01-02
+
+Decision: opening Finance, or coming back to it, starts one quiet sync when no bank has answered for over six hours. A sync this browser or the log says was tried in that time counts too, whether or not it worked. A failed nightly run does not count, so the first visit after it asks again.
+
+Reason: TrueLayer says [many European banks allow four requests a day](https://docs.truelayer.com/docs/data-api-errors) for each person and kind of data, unless that person started the request. It names no limit for UK banks, and none for requests the person did start. [The `X-PSU-IP` header](https://docs.truelayer.com/docs/http-headers) says the person is there; `truelayer-sync` already sends it for a signed-in owner and not for the nightly run. Opening Finance is the owner being there, so these fall outside the four. Six hours would keep to about four a day even at a bank that counted them.
+
+Counting only successes would ask a bank that always fails on every visit. Going by the oldest bank would do the same for one left behind, so the newest answer decides. Two windows opened in the same instant can both ask; the server's 15 minute wait then refuses, and the next chance is six hours later or the Sync button.

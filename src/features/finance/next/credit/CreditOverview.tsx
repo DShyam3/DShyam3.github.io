@@ -14,13 +14,16 @@ import type { BankAccount } from '../../finance-types';
 import { useFinanceData } from '../../FinanceDataContext';
 import { trueLayerConnectionQuery } from '../../useTrueLayer';
 import { poundsOf } from '../../utils/calculations';
-import { linksByBank, pounds } from '../accounts/accounts-model';
-import { FeedSign } from '../accounts/BankList';
+import { lastPayments, linksByBank, pounds } from '../accounts/accounts-model';
+import { FeedSign, type Feeds } from '../accounts/BankList';
 import { useSaveAccounts } from '../accounts/useSaveAccounts';
 import { useThings } from '../links/context';
 import { ShareBar, ThingName } from '../links/pieces';
 import { keyOf } from '../links/things';
 import { ROW } from '../ui';
+
+/** Only savings follow payments, never a card. */
+const NONE: ReadonlySet<string> = new Set();
 
 const SIGN: Record<SignTone, { icon: typeof CircleAlert; tone: string; said: string }> = {
   bad: { icon: CircleAlert, tone: 'text-destructive', said: 'Problem:' },
@@ -46,14 +49,17 @@ export function CreditOverview() {
     }
     return first;
   }, [mockTransactions]);
+  const today = toISODate(new Date());
+  const last = useMemo(() => (unloaded.includes('transactions') ? null : lastPayments(mockTransactions, today)), [unloaded, mockTransactions, today]);
   const { use, missing, left, fullest, age, opened, estimate, signs } = creditHealth({
-    accounts: bankAccounts, firstPayment, scores: creditScores, today: toISODate(new Date()),
+    accounts: bankAccounts, firstPayment, scores: creditScores, today,
   });
 
   const cards = bankAccounts.filter(a => !a.closedOn && a.type === 'credit');
   if (unloaded.includes('bank_accounts') || (cards.length === 0 && !estimate)) return null;
 
   const links = linksByBank(status?.connections ?? [], Date.now());
+  const feeds: Feeds = { linksKnown: status !== null, followed: NONE, last, today };
   const byId = new Map(cards.map(a => [a.id, a]));
   const rows = [...(use?.cards ?? []).map(c => ({ account: byId.get(c.id)!, use: c })), ...missing.map(account => ({ account, use: null }))];
 
@@ -108,7 +114,9 @@ export function CreditOverview() {
                   <BankLogo name={account.issuer || account.name} className="size-10" />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-sm font-medium">{account.name}</span>
-                    <FeedSign account={account} link={links.get(bankOf(account.issuer || account.name).key)} known={status !== null} />
+                    <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+                      <FeedSign account={account} link={links.get(bankOf(account.issuer || account.name).key)} feeds={feeds} />
+                    </span>
                   </span>
                 </>
               );

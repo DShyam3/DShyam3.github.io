@@ -1,6 +1,6 @@
 # Finance state
 
-Updated 2027-01-01 · `claude/voyagers-chart` · [Plan](PLAN.md)
+Updated 2027-01-02 · `claude/finance-fresh-on-open-c4566c` · [Plan](PLAN.md)
 
 ## Local snapshot comparison
 
@@ -13,6 +13,7 @@ FIN-F53, and the ISA figure by hand (FIN-B9, with `20261227173000_finance_isa_pa
 
 ## Now
 
+- **Built, not published**, on `claude/finance-fresh-on-open-c4566c`, cut from `main` at `62bd2143`: FIN-F35 (banks refreshed when Finance opens and the last sync is over six hours old) and FIN-F46 (each account's last payment date, and From a file). No migration, no deploy. Pressed in Chrome with invented rows and a stand-in for the banks; no real sync was run. The owner has to agree before it is merged.
 - Live since 2027-01-02, `main` at `4201c71a`: a Finance card on the site's [Today](../today/FEATURES.md) page, drawn by the same session. Not seen on real rows.
 - The January batch is on `main` at `eee354bb` since 2027-01-01. Its [Pages run](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53133255683) passed. No finance table changed.
 - Cash flow's In, Out and Kept now sit on one chart and choose what it draws; Today's limits moved under the dial. Part of the [map theme](../site/STATE.md#voyagers-chart-theme). Not seen on real rows.
@@ -44,6 +45,7 @@ FIN-F53, and the ISA figure by hand (FIN-B9, with `20261227173000_finance_isa_pa
 
 ## Not checked
 
+- FIN-F35 and FIN-F46 signed in, on real rows, at a real bank or on a real phone. Whether a given UK bank limits requests made while the owner is there: TrueLayer does not say.
 - Real bank, statement, broker and payslip files, and a real sync on this code. Trading 212 was tried only against a stand-in.
 - The import guards of `20261221205705` were not tried on hosted.
 - A real iPhone or iPad, Safari, a screen reader. For FIN-F53, also the owner's own rows.
@@ -56,7 +58,5 @@ FIN-F53, and the ISA figure by hand (FIN-B9, with `20261227173000_finance_isa_pa
 
 | Check | Date | Result |
 |---|---|---|
-| `npm run lint` on `f94cca34` | 2027-01-01 | 0 errors, 0 warnings |
-| `npm run typecheck` | 2027-01-01 | passed |
-| `npx vitest run` (whole suite) | 2027-01-01 | 334 files, 5,389 tests passed |
+| FIN-F35, FIN-F46 | 2027-01-02 | Lint 0/0, typecheck, 360 files and 5,605 tests, build, Impeccable 0 (2 advisories, not in Finance), `check:layout` on `/finance` at both sizes, 0 faults. Review (Opus): 8 findings, all fixed, not reviewed again |
 | FIN-F1, FIN-F2 with WAT-F1, WAT-F14 | 2026-12-27 | Lint, typecheck, tests, build, Impeccable 0 (3 advisories), `check:layout` on `/finance` and `/watchlist`, 0 faults. Review (Opus): 7 findings, all fixed, not reviewed again |

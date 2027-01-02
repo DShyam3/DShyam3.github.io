@@ -17,7 +17,7 @@ import { formatRelativeTime } from '@/lib/format-date';
 import { accountWorth, bankOf, groupByBank } from '@/lib/finance/bank-groups';
 import { toISODate } from '@/lib/finance/dates';
 import { holdingsMarketValue } from '@/lib/finance/net-worth';
-import { bankLink, followedAccounts, linksByBank, plural } from '../next/accounts/accounts-model';
+import { bankLink, followedAccounts, lastPayments, linksByBank, plural } from '../next/accounts/accounts-model';
 import { BankList } from '../next/accounts/BankList';
 import { useSaveAccounts } from '../next/accounts/useSaveAccounts';
 import { CashStrip } from '../next/accounts/CashStrip';
@@ -47,6 +47,7 @@ export default function BankAccountsSection() {
   const {
     trueLayerStatus,
     isSyncingTrueLayer,
+    syncFailed,
     syncAvailableAt,
     isConnectingTrueLayer,
     connectTrueLayer,
@@ -118,6 +119,8 @@ export default function BankAccountsSection() {
   const closed = useMemo(() => bankAccounts.filter(a => a.closedOn).map(a => accountWorth(a, investmentHoldings)), [bankAccounts, investmentHoldings]);
   const banks = useMemo(() => groupByBank(bankAccounts.filter(a => !a.closedOn), investmentHoldings), [bankAccounts, investmentHoldings]);
   const followed = useMemo(() => followedAccounts(bankAccounts, mockTransactions), [bankAccounts, mockTransactions]);
+  const today = toISODate(new Date());
+  const last = useMemo(() => (unloaded.includes('transactions') ? null : lastPayments(mockTransactions, today)), [unloaded, mockTransactions, today]);
   const looseShares = useMemo(() => {
     // With no accounts read, every share would look loose.
     if (unloaded.includes('bank_accounts')) return 0;
@@ -135,6 +138,8 @@ export default function BankAccountsSection() {
   const connectionsLabel = `Bank connections, ${lastSynced && !isSyncingTrueLayer ? `synced ${synced}` : synced}${needYou > 0 ? `, ${plural(needYou, 'bank')} to reconnect or renew` : ''}`;
 
   const opened = bankAccounts.find(a => a.id === openId);
+  // A sync writes back the keys it started with, which could undo a renewal that finished meanwhile.
+  const linkBusy = isConnectingTrueLayer || isSyncingTrueLayer;
   const renew = (connectionId: string) => { void connectTrueLayer({ newTab: true, connectionId }); };
 
   return (
@@ -164,7 +169,7 @@ export default function BankAccountsSection() {
             {unloaded.includes('bank_accounts') ? 'Your accounts did not load. Reload to try again.' : 'No accounts yet. Connect a bank, or add one by hand.'}
           </p>
         )}
-        <BankList banks={banks} closed={closed} looseShares={looseShares} links={links} linksKnown={trueLayerStatus !== null} followed={followed} onOpen={setOpenId} onRenew={renew} renewing={isConnectingTrueLayer} />
+        <BankList banks={banks} closed={closed} looseShares={looseShares} links={links} feeds={{ linksKnown: trueLayerStatus !== null, followed, last, today }} onOpen={setOpenId} onRenew={renew} renewing={linkBusy} />
       </section>
 
       <AccountInspector
@@ -172,8 +177,10 @@ export default function BankAccountsSection() {
         link={opened && links.get(bankOf(opened.issuer || opened.name).key)}
         linksKnown={trueLayerStatus !== null}
         followed={opened !== undefined && followed.has(opened.id)}
+        last={opened && last?.get(opened.id)}
+        lastKnown={last !== null}
         onRenew={renew}
-        renewing={isConnectingTrueLayer}
+        renewing={linkBusy}
         saving={savingAccount}
         focusIfGone={() => addButton.current}
         onClose={() => setOpenId(null)}
@@ -235,7 +242,7 @@ export default function BankAccountsSection() {
                           variant="ghost"
                           size="sm"
                           onClick={() => connectTrueLayer({ newTab: true, connectionId: conn.id })}
-                          disabled={isConnectingTrueLayer}
+                          disabled={linkBusy}
                           className={cn(
                             'h-8 px-2 text-xs hover:bg-muted/40',
                             state !== 'ok' ? 'text-chart-4 font-semibold' : 'text-muted-foreground hover:text-foreground',
@@ -266,7 +273,7 @@ export default function BankAccountsSection() {
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-2">
                 <Button
                   onClick={() => connectTrueLayer({ newTab: true })}
-                  disabled={isConnectingTrueLayer}
+                  disabled={linkBusy}
                   variant="outline"
                 >
                   {isConnectingTrueLayer ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
@@ -276,6 +283,7 @@ export default function BankAccountsSection() {
                   <BankSyncStatus
                     status={trueLayerStatus}
                     isSyncing={isSyncingTrueLayer}
+                    unfinished={syncFailed}
                     syncAvailableAt={syncAvailableAt}
                     onSync={syncTrueLayer}
                     className="h-9"
@@ -301,7 +309,7 @@ export default function BankAccountsSection() {
               </p>
               <Button
                 onClick={() => connectTrueLayer()}
-                disabled={isConnectingTrueLayer}
+                disabled={linkBusy}
                 className="shrink-0"
               >
                 {isConnectingTrueLayer ? (

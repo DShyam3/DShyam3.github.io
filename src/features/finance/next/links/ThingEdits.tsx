@@ -69,8 +69,8 @@ function MoneyField({ label, value, action = 'Save', again = false, onSave }: {
   const [text, setText] = useState(saved);
   const [was, setWas] = useState(saved);
   const [busy, setBusy] = useState(false);
-  // A figure changed elsewhere, or by this save, replaces what is shown.
-  if (was !== saved) { setWas(saved); setText(saved); }
+  // A figure changed elsewhere, or by this save, replaces what is shown, but never what is half typed: a bank sync can land at any time.
+  if (was !== saved) { setWas(saved); if (busy || text === was) setText(saved); }
   const amount = poundsOf(text);
   const changed = amount !== null && (value === undefined ? amount > 0 : amount !== value);
   const submit = async (e: FormEvent) => {

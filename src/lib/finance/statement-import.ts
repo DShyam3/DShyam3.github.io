@@ -370,13 +370,17 @@ export const statementTransactionKey = (
   return `${accountId}|${source}`;
 };
 
+const FILE_ID = 'statement_';
+/** Whether a payment came from a statement file. Its tag says so too, but a tag can be edited away. */
+export const isFromFile = (id: string): boolean => id.startsWith(FILE_ID);
+
 export const statementTransactionId = (
   accountId: string,
   transaction: ParsedStatementTransaction,
   occurrence = 0,
 ) => {
   const key = statementTransactionKey(accountId, transaction, occurrence);
-  return `statement_${fnv1a(key, 0x811c9dc5)}_${fnv1a(key, 0x9e3779b9)}`;
+  return `${FILE_ID}${fnv1a(key, 0x811c9dc5)}_${fnv1a(key, 0x9e3779b9)}`;
 };
 
 /** A bank and its own statement can date one payment a day or two apart. */
