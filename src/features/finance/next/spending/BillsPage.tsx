@@ -13,7 +13,7 @@ import type { RecurringBill } from '@/features/finance/finance-types';
 import { evidenceOf, scheduleBills, settledBillIdsForCurrentMonth, weeksThisMonth } from '@/lib/finance/bill-schedule';
 import { atThisMonthsPrice, priceOn } from '@/lib/finance/bill-plan';
 import { toISODate } from '@/lib/finance/dates';
-import { earlyPaymentTarget, joinCandidates, type RecurringCandidate } from '@/lib/finance/recurring-detection';
+import { earlyPaymentTarget, HOW_OFTEN, joinCandidates, type RecurringCandidate } from '@/lib/finance/recurring-detection';
 import { yearTotals, type Subscription } from '@/lib/finance/subscriptions';
 import { formatDate, formatDayMonth, formatMonthYear } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
@@ -40,7 +40,7 @@ interface BillsPageProps {
   onDismissCandidate: (candidate: RecurringCandidate) => void;
   likeBill: ReadonlyMap<string, RecurringBill>;
   onLinkCandidate: (candidate: RecurringCandidate, bill: RecurringBill) => void;
-  onSetStatus: (id: string, status: 'active' | 'inactive') => void;
+  onSetStatus: (id: string, status: 'active' | 'inactive' | 'dismissed') => void;
   busy?: boolean;
   detectionUnavailable?: boolean;
   paymentEvidence?: ReadonlyMap<string, readonly { date: string; amount: number }[]>;
@@ -117,7 +117,8 @@ export default function BillsPage({
   const rows = useMemo(() => monthRows(recurrings, currentMonth, settled, today, evidence), [recurrings, currentMonth, settled, today, evidence]);
   const unplaced = useMemo(() => scheduleBills(recurrings, today, today, today, evidence).unplaced, [recurrings, today, evidence]);
   const later = useMemo(() => laterBills(recurrings, currentMonth, today), [recurrings, currentMonth, today]);
-  const inactive = recurrings.filter(b => b.status === 'inactive' || b.status === 'dismissed');
+  const usedTo = recurrings.filter(b => b.status === 'inactive');
+  const dismissed = recurrings.filter(b => b.status === 'dismissed');
   const months = useMemo(() => monthsAhead(recurrings, today, evidence), [recurrings, today, evidence]);
   const subs = yearTotals(subscriptions);
 
@@ -164,19 +165,29 @@ export default function BillsPage({
           {row?.status === 'seen' && !row.noTick && (
             <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => onTogglePaid(bill.id)}>Mark paid</DropdownMenuItem>
           )}
-          {onPayEarly && early && (
+          {row && onPayEarly && early && (
             <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => onPayEarly(bill.id)}>Paid {formatDayMonth(early)} early</DropdownMenuItem>
           )}
           {bill.status !== 'dismissed' && (
             <>
               <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => onEditRecurring(bill)}>Edit</DropdownMenuItem>
-              <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => onSetStatus(bill.id, bill.status === 'inactive' ? 'active' : 'inactive')}>
+              <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => { onSetStatus(bill.id, bill.status === 'inactive' ? 'active' : 'inactive'); monthHeading.current?.focus({ preventScroll: true }); }}>
                 {bill.status === 'inactive' ? 'Paying it again' : 'Stopped paying it'}
               </DropdownMenuItem>
+              {bill.detectionKey && (
+                <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => { onSetStatus(bill.id, 'dismissed'); monthHeading.current?.focus({ preventScroll: true }); }}>Not recurring</DropdownMenuItem>
+              )}
             </>
           )}
           {bill.status === 'dismissed' ? (
-            <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => onUndismissRecurring(bill.id)}>Show as suggestion again</DropdownMenuItem>
+            <>
+              <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => { onSetStatus(bill.id, 'inactive'); monthHeading.current?.focus({ preventScroll: true }); }}>Used to pay</DropdownMenuItem>
+              {bill.detectionKey ? (
+                <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => { onUndismissRecurring(bill.id); monthHeading.current?.focus({ preventScroll: true }); }}>Show as suggestion again</DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem className="min-h-11 text-destructive" disabled={busy} onSelect={() => onDeleteRecurring(bill.id)}>Delete</DropdownMenuItem>
+              )}
+            </>
           ) : (
             <DropdownMenuItem className="min-h-11 text-destructive" disabled={busy} onSelect={() => onDeleteRecurring(bill.id)}>Delete</DropdownMenuItem>
           )}
@@ -330,13 +341,25 @@ export default function BillsPage({
                   </ul>
                 </details>
               )}
-              {inactive.length > 0 && (
+              {usedTo.length > 0 && (
                 <details>
-                  <summary className={SUMMARY}>Not active ({inactive.length})</summary>
+                  <summary className={SUMMARY}>Used to pay ({usedTo.length})</summary>
                   <ul className="text-sm">
-                    {inactive.map(bill => otherRow(
+                    {usedTo.map(bill => otherRow(
                       bill,
-                      `${bill.status === 'dismissed' ? 'Not recurring' : 'Inactive'}${lastPaid(bill) ? `, last paid ${formatDate(lastPaid(bill)!)}` : ''}`,
+                      [HOW_OFTEN[bill.frequency], lastPaid(bill) ? `last paid ${formatDate(lastPaid(bill)!)}` : null].filter(Boolean).join(', '),
+                      true,
+                    ))}
+                  </ul>
+                </details>
+              )}
+              {dismissed.length > 0 && (
+                <details>
+                  <summary className={SUMMARY}>Not recurring ({dismissed.length})</summary>
+                  <ul className="text-sm">
+                    {dismissed.map(bill => otherRow(
+                      bill,
+                      lastPaid(bill) ? `Last paid ${formatDate(lastPaid(bill)!)}` : 'Not recurring',
                       false,
                     ))}
                   </ul>

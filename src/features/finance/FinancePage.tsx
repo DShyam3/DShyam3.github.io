@@ -389,7 +389,7 @@ function FinanceView() {
     if (detectionKeys(draft.detectionKey).some(key => taken.has(key))) return;
     const { created } = buildAddedRecurringBill(draft, budgetCategories, recurringTemplates, todayISO);
     if (!(await persistRecurringReview([...recurrings, created]))) return;
-    toast({ title: `${created.name} added under Not active` });
+    toast({ title: `${created.name} added under Used to pay` });
   };
 
   /** Today's yes or no to something that repeats. */
@@ -448,8 +448,27 @@ function FinanceView() {
     await persistRecurringReview(recurrings.map(r => r.id === bill.id ? { ...r, plan: { ...r.plan, out: true } } : r));
   };
 
-  const setRecurringStatus = (id: string, status: 'active' | 'inactive') => {
-    void persistRecurringReview(recurrings.map(r => r.id === id ? { ...r, status } : r));
+  const setRecurringStatus = (id: string, status: 'active' | 'inactive' | 'dismissed') => {
+    void persistRecurringReview(recurrings.map(r => {
+      if (r.id !== id) return r;
+      let nextPlan = r.plan;
+      if (status === 'dismissed') {
+        nextPlan = { ...r.plan, out: true };
+      } else if (r.plan?.out) {
+        const rest = { ...r.plan };
+        delete rest.out;
+        nextPlan = Object.keys(rest).length > 0 ? rest : undefined;
+      }
+      // A dismissed row was saved without a category; infer its budget group from its bank payments when promoted so living costs stay out of Subscriptions.
+      let category = r.category;
+      if (r.status === 'dismissed' && status !== 'dismissed' && !category) {
+        const evidence = paymentEvidence.get(r.id);
+        const filed = evidence?.[evidence.length - 1]?.category;
+        const group = budgetCategories.find(c => c.name === filed) ?? budgetCategories.find(c => c.items.some(item => item.name === filed));
+        if (group) category = group.name;
+      }
+      return { ...r, status, category, plan: nextPlan };
+    }));
   };
 
   // ==========================================
@@ -647,7 +666,7 @@ function FinanceView() {
     const updated = [...recurrings, created];
     if (!(await persistRecurringReview(updated, budgetChanged ? updatedBudget : undefined))) return;
     closeBillCard();
-    toast({ title: created.status === 'inactive' ? `${created.name} added under Not active` : `${created.name} added` });
+    toast({ title: created.status === 'inactive' ? `${created.name} added under Used to pay` : `${created.name} added` });
   };
 
   const handleEditRecurring = async (activeRecurring: RecurringBill) => {

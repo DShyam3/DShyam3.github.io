@@ -20,7 +20,7 @@ export interface RepeatSuggestionsProps {
   busy: boolean;
   formatGBP: (num: number) => string;
   onAdd: (candidate: RecurringCandidate) => void;
-  /** Saves a stopped suggestion straight into Not active without opening the add form. */
+  /** Saves a stopped suggestion straight into Used to pay without opening the add form. */
   onAddStopped?: (candidate: RecurringCandidate) => void;
   onDismiss: (candidate: RecurringCandidate) => void;
   onLink: (candidate: RecurringCandidate, bill: RecurringBill) => void;
@@ -78,7 +78,7 @@ export function RepeatSuggestions({ candidates, likeBill, bills, unavailable, bu
               : (
                 <>
                   {candidate.stale && onAddStopped && (
-                    <Button type="button" variant="secondary" className="min-h-11 px-3" aria-label={`Add ${name} as stopped (Not active)`} disabled={busy} onClick={() => answer(() => onAddStopped(candidate))}>Stopped</Button>
+                    <Button type="button" variant="secondary" className="min-h-11 px-3" aria-label={`Add ${name} as stopped (Used to pay)`} disabled={busy} onClick={() => answer(() => onAddStopped(candidate))}>Stopped</Button>
                   )}
                   <Button type="button" className="min-h-11 px-3" aria-label={candidate.stale ? `Edit and add ${name}` : `Add ${name} as a bill`} disabled={busy} onClick={() => onAdd(candidate)}>Add</Button>
                 </>
