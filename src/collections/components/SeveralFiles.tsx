@@ -22,7 +22,7 @@ function Thumbnail({ file }: { file: File }) {
   return (
     <div className="flex aspect-square items-center justify-center overflow-hidden rounded-md bg-muted">
       {url && !unseen
-        ? <img src={url} alt="" decoding="async" className="h-full w-full object-cover" onError={() => setUnseen(true)} />
+        ? <img src={url} alt="" decoding="async" loading="lazy" className="h-full w-full object-cover" onError={() => setUnseen(true)} />
         : <ImageIcon className="h-6 w-6 text-muted-foreground" aria-hidden="true" />}
     </div>
   );
