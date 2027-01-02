@@ -20,6 +20,8 @@ export interface RepeatSuggestionsProps {
   busy: boolean;
   formatGBP: (num: number) => string;
   onAdd: (candidate: RecurringCandidate) => void;
+  /** Saves a stopped suggestion straight into Not active without opening the add form. */
+  onAddStopped?: (candidate: RecurringCandidate) => void;
   onDismiss: (candidate: RecurringCandidate) => void;
   onLink: (candidate: RecurringCandidate, bill: RecurringBill) => void;
   /** Two suggestions that are the same thing: opens the add card with both. */
@@ -33,7 +35,7 @@ const partsText = (parts: readonly RecurringCandidate[]): string => {
 };
 
 /** Payments that repeat and are not a bill yet. Ones still being paid come first; the rest fold away. */
-export function RepeatSuggestions({ candidates, likeBill, bills, unavailable, busy, formatGBP, onAdd, onDismiss, onLink, onJoin }: RepeatSuggestionsProps) {
+export function RepeatSuggestions({ candidates, likeBill, bills, unavailable, busy, formatGBP, onAdd, onAddStopped, onDismiss, onLink, onJoin }: RepeatSuggestionsProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [history, setHistory] = useState<string | null>(null);
   const live = candidates.filter(candidate => !candidate.stale);
@@ -60,7 +62,7 @@ export function RepeatSuggestions({ candidates, likeBill, bills, unavailable, bu
     const open = history === candidate.key;
     return (
       <li key={candidate.key} className="border-t border-border py-3 first:border-t-0">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3 [@container(min-width:26rem)]:flex-nowrap">
           <MerchantAvatar merchant={candidate.name} />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="line-clamp-2 font-bold [overflow-wrap:anywhere]">{name}</span>
@@ -69,11 +71,18 @@ export function RepeatSuggestions({ candidates, likeBill, bills, unavailable, bu
             </span>
             {same && <span className="text-xs font-medium text-foreground">Looks like your {same.name} bill</span>}
           </span>
-          <span className="flex shrink-0 gap-2">
-            <Button type="button" variant="outline" className="h-11 px-3" aria-label={`No, ${name} is not a bill`} disabled={busy} onClick={() => answer(() => onDismiss(candidate))}>No</Button>
+          <span className="ml-auto flex shrink-0 flex-wrap justify-end gap-2">
+            <Button type="button" variant="outline" className="min-h-11 px-3" aria-label={`No, ${name} is not a bill`} disabled={busy} onClick={() => answer(() => onDismiss(candidate))}>No</Button>
             {same
-              ? <Button type="button" className="h-11 px-3" aria-label={`Link ${name} to ${same.name}`} disabled={busy} onClick={() => answer(() => onLink(candidate, same))}>Link</Button>
-              : <Button type="button" className="h-11 px-3" aria-label={`Add ${name} as a bill`} disabled={busy} onClick={() => onAdd(candidate)}>Add</Button>}
+              ? <Button type="button" className="min-h-11 px-3" aria-label={`Link ${name} to ${same.name}`} disabled={busy} onClick={() => answer(() => onLink(candidate, same))}>Link</Button>
+              : (
+                <>
+                  {candidate.stale && onAddStopped && (
+                    <Button type="button" variant="secondary" className="min-h-11 px-3" aria-label={`Add ${name} as stopped (Not active)`} disabled={busy} onClick={() => answer(() => onAddStopped(candidate))}>Stopped</Button>
+                  )}
+                  <Button type="button" className="min-h-11 px-3" aria-label={candidate.stale ? `Edit and add ${name}` : `Add ${name} as a bill`} disabled={busy} onClick={() => onAdd(candidate)}>Add</Button>
+                </>
+              )}
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-4 pl-12">
@@ -120,7 +129,7 @@ export function RepeatSuggestions({ candidates, likeBill, bills, unavailable, bu
   };
 
   return (
-    <section aria-label="Looks like it repeats" className={cn(CARD, 'flex min-w-0 flex-col gap-2 p-4 sm:p-6')}>
+    <section aria-label="Looks like it repeats" className={cn(CARD, 'flex min-w-0 flex-col gap-2 p-4 [container-type:inline-size] sm:p-6')}>
       <h2 ref={heading} tabIndex={-1} className="text-base font-bold outline-none">Looks like it repeats</h2>
       {unavailable ? (
         <p className="text-sm text-muted-foreground">Suggestions wait for transactions to finish loading.</p>

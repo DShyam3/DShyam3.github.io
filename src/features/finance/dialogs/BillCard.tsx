@@ -186,6 +186,15 @@ export function BillCard({ draft, names, sameShop, onEdit, templates, budgetCate
             options={(Object.keys(HOW_OFTEN) as RecurringBill['frequency'][]).map(often => [often, HOW_OFTEN[often][0]!.toUpperCase() + HOW_OFTEN[often].slice(1)])}
           />
 
+          {adding && (
+            <Choices
+              label="Status"
+              value={draft.status === 'inactive' ? 'inactive' : 'active'}
+              onChange={status => set({ status })}
+              options={[['active', 'Still paying'], ['inactive', 'Stopped']]}
+            />
+          )}
+
           {!(adding && found) && due}
 
           <More>
@@ -197,13 +206,13 @@ export function BillCard({ draft, names, sameShop, onEdit, templates, budgetCate
               </label>
             )}
             <PickField label="Paid from" value={draft.linkedAccountId} none="Not set" options={bankAccounts.map(account => [account.id, account.name])} onChange={linkedAccountId => set({ linkedAccountId })} />
-            <PickField label="Budget line" value={draft.linkedBudgetItemId} none={adding ? 'Make one for me' : 'None'} options={budgetItems.map(item => [item.id, item.label])} onChange={linkedBudgetItemId => set({ linkedBudgetItemId })} />
+            <PickField label="Budget line" value={draft.linkedBudgetItemId} none={adding && draft.status !== 'inactive' ? 'Make one for me' : 'None'} options={budgetItems.map(item => [item.id, item.label])} onChange={linkedBudgetItemId => set({ linkedBudgetItemId })} />
             {(cards.length > 0 || draft.paysAccountId) && (
               <PickField label="Pays off a card" value={cards.some(card => card.id === draft.paysAccountId) ? draft.paysAccountId : ''} none="No" options={cards.map(card => [card.id, card.name])} onChange={paysAccountId => set({ paysAccountId })} />
             )}
           </More>
 
-          <FormButtons save={adding ? 'Add' : 'Save'} busy={busy} disabled={!ready} onCancel={onClose} />
+          <FormButtons save={adding ? (draft.status === 'inactive' ? 'Add as stopped' : 'Add') : 'Save'} busy={busy} disabled={!ready} onCancel={onClose} />
         </form>
       </PillCardContent>
     </Sheet>

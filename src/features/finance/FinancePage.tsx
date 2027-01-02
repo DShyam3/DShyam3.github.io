@@ -323,8 +323,14 @@ function FinanceView() {
     return { ...draftFromCandidate(candidate), category: group?.name };
   };
 
-  const reviewRecurringCandidate = (candidate: RecurringCandidate, plan?: BillPlan) =>
-    setBillCard({ draft: { ...billFrom(candidate), plan }, names: bankNames(candidate.key, candidate.payments), from: candidate });
+  const reviewRecurringCandidate = (candidate: RecurringCandidate, plan?: BillPlan) => {
+    const allStopped = candidate.parts ? candidate.parts.every(part => part.stale) : candidate.stale;
+    setBillCard({
+      draft: { ...billFrom(candidate), ...(allStopped ? { status: 'inactive' as const } : {}), plan },
+      names: bankNames(candidate.key, candidate.payments),
+      from: candidate,
+    });
+  };
 
   const editBill = (bill: RecurringBill) =>
     setBillCard({ draft: settlePrice(bill, todayISO), names: bankNames(bill.detectionKey, paymentEvidence.get(bill.id) ?? []) });
@@ -339,8 +345,8 @@ function FinanceView() {
     const detectionKey = joinDetectionKeys(keys, card.names.map(known => known.key));
     const parts = card.from?.parts?.filter(part => keys.includes(part.key));
     if (!parts?.length) return { ...card, draft: { ...card.draft, detectionKey } };
-    const { name, category, linkedBudgetItemId, paysAccountId, plan } = card.draft;
-    return { ...card, draft: { ...draftFromCandidate(joinCandidates(parts)), detectionKey, name, category, linkedBudgetItemId, paysAccountId, plan } };
+    const { name, category, linkedBudgetItemId, paysAccountId, plan, status } = card.draft;
+    return { ...card, draft: { ...draftFromCandidate(joinCandidates(parts)), detectionKey, name, category, linkedBudgetItemId, paysAccountId, plan, status } };
   });
 
   // A review records an obligation, never another debit against a bank balance.
@@ -373,6 +379,17 @@ function FinanceView() {
     await persistRecurringReview([...recurrings, {
       ...draftFromCandidate(candidate), id: crypto.randomUUID(), status: 'dismissed', plan: { out: true },
     }]);
+  };
+
+  const addStoppedCandidate = async (candidate: RecurringCandidate) => {
+    if (recurringSaveLock.current) return;
+    if (recurrings.some(b => candidateMatchesBill(candidate, b))) return;
+    const draft = { ...billFrom(candidate), status: 'inactive' as const };
+    const taken = new Set(recurrings.flatMap(b => detectionKeys(b.detectionKey)));
+    if (detectionKeys(draft.detectionKey).some(key => taken.has(key))) return;
+    const { created } = buildAddedRecurringBill(draft, budgetCategories, recurringTemplates, todayISO);
+    if (!(await persistRecurringReview([...recurrings, created]))) return;
+    toast({ title: `${created.name} added under Not active` });
   };
 
   /** Today's yes or no to something that repeats. */
@@ -630,7 +647,7 @@ function FinanceView() {
     const updated = [...recurrings, created];
     if (!(await persistRecurringReview(updated, budgetChanged ? updatedBudget : undefined))) return;
     closeBillCard();
-    toast({ title: `${created.name} added` });
+    toast({ title: created.status === 'inactive' ? `${created.name} added under Not active` : `${created.name} added` });
   };
 
   const handleEditRecurring = async (activeRecurring: RecurringBill) => {
@@ -944,6 +961,7 @@ function FinanceView() {
                   recurrings={recurrings}
                   candidates={recurringCandidates}
                   onReviewCandidate={candidate => reviewRecurringCandidate(candidate)}
+                  onAddStoppedCandidate={addStoppedCandidate}
                   onDismissCandidate={dismissRecurringCandidate}
                   likeBill={likeBill}
                   onLinkCandidate={(candidate, bill) => { void linkRecurringCandidate(candidate, bill); }}

@@ -36,6 +36,7 @@ interface BillsPageProps {
   recurrings: RecurringBill[];
   candidates: RecurringCandidate[];
   onReviewCandidate: (candidate: RecurringCandidate) => void;
+  onAddStoppedCandidate?: (candidate: RecurringCandidate) => void;
   onDismissCandidate: (candidate: RecurringCandidate) => void;
   likeBill: ReadonlyMap<string, RecurringBill>;
   onLinkCandidate: (candidate: RecurringCandidate, bill: RecurringBill) => void;
@@ -79,6 +80,7 @@ export default function BillsPage({
   recurrings,
   candidates,
   onReviewCandidate,
+  onAddStoppedCandidate,
   onDismissCandidate,
   likeBill,
   onLinkCandidate,
@@ -364,6 +366,7 @@ export default function BillsPage({
               busy={busy}
               formatGBP={formatGBP}
               onAdd={onReviewCandidate}
+              onAddStopped={onAddStoppedCandidate}
               onDismiss={onDismissCandidate}
               onLink={onLinkCandidate}
               onJoin={(candidate, other) => onReviewCandidate(joinCandidates([candidate, other]))}
