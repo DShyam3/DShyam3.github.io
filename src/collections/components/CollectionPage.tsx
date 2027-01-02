@@ -183,7 +183,7 @@ function CollectionPageView<T extends CollectionRow>({
     const first = visible;
     flushSync(() => setVisible(count));
     // The button goes, so the focus moves to the first card it brought.
-    document.querySelectorAll<HTMLElement>('.collection-cards [data-record] [role="button"]')[first]?.focus({ preventScroll: true });
+    document.querySelectorAll<HTMLElement>('.collection-cards [data-record] :is([role="button"], [data-face])')[first]?.focus({ preventScroll: true });
   };
 
   const customToolbarContent = config.customToolbarActions?.({

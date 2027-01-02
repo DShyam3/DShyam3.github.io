@@ -49,7 +49,7 @@ export function collectionEntries({ config, rows }: RecordSearchSource): SearchE
       title,
       subtitle: config.card.subtitle?.(row)?.trim() || undefined,
       app: config.title,
-      to: recordAddress(config.path, row.id),
+      to: config.page?.(row) ?? recordAddress(config.path, row.id),
       texts: fields.map((field) => String(row[field] ?? '')),
     }] : [];
   });

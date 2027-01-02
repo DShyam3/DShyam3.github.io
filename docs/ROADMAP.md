@@ -72,7 +72,7 @@ These preserve the owner's Dev, Recipes and app review priorities. Effort uses t
 | 4. Search and destinations | High across apps, S–M per step | Verify SIT-F3 and SIT-F4 through sign-in, Back and reload. Include NEW-F11 and TRA-F29 in their own page reviews. Defer semantic search until ordinary searches demonstrably fail. |
 | 5. Capture and storage | High for repeat entry, S–M per step | Inventory's product link fill (INV-F14) is built, reusing Links metadata and pictures. ART-F6 and LIN-F7 could share private page text. ART-F3 and THO-F4 share word counting. Compare BOO-C4 with SIT-F7 and TRA-F10 before increasing picture preloads. |
 | 6. Cross-app links | High reuse, L for SIT-F9 | After the cookbook example, FIN-F18 and INV-F11 should refer to one confirmed purchase link. Compare FIN-F31 and INV-F9 before storing a receipt twice. Restrict both directions to readers of both records. Extend to trips, photos, beliefs and essays only as needed. |
-| 7. Dates and equipment | Medium, S–M for the first pairs | TRA-F6 and ABO-F2 use one next-trip calculation. IDE-1 and IDE-7 can read app dates, with no second calendar database. INV-F6 and TRA-F8 precede INV-F12. Wardrobe can use existing clothes and wear history. |
+| 7. Dates and equipment | Medium, S–M for the first pairs | [Today](today/FEATURES.md) and Home read Travel's own next trip, which TRA-F6 can share. IDE-7 can read app dates, with no second calendar database. TRA-F8 precedes INV-F12; the kits it needs are built. Wardrobe can use existing clothes and wear history. |
 | 8. Backup and offline access | High for recovery, M then L | Close TRA-F3's archive gaps with a local round trip. Review the [site backup](../src/features/dev/site-backup.ts) before designing SIT-F30. Agree private storage and expiry before SIT-F16 or a native wrapper. |
 
 See [all proposed connections](site/PLAN.md#how-things-join-up). A relationship inferred from date, amount, name or place remains a suggestion until confirmed.
@@ -80,8 +80,7 @@ See [all proposed connections](site/PLAN.md#how-things-join-up). A relationship 
 ### Important work that can stand alone
 
 - **Travel** should confirm overnight visits from flights (TRA-F2) before deriving country totals or rolling limits.
-- **Finance** has its debt comparison built (FIN-F5), so FIN-F6 comes next. Test debt scenarios separately from validating new price sources. **Watchlist** needs the WAT-F3 event history decision before expanding imports and time-of-day statistics.
-- **Projects** can add PRO-F1 case studies on its own. **Thoughts** should review THO-F1, F2 and F3 together so direct addresses, visibility and rendering agree.
+- **Finance** has its debt comparison built (FIN-F5), so FIN-F6 comes next. Test debt scenarios separately from validating new price sources. **Watchlist** keeps rewatches apart from first watches; imports do not read them yet.
 - **Discover** can pair WAT-F24 and WAT-F25. Use the same match evidence for ranking and explanations. Preserve the new refill behaviour, 90-day skips and existing exclusions. Test with spare matches before requesting more pages.
 - **News** can test NEW-C4 on an unchanged catalogue independently. Preserve NEW-F8's future ability to distinguish price changes from a successful refresh.
 

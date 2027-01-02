@@ -81,3 +81,11 @@ Reason: the owner's ruling was "Thoughts, public, no personal data". A public ca
 Boundary: `src/features/thoughts/MoneyHub.tsx` imports the pure `src/lib/finance/money-hub*` modules and the two tax calculators, and nothing that reads rows. Optional scenario persistence stays open; it needs a schema and privacy decision first.
 
 Closure: on the tree, uncommitted, 2026-12-12; not pushed.
+
+### Drafts are hidden by the database, and a piece is never HTML — 2027-01-01
+
+Decision: a piece with no date is a draft. The access rule on `thoughts` decides who reads it, by the day in the UK. The page only labels it. A piece's text is turned into page elements from a short list of marks, and HTML in it is shown as text.
+
+Reason: a draft hidden only by the page would still be sent to every visitor's browser. The day is the UK's because the database's own clock setting can be changed by the caller. Showing stored HTML would need a cleaning library and a promise that it is never wrong; building elements needs neither.
+
+Boundary: Thoughts is no longer among the lists saved in the browser, since the owner's copy holds drafts. The visit counter skips what the owner opens there, since an address is made of its title. Pictures stay in the public store.

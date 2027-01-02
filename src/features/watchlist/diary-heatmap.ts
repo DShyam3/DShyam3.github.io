@@ -1,4 +1,5 @@
 import type { DiaryDay } from './diary';
+import { rowWatches } from './rewatch';
 
 export type HeatmapLevel = 0 | 1 | 2 | 3 | 4;
 
@@ -54,7 +55,7 @@ export function buildDiaryHeatmap(days: readonly DiaryDay[], year: number): Diar
   const prefix = `${year}-`;
   for (const entry of days) {
     if (!entry.day.startsWith(prefix)) continue;
-    const watches = entry.rows.reduce((sum, row) => sum + row.records.length, 0);
+    const watches = entry.rows.reduce((sum, row) => sum + rowWatches(row), 0);
     byDay.set(entry.day, { watches, minutes: entry.minutes });
   }
 

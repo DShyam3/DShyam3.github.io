@@ -245,6 +245,9 @@ export interface CollectionConfig<T extends CollectionRow> {
     dimmed?: (item: T) => boolean;
   };
 
+  /** The address of a record with a page of its own. Its card, the site search and an older link open that, not the details. */
+  page?: (item: T) => string;
+
   /** A look of the collection's own, as `data-presentation` on the grid's wrapper. */
   presentation?: 'catalogue';
 
@@ -293,6 +296,9 @@ export interface CollectionConfig<T extends CollectionRow> {
    * for none.
    */
   pinnedCards?: () => ReactNode | null;
+
+  /** Pictures of a record kept in a table of their own: `field` holds the address, `key` the record's id. */
+  recordPictures?: { table: string; field: string; key: string };
 
   /** Drawn beside the text of the opened record, in place of its picture. */
   detailPicture?: (item: T, canEdit: boolean) => ReactNode;

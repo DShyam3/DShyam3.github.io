@@ -15,8 +15,8 @@ Proposed order for review, 2026-12-28. Confirm the next batch before implementat
 | 2 | [Recipes](recipes/PLAN.md) map pins and country search | REC-F12; the map still draws with Travel's globe. |
 | 3 | [Site](site/PLAN.md) review of what to keep, combine or remove | Pair SIT-F26 with the app's own changes and SIT-F15 phone checks. Review shared search and links once. |
 
-Other picks by size remain WAT-F3
-for rewatches and FIN-F6 for investment prices. Review [Ideas](ideas/PLAN.md) against existing apps
+Another pick by size is FIN-F6 for
+investment prices. Review [Ideas](ideas/PLAN.md) against existing apps
 before starting another one. [Finance](finance/PLAN.md#owner-decides) and
 [Watchlist](watchlist/PLAN.md#owner-decides) have decisions for the owner.
 
@@ -25,6 +25,7 @@ before starting another one. [Finance](finance/PLAN.md#owner-decides) and
 | App | What it does | What is next | Also | Code |
 |---|---|---|---|---|
 | About (Home) | [features](about/FEATURES.md) | [plan](about/PLAN.md) | [history](about/HISTORY.md) | `src/features/about/` |
+| Today (private) | [features](today/FEATURES.md) | [plan](today/PLAN.md) | | `src/features/today/` |
 | Projects | [features](projects/FEATURES.md) | [plan](projects/PLAN.md) | | `src/features/projects/` |
 | Finance (private) | [features](finance/FEATURES.md) | [plan](finance/PLAN.md) | [state](finance/STATE.md), [history](finance/HISTORY.md), [blueprint](finance/BLUEPRINT.md) | `src/features/finance/`, `src/lib/finance/` |
 | Travel | [features](travel/FEATURES.md) | [plan](travel/PLAN.md) | [state](travel/STATE.md), [history](travel/HISTORY.md), [blueprint](travel/BLUEPRINT.md) | `src/features/travel/` |
@@ -37,7 +38,7 @@ before starting another one. [Finance](finance/PLAN.md#owner-decides) and
 | Photos | [features](photos/FEATURES.md) | [plan](photos/PLAN.md) | | `src/features/photos/` |
 | Recipes | [features](recipes/FEATURES.md) | [plan](recipes/PLAN.md) | [history](recipes/HISTORY.md) | `src/features/recipes/` |
 | Beliefs (private, public one by one) | [features](beliefs/FEATURES.md) | [plan](beliefs/PLAN.md) | [state](beliefs/STATE.md), [history](beliefs/HISTORY.md) | `src/features/beliefs/` |
-| Thoughts, with Money Hub and A year in hours | [features](thoughts/FEATURES.md) | [plan](thoughts/PLAN.md) | [history](thoughts/HISTORY.md), [Money Hub](thoughts/MONEY_HUB.md) | `src/features/thoughts/` |
+| Thoughts, with Money Hub and A year in hours | [features](thoughts/FEATURES.md) | [plan](thoughts/PLAN.md) | [state](thoughts/STATE.md), [history](thoughts/HISTORY.md), [Money Hub](thoughts/MONEY_HUB.md) | `src/features/thoughts/` |
 | Watchlist | [features](watchlist/FEATURES.md) | [plan](watchlist/PLAN.md) | [state](watchlist/STATE.md), [history](watchlist/HISTORY.md) | `src/features/watchlist/` |
 | Dev Status (private) | [features](dev/FEATURES.md) | [plan](dev/PLAN.md) | [history](dev/HISTORY.md), [log export](dev/OBSERVABILITY.md) | `src/features/dev/` |
 | **Site**: what they all share | [features](site/FEATURES.md) | [plan](site/PLAN.md) | [state](site/STATE.md), [history](site/HISTORY.md) | `src/components/`, `src/collections/`, `src/apps/` |

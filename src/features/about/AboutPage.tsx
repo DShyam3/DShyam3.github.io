@@ -45,6 +45,7 @@ import { collections } from '@/collections/registry';
 import { useWorkspaceInspector } from '@/contexts/WorkspaceInspectorContext';
 import { FactCards } from './FactCards';
 import { LatelyRow } from './LatelyRow';
+import { HomeToday } from '@/features/today/HomeToday';
 import { ThinkingSphere } from '@/components/ui/thinking-sphere';
 import {
   SemanticConstellation,
@@ -327,6 +328,8 @@ const Index = () => {
                 </Button>
               </div>
             </section>
+
+            {isAdmin && confirmedAdmin && <HomeToday />}
 
             <LatelyRow />
 

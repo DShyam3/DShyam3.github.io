@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Experience, Education } from '@/hooks/useResume';
-import { differs, useAskToDiscard } from './useAskToDiscard';
+import { differs, useAskToDiscard } from '@/hooks/useAskToDiscard';
 import { useSaveOnce } from './useSaveOnce';
 
 /** The fixed vocabulary, so two roles never read as 'Intern' and 'Internship'. */

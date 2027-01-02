@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Pencil } from '@/components/ui/icons';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { CardDetailDialog } from '@/components/cards/CardDetailDialog';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/hooks/use-toast';
@@ -57,6 +57,7 @@ export function OpenRecord<T extends CollectionRow>({ config, rows, shown: onPag
   }, [record, missing, id, noun, navigate, queryClient, config]);
 
   if (!record) return null;
+  if (config.page) return <Navigate to={config.page(record)} replace />;
   const view = config.card.imageIsContent ? config.viewPicture : undefined;
   return (
     <>

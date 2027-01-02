@@ -1,7 +1,8 @@
 # Books state
 Updated 2026-12-27. What is left is in [PLAN.md](PLAN.md).
 
-## Cover flash while scrolling the shelf: fixed on the branch, not live
+## Cover flash while scrolling the shelf: fix live 2027-01-01, not confirmed
+`main` at `ebb23c67`, [Pages run](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53193035059) passed.
 The owner saw a cover behind the spines for a split second on an iPhone. Likely cause: a book turning back hides its cover and lays it
 flat at the same moment, and a busy phone may do the second first. A resting cover and its page tops now have no size either, so a
 late hide shows nothing. Shown by holding the hide back in Chromium: 39 covers before, none after. The flash itself was never

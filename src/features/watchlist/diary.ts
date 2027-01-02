@@ -8,6 +8,8 @@
  * a total reads as "at least".
  */
 
+import type { Rewatch } from './rewatch';
+
 export interface WatchRecord {
   kind: 'episode' | 'movie';
   /** tv_show_episodes.id or movies.id */
@@ -33,7 +35,7 @@ export interface WatchRecord {
 }
 
 export interface DiaryRow {
-  /** `${kind}:${titleId}:${day}` */
+  /** `${kind}:${titleId}:${day}`, or `rewatch:${id}` */
   key: string;
   kind: 'episode' | 'movie';
   titleId: string;
@@ -47,6 +49,8 @@ export interface DiaryRow {
   label: string;
   /** Latest watchedAt in the row. */
   latestAt: string;
+  /** Set on a rewatch's own row, which holds no records. */
+  rewatch?: Rewatch;
 }
 
 export interface DiaryDay {

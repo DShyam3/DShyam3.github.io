@@ -41,6 +41,7 @@ const PUBLIC_COLLECTION_TABLES = new Set([
   'books',
   'projects',
   'inventory_items',
+  'inventory_kits',
   // The index of cleaned card images: public, and read before any Inventory
   // or Links card shows its picture.
   'image_cache',
@@ -49,7 +50,6 @@ const PUBLIC_COLLECTION_TABLES = new Set([
   'links',
   'photos',
   'recipes',
-  'thoughts',
 ]);
 
 const PUBLIC_WATCHLIST_KEYS = new Set([
@@ -102,7 +102,7 @@ export function maxPersistedAgeMs(queryKey: QueryKey): number {
 /**
  * Strict allowlist of query keys safe to persist in browser IndexedDB.
  *
- * Finance, Beliefs, Watchlist sync_log/dismissals, signed
+ * Finance, Beliefs, Thoughts (the owner's read holds drafts), Watchlist sync_log/dismissals, signed
  * Travel photo URLs, and admin Travel journal rows are never persisted to disk.
  * Raw TMDB `discovery-source` and `discovery-person` pages are flushed empty on
  * `SIGNED_OUT` (`AuthContext.tsx`) so admin-weighted lookups never outlast a session.

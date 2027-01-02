@@ -52,11 +52,15 @@ export async function reviewStorage({ signal }: { signal: AbortSignal }) {
   const financePaths = (table: 'finance_payslips' | 'finance_credit_scores') =>
     selectAllPages((from, to) => supabase.from(table).select('id,storage_path', { count: 'exact' })
       .not('storage_path', 'is', null).order('id').range(from, to).abortSignal(signal), row => String(row.id));
-  const picturePaths = async () => (await Promise.all(collections.map(async config => {
-    const fields = pictureFields(config);
+  // Every place a list keeps a picture: its own columns, and a table of a record's pictures.
+  const places = collections.flatMap(config => [
+    { table: config.table, fields: pictureFields(config) },
+    ...(config.recordPictures ? [{ table: config.recordPictures.table, fields: [config.recordPictures.field] }] : []),
+  ]);
+  const picturePaths = async () => (await Promise.all(places.map(async ({ table, fields }) => {
     if (!fields.length) return [];
     const { data, error } = await selectAllPages<Record<string, string | null>>((from, to) => (supabase as unknown as SupabaseClient)
-      .from(config.table).select(['id', ...fields].join(','), { count: 'exact' }).order('id').range(from, to).abortSignal(signal)
+      .from(table).select(['id', ...fields].join(','), { count: 'exact' }).order('id').range(from, to).abortSignal(signal)
       .overrideTypes<Record<string, string | null>[], { merge: false }>(), row => String(row.id));
     if (error) throw new Error('Incomplete file references');
     return data.flatMap(row => fields.flatMap(field => [...storedPaths(row[field]),

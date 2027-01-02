@@ -9,16 +9,16 @@ App folder: `src/features/travel/`.
 
 ## Proposed order for review
 
-The six groups organise related work. Confirm the next step with the owner before coding or fixing anything. The proposed sequence starts with days away, private trip purpose and backups (TRA-F21, TRA-F30, TRA-F3), then flight-based stay suggestions (TRA-F2). Review Record mode (TRA-F34) before the wider mobility hub (TRA-F27, TRA-F31). The remaining groups can share those results.
+The six groups organise related work. Confirm the next step with the owner before coding or fixing anything. The proposed sequence starts with travel statistics and private trip purpose (TRA-F21, TRA-F30). Review Record mode (TRA-F34) before the wider mobility hub (TRA-F27, TRA-F31).
 
 Completed trip dates are enough for the first days-away total. Country nights need confirmed stays. Neither a birthday nor a passport is required to count days away.
 
-| Group | Already on main | What can share work |
+| Group | Available now | What can share work |
 |---|---|---|
-| 1. Days away and purpose | [Trip dates and completion review](../../src/features/travel/TravelJournalWorkspace.tsx), [About facts](../../src/features/about/FactCards.tsx), journal backups with photos and tracks | Count dates once for Trips and About. Use the same calculation for work and personal trips. Extend the existing backup to cover private records. |
-| 2. Dated visits and imports | [Flight and calendar review](../../src/features/travel/TravelImportDialog.tsx), [confirmed city visits](../../src/features/travel/journal-summary.ts) | Review suggested stays once. Use confirmed stays for nights, map shading and Europe totals. |
-| 3. Global mobility and stay limits | Country search and details, dated visits, trip planner and atlas | One set of sourced rules for all travellers, documents, comparisons and map views. Review border dates separately from city visits. |
-| 4. City Guides and trip planning | [Planner](../../src/features/travel/TravelPlanner.tsx) with three-step place entry, Notes review, individual map links, pins, a day plan, preview and packing | Group saved stops and favourites without copying them. Extend one import review and one scheduling flow. |
+| 1. Days away and purpose | [Days away and Life in days](../../src/features/travel/DaysAway.tsx), journal and planner backups | Reuse the same dates for work and personal totals. Private purpose records already travel with the backup. |
+| 2. Dated visits and imports | [Flight and calendar review](../../src/features/travel/TravelImportDialog.tsx), [suggested stays](../../src/features/travel/TravelStaySuggestion.tsx), [confirmed city visits](../../src/features/travel/journal-summary.ts) | Use confirmed stays for nights, map shading and Europe totals. |
+| 3. Global mobility and stay limits | [British passport entry guidance](../../src/features/travel/EntryGuide.tsx), dated visits, trip planner and atlas | One set of sourced rules for all travellers, documents, comparisons and map views. Review border dates separately from city visits. |
+| 4. City Guides and trip planning | [Planner](../../src/features/travel/TravelPlanner.tsx) with city guides, Notes review, map links, batch assignment, a day plan, preview and packing | Group saved stops and favourites without copying them. Extend one import review and one scheduling flow. |
 | 5. Atlas, Wrapped and passport | [Atlas](../../src/features/travel/globe/DotMatrixGlobe.tsx), [Wrapped](../../src/features/travel/TravelWrappedDeck.tsx) and the [souvenir passport](../../src/features/travel/TravelPassport.tsx) | Reuse recorded journeys and confirmed stays for milestones. Extend links from the existing country, city, trip and item views. |
 | 6. Stories, photos and replay | [City albums](../../src/features/travel/TravelJournalPanel.tsx), [local heatmap](../../src/features/travel/TravelPhotoMap.tsx), [replay](../../src/features/travel/JourneyMap.tsx) with Follow and transport markers | Use one dated trip sequence for the journal and replay. Folder indexing and recording a video each need separate work. |
 
@@ -39,15 +39,13 @@ No open bug rows. See the verification list below.
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
-| TRA-F21 | P1 | M | Show days away this year and all time, annual share and a private Life in days view in About. Later, show nights by country and year and shade the atlas by nights. | Use completed trip dates now. Only the country breakdown needs confirmed stays. About reads the result without copying trips. |
-| TRA-F30 | P1 | S | Label trips Work or Personal privately. Show days by purpose and open the first dated, completed work trip. Keep older trips unclassified until labelled. | Use TRA-F21 for each group. Reuse that milestone in Wrapped and include labels in TRA-F3. |
-| TRA-F3 | P1 | M | One backup including saved pins, packing lists and private trip purpose. Restore the journal and these records together. Keep older archives readable. | Reuse the existing archive and Inventory references. Exclude device-only information. |
+| TRA-F21 | P1 | M | Show the share of each year spent away, nights by country and year, and an atlas shaded by nights. | Reuse completed trip dates for the annual share and confirmed stays for country nights. |
+| TRA-F30 | P1 | S | Label trips Work or Personal privately. Show days by purpose and open the first dated, completed work trip. Keep older trips unclassified until labelled. | Reuse the days-away calculation for each group and the first work trip in Wrapped. |
 
 ### 2. Dated visits and imports
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
-| TRA-F2 | P1 | M | Suggest stays between flights and let the owner confirm dates and places. Skip duplicates and connections. | Use the existing trip review and city visit editor. A completed flight alone cannot confirm where the traveller stayed. |
 | TRA-F18 | P2 | S | **"How I count"**: the owner's rules in a few words beside the country count, for visitors too. First rule: "Only if I slept there" | nothing |
 | TRA-F19 | P2 | S | For the owner, a list of counted countries whose dated visits show no night there, to keep or remove | a visit's dates; an undated one is never listed |
 | TRA-F4 | P2 | S | Review and apply changes to previously imported flights. Preserve owner edits. | The importer already finds unchanged rows and fills missing metadata. Share import identity with TRA-F5. |
@@ -66,11 +64,11 @@ No open bug rows. See the verification list below.
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
-| TRA-F20 | P1 | M | Browse saved places and journal favourites together by city, category and visit status. Schedule multiple unassigned stops on one trip. | Reference the original records. Keep private plans private and preserve each favourite’s visibility. A saved pin alone does not prove a visit. |
-| TRA-F15 | P2 | M | Extend paste review with city and category defaults. Import individual entries from shared guides where supported. | Reuse existing Notes parsing, map links and duplicate checks. Keep unsupported guides as links. |
+| TRA-F20 | P1 | M | Include journal favourites in the existing city guides and their filters. | Reference the original records. Keep private plans private and preserve each favourite’s visibility. A saved pin alone does not prove a visit. |
+| TRA-F15 | P2 | M | Import individual entries from shared guides where supported. | Reuse existing Notes parsing, map links and duplicate checks. Keep unsupported guides as links. |
 | TRA-F7 | P2 | S | Show a multi-day stay on every relevant day and on the map. | Extend the planner’s day grouping. Share date ranges with TRA-F13. Do not create a new stay for each day. |
 | TRA-F6 | P2 | S | Show the same next-trip countdown here and on Home. | Share the trip date with [ABO-F2](../about/PLAN.md) and [SIT-F8](../site/PLAN.md). |
-| TRA-F8 | P2 | S | Reuse packing lists and add named kits. | Travel already accepts individual Inventory items. Inventory owns kits and their contents under [INV-F6 and INV-F12](../inventory/PLAN.md). |
+| TRA-F8 | P2 | S | Reuse packing lists and fill them from existing Inventory kits. | Travel already accepts individual Inventory items. Reuse [Inventory kits](../inventory/FEATURES.md) (INV-F12). |
 | TRA-F11 | P3 | S | Trips as an `.ics` file | nothing |
 | TRA-F25 | P3 | S | Public holidays where a trip is going, on its days | fetched for that country and year only; check the source's licence |
 
@@ -87,7 +85,7 @@ No open bug rows. See the verification list below.
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
 | TRA-F13 | P3 | M | A chronological trip story with routes, notes, visits, albums, country covers and “would I go back”. | Reuse the journal, TRA-F7 day view and TRA-F23 photo suggestions. |
-| TRA-F23 | P2 | M | Suggest a visit from the location and date of chosen photos. Ask before adding it. | Extend local GPS extraction with capture dates. Use the same review as TRA-F2. Verify metadata survives the phone picker. |
+| TRA-F23 | P2 | M | Suggest a visit from the location and date of chosen photos. Ask before adding it. | Extend local GPS extraction with capture dates. Reuse the review for stays suggested from flights. Verify metadata survives the phone picker. |
 | TRA-F16 | P3 | L | Index owner-selected folders on a locally hosted photo library. Keep originals local and show a private heatmap by date and trip. | Reuse TRA-F23 location extraction and photo matching. |
 | TRA-F9 | P2 | S | Delete an uploaded photo no memory uses | a route in `travel-photo`, limited to the caller's folder, checked again just before removal |
 | TRA-F10 | P2 | M | Small versions of photos; tiles load the 2,400 px file | waits until there are photos. The storage rule matches `photo_path` exactly |
@@ -131,7 +129,7 @@ No open bug rows. See the verification list below.
 - **Wardrobe and Inventory:** outfits and kits fill the packing list.
 - **Photos:** a photo tagged with a city or trip shows in its journal, uploaded once.
 - **Finance (private):** what a trip cost, from tagged payments (FIN-F18).
-- **For taste:** Flighty, Polarsteps, Apple Maps Guides, Wanderlog, Airported (a passport of flights taken), Bounded (a map
+- **For taste:** Been, Flighty, Polarsteps, Apple Maps Guides, Wanderlog, Airported (a passport of flights taken), Bounded (a map
   shaded by days spent).
 
 ## Where it lives

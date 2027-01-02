@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, Tv } from '@/components/ui/icons';
+import { ChevronDown, ChevronLeft, ChevronRight, Repeat, Tv } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import type { DiaryDay, DiaryRow } from '@/features/watchlist/diary';
+import { rowWatches } from '@/features/watchlist/rewatch';
 import { buildDiaryHeatmap, type HeatmapLevel } from '@/features/watchlist/diary-heatmap';
 import { DiaryList } from './DiaryList';
 import { formatDayHeading, formatMinutes } from './format';
@@ -75,7 +76,7 @@ function buildMonthGrid(
 function MiniPoster({ row }: { row: DiaryRow }) {
   const [broken, setBroken] = useState(false);
   return (
-    <span className="aspect-[2/3] w-7 shrink-0 overflow-hidden rounded bg-muted ring-1 ring-border/50">
+    <span className="relative aspect-[2/3] w-7 shrink-0 overflow-hidden rounded bg-muted ring-1 ring-border/50">
       {row.poster && !broken ? (
         <img
           src={row.poster}
@@ -87,6 +88,11 @@ function MiniPoster({ row }: { row: DiaryRow }) {
       ) : (
         <span className="flex h-full w-full items-center justify-center">
           <Tv className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
+        </span>
+      )}
+      {row.rewatch && (
+        <span className="absolute bottom-0 right-0 rounded-tl bg-card p-px text-foreground">
+          <Repeat className="h-3 w-3" aria-hidden="true" />
         </span>
       )}
     </span>
@@ -136,7 +142,7 @@ export function DiaryCalendar({
     let watches = 0;
     let minutes = 0;
     for (const d of monthDays) {
-      watches += d.rows.reduce((sum, r) => sum + r.records.length, 0);
+      watches += d.rows.reduce((sum, r) => sum + rowWatches(r), 0);
       minutes += d.minutes;
     }
     return { activeDays: monthDays.length, watches, minutes };
@@ -375,8 +381,8 @@ export function DiaryCalendar({
                 );
               }
 
-              const watchCount = entry.rows.reduce((sum, r) => sum + r.records.length, 0);
-              const label = `${formatDayHeading(cell.iso)}: ${entry.rows.map((r) => r.title).join(', ')} (${watchCount} ${watchCount === 1 ? 'watch' : 'watches'})`;
+              const watchCount = entry.rows.reduce((sum, r) => sum + rowWatches(r), 0);
+              const label = `${formatDayHeading(cell.iso)}: ${entry.rows.map((r) => (r.rewatch ? `${r.title}, watched again` : r.title)).join(', ')} (${watchCount} ${watchCount === 1 ? 'watch' : 'watches'})`;
 
               return (
                 <button
@@ -445,7 +451,7 @@ export function DiaryCalendar({
             <DiaryList
               diary={{
                 days: [selectedEntry],
-                dated: selectedEntry.rows.reduce((sum, r) => sum + r.records.length, 0),
+                dated: selectedEntry.rows.reduce((sum, r) => sum + rowWatches(r), 0),
                 undated: 0,
               }}
               onSetDate={onSetDate}

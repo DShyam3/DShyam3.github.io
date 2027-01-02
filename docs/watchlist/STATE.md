@@ -29,7 +29,7 @@ The [local WAT-F26 benchmark](../../performance/dev-loading-baseline.md#correcte
 | 2027-01-01 | Episode audit | Mock Chrome passed five widths at both text sizes, including empty history and errors. Impeccable found 0 source issues, 3 advisories and the four existing signed-out findings. Ship-check scored 91/100, beta, 0 blockers. Semgrep skipped. |
 
 ## Now
-- WAT-F3, the rewatch log, is first in the plan. WAT-F24 and WAT-F25 cover ranking and explanations.
+- WAT-F3, the rewatch log, is live with hosted migration `20270102090500`. Not yet tried signed in on the live site, nor with a real joined show. WAT-F24 and WAT-F25 cover ranking and explanations.
 - WAT-F19 reached main in `eee354bb`. Signed-in checks remain open for Today, Library filters and Diary.
 - WAT-F1, WAT-F2 and WAT-F14 are live. Chromium at phone size covered marking the next episode,
   Undo, duplicate presses and the finished season confirmation. Offline and signed-in checks remain open.

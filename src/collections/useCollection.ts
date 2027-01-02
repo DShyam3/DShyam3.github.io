@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { putInAddress, useChoice, useSearchText } from '@/hooks/useChoice';
 import { supabaseTableQuery, useSupabaseTable, type TableReadOptions } from '@/hooks/useSupabaseTable';
 import type { CollectionConfig, CollectionRow, OwnerDetails } from './types';
-import { pictureFields, removeUnusedFiles } from './stored-files';
+import { attachedPictures, pictureFields, removeUnusedFiles } from './stored-files';
 import { matchesWords } from './record-search';
 import { ALL, applyFacets, countFilters, filtersIn, filtersOut, nextFilters, searchFilters } from './facets';
 import { groupRows } from './group-rows';
@@ -150,7 +150,8 @@ export function useCollection<T extends CollectionRow>(config: CollectionConfig<
       return saved;
     },
     removeItem: async (id: string) => {
-      const before = picturesOf(id);
+      // Read first: they go with the record.
+      const before = [...picturesOf(id), ...await attachedPictures(config, id)];
       await removeItem(id);
       void removeUnusedFiles(before);
     },

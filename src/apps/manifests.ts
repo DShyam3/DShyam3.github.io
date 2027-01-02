@@ -15,6 +15,7 @@ import {
   DiamondGem,
   Clapperboard,
   Terminal,
+  Sun,
 } from '@/components/ui/icons';
 import { SITE } from '@/config/site';
 import { defineApp, type AppManifest } from './types';
@@ -40,6 +41,17 @@ export const CORE_APP_MANIFESTS: readonly AppManifest[] = [
     group: 'hub',
   }),
   defineApp({
+    id: 'today',
+    basePath: '/today',
+    name: 'Today',
+    tagline: 'The day in one place',
+    description: 'One private page for the day: the next trip, bills and pay, tonight, and what needs doing.',
+    icon: Sun,
+    group: 'app',
+    requiresAuth: true,
+    noindex: true,
+  }),
+  defineApp({
     id: 'projects',
     basePath: '/projects',
     name: 'Projects',
@@ -47,6 +59,8 @@ export const CORE_APP_MANIFESTS: readonly AppManifest[] = [
     description: 'Engineering, robotics, and software projects.',
     icon: ToolCase,
     group: 'collection',
+    // Each project has its own address, which is a row and not in this list.
+    wildcard: true,
   }),
   defineApp({
     id: 'finance',
@@ -159,6 +173,8 @@ export const CORE_APP_MANIFESTS: readonly AppManifest[] = [
     description: 'Short essays, reflections, and working notes.',
     icon: Feather,
     group: 'collection',
+    // Each piece has its own address, which is a row and not in this list.
+    wildcard: true,
     subRoutes: [
       {
         path: '/thoughts/year-in-hours',

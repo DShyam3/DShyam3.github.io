@@ -18,6 +18,7 @@ import { NotOwner } from '@/components/layout/NotOwner';
 import { PageLoader } from '@/components/layout/PageLoader';
 import { isLoadFailure } from '@/components/layout/RouteErrorBoundary';
 import { Button } from '@/components/ui/button';
+import { FinancePartFailed, FinancePartLoading } from './FinancePartStates';
 import { hasWritesInFlight, writesSettled } from '@/integrations/supabase/write-tracking-fetch';
 import { useSiteWarmup } from '@/hooks/useSiteWarmup';
 import { financeOpened } from '@/lib/load-metrics';
@@ -26,6 +27,10 @@ const loadFinanceHost = () => lazy(() => import('./FinancePage'));
 
 /** How the /finance route hands its mount point up to the session. */
 const FinanceSlotContext = createContext<(target: HTMLElement | null) => void>(() => {});
+
+/** Set on a mount point that holds one card of another page, not Finance itself. */
+const PART = 'financePart';
+export const isPart = (target: HTMLElement) => target.dataset[PART] !== undefined;
 
 /** The active /finance DOM mount point, read inside FinancePortal so FinanceDataProvider never re-renders on route changes. */
 const FinanceTargetContext = createContext<HTMLElement | null>(null);
@@ -86,7 +91,7 @@ export function FinanceSession({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!isAdmin) setRequested(false);
     else if (target) {
-      financeOpened();
+      if (!isPart(target)) financeOpened();
       setRequested(true);
     }
   }, [isAdmin, target]);
@@ -99,7 +104,7 @@ export function FinanceSession({ children }: { children: ReactNode }) {
       {hosted && (
         <FinanceTargetContext.Provider value={target}>
           <FinanceHostBoundary key={ownerId + '/' + attempt} target={target} waiting={waiting} onRetry={retry}>
-            <Suspense fallback={target ? createPortal(<PageLoader />, target) : null}>
+            <Suspense fallback={target ? createPortal(isPart(target) ? <FinancePartLoading /> : <PageLoader />, target) : null}>
               <FinanceHost />
             </Suspense>
           </FinanceHostBoundary>
@@ -142,14 +147,16 @@ class FinanceHostBoundary extends Component<
   }
 
   componentDidUpdate(prev: { target: HTMLElement | null }) {
-    if (this.state.failed && !prev.target && this.props.target) this.props.onRetry();
+    // Going straight between Today and Finance swaps one mount point for the other, with no gap between.
+    if (this.state.failed && this.props.target && prev.target !== this.props.target) this.props.onRetry();
   }
 
   render() {
     if (!this.state.failed) return this.props.children;
     const { target, waiting, onRetry } = this.props;
     if (!target) return null;
-    if (waiting) return createPortal(<PageLoader />, target);
+    if (waiting) return createPortal(isPart(target) ? <FinancePartLoading /> : <PageLoader />, target);
+    if (isPart(target)) return createPortal(<FinancePartFailed onRetry={onRetry} />, target);
     const { loadFailure } = this.state;
     return createPortal(
       <ErrorScreen
@@ -180,4 +187,9 @@ export function FinanceRoute() {
   if (isAuthLoading) return <PageLoader />;
   if (!isAdmin) return <NotOwner />;
   return <div ref={setTarget} className="contents" />;
+}
+
+/** The day's bills and pay on the site's Today page: one card, from the same session, rows and rules as Finance. Owner only. */
+export function FinancePart() {
+  return <div ref={useContext(FinanceSlotContext)} data-finance-part="" className="contents" />;
 }

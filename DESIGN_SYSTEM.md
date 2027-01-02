@@ -402,7 +402,7 @@ display scaling instead of inventing tiny captions to make a card fit.
 
 | Size | Class | Job |
 |---|---|---|
-| 12px | `text-xs` | Labels, dates, fine print. The smallest there is |
+| 12px | `text-xs` | Labels, dates, fine print. The smallest there is: `src/theme/type-floor.test.ts` fails anything under it |
 | 14px | `text-sm` | Rows, second lines, buttons |
 | 16px | `text-base` | Reading, form boxes, a card's heading |
 | 18px | `text-lg` | A section's heading |

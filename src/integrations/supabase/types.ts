@@ -2835,6 +2835,59 @@ export type Database = {
         }
         Relationships: []
       }
+      inventory_kit_items: {
+        Row: {
+          created_at: string
+          item_id: string
+          kit_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          item_id: string
+          kit_id: string
+        }
+        Update: {
+          created_at?: string
+          item_id?: string
+          kit_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_kit_items_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_kit_items_kit_id_fkey"
+            columns: ["kit_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_kits"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      inventory_kits: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
       inventory_private: {
         Row: {
           bought_from: string | null
@@ -3246,12 +3299,53 @@ export type Database = {
         }
         Relationships: []
       }
+      project_pictures: {
+        Row: {
+          caption: string | null
+          created_at: string
+          id: string
+          image_url: string
+          position: number
+          project_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          caption?: string | null
+          created_at?: string
+          id?: string
+          image_url: string
+          position?: number
+          project_id: string
+        }
+        Update: {
+          caption?: string | null
+          created_at?: string
+          id?: string
+          image_url?: string
+          position?: number
+          project_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_pictures_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       projects: {
         Row: {
+          approach: string | null
           created_at: string
           id: string
           image: string | null
+          learned: string | null
+          made_of: string | null
+          problem: string | null
           skills: string | null
+          slug: string
           status: string
           summary: string | null
           title: string
@@ -3259,20 +3353,30 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          approach?: string | null
           created_at?: string
           id?: string
           image?: string | null
+          learned?: string | null
+          made_of?: string | null
+          problem?: string | null
           skills?: string | null
+          slug?: string
           status?: string
           summary?: string | null
           title: string
           url?: string | null
         }
         Update: {
+          approach?: string | null
           created_at?: string
           id?: string
           image?: string | null
+          learned?: string | null
+          made_of?: string | null
+          problem?: string | null
           skills?: string | null
+          slug?: string
           status?: string
           summary?: string | null
           title?: string
@@ -3539,6 +3643,8 @@ export type Database = {
           excerpt: string | null
           id: string
           image_url: string | null
+          published_on: string | null
+          slug: string
           title: string
         }
         ComputedFields: never
@@ -3549,6 +3655,8 @@ export type Database = {
           excerpt?: string | null
           id?: string
           image_url?: string | null
+          published_on?: string | null
+          slug: string
           title: string
         }
         Update: {
@@ -3558,6 +3666,8 @@ export type Database = {
           excerpt?: string | null
           id?: string
           image_url?: string | null
+          published_on?: string | null
+          slug?: string
           title?: string
         }
         Relationships: []
@@ -4583,6 +4693,49 @@ export type Database = {
           },
         ]
       }
+      watchlist_rewatches: {
+        Row: {
+          created_at: string
+          id: number
+          movie_id: number | null
+          season_number: number | null
+          tv_show_id: number | null
+          watched_on: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: never
+          movie_id?: number | null
+          season_number?: number | null
+          tv_show_id?: number | null
+          watched_on: string
+        }
+        Update: {
+          created_at?: string
+          id?: never
+          movie_id?: number | null
+          season_number?: number | null
+          tv_show_id?: number | null
+          watched_on?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "watchlist_rewatches_movie_id_fkey"
+            columns: ["movie_id"]
+            isOneToOne: false
+            referencedRelation: "movies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "watchlist_rewatches_tv_show_id_fkey"
+            columns: ["tv_show_id"]
+            isOneToOne: false
+            referencedRelation: "tv_shows"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       watchlist_subscriptions: {
         Row: {
           created_at: string
@@ -4845,6 +4998,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      save_inventory_kit: {
+        Args: { p_id: string; p_items: string[]; p_name: string }
+        Returns: undefined
       }
       set_critic_links: {
         Args: { p_movies: Json; p_shows: Json }

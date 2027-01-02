@@ -185,7 +185,7 @@ function HorizontalBestToWorst({
 
   return (
     <div className="space-y-2 border-t border-border/60 pt-4">
-      <div className="flex items-center justify-between font-mono text-[10px] text-muted-foreground">
+      <div className="flex items-center justify-between font-mono text-xs text-muted-foreground">
         <span>Best</span>
         {bottom3.length > 0 && <span>Worst</span>}
       </div>
@@ -210,7 +210,7 @@ function HorizontalBestToWorst({
               <span className="font-mono text-xs font-bold tabular-nums leading-tight">
                 {formatHeatmapScore(entry.score, source)}
               </span>
-              <span className="font-mono text-[10px] leading-tight opacity-85">
+              <span className="font-mono text-xs leading-tight opacity-85">
                 {entry.code}
               </span>
             </button>
@@ -316,7 +316,7 @@ export function EpisodeRatingHeatmap({
       >
         <span className="truncate">{shortLabel}</span>
         {allWatched && matrix.seasons.length <= 6 && (
-          <span className="text-[10px] opacity-85" aria-hidden="true">✓</span>
+          <span className="text-xs opacity-85" aria-hidden="true">✓</span>
         )}
       </button>
     );
@@ -351,8 +351,7 @@ export function EpisodeRatingHeatmap({
             : `Season ${seasonNumber} Episode ${episodeNumber}, ${cell.title}, ${cell.score != null ? `${cell.score.toFixed(1)} out of 10` : 'unrated'}${watched ? ', watched' : ''}`
         }
         className={cn(
-          'relative flex h-full w-full !min-w-0 cursor-pointer flex-col items-center justify-center rounded-sm font-semibold transition-[transform,box-shadow,filter,opacity] duration-150 ease-out [@media(hover:hover)_and_(pointer:fine)]:hover:scale-[1.06] [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-md [@media(hover:hover)_and_(pointer:fine)]:hover:brightness-110 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-          matrix.seasons.length > 8 ? 'text-[10px]' : 'text-xs',
+          'relative flex h-full w-full !min-w-0 cursor-pointer flex-col items-center justify-center rounded-sm text-xs font-semibold transition-[transform,box-shadow,filter,opacity] duration-150 ease-out [@media(hover:hover)_and_(pointer:fine)]:hover:scale-[1.06] [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-md [@media(hover:hover)_and_(pointer:fine)]:hover:brightness-110 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           masked ? 'bg-muted/60 text-muted-foreground' : band.cellClass,
           selectedSeason != null && !inActiveSeason && 'opacity-75',
           isFocused && 'ring-2 ring-foreground ring-offset-1 ring-offset-background',
@@ -398,9 +397,9 @@ export function EpisodeRatingHeatmap({
                 <div key={seasonNumber} className="flex items-start gap-2">
                   {/* A lone season needs no picker, unless an empty one is open below. */}
                   {(matrix.seasons.length > 1 || selectedSeason !== seasonNumber) && (
-                    <div className="w-11 shrink-0 text-center text-[11px] font-semibold">
+                    <div className="w-14 shrink-0 text-center text-xs font-semibold">
                       {renderSeasonButton(seasonNumber)}
-                      <span className="block pt-1 text-[10px] font-medium text-muted-foreground">
+                      <span className="block pt-1 text-xs font-medium text-muted-foreground">
                         Avg {avg != null ? avg.toFixed(1) : '—'}
                       </span>
                     </div>
@@ -428,25 +427,25 @@ export function EpisodeRatingHeatmap({
               )}
               style={{
                 gridTemplateColumns: dockSideBeside && !narrow
-                  ? `1.75rem repeat(${matrix.seasons.length}, 2.4rem)`
-                  : `1.75rem repeat(${matrix.seasons.length}, minmax(1.5rem, 1fr))`,
+                  ? `2rem repeat(${matrix.seasons.length}, 2.4rem)`
+                  : `2rem repeat(${matrix.seasons.length}, minmax(2rem, 1fr))`,
                 gridTemplateRows: dockSideBeside
                   ? `auto auto repeat(${matrix.maxEpisode}, minmax(2rem, 1fr))`
                   : `auto auto repeat(${matrix.maxEpisode}, minmax(1.85rem, auto))`,
               }}
             >
               {/* Header row */}
-              <div className="flex items-center justify-center py-1 text-[10px] font-medium text-muted-foreground">
+              <div className="flex items-center justify-center py-1 text-xs font-medium text-muted-foreground">
                 Ep
               </div>
               {matrix.seasons.map((seasonNumber) => (
-                <div key={`h-${seasonNumber}`} className="flex items-center justify-center py-1 text-[11px] font-semibold">
+                <div key={`h-${seasonNumber}`} className="flex items-center justify-center py-1 text-xs font-semibold">
                   {renderSeasonButton(seasonNumber)}
                 </div>
               ))}
 
               {/* Avg row */}
-              <div className="flex items-center justify-center py-1 text-[10px] font-medium text-muted-foreground">
+              <div className="flex items-center justify-center py-1 text-xs font-medium text-muted-foreground">
                 Avg
               </div>
               {matrix.seasons.map((seasonNumber) => {
@@ -456,7 +455,7 @@ export function EpisodeRatingHeatmap({
                   <div
                     key={`a-${seasonNumber}`}
                     className={cn(
-                      'flex items-center justify-center py-1 text-[10px] font-medium',
+                      'flex items-center justify-center py-1 text-xs font-medium',
                       isActive ? 'text-foreground' : 'text-muted-foreground',
                     )}
                   >
@@ -469,7 +468,7 @@ export function EpisodeRatingHeatmap({
               {episodeNumbers.flatMap((episodeNumber) => [
                 <div
                   key={`ep-label-${episodeNumber}`}
-                  className="flex items-center justify-center text-[10px] font-medium text-muted-foreground"
+                  className="flex items-center justify-center text-xs font-medium text-muted-foreground"
                 >
                   E{episodeNumber}
                 </div>,
@@ -555,11 +554,11 @@ export function FranchiseRatingHeatmap({
                 band.cellClass,
               )}
             >
-              <span className="font-mono text-[10px] opacity-80">#{item.index}</span>
+              <span className="font-mono text-xs opacity-80">#{item.index}</span>
               <span className="font-mono text-sm font-bold tabular-nums leading-tight">
                 {display}
               </span>
-              <span className="mt-1 w-full truncate text-[10px] font-medium leading-tight opacity-90">
+              <span className="mt-1 w-full truncate text-xs font-medium leading-tight opacity-90">
                 {item.year ?? item.title}
               </span>
             </button>
@@ -598,7 +597,7 @@ export function FranchiseRatingHeatmap({
                     {item.title}
                   </span>
                   {item.year && (
-                    <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
+                    <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
                       {item.year}
                     </span>
                   )}

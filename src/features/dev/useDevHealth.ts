@@ -4,12 +4,13 @@ import { isRunning, readProgress, type Progress } from './backfill';
 import type { ScheduledJob } from './jobs';
 import { DATABASE_LIMIT_BYTES, FILES_LIMIT_BYTES, summariseStorage } from './storage-usage';
 
-export function useJobs(enabled: boolean) {
+/** `live` asks again each minute: for the page that watches the jobs, not for one that only counts them. */
+export function useJobs(enabled: boolean, live = true) {
   return useQuery({
     enabled,
     queryKey: ['dev', 'jobs'],
     staleTime: 30_000,
-    refetchInterval: 60_000,
+    refetchInterval: live && 60_000,
     queryFn: async (): Promise<ScheduledJob[] | null> => {
       const { data, error } = await supabase.rpc('get_scheduled_jobs');
       if (error?.code === 'PGRST202') return null;

@@ -3,7 +3,7 @@ import { ArrowDownAZ, Clock, Package } from '@/components/ui/icons';
 import { DetailSection } from '@/components/cards/CardDetailDialog';
 import { uploadPhoto } from '@/lib/storage';
 import { cn } from '@/lib/utils';
-import { EdcToolbarButton, EdcShowcase } from '@/features/inventory/edc/EdcShowcase';
+import { EdcActions, EdcShowcase } from '@/features/inventory/edc/EdcShowcase';
 import { isInEdc } from '@/features/inventory/edc/categories';
 import { priceOf } from '@/lib/price';
 import { safeHref } from '@/lib/safe-url';
@@ -12,6 +12,7 @@ import { costPerMonth } from './cost-per-month';
 import { costPerUse } from './cost-per-use';
 import { GONE_REASONS } from './gone';
 import { GoneStatus, PrivateFacts } from './ItemHistory';
+import { KitsOf } from './edc/Kits';
 import { priceLeftIn, TRAILING_PRICE, withoutPrices } from './private-details';
 import { fetchProduct } from './product-link';
 import type { InventoryRow } from './types';
@@ -526,7 +527,7 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
     if (filters.category === 'edc') {
       if (!isAdmin) return null;
       return (
-        <EdcToolbarButton
+        <EdcActions
           allItems={allItems as InventoryRow[]}
           updateItem={updateItem as (id: string, updates: Partial<InventoryRow>) => Promise<void>}
         />
@@ -575,6 +576,7 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
             {filed.subcategory && ` · ${filed.subcategory}`}
           </p>
         )}
+        <KitsOf item={item} />
         {specs.length > 0 && (
           <DetailSection label="Specs">
             <SpecTable lines={specs} />

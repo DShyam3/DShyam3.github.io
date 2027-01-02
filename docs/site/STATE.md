@@ -1,55 +1,36 @@
 # Site state
 
-Updated 2027-01-01 · `codex/loading-and-feature-audit` · HEAD `eee354bb` · [Site plan](PLAN.md) · [All apps](../README.md) · [Audit](../FEATURE_AUDIT.md) · [Roadmap](../ROADMAP.md)
+Updated 2027-01-02 · [Site plan](PLAN.md) · [All apps](../README.md) · [Audit](../FEATURE_AUDIT.md) · [Roadmap](../ROADMAP.md)
 
-## Five features
-Live: `main` at `a12a2d7c`, [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53185702114) passed. The passport (TRA-F26), everything named opens in Watchlist (WAT-F21), the pay graph (FIN-F47), full-screen photos (PHO-F1) and names that filter in the lists (SIT-F29). No database or server change. The reviewer (Opus) found seven points in the first four, then six in the lists and those fixes; all are fixed, the last six not reviewed again. Pressed in Chromium at phone size with invented rows, signed in. Not tried: a real iPhone (sharing a passport page, swiping photos, the edge swipe back), a screen reader.
+## Today and shared links to pieces
+Live since 2027-01-02, `main` at `4201c71a`; [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53222832231) passed: the private [Today](../today/FEATURES.md) page with a line on Home (IDE-1, ABO-F2), and a shared link to a piece of Thoughts that shows its own title (THO-F15). No database or server change. The reviewer (Opus) found seven points; all are fixed and not reviewed again. A second rewatch log was built here at the same time as the live one and dropped.
+Opened live as a visitor: Home without the owner's line, `/today` and `/finance` sent Home, Thoughts and the Diary, without errors. Thoughts holds no published piece, so no real one has a page of its own yet.
+Tried in Chromium with invented rows: signed in, as a visitor, with nothing to show, with lists that fail, and going between Today and Finance. Not tried: real rows, offline, a real iPhone, a screen reader, a real shared link.
+Project pages still share the site's own title: `scripts/public-pages.mjs` does this for pieces only.
 
-## Search everything
-SIT-F2 is live since 2027-01-01, `main` at `f2aa4700`; [Pages run](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53171947866) passed. No database or server change. With it went a Travel fix: with a city open, Back changed the address and the page stayed. The review's seven points are fixed and were not reviewed again. Tried in Chromium at iPhone size with invented rows; not signed in, not on a real phone. Saved planner places are not searched.
-
-## Episode ratings
-
-WAT-F28 and DEV-F13 are live at `85c513f4` with the two Watchlist bug fixes. What is still to see is in [Watchlist](../watchlist/STATE.md).
-
-## Database housekeeping
-SIT-C10 is done on hosted, 2027-01-01: the 109 indexes in `public` and `supabase_migrations` were rebuilt and the recorded collation version refreshed to 2.40. Supabase's own indexes were checked and were in order. Warnings for this database stopped at 12:08 UTC; `template1` still logs one a minute, belongs to Supabase and is harmless. No separate backup was taken first.
+## Live since 2027-01-01
+- **Rewatches, kits and project pages** (WAT-F3, INV-F6, PRO-F1), `main` at `0540adcd`, [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53218701905) passed; hosted migrations `20270102090500`, `20270102091000` and `20270102092000`. The last seven review fixes were not reviewed again. Not tried signed in on the live site, nor with a real picture upload.
+- **Thoughts pages and drafts, city visits from flights**, `main` at `a32576a9`; hosted migration `20270102090000`. See [Thoughts](../thoughts/STATE.md) and [Travel](../travel/STATE.md).
+- **Passport, photos, filters and search** (TRA-F26, WAT-F21, FIN-F47, PHO-F1, SIT-F29, SIT-F2). Search was not tried signed in; saved planner places are not searched.
+- **Episode ratings** (WAT-F28, DEV-F13). What is still to see is in [Watchlist](../watchlist/STATE.md).
+- **Database housekeeping** (SIT-C10): indexes rebuilt and the collation version refreshed to 2.40. `template1` still logs a harmless warning; it belongs to Supabase.
 
 ## Voyager's Chart theme
-
-Updated 2027-01-01 · pushed to `main` from `claude/voyagers-chart` at the owner's word. No database change.
-Done here: one map theme over every page, one icon set, one chart style, lighter paper, and the dashboard structure on Finance's Today and Cash flow. It closes SIT-F14 and SIT-F21. Rules and the owner's ten references are in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#charts).
-Seen only with invented data in Chrome. Not seen: real rows, a signed-in session, a real phone, Safari.
-Joined with the January batch: its folded pages keep their structure and take this look. Its style guide is in DESIGN_SYSTEM.md. A branch started before this one may still import `lucide-react`, which is gone: use `src/components/ui/icons.tsx`.
-The theme is live: [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53136237371) passed.
-Glass menus and dialogs, no bars under the header or over the footer, and a theme dial that stops after one half-turn: joined with the search work and pushed to `main` at the owner's word, 2027-01-01. Blur speed on a real phone is not checked.
-Next: the owner looks at the live site.
+Live: one map theme, icon set and chart style over every page, glass menus and dialogs, nothing under 12px. Rules and the owner's references are in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#charts). Use `src/components/ui/icons.tsx`; `lucide-react` is gone.
+Seen only with invented data in Chrome. Blur speed on a real phone and Safari are not checked; the iPhone simulator check waits, at the owner's word.
 
 ## Hosted backfill follow-up
-WAT-F27, NEW-F12 and DEV-F12 are committed in `140e38dd`. Hosted migration `20261231090000` is verified. `watchlist-cron-sync` v66 and `news-sync` v14 are active with JWT verification enabled.
-The first overnight snapshot recorded all 16 measures and OMDb reservations matched logged calls before these worker updates. Streaming remains paused with no recorded calls since the pause.
-The push to `main` including `140e38dd` passed [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/52935257115). The public bundle returned HTTP 200. Signed-in Dev matched hosted records for distinct work, quota status and title totals. Five scheduled News v14 runs included one partial refresh. The latest refreshed every source. Watchlist v66 ran on 2027-01-01. No manual sync or historical episode repairs. Forecasts and real phones remain unverified.
-
-## Hosted backfills
-DEV-F6, DEV-F8 and DEV-F11 have a [verified hosted migration and five active functions](../dev/STATE.md#hosted-backfills).
-All 16 measures matched the signed-in desktop dashboard in the prior release.
-The push to `main` containing `c6eb4bdb` passed [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/52854782557). The public bundle returned HTTP 200 and includes Backfills and polling.
+WAT-F27, NEW-F12 and DEV-F12 are live from `140e38dd` with hosted migration `20261231090000`. Signed-in Dev matched the hosted records. Forecasts are unverified, and no historical episode was repaired. Versions and checks are in [Dev](../dev/STATE.md#hosted-backfills).
 
 ## Hosted API guards
-The prior release at `f1570213` included `26b948fe`. The [Pages build and deployment](https://github.com/DShyam3/DShyam3.github.io/actions/runs/52746632552) passed.
-Hosted migration `20261229193000` is applied with RLS enabled. That release activated `watchlist-cron-sync` v63 (now v66) and `tmdb-proxy` v36 with JWT settings preserved.
-**Keep Streaming paused.** A read-only database check confirmed all three Watchlist jobs are active and Streaming has no budget row or claims. Verify the current UTC billing start, next reset and fresh subscription-wide usage. Get separate owner approval before [activation](../dev/API_BUDGETS.md#activation-after-approval), then reconcile provider readings.
-The `main` push at `9524bcaa` passed [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/52978497008). The public Dev bundle returned HTTP 200 with both caps. Hosted [migration `20261231140000`](../../supabase/migrations/20261231140000_streaming_quota.sql) is verified. Streaming allows 990 per billing month and OMDb 900 per UTC day.
+Live with hosted migrations `20261229193000` and `20261231140000`: Streaming allows 990 per billing month and OMDb 900 per UTC day.
+**Keep Streaming paused.** It has no budget row or claims. Verify the current UTC billing start, next reset and fresh subscription-wide usage. Get separate owner approval before [activation](../dev/API_BUDGETS.md#activation-after-approval), then reconcile provider readings.
 
 ## Finance queue
+Live at `67575b43`: the ledger gets the next free Finance slot; the six-read limit, foreground promotion, TV and writes are unchanged. One signed-in sample queued less but finished later, so a speedup is unproven and the earlier Finance spike is unexplained. WAT-F26 still needs a signed-in calendar test. See the [snapshot comparison](../../performance/finance-snapshot-plans.md), the [replay](../../performance/finance-constrained-replay.md) and the [benchmark](../../performance/dev-loading-baseline.md#corrected-browser-comparison).
 
-The [Pages release](https://github.com/DShyam3/DShyam3.github.io/actions/runs/52597108082) at `67575b43` included the Finance queue change. A signed-in Dev session confirmed it: Finance and TV returned HTTP 200, and all preloads completed with no errors or table writes. In this sample the ledger queued less, waited longer for headers and finished later overall. A live speedup remains unproven, and the earlier Finance spike is unexplained. TV bypasses the queue. WAT-F26 still needs a signed-in calendar test. The ledger gets the next free Finance slot; the six-read limit, foreground promotion, TV and writes are unchanged. The [snapshot comparison](../../performance/finance-snapshot-plans.md) and [replay](../../performance/finance-constrained-replay.md) found CPU-sensitive loading order and no multi-second stall. [Dev](../dev/STATE.md) separates queue time from API time; the [WAT-F26 benchmark](../../performance/dev-loading-baseline.md#corrected-browser-comparison) saw preloads reach headers before navigation on every successful calendar listing. A preload can still overlap the next retry.
-
-## Checks
-| Date | Scope | Result |
-|---|---|---|
-| 2027-01-01 | Episode ratings | Lint 0/0, both typechecks, build, 5,391 app tests and 278 Edge tests passed. Isolated PostgreSQL 17 upgrade, fresh schema and concurrent claims passed. Graphify and Floorplan refreshed. |
-| 2027-01-01 | Episode audit | Mock Chrome passed five widths at both text sizes, including empty history and errors. Impeccable found 0 source issues, 3 advisories and the four existing signed-out findings. Ship-check scored 91/100, beta, 0 blockers. Semgrep skipped. |
+## Checks, 2027-01-02
+Joined with `main` at `38489ae0`: lint 0/0, app typecheck, build and 5,509 app tests passed. Impeccable found 0 anti-patterns. Ship-check scored 90/100, beta, 0 blockers. Layout passed on all 53 pages at five widths, and on Today and Finance in the larger text. No edge function changed, so their typecheck and tests were not run.
 
 ## Still unverified
 

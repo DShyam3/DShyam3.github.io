@@ -270,6 +270,8 @@ describe('isPersistablePublicQueryKey', () => {
     expect(isPersistablePublicQueryKey(['travel-packing-inventory', 'user-123'])).toBe(false);
     expect(isPersistablePublicQueryKey(['travel-photo', 'public', false, 'a.jpg'])).toBe(false);
     expect(isPersistablePublicQueryKey(['inventory_private', 'user-123'])).toBe(false);
+    // The owner's read of Thoughts holds drafts.
+    expect(isPersistablePublicQueryKey(['thoughts', 'id, title', undefined])).toBe(false);
     expect(isPersistablePublicQueryKey(['inventory_items', 'id, name, price, image', undefined])).toBe(false);
     expect(isPersistablePublicQueryKey(['unknown-table'])).toBe(false);
   });

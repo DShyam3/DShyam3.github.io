@@ -48,6 +48,11 @@ const shows = times(8, show);
 const episodes = shows.flatMap(row => row.tv_show_seasons.flatMap(({ tv_show_episodes, ...season }) =>
   tv_show_episodes.map(episode => ({ ...episode, season_id: season.id, tv_show_seasons: { ...season, tv_shows: row } }))));
 
+// Five of one film, so the title folds them; one season and one whole series of a show.
+const rewatches = [...[20, 200, 400, 600, 800].map(ago => ({ movie_id: 100, ago })), { tv_show_id: 1, season_number: 1, ago: 3 }, { tv_show_id: 1, season_number: null, ago: 300 }]
+  .map(({ movie_id = null, tv_show_id = null, season_number = null, ago }, i) => ({ id: i + 1, movie_id, tv_show_id, season_number, watched_on: day(ago), created_at: NOW.toISOString(),
+    movies: movie_id ? { title: title(0), poster: null, runtime: 110 } : null, tv_shows: tv_show_id ? { title: title(0), poster: null } : null }));
+
 const money = () => ({ id: uuid(), ...stamp(), is_default: false, profile_id: PROFILE, emoji: null });
 const account = (name, type, balance) => ({ ...money(), name, type, balance, issuer: 'Example Bank', color: null, credit_limit: type === 'credit' ? 3000 : null, interest_rate: type === 'savings' ? 4.1 : null, annual_fee: 0, account_number_last4: '1234', sort_code: null, closed_on: null, opened_on: '2020-01-01', use_case: null });
 const accounts = [account('Everyday Current', 'checking', 1234.5), account('Rainy Day Savings', 'savings', 8200), account('Travel Card', 'credit', -412.33), { ...account('Stocks ISA', 'investment', 15400), issuer: 'Trading 212' }];
@@ -93,6 +98,11 @@ const travel = {
     booking('Flight to Lisbon', 'flight', 0, { origin: 'LHR', destination: 'LIS', service_number: 'XX123', seat: '12A', cabin: 'economy', origin_lat: 51.47, origin_lon: -0.45, dest_lat: 38.77, dest_lon: -9.13, distance_km: 1560, duration_minutes: 170 }),
     booking(`Example Hotel ${LONG}`, 'stay', 0),
     booking('Train to Paris', 'train', 1, { origin: 'London', destination: 'Paris', origin_lat: 51.53, origin_lon: -0.12, dest_lat: 48.88, dest_lon: 2.35, distance_km: 340, duration_minutes: 136, delay_minutes: 12 }),
+    // Out and back with a night between, so Travel asks about a stay.
+    booking('Flight to Paris', 'flight', 1, { trip_id: null, start_date: day(103), end_date: day(103), origin: 'LHR', destination: 'CDG' }),
+    booking('Flight from Paris', 'flight', 1, { trip_id: null, start_date: day(100), end_date: day(100), origin: 'ORY', destination: 'LGW' }),
+    booking('Flight to Rome', 'flight', 1, { trip_id: null, start_date: day(83), end_date: day(83), origin: 'LHR', destination: 'FCO' }),
+    booking('Flight from Rome', 'flight', 1, { trip_id: null, start_date: day(80), end_date: day(80), origin: 'FCO', destination: 'LHR' }),
     booking('Flight home', 'flight', 2, { origin: 'GVA', destination: 'LHR', origin_lat: 46.23, origin_lon: 6.1, dest_lat: 51.47, dest_lon: -0.45, distance_km: 750, duration_minutes: 100 }),
   ],
   travel_memories: visits.slice(1).map((v, i) => ({ ...own(), title: `Example memory ${i}`, body: 'A few invented lines, long enough to wrap on a phone.', category: 'food', city_key: v.city_key, city_name: v.city_name, country_code: v.country_code, is_cover: false, kind: i ? 'note' : 'favourite', link_url: null, photo_path: null, sort_order: i, trip_id: v.trip_id, visit_id: v.id })),
@@ -106,18 +116,34 @@ const travel = {
 // One saved before earlier wordings were kept, one never answered, and three old enough to look at again.
 const beliefs = times(6, i => ({ id: uuid(), quote: i ? `An invented belief, number ${i}.` : `An invented belief ${LONG}, and Anextremelylongwordthatdoesnotbreakanywhereatall.`, author: i % 2 ? null : 'Ann Example', why: i % 3 ? 'An invented reason, long enough to take more than one line on a phone.' : null, certainty: [null, 'exploring', 'working', 'firm'][i % 4], change_note: null, created_at: new Date(NOW.getTime() - i * 60 * 864e5).toISOString(), worded_at: i ? new Date(NOW.getTime() - i * 60 * 864e5).toISOString() : null, reviewed_at: null, is_public: i % 2 === 0, retired_at: i === 3 ? NOW.toISOString() : null }));
 
+const PIECE = `An invented opening line, **bold** and *slanted*, with [a link](https://example.com/${'long'.repeat(20)}) and \`code\`.\n\n## A heading ${LONG}\n\n- One\n- Anextremelylongwordthatdoesnotbreakanywhereatallandgoesonandon\n\n> An invented quote ${LONG}.\n\n\`\`\`\nconst line = 'longer than any phone is wide, so that it has to scroll on its own';\n\`\`\`\n\n1. First\n2. Second`;
+// The first is a draft and the second opens later, as the owner sees them.
+const thoughts = plainRows('thoughts', 6).map((row, i) => ({ ...row, slug: i ? `example-piece-${i}` : 'example-piece', title: i ? `Example thought ${i}` : `Example thought ${LONG}`, category: ['essay', 'note', 'reflection'][i % 3], body: PIECE, published_on: i ? day(i * 30 - 40) : null }));
 const EDC = ['Tech', 'Wardrobe'];
 const inventory = plainRows('inventory_items', 9).map((row, i) => ({ ...row, category: EDC[i % 2], is_edc: true, is_wishlist: false, gone_on: null, gone_reason: null }));
+const kits = ['Work bag', `Weekend flight ${LONG}`, 'Desk', 'Gym', ...times(8, i => `Example kit ${i + 1}`)].map(name => ({ id: uuid(), name, created_at: NOW.toISOString() }));
 const PLACES = [['IT', 'Naples'], ['IT', `Example valley ${LONG}`], ['JP', null], [null, null]];
 const recipes = plainRows('recipes').map((row, i) => ({ ...row, category: 'main', style: i % 2 ? null : 'Curry', cooked_on: i % 2 ? null : ['oven', 'hob'], tags: i % 3 ? null : ['quick', LONG], place_country: PLACES[i % 4][0], place_name: PLACES[i % 4][1] }));
 const recipeBooks = ['sage', 'sky', 'rose'].map((color, i) => ({ id: uuid(), name: `Example cookbook ${i ? i : LONG}`, color, book_id: null, created_at: NOW.toISOString() }));
+// A project's own page: a long name, an unbroken word and many pictures.
+const WORD = 'Anextremelylongwordthatdoesnotbreakanywhereatallwhichrunsonandonforeightyletters0';
+const prose = `An invented paragraph ${LONG}, set to be read.\n\nA second one, with ${WORD}.`;
+const projects = [
+  ['an-invented-machine', `An invented machine ${WORD}`, 'in-progress', prose],
+  ['a-bare-project', 'A bare project', 'done', null],
+].map(([slug, title, status, text]) => ({ id: uuid(), slug, title, status, summary: 'An invented summary.', url: text && `https://example.com/${WORD}`, image: null, skills: text && `TypeScript, React, ${WORD}`, problem: text, approach: text, made_of: text, learned: text, ...stamp() }));
+const pictures = times(30, i => ({ id: uuid(), project_id: projects[0].id, image_url: 'https://example.com/picture.png', caption: i % 3 ? `An invented caption ${i}` : `An invented caption ${WORD}`, position: i, created_at: NOW.toISOString() }));
+
 /** Every table the check answers for. One not named here gets `plainRows`, or none under Finance and settings. */
 const ROWS = {
-  ...finance, ...travel, beliefs,
+  ...finance, ...travel, beliefs, projects, project_pictures: pictures,
   belief_revisions: beliefs.slice(0, 2).flatMap(({ id }) => times(2, i => ({ id: uuid(), belief_id: id, author: 'Ann Example', quote: `An earlier invented wording ${LONG}.`, why: 'An invented earlier reason.', certainty: 'exploring', worded_at: i ? null : NOW.toISOString(), replaced_at: NOW.toISOString(), retired_at: null, change_note: i ? null : 'An invented conversation.' }))),
   movies: times(12, film), tv_shows: shows, tv_show_episodes: episodes,
   tv_show_seasons: shows.flatMap(row => row.tv_show_seasons.map(season => ({ ...season, tv_shows: row }))),
+  watchlist_rewatches: rewatches,
   inventory_items: inventory,
+  inventory_kits: kits,
+  inventory_kit_items: kits.flatMap(({ id }, i) => inventory.slice(0, 2 + (i % 4)).map(item => ({ kit_id: id, item_id: item.id, created_at: NOW.toISOString() }))),
   recipes, recipe_books: recipeBooks,
   recipe_book_entries: recipes.slice(0, 5).map(({ id }, i) => ({ recipe_id: id, recipe_book_id: recipeBooks[i % 2].id, created_at: NOW.toISOString() })),
   recipe_cooks: recipes.flatMap(({ id }) => times(3, i => ({ id: uuid(), recipe_id: id, made_on: day(i * 30), rating: i ? 4 : null, next_time: i < 2 ? `An invented note ${LONG}.` : null, created_at: NOW.toISOString() }))),
@@ -130,6 +156,7 @@ const ROWS = {
     ['experience', { title: 'Sample analyst', company: 'Apex Aerospace', location: 'Leeds', start_date: 'Mar 2023', end_date: 'Dec 2024', employment_type: 'Full-time' }],
     ['education', { degree: `Example degree in ${LONG}`, school: 'Sample University', location: 'York', start_date: 'Sep 2019', end_date: 'Jun 2022' }],
   ].map(([section, metadata], order) => ({ key: `${section}_${order}`, section, metadata: { logo_url: '', ...metadata }, content: '', order, updated_at: NOW.toISOString() })),
+  thoughts,
   links: plainRows('links').map(row => ({ ...row, category: 'Websites' })),
 };
 /** Invented answers for the database functions a page needs to draw its rows. */

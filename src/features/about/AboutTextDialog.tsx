@@ -8,7 +8,7 @@ import { supabaseTableQuery } from '@/hooks/useSupabaseTable';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { flushPublicQueryPersistence } from '@/lib/query-cache-persistence';
-import { differs, useAskToDiscard } from './useAskToDiscard';
+import { differs, useAskToDiscard } from '@/hooks/useAskToDiscard';
 import { useSaveOnce } from './useSaveOnce';
 
 interface AboutTextDialogProps {

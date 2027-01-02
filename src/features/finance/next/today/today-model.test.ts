@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BankAccount, RecurringBill } from '@/features/finance/finance-types';
 import { cardLimits } from '@/lib/finance/credit-health';
-import { canTick, dayLabel, keptTicks, limitRows, signedGBP, untilLabel } from './today-model';
+import { comingMoney, canTick, dayLabel, keptTicks, limitRows, signedGBP, untilLabel } from './today-model';
 
 const today = '2026-12-21';
 const bill = (over: Partial<RecurringBill>): RecurringBill =>
@@ -76,4 +76,18 @@ describe('keptTicks', () => {
     expect(keptTicks([310, -90])).toEqual([-200, 0, 200, 400]);
     expect(keptTicks([0, 0])).toEqual([]);
   });
+});
+
+it('brings the next pay and the week of bills together, late ones first, whichever account pays them', () => {
+  const bill = (billId: string, date: string) => ({ billId, name: billId, amount: 10, date, status: 'due' as const });
+  const event = (billId: string, date: string) => ({ kind: 'bill' as const, billId, label: billId, amount: 10, date });
+  const forecast = {
+    available: false as const, reason: 'no_cash_account' as const, points: [], unplaced: [],
+    overdue: [bill('late', '2027-03-08')],
+    excluded: [bill('on-card', '2027-03-12'), bill('old', '2027-03-01')],
+    events: [event('today', '2027-03-10'), event('last-day', '2027-03-16'), event('next-week', '2027-03-17'), { kind: 'pay' as const, label: 'Payday', amount: 1000, date: '2027-03-25' }, { kind: 'pay' as const, label: 'Payday', amount: 1000, date: '2027-04-25' }],
+  };
+  const coming = comingMoney(forecast, '2027-03-10');
+  expect(coming.pay).toEqual({ date: '2027-03-25', amount: 1000 });
+  expect(coming.bills.map(b => [b.billId, b.late])).toEqual([['late', true], ['today', false], ['on-card', false], ['last-day', false]]);
 });

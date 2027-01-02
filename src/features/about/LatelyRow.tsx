@@ -5,7 +5,8 @@ import { recordAddress } from '@/collections/record-address';
 import { collectionQuery } from '@/collections/useCollection';
 import { Skeleton } from '@/components/ui/skeleton';
 import { booksCollection, type BookRow } from '@/features/books/books';
-import { projectsCollection, type ProjectRow } from '@/features/projects/projects';
+import { projectAddress, projectsCollection, type ProjectRow } from '@/features/projects/projects';
+import { thoughtAddress, londonToday } from '@/features/thoughts/piece';
 import { useVisitedCities } from '@/features/travel/useVisitedCities';
 import { latestCity, newestOf } from './fact-cards';
 
@@ -32,9 +33,11 @@ const lastEssayQuery = queryOptions({
   queryFn: async () => {
     const { data, error } = await supabase
       .from('thoughts')
-      .select('id, title')
+      .select('title, slug')
       .eq('category', 'essay')
-      .order('created_at', { ascending: false })
+      // The owner may read drafts too, and Home shows none.
+      .lte('published_on', londonToday())
+      .order('published_on', { ascending: false })
       .limit(1);
     if (error) throw error;
     return data[0] ?? null;
@@ -56,9 +59,9 @@ export function LatelyRow() {
   const items = [
     book && { label: 'Reading', value: book.title, to: recordAddress('/books', book.id) },
     series.data && { label: 'Last series watched', value: series.data, to: '/watchlist/diary' },
-    project && { label: 'Building', value: project.title, to: recordAddress('/projects', project.id) },
+    project && { label: 'Building', value: project.title, to: projectAddress(project) },
     city && { label: 'Latest city on my map', value: city.city_name, to: '/travel' },
-    essay.data && { label: 'Latest essay', value: essay.data.title, to: recordAddress('/thoughts', essay.data.id) },
+    essay.data && { label: 'Latest essay', value: essay.data.title, to: thoughtAddress(essay.data) },
   ].filter((item) => !!item);
 
   // All at once: parts arriving one by one would push the page down each time.
