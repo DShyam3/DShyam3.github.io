@@ -25,6 +25,7 @@ export function RegularsCard({ places, comparable }: Regulars) {
   const kind = kinds.some(([key]) => key === picked) ? picked : kinds[0]?.[0];
   if (!kind) return null;
   const rows = places.filter(place => place.kind === kind);
+  const shown = all ? rows : rows.slice(0, ROWS);
   const { spent, before, up, down } = sumOf(rows);
   const most = Math.max(...rows.flatMap(place => [place.spent, comparable ? place.before : 0]));
   const change = comparable && changeText(spent, before, 'the 12 months before');
@@ -32,6 +33,7 @@ export function RegularsCard({ places, comparable }: Regulars) {
     up && `${up.name} ${formatGBP(up.spent - up.before)} more`,
     down && `${down.name} ${formatGBP(down.before - down.spent)} less`,
   ].filter(Boolean).join(', ') : '';
+  const hasBefore = comparable && shown.some(place => place.before > 0);
   return (
     <section aria-label="Your regulars" className={cn(CARD, 'flex min-w-0 flex-col gap-4 p-4 sm:p-6')}>
       <div className="flex items-baseline justify-between gap-3">
@@ -44,8 +46,20 @@ export function RegularsCard({ places, comparable }: Regulars) {
         {change && <p className="text-sm tabular-nums">{change}</p>}
         {moved && <p className="text-sm tabular-nums text-muted-foreground [overflow-wrap:anywhere]">Most changed: {moved}</p>}
       </div>
+      {hasBefore && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-2">
+            <span aria-hidden="true" className="ticks inline-block h-3 w-4 bg-chart-2" />
+            Last 12 months
+          </span>
+          <span className="inline-flex items-center gap-2">
+            <span aria-hidden="true" className="ticks inline-block h-2 w-4 bg-input" />
+            12 months before
+          </span>
+        </div>
+      )}
       <ul className="-mx-2">
-        {(all ? rows : rows.slice(0, ROWS)).map(place => (
+        {shown.map(place => (
           <li key={place.key}>
             <button type="button" onClick={() => openThing(keyOf('shop', place.shop))} className={cn('flex w-full min-w-0 items-start gap-3 rounded-xl px-2 py-2 text-sm', PRESS)}>
               <ThingFace thing={keyOf('shop', place.shop)} className="size-8" />
