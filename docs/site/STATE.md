@@ -2,14 +2,16 @@
 
 Updated 2027-01-02 · [Site plan](PLAN.md) · [All apps](../README.md) · [Audit](../FEATURE_AUDIT.md) · [Roadmap](../ROADMAP.md)
 
-## Order of a list (SIT-F6): built, not published
-On `claude/list-order-06a94f`, cut from `main` at `62bd2143`; no database change. Books, Recipes, Links and Inspiration have a sort choice; the first keeps the order they had. On a phone, Links and Inspiration now keep their category under Filters, beside the order. The sort box is 24px wider on every list, so "Newest first" fits on one line.
-No real book has a rating and no real recipe a time yet, so "Highest rated" and "Quickest" do not show. Left: LIN-F3, links grouped by site.
-Lint, typecheck (app and functions), 5,591 tests, the build, Impeccable, and `check:layout` at both sizes on the four pages, Photos and Inventory pass. Every order was pressed in Chrome at 435 and 1440px with invented rows, on the shelf, list, map and cookbook wall. `reviewer` read it once; its two points are fixed, not reviewed again. Not checked: signed in, a real iPhone.
+## Banks on opening, names that open, order of a list
+FIN-F35, FIN-F46, TRA-F29 and SIT-F6, joined and published to `main` on 2027-01-02. Check the [Pages workflow](https://github.com/DShyam3/DShyam3.github.io/actions/workflows/deploy.yml) for the pushed commit. No database or server change. Details are in [Finance](../finance/STATE.md) and [Travel](../travel/STATE.md).
+Joined: lint 0/0, both typechecks, 5,629 app and 279 Edge tests, the build and Impeccable pass. `check:layout` passes on every page at five widths and both text sizes; the pages that reloaded during the first, cold run passed on a second. A second review (Opus) of the whole found two small points, both fixed.
+On a phone, Links and Inspiration now keep their category under Filters, beside the order. No real book has a rating and no real recipe a time yet, so "Highest rated" and "Quickest" do not show. Left: LIN-F3, links grouped by site.
+Not checked: signed in on the live site, real rows, a real bank sync, a real iPhone, Safari.
+Left: `CommandDock.tsx` closes the open record before a search result, which Travel no longer needs. Automatic bank syncs are listed as Manual.
 
 ## Taps through the loading screen, and Undo for favourites
 Live since 2027-01-02, `main` at `37672673`: the loading screen catches every tap until it is gone. Reproduced, then checked in Chromium with and without Reduce Motion; not on a real iPhone.
-Built on `claude/elegant-mccarthy-x2jil7`, **not published**: Undo after removing a favourite. Tried with invented films.
+Also live, `main` at `62bd2143`: Undo after removing a favourite. Tried with invented films.
 
 ## Live: FIN-F9, FIN-F10, NEW-F7, PHO-F4, part of REC-F12
 Live since 2027-01-02, `main` at `c06adb22`; [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53268666864) passed. No database change.

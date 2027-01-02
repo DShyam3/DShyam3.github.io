@@ -7,8 +7,8 @@ Updated 2027-01-02. The [Travel plan](PLAN.md) has 27 open features in six group
 - Production migration `20261228093000` is applied and recorded. Row-level security is enabled on trip purposes. Anonymous access to the table and restore function is denied. Security advisors reported no error-level issues. The local rollback test passed.
 - The site backup uses the trip ID for purpose records. Deleting a trip refreshes packing and purpose data before a new export.
 
-## Built, not published
-**What is named opens** (TRA-F29) is committed on the local branch `claude/travel-everything-opens-02459f`, cut from `main` at `62bd2143`. It is not pushed, merged or live. No migration or Edge Function changed.
+## What is named opens (TRA-F29)
+Published to `main` on 2027-01-02, with the site's [other changes of the day](../site/STATE.md). No migration or Edge Function changed.
 
 | Check, 2027-01-02 | Result |
 |---|---|
@@ -17,11 +17,10 @@ Updated 2027-01-02. The [Travel plan](PLAN.md) has 27 open features in six group
 | Travel layout | Both display sizes passed at five widths |
 | Browser, invented rows | Chrome at 430px and 1440px, as owner and visitor: opening, Back, Forward, reload, closing, missing and private links, signing out |
 | Impeccable | Source clean but for two advisory notes on `src/theme/motion.css`, which this work does not touch |
-| Review | One pass. Its bug and the faults inside Travel are fixed; the fixes had no second review |
+| Review | Two passes. The bug and faults found in the first are fixed; the second found none |
 | Floorplan | Not refreshed: this checkout has no map |
 
 Still open, outside the Travel folder:
-- `src/lib/last-address.ts` does not know `city` and `item`, so reloading with one open loses the scroll place beneath it. Add both to `OVER`.
 - `CommandDock.tsx` still closes the open record before a search result. Travel no longer needs it to.
 - A link to a private city shows a visitor nothing, but its text holds the country code and coordinates. The owner decides whether that is acceptable.
 

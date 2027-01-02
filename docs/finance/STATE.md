@@ -1,6 +1,6 @@
 # Finance state
 
-Updated 2027-01-02 · `claude/finance-fresh-on-open-c4566c` · [Plan](PLAN.md)
+Updated 2027-01-02 · `main` · [Plan](PLAN.md)
 
 ## Local snapshot comparison
 
@@ -13,7 +13,7 @@ FIN-F53, and the ISA figure by hand (FIN-B9, with `20261227173000_finance_isa_pa
 
 ## Now
 
-- **Built, not published**, on `claude/finance-fresh-on-open-c4566c`, cut from `main` at `62bd2143`: FIN-F35 (banks refreshed when Finance opens and the last sync is over six hours old) and FIN-F46 (each account's last payment date, and From a file). No migration, no deploy. Pressed in Chrome with invented rows and a stand-in for the banks; no real sync was run. The owner has to agree before it is merged.
+- Published to `main` on 2027-01-02, with the site's [other changes of the day](../site/STATE.md): FIN-F35 (banks refreshed when Finance opens and the last sync is over six hours old) and FIN-F46 (each account's last payment date, and From a file). No migration, no function deployed. Pressed in Chrome with invented rows and a stand-in for the banks; no real sync was run. First thing to look at: open Finance six hours after the last sync.
 - Live since 2027-01-02, `main` at `4201c71a`: a Finance card on the site's [Today](../today/FEATURES.md) page, drawn by the same session. Not seen on real rows.
 - The January batch is on `main` at `eee354bb` since 2027-01-01. Its [Pages run](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53133255683) passed. No finance table changed.
 - Cash flow's In, Out and Kept now sit on one chart and choose what it draws; Today's limits moved under the dial. Part of the [map theme](../site/STATE.md#voyagers-chart-theme). Not seen on real rows.
@@ -58,5 +58,5 @@ FIN-F53, and the ISA figure by hand (FIN-B9, with `20261227173000_finance_isa_pa
 
 | Check | Date | Result |
 |---|---|---|
-| FIN-F35, FIN-F46 | 2027-01-02 | Lint 0/0, typecheck, 360 files and 5,605 tests, build, Impeccable 0 (2 advisories, not in Finance), `check:layout` on `/finance` at both sizes, 0 faults. Review (Opus): 8 findings, all fixed, not reviewed again |
+| FIN-F35, FIN-F46 | 2027-01-02 | Lint 0/0, typecheck, 360 files and 5,605 tests, build, Impeccable 0 (2 advisories, not in Finance), `check:layout` on `/finance` at both sizes, 0 faults. Review (Opus): 8 findings, all fixed. Reviewed again when joined: one rare stale notice, fixed from reading the code, never reproduced |
 | FIN-F1, FIN-F2 with WAT-F1, WAT-F14 | 2026-12-27 | Lint, typecheck, tests, build, Impeccable 0 (3 advisories), `check:layout` on `/finance` and `/watchlist`, 0 faults. Review (Opus): 7 findings, all fixed, not reviewed again |

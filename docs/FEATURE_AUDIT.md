@@ -62,14 +62,14 @@ Each ID appears once in this table. A row shows where to review related work tog
 | Page simplification | SIT-F26 FIN-C4 PHO-F7 | Review the primary action in each app. Pair each change with its phone check. |
 | Device and component checks | SIT-F15 SIT-F19 SIT-F23 SIT-C2 SIT-C9 FIN-F23 | Share invented data and layout checks. A public Finance demo needs its own isolation. |
 | Visual direction | SIT-F18 SIT-F20 ABO-F5 ABO-F7 | Review one sample first. Keep Home's portrait and tiles optional. |
-| Find and open records | SIT-F3 SIT-F4 NEW-F11 PRO-F4 TRA-F29 | Reuse addresses and filters. Check private results, Back and direct entry. |
+| Find and open records | SIT-F3 SIT-F4 NEW-F11 PRO-F4 | Reuse addresses and filters. Check private results, Back and direct entry. |
 | Access and publishing | SIT-F5 SIT-F11 BEL-C2 THO-F1 THO-F2 THO-F3 | Test guest, owner and draft visibility. Keep authentication changes separate from editing. |
 | Record links | SIT-F9 REC-F7 BEL-F4 FIN-F18 INV-F11 INS-F4 PHO-F5 PHO-F6 TRA-F14 THO-F6 | Try a cookbook first. Require permission on both ends of every link. |
 | Calendar and dates | SIT-F8 SIT-F22 TRA-F6 TRA-F11 TRA-F25 WAT-F5 WAT-F10 IDE-7 IDE-4 | Read dates once per app. Preserve local days and private calendars. Decide if Today covers Life Admin. |
 | Recovery and offline use | TRA-F3 SIT-F30 SIT-F10 SIT-F16 SIT-F17 | Prove a round trip with invented data. Decide what may persist before private offline access. |
 | Files and previews | SIT-F7 SIT-F12 BOO-C4 PHO-F3 TRA-F9 TRA-F10 TRA-F13 TRA-F16 | Reuse display sizes and file checks. Verify references before deletion. Keep local originals distinct. |
 | URL capture and reading | LIN-F6 LIN-F7 LIN-F8 ART-F3 ART-F4 ART-F6 THO-F4 THO-F5 THO-F12 BOO-F6 | Share safe fetch and word counts. Preserve private text, attribution and source-specific notes. |
-| Collections and ordering | SIT-F6 SIT-F25 LIN-F2 LIN-F3 LIN-F4 LIN-F5 LIN-F9 LIN-C1 INV-F5 | Reuse manual order and filters. Keep owner preferences separate from public votes. |
+| Collections and ordering | SIT-F25 LIN-F2 LIN-F3 LIN-F4 LIN-F5 LIN-F9 LIN-C1 INV-F5 | Reuse manual order and filters. Keep owner preferences separate from public votes. |
 | Recipes and place | REC-F12 | Picture pins and the country search exist; more towns are known and a recipe folds. Moving the globe to shared code is open. The map reads a recipe's country and typed place. |
 | Boards and projects | INS-F5 INS-F1 INS-F2 INS-F3 PRO-F2 PRO-F3 PRO-F5 PRO-F6 PRO-F7 | Reuse galleries and links where useful. A project viewer has separate file needs. |
 | Books and imports | BOO-F4 BOO-F14 BOO-F5 BOO-F7 BOO-F9 BOO-F8 BOO-F11 BOO-C2 BOO-C3 | Agree on identity and reading state before adding new sources or annual counts. |
@@ -80,7 +80,7 @@ Each ID appears once in this table. A row shows where to review related work tog
 | Discover ranking and reasons | WAT-F24 WAT-F25 | Reuse the trend feeds and film and series scores to explain a match. Keep the current exclusions. |
 | Watchlist sources and lists | WAT-F7 WAT-F15 WAT-F18 WAT-F12 | Use existing service data first. Check source availability before new integrations. |
 | News catalogue and feeds | NEW-F2 NEW-F3 NEW-F4 NEW-F5 NEW-F6 NEW-F8 NEW-F9 NEW-C3 NEW-C4 | Reuse stored scores. Separate changed values, price history and feed freshness. |
-| Finance files and sources | FIN-B5 FIN-F8 FIN-F31 FIN-F35 FIN-F36 FIN-F46 FIN-F38 INV-F9 | Use private files and explicit review. A page preload must never trigger a bank refresh. |
+| Finance files and sources | FIN-B5 FIN-F8 FIN-F31 FIN-F36 FIN-F38 INV-F9 | Use private files and explicit review. A page preload must never trigger a bank refresh. |
 | Payments and reconciliation | FIN-F19 FIN-F20 FIN-F29 FIN-F30 FIN-F39 FIN-F42 FIN-F43 | Undo keeps a payment's identity, split and matches; anything new must too. Review the other parts of F20 separately. |
 | Budgets and cash flow | FIN-F11 FIN-F12 FIN-F16 FIN-F33 FIN-F34 FIN-F37 | Reuse totals and dates. Keep reminders independent from budget transfers. |
 | Planning and goals | FIN-F15 FIN-F17 FIN-F27 FIN-F28 FIN-F25 FIN-F40 FIN-F44 IDE-5 | Keep debt comparisons and personal goals distinct. Reuse recorded payments and milestones. |

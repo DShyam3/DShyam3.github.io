@@ -1,8 +1,8 @@
 # Books state
 Updated 2027-01-02. What is left is in [PLAN.md](PLAN.md).
 
-## Order of the shelf and list (SIT-F6): built, not published
-On `claude/list-order-06a94f`. Checks and what is open are in [the site's state](../site/STATE.md).
+## Order of the shelf and list (SIT-F6): published 2027-01-02
+Checks and what is open are in [the site's state](../site/STATE.md).
 
 ## Cover flash while scrolling the shelf: fix live 2027-01-01, not confirmed
 `main` at `ebb23c67`, [Pages run](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53193035059) passed.
