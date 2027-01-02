@@ -3,6 +3,8 @@ import { Link, Navigate, useLocation, useNavigate, useNavigationType } from 'rea
 import { Button } from '@/components/ui/button';
 import { afterTyping } from '@/hooks/useChoice';
 import { addMonths, toISODate } from '@/lib/finance/dates';
+import { cardAccountIdsOf } from '@/lib/finance/people';
+import { withoutSavings } from '@/lib/finance/savings-payments';
 import { formatDayMonth } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 import { useFinanceData } from '../../FinanceDataContext';
@@ -21,6 +23,8 @@ import {
 } from './activity-model';
 import { yearBefore } from './cash-flow-model';
 import { KINDS, PaymentList, SORTS } from './PaymentList';
+import { regularsOf } from './regulars';
+import { RegularsCard } from './RegularsCard';
 import {
   carryText, categoryGroups, changeText, groupPick, justThis, leftText, samePick, spendingView, spends, spentByYear,
   type CategoryGroup, type CategoryPick, type Shop, type YearSpend,
@@ -40,7 +44,7 @@ export default function SpendingPage({ possibleTransfers, toReview }: {
   /** How many things are waiting in Review. */
   toReview: number;
 }) {
-  const { mockTransactions: transactions, bankAccounts, spendingLedger, budgetCategories, budgets, paymentSplits, transferExcludedIds, profiles, profileId } = useFinanceData();
+  const { mockTransactions: transactions, bankAccounts, spendingLedger, budgetCategories, budgets, paymentSplits, transferExcludedIds, profiles, profileId, dismissedSuggestions } = useFinanceData();
   const { categoryLedger, exclusionsUnreliable } = useSpendingLedger();
   const { links } = useThings();
   const today = toISODate(new Date());
@@ -129,6 +133,10 @@ export default function SpendingPage({ possibleTransfers, toReview }: {
   const within = useMemo(() => (narrowed ? new Set(matched.map(tx => tx.id)) : null), [narrowed, matched]);
   const spent = useMemo(() => spends(categoryLedger, budgets, today), [categoryLedger, budgets, today]);
   const view = useMemo(() => spendingView(spent, { from, to, category, shop, within }), [spent, from, to, category, shop, within]);
+  const regulars = useMemo(
+    () => regularsOf({ ledger: withoutSavings(spendingLedger, budgetCategories), cardIds: cardAccountIdsOf(bankAccounts), dismissed: dismissedSuggestions, today }),
+    [spendingLedger, budgetCategories, bankAccounts, dismissedSuggestions, today],
+  );
   const firstMonth = months[months.length - 1] ?? thisMonth;
   const firstDay = useMemo(() => transactions.reduce((first, tx) => (tx.date < first ? tx.date : first), today), [transactions, today]);
   // A year still running is measured against the same days of the one before, and only when the records reach back over
@@ -232,6 +240,7 @@ export default function SpendingPage({ possibleTransfers, toReview }: {
           <div className="grid min-w-0 gap-4 lg:gap-6 [@container(min-width:60rem)]:row-span-2">
             <Categories groups={groups} wholes={wholes} picked={category} onPick={pick} />
             <Shops shops={view.shops} total={view.shops.reduce((sum, s) => sum + s.amount, 0)} picked={shop} onPick={next => change({ shop: next })} />
+            <RegularsCard {...regulars} />
             {profiles.length > 1 && <Link to={pathForTab('transfers')} className={cn(LINK, 'px-4 sm:px-6')}>Money between profiles →</Link>}
           </div>
         )}

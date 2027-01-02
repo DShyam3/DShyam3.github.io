@@ -79,7 +79,12 @@ const hiding = [...times(5, i => payment('Example Dental Plan', 'Health', 14.2, 
   ...times(7, i => payment('EE Limited', 'Utilities', 21.5, day(i * 30 + 400), 0)), ...times(6, i => payment('PureGym', 'Health', 24.5, day(i * 30 + 300), 0)), ...times(5, i => payment('Apple / iTunes', 'Entertainment', 6.49, day(i * 30 + 200), 0)),
   // One just started, one that comes yearly, and a card known only from a file that ends weeks ago.
   payment('Netflix', 'Entertainment', 7.5, day(4), 0), payment('Vehicle Tax', 'Transport', 33, day(150), 0),
-  { ...payment('Mock Books', 'Hobbies', 9, day(40), 0), id: 'statement_example', account_id: filed.id, bank_account_id: filed.id }];
+  { ...payment('Mock Books', 'Hobbies', 9, day(40), 0), id: 'statement_example', account_id: filed.id, bank_account_id: filed.id },
+  // Old enough for the year before to be compared with.
+  payment('Mock Books', 'Hobbies', 9, day(760), 0),
+  // Places gone back to, for Your regulars: one new, one dearer than before, one long, and one no longer visited.
+  ...[['Greggs', 2.35, 9, 13], ['Subway', 7.49, 12, 21], ['Subway', 6.99, 5, 380], ['Costa', 4.1, 11, 400], [`Diner ${LONG}`, 1234.5, 6, 30], ['Starbucks', 4.6, 6, 50], ['McDonalds', 8.2, 7, 40], ['Pret A Manger', 6.1, 6, 60]]
+    .flatMap(([name, amount, visits, from]) => times(visits, i => payment(name, 'Eating out', amount, day(from + i * 20), 0)))];
 const debt = (name, type, balance, more) => ({ ...money(), name, type, balance, original_amount: balance * 1.5, interest_rate: 4.3, min_payment: 180, lender: 'Sample Finance', color: null, course_end_date: null, draws: [], final_payment: 0, notes: null, payoff_date: null, rate_periods: [], repayment_type: 'amortising', start_date: '2024-01-01', student_loan_plan: null, write_off_years: null, ...more });
 
 const finance = {

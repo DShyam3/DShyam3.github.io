@@ -163,3 +163,13 @@ describe('merchantPatternFor', () => {
     expect(merchantPatternFor('O2 UK')).toBe('o2 uk');
   });
 });
+
+describe('brands the directory lists for their logo alone', () => {
+  it('files places to eat, food shops and getting about, so none reads as a subscription', () => {
+    expect(['Itsu', 'PIZZA EXPRESS 123', 'GAILS BAKERY', 'LEON', 'NISA LOCAL', 'TEXACO', 'FOREST'].map(merchantCategoryFor))
+      .toEqual(['Food & Drink', 'Food & Drink', 'Food & Drink', 'Food & Drink', 'Food & Drink', 'Transportation', 'Transportation']);
+  });
+  it('leaves a name that only shares the word', () => {
+    expect(['LEON EXAMPLE', 'FOREST HOLIDAYS', 'Cloudflare'].map(merchantCategoryFor)).toEqual([null, null, null]);
+  });
+});

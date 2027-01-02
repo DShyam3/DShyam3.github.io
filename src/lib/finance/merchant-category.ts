@@ -28,6 +28,8 @@ export type DirectoryCategory =
   | 'Self Care'
   | 'Other';
 
+const of = (category: DirectoryCategory, slugs: string): Record<string, DirectoryCategory> => Object.fromEntries(slugs.split(' ').map(slug => [slug, category]));
+
 /** By canonical slug (`merchant-directory.ts`). Banks, brokers and employers are left out on purpose. */
 const BRAND_CATEGORY: Record<string, DirectoryCategory> = {
   tesco: 'Food & Drink', sainsburys: 'Food & Drink', asda: 'Food & Drink', morrisons: 'Food & Drink',
@@ -40,6 +42,10 @@ const BRAND_CATEGORY: Record<string, DirectoryCategory> = {
   subway: 'Food & Drink', kfc: 'Food & Drink', 'burger-king': 'Food & Drink', dominos: 'Food & Drink',
   'papa-johns': 'Food & Drink',
   wetherspoon: 'Food & Drink', popworld: 'Food & Drink', 'revolution-bars': 'Food & Drink',
+  // Brands the directory lists for their logo alone: places to eat, food shops, then getting about.
+  ...of('Food & Drink', 'all-bar-one ask-italian autogrill be-at-one beefeater bella-italia big-easy black-sheep-coffee blank-street blues-kitchen caffe-nero chipotle chopstix dishoom dunkin five-guys franco-manca frankie-and-bennys gails gdk greene-king harvester honest-burgers itsu joe-and-the-juice knoops krispy-kreme las-iguanas leon mitchells-and-butlers o-neills pizza-express pizza-hut popeyes prezzo shake-shack simmons-bars slug-and-lettuce tgi-fridays tim-hortons toby-carvery too-good-to-go tortilla turtle-bay walkabout wasabi wendys wingstop yo-sushi zizzi'),
+  ...of('Food & Drink', 'albert-heijn carrefour farmfoods ica mercadona nisa ocado one-stop premier-stores rewe spar whole-foods-market'),
+  ...of('Transportation', 'apcoa applegreen arriva avanti-west-coast dott first-bus flixbus forest greater-anglia hozah justpark lime lothian-buses megabus national-express ncp parkingeye paybyphone plymouth-citybus reading-buses scotrail south-western-railway southeastern stagecoach texaco thameslink trainpal trentbarton'),
 
   amazon: 'Shopping', ebay: 'Shopping', argos: 'Shopping', 'john-lewis': 'Shopping', ikea: 'Shopping',
   screwfix: 'Shopping', 'b-q': 'Shopping', currys: 'Shopping', zara: 'Shopping', 'h-m': 'Shopping',
@@ -150,9 +156,8 @@ const categoryFromSpelling = (raw: string): DirectoryCategory | null => {
   }
   if (namesOtherBusiness(raw)) return null;
   const merchant = resolveMerchant(raw);
-  if (!merchant.known) return null;
-  if (EVERYDAY_WORD_BRANDS.has(merchant.slug) && !isPlainSpelling(alias)) return null;
-  return BRAND_CATEGORY[merchant.slug] ?? null;
+  if (merchant.known && EVERYDAY_WORD_BRANDS.has(merchant.slug) && !isPlainSpelling(alias)) return null;
+  return BRAND_CATEGORY[merchant.known ? merchant.slug : brandOf(raw)?.slug ?? ''] ?? null;
 };
 
 /**

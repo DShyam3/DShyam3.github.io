@@ -140,7 +140,7 @@ export default function MerchantsPage() {
                 </SelectContent>
               </Select>
             )}
-            <div role="group" aria-label="Year" className={SEG_BOX}>
+            <div role="group" aria-label="Year" className={cn(SEG_BOX, 'flex-wrap')}>
               {years.slice(0, YEAR_BUTTONS).map(y => <Seg key={y} on={year === y} onClick={() => pick(y)}>{y}</Seg>)}
               <Seg on={year === 'all'} onClick={() => pick('all')}>All</Seg>
             </div>

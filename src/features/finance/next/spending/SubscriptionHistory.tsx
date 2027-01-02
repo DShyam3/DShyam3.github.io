@@ -113,7 +113,7 @@ export function AllTime({ every, today }: { every: readonly SubscriptionSpend[];
     <section aria-label="All time" className={cn(CARD, 'flex min-w-0 flex-col gap-4 p-4 sm:p-6')}>
       <div>
         <h2 className="text-base font-bold">All time</h2>
-        <p className={cn(FIGURE, 'font-mono text-3xl')}>{formatWholeGBP(total)}</p>
+        <p className={cn(FIGURE, 'font-mono text-2xl')}>{formatWholeGBP(total)}</p>
         <p className="text-sm text-muted-foreground">since {formatMonthYear(since)}, less refunds and what people paid back</p>
       </div>
       <Choices<'what' | 'year'> label="Split by" value={by} options={[['what', 'What for'], ['year', 'Year']]} onChange={setBy} />
