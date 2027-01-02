@@ -39,6 +39,7 @@ import {
   type TabKey,
 } from './finance-lazy-surfaces';
 import { again } from './section-chunks';
+import { useRefreshOnOpen } from './refresh-on-open';
 import { useTrueLayer } from './useTrueLayer';
 import { announceTrueLayerLink, consumeTrueLayerConnectIntent, consumeTrueLayerOAuthState, TRUE_LAYER_CONNECT_PARAM, trueLayerReconnectId } from './truelayer-oauth';
 import { useSpendingLedger } from './useSpendingLedger';
@@ -225,7 +226,7 @@ function FinanceView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const { isAdmin, isAuthLoading } = useAuth();
+  const { isAdmin, confirmedAdmin, isAuthLoading } = useAuth();
   const { toast } = useToast();
   const { askDelete, deleteDialog } = useDeleteConfirm();
 
@@ -252,13 +253,19 @@ function FinanceView() {
   const {
     trueLayerStatus,
     isSyncingTrueLayer,
+    syncFailed,
     syncAvailableAt,
     setIsConnectingTrueLayer,
     checkTrueLayerConnection,
     connectTrueLayer,
     syncTrueLayer,
+    syncQuietly,
+    bankBusy,
     callTrueLayerEdgeFunction,
   } = useTrueLayer(refreshAfterBankSync);
+  // The banks are the owner's own, whichever profile is shown.
+  const ownProfile = profiles.some(p => p.id === profileId && p.isSelf);
+  useRefreshOnOpen(isAdmin && confirmedAdmin && ownProfile && hasLoaded && !loadingDb && !nothingLoaded, bankBusy, () => { void syncQuietly(); });
 
   // Dynamic Budget Presets loaded from Supabase or Fallback
 
@@ -692,6 +699,7 @@ function FinanceView() {
     <BankSyncStatus
       status={trueLayerStatus}
       isSyncing={isSyncingTrueLayer}
+      unfinished={syncFailed}
       syncAvailableAt={syncAvailableAt}
       onSync={syncTrueLayer}
       // Words, not a fourth pill under the three above it.

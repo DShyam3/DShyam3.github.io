@@ -29,6 +29,8 @@ const CONSENT_WARNING_DAYS = 14;
 interface BankSyncStatusProps {
   status: TrueLayerStatus | null;
   isSyncing: boolean;
+  /** The last sync from this page broke off, which the history cannot show when the server was never reached. */
+  unfinished: boolean;
   syncAvailableAt: number | null;
   onSync: () => void;
   className?: string;
@@ -60,7 +62,7 @@ const runDetail = (entry: BankSyncHistoryEntry) =>
     ? 'The nightly sync left no record for this night'
     : `${entry.connections_synced} bank${entry.connections_synced === 1 ? '' : 's'} · ${entry.transactions_synced} transactions read · ${(entry.duration_ms / 1000).toFixed(1)}s`;
 
-export function BankSyncStatus({ status, isSyncing, syncAvailableAt, onSync, className }: BankSyncStatusProps) {
+export function BankSyncStatus({ status, isSyncing, unfinished, syncAvailableAt, onSync, className }: BankSyncStatusProps) {
   const [open, setOpen] = useState(false);
   // Reset on each open, so "missed" and "next sync" reflect when the card
   // was looked at rather than when the page loaded.
@@ -86,7 +88,7 @@ export function BankSyncStatus({ status, isSyncing, syncAvailableAt, onSync, cla
   // since fixed is history and raises nothing.
   const latest = history[0];
   const latestNightly = history.find(entry => entry.trigger === 'scheduled');
-  const needsAttention = [latest, latestNightly].some(entry => entry !== undefined && entry.status !== 'success');
+  const needsAttention = unfinished || [latest, latestNightly].some(entry => entry !== undefined && entry.status !== 'success');
 
   const triggerButton = (
     <Button
@@ -119,6 +121,7 @@ export function BankSyncStatus({ status, isSyncing, syncAvailableAt, onSync, cla
               ? <CooldownCountdown until={syncAvailableAt} />
               : 'Sync now'}
         </Button>
+        {unfinished && <p className="text-xs text-destructive">The last sync did not finish.</p>}
 
         <ul className="shrink-0 space-y-1" aria-label="Banks">
           {connections.map(connection => {

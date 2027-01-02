@@ -11,7 +11,7 @@ import type { BankAccount } from '../../finance-types';
 import { pathForTab } from '../../surfaces';
 import { ShareBar } from '../links/pieces';
 import { OpenRow, ROW } from '../ui';
-import { accountTail, FEED_WORDS, feedOf, linkNote, linkSentence, owedWord, plural, pounds, type BankLink } from './accounts-model';
+import { accountTail, FEED_WORDS, feedOf, lastPaymentDay, linkNote, linkSentence, owedWord, plural, pounds, type BankLink, type LastPayment } from './accounts-model';
 
 const LINE = 'border-t border-border first:border-t-0';
 
@@ -32,11 +32,29 @@ export const RenewLine = ({ link, bank, onRenew, busy }: { link: BankLink; bank:
   </div>
 );
 
-/** Who keeps an open account up to date. Says nothing of a bank's account until the connections have been read. */
-export function FeedSign({ account, link, known, follows }: { account: BankAccount; link: BankLink | undefined; known: boolean; follows?: boolean }) {
-  const feed = feedOf(account, link, follows);
-  if (account.closedOn || (!known && account.id.startsWith('tl_'))) return null;
-  return <span className={cn('shrink-0 whitespace-nowrap text-xs', feed === 'stopped' ? 'text-chart-4' : 'text-muted-foreground')}>{FEED_WORDS[feed]}</span>;
+/** What the list knows of how each account is kept. */
+export interface Feeds {
+  /** False until the bank connections have been read. */
+  linksKnown: boolean;
+  /** Accounts whose balance follows payments. */
+  followed: ReadonlySet<string>;
+  /** Null when the payments did not load: then no day is right, and a file cannot be told from hand. */
+  last: ReadonlyMap<string, LastPayment> | null;
+  today: string;
+}
+
+/** Who keeps an open account up to date, and the day of its last payment. */
+export function FeedSign({ account, link, feeds: { linksKnown, followed, last, today } }: { account: BankAccount; link: BankLink | undefined; feeds: Feeds }) {
+  if (account.closedOn) return null;
+  const paid = last?.get(account.id);
+  const feed = (account.id.startsWith('tl_') ? linksKnown : last) ? feedOf(account, link, followed.has(account.id), paid) : null;
+  if (!feed && !paid) return null;
+  return (
+    <span>
+      {feed && <span className={cn('whitespace-nowrap', feed === 'stopped' && 'text-chart-4')}>{FEED_WORDS[feed]}</span>}
+      {paid && <>{feed ? ' · last' : 'Last'} payment <span className="whitespace-nowrap">{lastPaymentDay(paid, today)}</span></>}
+    </span>
+  );
 }
 
 /** What is in and what is owed, never one taken from the other. */
@@ -94,16 +112,13 @@ function Fold({ face, above, children }: { face: ReactNode; above?: ReactNode; c
 }
 
 /** Every bank once, with everything it holds under it. */
-export function BankList({ banks, closed, looseShares, links, linksKnown, followed, onOpen, onRenew, renewing }: {
+export function BankList({ banks, closed, looseShares, links, feeds, onOpen, onRenew, renewing }: {
   banks: readonly BankGroup[];
   closed: readonly HeldAccount[];
   /** Shares recorded with no account to stand under. */
   looseShares: number;
   links: ReadonlyMap<string, BankLink>;
-  /** False until the bank connections have been read. */
-  linksKnown: boolean;
-  /** Accounts whose balance follows payments. */
-  followed: ReadonlySet<string>;
+  feeds: Feeds;
   onOpen: (id: string) => void;
   onRenew: (connectionId: string) => void;
   renewing: boolean;
@@ -122,7 +137,7 @@ export function BankList({ banks, closed, looseShares, links, linksKnown, follow
               <span className="truncate text-sm font-medium">{bank.name}</span>
               <span className="flex min-w-0 flex-wrap gap-x-2 text-xs text-muted-foreground">
                 <span className="max-w-full truncate">{only ? only.account.name : plural(bank.accounts.length, 'account')}</span>
-                {only && <FeedSign account={only.account} link={link} known={linksKnown} follows={followed.has(only.account.id)} />}
+                {only && <FeedSign account={only.account} link={link} feeds={feeds} />}
                 {note && <span className="font-medium text-chart-4">{note}</span>}
               </span>
             </span>
@@ -138,7 +153,7 @@ export function BankList({ banks, closed, looseShares, links, linksKnown, follow
         }
         return (
           <Fold key={bank.key} face={face} above={link && link.state !== 'ok' && <RenewLine link={link} bank={bank.name} onRenew={onRenew} busy={renewing} />}>
-            {bank.accounts.map(row => <AccountRow key={row.account.id} row={row} sign={<FeedSign account={row.account} link={link} known={linksKnown} follows={followed.has(row.account.id)} />} onOpen={onOpen} />)}
+            {bank.accounts.map(row => <AccountRow key={row.account.id} row={row} sign={<FeedSign account={row.account} link={link} feeds={feeds} />} onOpen={onOpen} />)}
           </Fold>
         );
       })}

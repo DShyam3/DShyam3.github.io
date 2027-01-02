@@ -39,7 +39,7 @@ export function consumeTrueLayerConnectIntent(storage: StorageLike, now = Date.n
   return age >= 0 && age <= TRUE_LAYER_CONNECT_INTENT_TTL_MS;
 }
 /** Matches the server's `OAUTH_STATE_TTL_MS` in `truelayer-sync`. */
-const TRUE_LAYER_OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
+export const TRUE_LAYER_OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
 
 type StorageLike = Pick<Storage, 'getItem' | 'removeItem' | 'setItem' | 'key' | 'length'>;
 

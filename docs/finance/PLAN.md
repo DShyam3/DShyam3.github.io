@@ -44,10 +44,8 @@ Found by reading the code on 2026-12-25 and 26. The fixes are live, and one row 
 | FIN-F31 | P2 | M | **Receipts on a payment**: a photo or PDF read in the browser, its lines offered as a split across categories | a table and a private folder; the reading rules in 7.P |
 | FIN-F33 | P2 | S | Cash flow's bars coloured by category, with a short run-down on hover or tap | at most about six colours, the rest as Other |
 | FIN-F34 | P2 | M | **Help to set a budget** from take-home pay: start from what was spent lately or a plain split of needs, wants and savings, then adjust | Rules only, no model |
-| FIN-F35 | P2 | S | Banks refreshed when Finance opens and the last sync is hours old | how often each bank allows it; see *Knowing sooner* |
 | FIN-F54 | P2 | M | **Load four reference lists together** on a cache miss. Recurring templates, credit bureaus, holiday defaults and budget presets can share one read. Preserve the existing cache and independent table errors. | Check admin access, caller permissions, counts, fields and unique IDs. Fall back to complete ordered pages on older databases. Never seed from a failed read. Compare with DEV-F9 and SIT-F31. Separate from bank refresh. [Audit](../ROADMAP.md#first-comparison) |
 | FIN-F36 | P2 | M | **Payslips from any employer**: when a figure is read wrong, point at the right one and it is remembered for that layout | made-up payslips from several payroll systems as tests |
-| FIN-F46 | P2 | S | The date of each account's last payment, and "from a file" told apart from "by hand" | nothing: accounts already say Linked, Not updating, From payments or By hand |
 | FIN-F51 | P3 | S | A savings rate with the day it changed, so older days keep the older rate. Until then, type the balance on the day the rate changes | a table of dated rates |
 | FIN-F48 | P2 | M | **How you compare**: pay beside the UK middle for your age, savings and wealth beside households of your age, and pay beside the world. The middle person first, the average second | official tables kept in the code with their year, compared in the browser, nothing sent. Year of birth is in Plan's settings. ONS has pay by age; the wealth by age found is for whole households, 2020 to 2022. A world source is still to be chosen |
 | FIN-F49 | P2 | M | **Payslip beside the calculator**: for each payslip, what the sums expect for tax, National Insurance and pension, and the difference | a tested month-by-month PAYE sum: today's works on a whole year, so a bonus or a new job would show false differences. Checked today: the student loan as one total for the year, and the latest ordinary payslip's tax against a twelfth of the year's |
@@ -58,7 +56,7 @@ Found by reading the code on 2026-12-25 and 26. The fixes are live, and one row 
 | FIN-F23 | P3 | M | A public demo with an invented profile, with example budgets for a few salaries | an access-rule decision as much as a page |
 | FIN-F24 | P2 | M | A catalogue of UK cards and accounts, filled by hand, beside your own: **whether the app can follow it, shown first**, then fee, rewards, what each is best used for, offers and when they end, and one marked as wanted next. Facts side by side, never a recommendation | the FCA line below |
 | FIN-F25 | P2 | S | Long-term wealth beside net worth: savings, investments, pension and assets, less loans. Current accounts and cards left out | nothing |
-| FIN-F37 | P3 | L | A message when pay lands or a subscription is taken | FIN-F35, and a record of what was sent; see *Knowing sooner* |
+| FIN-F37 | P3 | L | A message when pay lands or a subscription is taken | a record of what was sent; see *Knowing sooner* |
 | FIN-F38 | P3 | M | An Amazon order file matched to its payments, so each shows what was bought | the file Amazon sends on request; check its columns with a real one |
 | FIN-F39 | P3 | S | Needs, wants or savings changed for one payment without moving its category | nothing; the kind is set per category today |
 | FIN-F40 | P3 | M | **Life changes in What if**: graduating, a new job, a move or a child, as pay and costs that change from a date | nothing; today it tries one sum in one month |
@@ -123,8 +121,12 @@ Compared on 2026-12-26 from search results; the vendors' own pages were not reac
 
 **Knowing sooner.** Asked for as webhooks on 2026-12-26. TrueLayer's documents describe a message sent when a
 download that was asked for has finished; none was found that says a payment has just arrived. So "real time"
-means asking more often, and banks limit how often that happens while the owner is away. Today: 05:00 UTC and
-the Sync button. FIN-F35 comes first, then FIN-F37. Confirm both points with TrueLayer before building.
+means asking more often. Today: 05:00 UTC, the Sync button, and by itself when Finance opens and no bank has
+answered for over six hours ([why six](HISTORY.md)). FIN-F37 is next. TrueLayer's pages were read on 2027-01-02;
+TrueLayer itself was not asked, and no limit for a UK bank was found.
+
+Small and optional, in `truelayer-sync`: a run Finance starts by itself is logged as Manual. Telling it apart takes
+a third value in `finance_sync_log_trigger_check`, so a migration and a deploy.
 
 **Next year's rates.** 2027/28 is in and starts by itself on 6 April 2027. Not announced yet: Plan 4's
 threshold. Provisional: Scottish bands, Child Benefit, the State Pension. **Check all four in March 2027**

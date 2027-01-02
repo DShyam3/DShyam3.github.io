@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { calculateRuleImpact, canonicalMerchantName, isUncategorisedTransaction, matchesCategoryRule, resolveMerchant, type CategoryRule } from '@/lib/finance';
+import { calculateRuleImpact, canonicalMerchantName, isFromFile, isUncategorisedTransaction, matchesCategoryRule, resolveMerchant, type CategoryRule } from '@/lib/finance';
 import { formatDate } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 import { useFinanceData } from '../../FinanceDataContext';
@@ -50,7 +50,7 @@ export function PaymentPanel({ payment, guess, reimbursed, categories, onChange,
   };
 
   const { id } = payment;
-  const fromBank = id.startsWith('tl_') || id.startsWith('statement_');
+  const fromBank = id.startsWith('tl_') || isFromFile(id);
   const bankText = payment.merchant || payment.name;
   const ownMoney = transferExcludedIds.has(id);
   const parts = paymentSplits.get(id);

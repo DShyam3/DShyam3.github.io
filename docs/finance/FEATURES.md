@@ -200,7 +200,9 @@ A new profile's budget starts empty, and a budget holds only what its profile sa
   that share a name are told apart by the last four digits. Credit cards show
   how much of the limit is used. Each account says whether the bank keeps it up
   to date (Linked), used to (Not updating), it follows your payments (From
-  payments) or it is kept by hand (By hand).
+  payments), its newest payment came from a statement file (From a file) or it
+  is kept by hand (By hand), with the day of its last payment. A payment dated
+  ahead does not count, and no day is shown when the payments did not load.
   - A savings account the bank does not share follows your payments. Type its
     balance once; after that, every payment named "To … account" or "From …
     account" on your linked account at the same bank changes it, and each day's
@@ -505,13 +507,16 @@ Four routes, in decreasing order of automation:
    its new transactions keep syncing. Balances,
    transaction history and daily snapshots refresh on a server-side schedule
    at 05:00 UTC without the browser being open; one
-   provider failing does not make the others stale. A bank that has missed days is asked again from before its last success: 90 days at most in one go, and older history by walking its history again. A refused accounts or cards list is reported as a failed bank, unless the bank has no such list. Payments are dated by the UK day. A sync history popover
+   provider failing does not make the others stale. Opening Finance, or coming back to it, also syncs the banks when none
+   has answered for over six hours. It asks at most once in six hours, only on your own profile, and shows in the sync status
+   without a message. A figure you are half way through typing stays when it lands. Connect and Renew wait for a sync to end.
+   Today and the rest of the site never start one. A bank that has missed days is asked again from before its last success: 90 days at most in one go, and older history by walking its history again. A refused accounts or cards list is reported as a failed bank, unless the bank has no such list. Payments are dated by the UK day. A sync history popover
    beside "Sync All Banks" on Net worth lists each run with
    its trigger, new transactions and time ("Today 18:57"); hovering a run shows
    how many banks it read and how long it took. The popover also shows consent
    expiry within 14 days, next nightly run time, and a manual sync trigger. A red
    dot on the trigger marks when the newest run or newest nightly run is not a
-   success. Bank names, emoji and colours are filled from TrueLayer once on
+   success, or the last sync from the open page did not finish. Bank names, emoji and colours are filled from TrueLayer once on
    initial sync, and any later edits you make are kept through future syncs.
    The connections list shows each bank's logo, taken from the site's own
    merchant-logo cache and never from the bank's or TrueLayer's servers; a bank

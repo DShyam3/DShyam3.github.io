@@ -8,12 +8,13 @@ import { paidIn } from '@/lib/finance/account-paid-in';
 import { formatIsoMonthYear, summarizeAccountSpend, type AccountSpendSummary } from '@/lib/finance/account-spend';
 import { accountWorth, bankOf } from '@/lib/finance/bank-groups';
 import { isPensionAccount } from '@/lib/finance/net-worth';
+import { toISODate } from '@/lib/finance/dates';
 import { formatDayMonth } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 import type { BankAccount, MockTransaction } from '../finance-types';
 import { useFinanceData } from '../FinanceDataContext';
 import { limitUse, Onward, RenewLine } from '../next/accounts/BankList';
-import { compact, FEED_WORDS, feedOf, kindOf, owedWord, plural, pounds, type BankLink } from '../next/accounts/accounts-model';
+import { compact, FEED_WORDS, feedOf, kindOf, lastPaymentDay, owedWord, plural, pounds, type BankLink, type LastPayment } from '../next/accounts/accounts-model';
 import { FOCUS, PRESS, ShareBar, ThingLink } from '../next/links/pieces';
 import { useThings } from '../next/links/context';
 import { PaymentRow } from '../next/links/ThingCard';
@@ -41,6 +42,9 @@ interface AccountInspectorProps {
   linksKnown: boolean;
   /** Its balance follows payments since it was typed. */
   followed: boolean;
+  last: LastPayment | undefined;
+  /** False when the payments did not load. */
+  lastKnown: boolean;
   onRenew: (connectionId: string) => void;
   renewing: boolean;
   saving: boolean;
@@ -67,7 +71,7 @@ export function AccountInspector({ account, focusIfGone, onClose, ...rest }: Acc
   );
 }
 
-function AccountBody({ account, link, linksKnown, followed, onRenew, renewing, saving, onEdit, onToggleClosed, onDelete }: Omit<AccountInspectorProps, 'account' | 'focusIfGone' | 'onClose'> & { account: BankAccount }) {
+function AccountBody({ account, link, linksKnown, followed, last, lastKnown, onRenew, renewing, saving, onEdit, onToggleClosed, onDelete }: Omit<AccountInspectorProps, 'account' | 'focusIfGone' | 'onClose'> & { account: BankAccount }) {
   const { mockTransactions, recurrings, investmentHoldings, transferExcludedIds, unloaded } = useFinanceData();
   const { ledger, exclusionsUnreliable } = useSpendingLedger();
   const { id, type } = account;
@@ -94,14 +98,15 @@ function AccountBody({ account, link, linksKnown, followed, onRenew, renewing, s
   const { tenure } = summary;
   const issuer = account.issuer.trim();
 
-  const feed = feedOf(account, link, followed);
-  const updated = account.closedOn || (!linksKnown && id.startsWith('tl_')) ? null
+  const feed = feedOf(account, link, followed, last);
+  const updated = account.closedOn || !(id.startsWith('tl_') ? linksKnown : lastKnown) ? null
     : feed === 'linked' ? 'By your bank'
       : feed === 'stopped' ? <span className="text-chart-4">{link?.endsAt ? `Not since ${formatDayMonth(link.endsAt)}` : FEED_WORDS.stopped}</span>
         : FEED_WORDS[feed];
 
   const facts: [string, ReactNode][] = [
     ['Updated', updated],
+    ['Last payment', last && lastPaymentDay(last, toISODate(new Date()))],
     ['Sort code', account.sortCode?.replace(/(\d{2})(\d{2})(\d{2})/, '$1-$2-$3')],
     [type === 'credit' ? 'Card' : 'Account', account.accountNumberLast4 && `••${account.accountNumberLast4}`],
     ['Interest', account.interestRate != null && `${account.interestRate}% AER`],

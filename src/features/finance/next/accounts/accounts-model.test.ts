@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { NetWorthHistoryPoint } from '@/lib/finance/net-worth-history';
 import { toISODate } from '@/lib/finance/dates';
+import { statementTransactionId } from '@/lib/finance/statement-import';
 import type { BankAccount, MockTransaction, TrueLayerConnection } from '../../finance-types';
 import { priceOf } from '../../utils/calculations';
-import { accountTail, bankLink, banksBehind, compact, datedPoints, feedOf, followedAccounts, linkNote, linksByBank, linkSentence, milestoneLabel, pounds, rateOf, spacedMilestones, splitWords, stampTyped, typedBalance, wholeCash } from './accounts-model';
+import { accountTail, bankLink, banksBehind, compact, datedPoints, feedOf, followedAccounts, lastPaymentDay, lastPayments, linkNote, linksByBank, linkSentence, milestoneLabel, pounds, rateOf, spacedMilestones, splitWords, stampTyped, typedBalance, wholeCash } from './accounts-model';
 
 const NOW = Date.parse('2026-12-23T12:00:00Z');
 const connection = (id: string, provider_name: string, consent_expires_at: string | null, created_at?: string): TrueLayerConnection => ({
@@ -78,6 +79,50 @@ describe('feedOf', () => {
     expect([ok, soon, stopped, undefined].map(l => feedOf(account('tl_1'), l))).toEqual(['linked', 'linked', 'stopped', 'stopped']);
     expect(feedOf(account('a_1'), ok)).toBe('hand');
     expect(feedOf(account('a_1'), ok, true)).toBe('payments');
+  });
+  it('tells an account fed from a file apart from one kept by hand', () => {
+    const [file, hand] = [true, false].map(fromFile => ({ on: '2026-12-20', fromFile }));
+    expect([file, hand, undefined].map(last => feedOf(account('a_1'), undefined, false, last))).toEqual(['file', 'hand', 'hand']);
+    // A bank that stopped is still worth saying, and so is a balance that follows payments.
+    expect(feedOf(account('tl_1'), undefined, false, file)).toBe('stopped');
+    expect(feedOf(account('a_1'), undefined, true, file)).toBe('payments');
+  });
+});
+
+describe('lastPayments', () => {
+  const TODAY = '2026-12-23';
+  const fileId = statementTransactionId('a', { date: '2026-12-20', amount: 4.5, description: 'Example Cafe', sourceRow: 1 });
+  const paid = (date: string, over: Partial<MockTransaction> = {}): MockTransaction =>
+    ({ id: 'manual-1', name: 'Example Shop', category: '', amount: 4.5, date, isReviewed: true, bankAccountId: 'a', ...over });
+  const lastOf = (...rows: MockTransaction[]) => lastPayments(rows, TODAY).get('a');
+
+  it('takes the newest day in any order, money in or out', () => {
+    expect(lastOf(paid('2026-12-01'), paid('2026-12-19', { amount: -900 }), paid('2026-11-30'))).toEqual({ on: '2026-12-19', fromFile: false });
+  });
+  it('counts today and leaves out what is dated ahead', () => {
+    expect(lastOf(paid('2026-12-02'), paid(TODAY), paid('2026-12-24'))?.on).toBe(TODAY);
+    expect(lastOf(paid('2027-01-05'))).toBeUndefined();
+  });
+  it('has nothing for an account with no payments, or a payment with no account', () => {
+    expect(lastPayments([], TODAY).size).toBe(0);
+    expect(lastPayments([paid('2026-12-01', { bankAccountId: undefined })], TODAY).size).toBe(0);
+  });
+  it('files a payment under the account it was moved to, as the rest of Finance does', () => {
+    const last = lastPayments([paid('2026-12-01', { bankAccountId: 'b', accountId: 'a' }), paid('2026-12-02', { bankAccountId: undefined, accountId: 'c' })], TODAY);
+    expect([...last.keys()]).toEqual(['b', 'c']);
+  });
+  it('knows a file by the id the import gives, whatever became of its tag', () => {
+    expect(lastOf(paid('2026-12-20', { id: fileId, tags: undefined }), paid('2026-12-01'))?.fromFile).toBe(true);
+    expect(lastOf(paid('2026-12-01', { id: fileId }), paid('2026-12-20', { tags: ['statement-import'] }))?.fromFile).toBe(false);
+  });
+  it('says a file when one of the last day came from one, in either order', () => {
+    const rows = [paid('2026-12-20', { id: fileId }), paid('2026-12-20')];
+    expect([lastOf(...rows), lastOf(...rows.reverse())].map(last => last?.fromFile)).toEqual([true, true]);
+  });
+  it('gives the year only when the day alone could mean another one', () => {
+    const shown = (on: string, today: string) => lastPaymentDay({ on, fromFile: false }, today);
+    expect([shown('2026-12-20', TODAY), shown('2026-12-31', '2027-01-02'), shown('2025-12-20', TODAY), shown('2026-01-03', '2027-01-02')])
+      .toEqual(['20 Dec', '31 Dec', '20 Dec 2025', '3 Jan 2026']);
   });
 });
 

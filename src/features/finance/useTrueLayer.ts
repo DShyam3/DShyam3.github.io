@@ -14,7 +14,7 @@
  * run, leaving the profile now shown on pre-sync rows.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
@@ -26,17 +26,33 @@ import {
   rememberTrueLayerConnectIntent,
   rememberTrueLayerOAuthState,
   TRUE_LAYER_CONNECT_PARAM,
+  TRUE_LAYER_OAUTH_STATE_TTL_MS,
 } from './truelayer-oauth';
 import { BANK_SYNC_LOG_QUERY_KEY } from './useBankSyncLog';
 import { MERCHANT_LOGOS_QUERY_KEY } from './useMerchantLogos';
 
 /**
- * Set when this tab sends a bank link off to a tab of its own, so the ledger
+ * When this tab sent a bank link off to a tab of its own, or 0, so the ledger
  * is refreshed once when that link's first sync finishes, not once per
  * mounted instance. Module scope, because the instance that opened the tab
  * may have unmounted by then.
  */
-let awaitingLinkInAnotherTab = false;
+let linkSentAt = 0;
+
+/**
+ * The sync this page is running. Module scope, as the cooldown is: one that starts by itself is begun by the
+ * page, and the Accounts buttons have to say so too rather than offer another the server would refuse.
+ */
+let syncRun: { syncing: boolean; failed: boolean; lastSynced: string } = { syncing: false, failed: false, lastSynced: '' };
+const syncRunListeners = new Set<() => void>();
+const setSyncRun = (next: Partial<typeof syncRun>) => {
+  syncRun = { ...syncRun, ...next };
+  syncRunListeners.forEach(listener => listener());
+};
+const onSyncRun = (listener: () => void) => {
+  syncRunListeners.add(listener);
+  return () => { syncRunListeners.delete(listener); };
+};
 
 /** A refused call, carrying the server's `retry_after` when it sent one. */
 class TrueLayerCallError extends Error {
@@ -98,6 +114,9 @@ export const trueLayerConnectionQuery = queryOptions<TrueLayerStatus | null>({
   },
 });
 
+const newestSync = (status: TrueLayerStatus | null | undefined): string =>
+  (status?.connections ?? []).reduce((newest, { last_synced_at: at }) => (at && at > newest ? at : newest), '');
+
 export function useTrueLayer(onSynced: () => void | Promise<void>) {
   const { isAdmin } = useAuth();
   const { toast } = useToast();
@@ -110,7 +129,7 @@ export function useTrueLayer(onSynced: () => void | Promise<void>) {
     enabled: isAdmin,
   });
 
-  const [isSyncingTrueLayer, setIsSyncingTrueLayer] = useState(false);
+  const { syncing: isSyncingTrueLayer, failed: syncFailed } = useSyncExternalStore(onSyncRun, () => syncRun);
   // The server holds a cooldown between manual syncs; this is only so the
   // button can say when the next one is allowed.
   const { until: syncAvailableAt, start: startSyncCooldown } = useCooldown('truelayer-sync');
@@ -125,8 +144,8 @@ export function useTrueLayer(onSynced: () => void | Promise<void>) {
   // another tab; the ledger is refreshed once, by whichever hears it first.
   useEffect(() => onTrueLayerLink(event => {
     void checkTrueLayerConnection();
-    if (event === 'synced' && awaitingLinkInAnotherTab) {
-      awaitingLinkInAnotherTab = false;
+    if (event === 'synced' && linkSentAt) {
+      linkSentAt = 0;
       void onSyncedRef.current();
     }
   }), [checkTrueLayerConnection]);
@@ -136,11 +155,20 @@ export function useTrueLayer(onSynced: () => void | Promise<void>) {
   // connections as well.
   useEffect(() => {
     const onVisible = () => {
-      if (document.visibilityState === 'visible' && awaitingLinkInAnotherTab) void checkTrueLayerConnection();
+      if (document.visibilityState === 'visible' && linkSentAt) void checkTrueLayerConnection();
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [checkTrueLayerConnection]);
+
+  // A phone that locks drops the answer, not always the sync. Once the banks show one that came after, the break is
+  // over, and the rows it brought are read by whichever instance sees it first.
+  const newest = newestSync(trueLayerStatus);
+  useEffect(() => {
+    if (!syncRun.failed || newest <= syncRun.lastSynced) return;
+    setSyncRun({ failed: false });
+    void onSyncedRef.current();
+  }, [newest]);
 
   /**
    * `newTab` runs the bank's consent in a tab of its own and leaves this one
@@ -163,7 +191,7 @@ export function useTrueLayer(onSynced: () => void | Promise<void>) {
         // The bank's pages, which the new tab goes on to, have no business
         // reaching back into this one.
         tab.opener = null;
-        awaitingLinkInAnotherTab = true;
+        linkSentAt = Date.now();
         return;
       }
     }
@@ -241,9 +269,11 @@ export function useTrueLayer(onSynced: () => void | Promise<void>) {
     }
   };
 
-  const syncTrueLayer = async () => {
-    if (isSyncingTrueLayer) return;
-    setIsSyncingTrueLayer(true);
+  /** `quiet` is a sync nobody pressed for: the sync status says how it went, and no message pops up. */
+  const runSync = async (quiet: boolean) => {
+    if (syncRun.syncing) return;
+    setSyncRun({ syncing: true, failed: false, lastSynced: newestSync(queryClient.getQueryData(TRUELAYER_CONNECTION_QUERY_KEY)) });
+    let failed = false;
     try {
       const data = await callTrueLayerEdgeFunction('sync_transactions');
       startSyncCooldown(data.retry_after);
@@ -251,12 +281,14 @@ export function useTrueLayer(onSynced: () => void | Promise<void>) {
       const banksDesc = data.connections_synced > 1
         ? ` across ${data.connections_synced} banks`
         : '';
-      toast({
-        title: "Sync Completed",
-        description: `Successfully synced ${data.synced_accounts} accounts and ${data.synced_transactions} transactions${banksDesc}.`,
-      });
+      if (!quiet) {
+        toast({
+          title: "Sync Completed",
+          description: `Successfully synced ${data.synced_accounts} accounts and ${data.synced_transactions} transactions${banksDesc}.`,
+        });
+      }
 
-      if (data.errors?.length) {
+      if (!quiet && data.errors?.length) {
         toast({
           title: "Partial Sync Warnings",
           description: data.errors.map((e: { provider: string; error: string }) => `${e.provider}: ${e.error}`).join('; '),
@@ -270,13 +302,16 @@ export function useTrueLayer(onSynced: () => void | Promise<void>) {
       console.error('Error syncing TrueLayer:', err);
       const refused = err instanceof TrueLayerCallError && err.status === 429;
       if (refused) startSyncCooldown(err.retryAfter);
-      toast({
-        title: refused ? "Sync Not Run" : "Sync Failed",
-        description: (err instanceof Error ? err.message : '') || "Failed to synchronize transactions",
-        variant: "destructive"
-      });
+      failed = !refused;
+      if (!quiet) {
+        toast({
+          title: refused ? "Sync Not Run" : "Sync Failed",
+          description: (err instanceof Error ? err.message : '') || "Failed to synchronize transactions",
+          variant: "destructive"
+        });
+      }
     } finally {
-      setIsSyncingTrueLayer(false);
+      setSyncRun({ syncing: false, failed });
       // A run logs itself whether it succeeded or not; the connections'
       // last-synced times move only when it did.
       void queryClient.invalidateQueries({ queryKey: BANK_SYNC_LOG_QUERY_KEY });
@@ -287,13 +322,18 @@ export function useTrueLayer(onSynced: () => void | Promise<void>) {
   return {
     trueLayerStatus,
     isSyncingTrueLayer,
+    /** The last sync from this page broke off. One the server logged shows in the history too. */
+    syncFailed,
     syncAvailableAt,
     isConnectingTrueLayer,
     setIsConnectingTrueLayer,
     checkTrueLayerConnection,
     connectTrueLayer,
     disconnectTrueLayer,
-    syncTrueLayer,
+    syncTrueLayer: () => runSync(false),
+    syncQuietly: () => runSync(true),
+    /** A sync now would repeat one under way, or take the turn of a bank being linked. A link given up on says nothing, so it is waited for only as long as it could still finish. */
+    bankBusy: () => syncRun.syncing || Date.now() - linkSentAt < TRUE_LAYER_OAUTH_STATE_TTL_MS || isConnectingTrueLayer,
     callTrueLayerEdgeFunction,
   };
 }
