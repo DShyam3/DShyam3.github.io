@@ -31,7 +31,7 @@ export function recipePlace(
   const { place_country: country, place_name: name } = recipe;
   if (!country) return null;
   const at = (found: string, lat: number, lon: number) => ({ id: `${lat},${lon}`, lat, lon, city: found });
-  for (const wanted of name ? [plain(name), plain(name.split(',')[0])] : []) {
+  for (const wanted of new Set(name ? [plain(name), plain(name.split(',')[0])] : [])) {
     if (!wanted) continue;
     const label = labels.filter(([kind, label]) => kind === 'city' && plain(label) === wanted)
       .map((label) => ({ label, rank: countriesAt(label[2], label[3]).indexOf(country) }))

@@ -7,7 +7,7 @@ import { mapPosition } from './localPlaces';
 export type SavedPin = GeoPoint & { id: string; pictures?: (string | undefined)[] };
 export type PinHit = { id: string; x: number; y: number; ids?: string[] };
 
-const PICTURE_PIN = 40;
+const PICTURE_PIN = 28;
 
 /**
  * The picture pins in view, those that would overlap gathered into one. Each joins the first group within a pin's
@@ -64,10 +64,15 @@ function pictureOf(pictures: (string | undefined)[], redraw: () => void) {
     }
 }
 
+/** A round picture with its count on the edge; without one, a dot that holds its count. */
 function drawPicturePin(ctx: CanvasRenderingContext2D, x: number, y: number, pictures: (string | undefined)[], redraw: () => void) {
-    const r = PICTURE_PIN / 2;
     const picture = pictureOf(pictures, redraw);
+    const count = pictures.length > 1 ? String(pictures.length) : '';
+    const r = picture ? PICTURE_PIN / 2 : count ? 10 : 6;
     ctx.save();
+    ctx.font = 'bold 11px "Space Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
     ctx.beginPath();
     ctx.arc(x, y, r - 1, 0, Math.PI * 2);
     ctx.fillStyle = '#8b2450';
@@ -79,23 +84,19 @@ function drawPicturePin(ctx: CanvasRenderingContext2D, x: number, y: number, pic
         ctx.restore();
     }
     ctx.strokeStyle = '#fff8eb';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 1.5;
     ctx.stroke();
-    if (pictures.length > 1) {
-        const text = String(pictures.length);
-        ctx.font = 'bold 12px "Space Mono", monospace';
-        const width = Math.max(18, ctx.measureText(text).width + 8);
+    if (count && picture) {
+        const width = Math.max(14, ctx.measureText(count).width + 6);
         ctx.beginPath();
-        ctx.roundRect(x + r - 5 - width / 2, y - r - 4, width, 18, 9);
-        ctx.fillStyle = '#fff8eb';
-        ctx.strokeStyle = '#8b2450';
-        ctx.lineWidth = 1.5;
-        ctx.fill();
-        ctx.stroke();
+        ctx.roundRect(x + r - 3 - width / 2, y - r - 4, width, 14, 7);
         ctx.fillStyle = '#8b2450';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(text, x + r - 5, y - r + 5);
+        ctx.fill();
+        ctx.fillStyle = '#fff8eb';
+        ctx.fillText(count, x + r - 3, y - r + 3.5);
+    } else if (count) {
+        ctx.fillStyle = '#fff8eb';
+        ctx.fillText(count, x, y + 0.5);
     }
     ctx.restore();
 }

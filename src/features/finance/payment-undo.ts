@@ -6,6 +6,7 @@
  */
 
 import { supabase } from '@/integrations/supabase/client';
+import { isRestTimeout } from '@/integrations/supabase/rest-timeout-fetch';
 import { selectAllPages } from '@/integrations/supabase/select-all-pages';
 import { inChunks } from './save-safety';
 
@@ -48,6 +49,14 @@ const readAll = async (table: string, column: string, ids: string[], profileId?:
   return data;
 };
 
+/** Shorter than a save's own limit, so a read that hangs cannot hold the delete back past it. */
+const READ_LIMIT_MS = 8_000;
+const inTime = async <T,>(reads: Promise<T>): Promise<T> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('Took too long')), READ_LIMIT_MS); });
+  try { return await Promise.race([reads, late]); } finally { clearTimeout(timer); }
+};
+
 /** Null unless every row the delete will take was read, so Undo is only offered when it can restore. */
 export async function readDeletedPayments(profileId: string, ids: readonly string[], progress: () => void): Promise<DeletedPayments | null> {
   try {
@@ -56,17 +65,14 @@ export async function readDeletedPayments(profileId: string, ids: readonly strin
     const dependents = new Map<string, DeletedPayments['dependents'][number]>();
     const transfers: DeletedPayments['transfers'] = [];
     for (const chunk of inChunks(ids, 100)) {
-      payments.push(...await readAll('finance_transactions', 'id', chunk, profileId));
-      for (const table of Object.keys(DEPENDENTS) as Dependent[]) {
-        for (const column of DEPENDENTS[table]) {
-          for (const row of await readAll(table, column, chunk, profileId)) dependents.set(`${table}:${row.id}`, { table, row });
-        }
-        progress();
-      }
-      // No profile_id here: a transfer belongs to two, and the payment's id is already this profile's.
-      for (const column of TRANSFER_COLUMNS) {
-        for (const row of await readAll('finance_profile_transfers', column, chunk)) transfers.push({ id: row.id, column, paymentId: row[column] as string });
-      }
+      await inTime(Promise.all([
+        readAll('finance_transactions', 'id', chunk, profileId).then(rows => payments.push(...rows)),
+        ...(Object.keys(DEPENDENTS) as Dependent[]).flatMap(table => DEPENDENTS[table].map(column =>
+          readAll(table, column, chunk, profileId).then(rows => rows.forEach(row => dependents.set(`${table}:${row.id}`, { table, row }))))),
+        // No profile_id here: a transfer belongs to two, and the payment's id is already this profile's.
+        ...TRANSFER_COLUMNS.map(column => readAll('finance_profile_transfers', column, chunk)
+          .then(rows => rows.forEach(row => transfers.push({ id: row.id, column, paymentId: row[column] as string })))),
+      ]));
       progress();
     }
     return payments.length === ids.length ? { profileId, payments, dependents: [...dependents.values()], transfers } : null;
@@ -76,20 +82,6 @@ export async function readDeletedPayments(profileId: string, ids: readonly strin
   }
 }
 
-/** The links to send again: those naming a payment this Undo put back. */
-export function toPutBack(kept: DeletedPayments, inserted: ReadonlySet<string>) {
-  const deleted = new Set(kept.payments.map(payment => payment.id));
-  const named = (item: DeletedPayments['dependents'][number]) =>
-    DEPENDENTS[item.table].map(column => item.row[column] as string).filter(id => deleted.has(id));
-  return {
-    dependents: kept.dependents.filter(item => named(item).some(id => inserted.has(id))),
-    transfers: kept.transfers.filter(link => inserted.has(link.paymentId)),
-    /** Links of a payment that was already there again, which are left as they are now. */
-    skipped: kept.dependents.filter(item => !named(item).some(id => inserted.has(id))).length
-      + kept.transfers.filter(link => !inserted.has(link.paymentId)).length,
-  };
-}
-
 export interface PutBack {
   /** False when a payment could not be inserted. */
   payments: boolean;
@@ -97,48 +89,41 @@ export interface PutBack {
   missed: number;
 }
 
+/** Safe to run again after a failure: what is already back is left as it is. Throws when an answer never came. */
 export async function putBackPayments(kept: DeletedPayments, progress: () => void): Promise<PutBack> {
-  const { profileId } = kept;
-  const inserted = new Set<string>();
-  const present: string[] = [];
-  let payments = true;
+  const failed = (error: unknown) => {
+    if (isRestTimeout(error)) throw error;
+    if (error) console.error('Could not put something back:', error);
+    return Boolean(error);
+  };
   for (const chunk of inChunks(kept.payments, 100)) {
     // ON CONFLICT DO NOTHING: a payment that is there again is never overwritten.
-    const { data, error } = await from('finance_transactions')
-      .upsert(chunk as never, { onConflict: 'id', ignoreDuplicates: true }).select('id');
-    if (error) {
-      console.error('Could not put payments back:', error);
-      payments = false;
-      break;
-    }
-    for (const row of data ?? []) inserted.add(row.id);
-    present.push(...chunk.map(row => row.id));
+    const { error } = await from('finance_transactions').upsert(chunk as never, { onConflict: 'id', ignoreDuplicates: true });
+    if (failed(error)) return { payments: false, missed: 0 };
     progress();
   }
 
-  const again = toPutBack(kept, inserted);
-  let missed = payments ? again.skipped : 0;
+  let missed = 0;
   // One at a time: a row whose other side is gone is refused, and must not stop the rest.
-  for (const { table, row } of again.dependents) {
-    const { error } = await from(table).insert(row as never);
-    if (error) missed += 1;
+  for (const { table, row } of kept.dependents) {
+    const { error } = await from(table).upsert(row as never, { onConflict: 'id', ignoreDuplicates: true });
+    if (failed(error)) missed += 1;
     progress();
   }
-  for (const { id, column, paymentId } of again.transfers) {
+  for (const { id, column, paymentId } of kept.transfers) {
     // Only where still empty, so a newer link is kept.
-    const { data, error } = await from('finance_profile_transfers')
-      .update({ [column]: paymentId } as never).eq('id', id).is(column as 'id', null).select('id');
-    if (error || !data?.length) missed += 1;
+    const { error } = await from('finance_profile_transfers')
+      .update({ [column]: paymentId } as never).eq('id', id).is(column as 'id', null);
+    if (failed(error)) missed += 1;
     progress();
   }
 
-  // Last, so the next sync no longer skips payments that are back.
-  for (const chunk of inChunks(present, 100)) {
+  // Last, so the next sync no longer skips payments that are back. Harmless if refused: it only skips ones it does not find.
+  for (const chunk of inChunks(kept.payments.map(payment => payment.id), 100)) {
     const { error } = await supabase.from('finance_deleted_bank_payments')
-      .delete().eq('profile_id', profileId).in('transaction_id', chunk);
-    // Harmless while the payment is stored: the sync only skips ones it does not find.
-    if (error) console.error('Could not forget deleted bank payments:', error);
+      .delete().eq('profile_id', kept.profileId).in('transaction_id', chunk);
+    failed(error);
     progress();
   }
-  return { payments, missed };
+  return { payments: true, missed };
 }

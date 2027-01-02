@@ -463,6 +463,7 @@ title stays in Space Mono.
 | Name picker | A field that offers names already used and takes a new one: a searchable popover list with an Add “name” row, never a `<datalist>`, whose popup is the browser's | `FranchisePicker` |
 | Travel | Map framed as the main visual, separate readable list | `travel-map-col`, `travel-sidebar` |
 | Travel map marks | Outline visited countries along their borders and coastlines. Reserve marked hexes for cities so country interiors retain their terrain in every appearance. | `DotMatrixGlobe` |
+| Map pins | The map is the picture, so a pin stays small: 28px with a photo, 12px as a dot without one, 20px when the dot holds a count. Never a large blank disc (the owner turned down 40px ones, January 2027: "too large"). The tap area stays 44px | `plannerOverlay.ts` |
 | Travel map appearance | Keep the star field behind the globe. Classic pairs parchment by day with bronze and teal at night. Keep the appearance menu short with labelled hex swatches. On the Satellite globe, give live daylight its own switch so the same imagery works with or without sun tracking. | `DotMatrixGlobe`, `DropdownMenuRadioGroup` |
 | Figure tile | Pale paper with a dot-grid fade and one large `NumberFlow` figure | `.gradient-metric-tile` in `src/theme/motion.css`, used by `SurfaceHero` and `FactCards` |
 | Instrument panel *(planned)* | Dark card, hairline rule, tabular readout rail | Not built — extend `ambient-card`, do not fork `Card` |

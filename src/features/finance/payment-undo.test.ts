@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEPENDENTS, putBackPayments, readDeletedPayments, toPutBack } from './payment-undo';
+import { DEPENDENTS, putBackPayments, readDeletedPayments } from './payment-undo';
 
 type Row = Record<string, unknown> & { id: string };
 
@@ -8,6 +8,8 @@ type Row = Record<string, unknown> & { id: string };
 const db = vi.hoisted(() => ({
   tables: new Map<string, Record<string, unknown>[]>(),
   failRead: '',
+  failWrite: '',
+  failWith: '',
 }));
 
 vi.mock('@/integrations/supabase/client', () => ({
@@ -24,15 +26,12 @@ vi.mock('@/integrations/supabase/client', () => ({
         eq: (column: string, value: unknown) => { filters.push(row => row[column] === value); return query; },
         is: (column: string, value: unknown) => { filters.push(row => row[column] === value); return query; },
         in: (column: string, values: unknown[]) => { filters.push(row => values.includes(row[column])); return query; },
-        upsert: (sent: Record<string, unknown>[]) => {
-          const added = sent.filter(row => !known(row.id));
-          rows().push(...added.map(row => ({ ...row })));
-          run = () => ({ data: added, error: null });
-          return query;
-        },
-        insert: (row: Record<string, unknown>) => {
-          const refused = Object.entries(row).some(([column, value]) => column.endsWith('transaction_id') && !known(value));
-          if (!refused) rows().push({ ...row });
+        upsert: (sent: Record<string, unknown> | Record<string, unknown>[]) => {
+          if (table === db.failWrite) { run = () => ({ error: { message: db.failWith } }); return query; }
+          const added = [sent].flat().filter(row => !rows().some(held => held.id === row.id));
+          const refused = added.some(row => Object.entries(row).some(([column, value]) =>
+            column.endsWith('transaction_id') && column !== 'provider_transaction_id' && !known(value)));
+          if (!refused) rows().push(...added.map(row => ({ ...row })));
           run = () => ({ error: refused ? { message: 'foreign key' } : null });
           return query;
         },
@@ -52,6 +51,7 @@ vi.mock('@/integrations/supabase/client', () => ({
   },
 }));
 
+const TIMEOUT_MESSAGE = 'The database did not answer in time.';
 const PROFILE = '11111111-1111-4111-8111-111111111111';
 const payment = (id: string, amount = 12.34): Row => ({ id, profile_id: PROFILE, is_default: false, name: 'Example Shop', amount, provider_transaction_id: `bank-${id}` });
 const table = (name: string) => db.tables.get(name) ?? [];
@@ -71,7 +71,7 @@ const remove = (...ids: string[]) => {
 };
 
 beforeEach(() => {
-  db.failRead = '';
+  db.failRead = db.failWrite = '';
   db.tables = new Map([
     ['finance_transactions', [payment('buy'), payment('refund', -12.34), payment('other')]],
     ['finance_transaction_splits', [
@@ -109,12 +109,30 @@ describe('undoing a deleted payment', () => {
     expect(table('finance_transfer_links')).toEqual([]);
   });
 
-  it('leaves alone a payment that is there again, and its links', async () => {
+  it('leaves alone a payment that is there again, and puts back the links it lost', async () => {
     const kept = (await readDeletedPayments(PROFILE, ['buy'], progress))!;
-    expect(toPutBack(kept, new Set())).toEqual({ dependents: [], transfers: [], skipped: 4 });
-    db.tables.get('finance_transactions')!.find(row => row.id === 'buy')!.name = 'Edited since';
-    await putBackPayments(kept, progress);
+    remove('buy');
+    db.tables.get('finance_transactions')!.push({ ...payment('buy'), name: 'Edited since' });
+    expect(await putBackPayments(kept, progress)).toEqual({ payments: true, missed: 0 });
     expect(table('finance_transactions').find(row => row.id === 'buy')!.name).toBe('Edited since');
+    expect(table('finance_transaction_splits')).toHaveLength(2);
+  });
+
+  it('can be tried again after failing part of the way, adding nothing twice', async () => {
+    const kept = (await readDeletedPayments(PROFILE, ['buy', 'refund'], progress))!;
+    remove('buy', 'refund');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    db.failWrite = 'finance_transaction_netting';
+    db.failWith = 'refused';
+    expect(await putBackPayments(kept, progress)).toEqual({ payments: true, missed: 1 });
+    // An answer that never came says nothing about what was saved.
+    db.failWith = TIMEOUT_MESSAGE;
+    await expect(putBackPayments(kept, progress)).rejects.toMatchObject({ message: TIMEOUT_MESSAGE });
+    db.failWrite = '';
+    expect(await putBackPayments(kept, progress)).toEqual({ payments: true, missed: 0 });
+    expect(table('finance_transactions')).toHaveLength(3);
+    expect(table('finance_transaction_splits')).toHaveLength(2);
+    expect(table('finance_transaction_netting')).toHaveLength(1);
   });
 
   it('offers nothing unless every row was read', async () => {

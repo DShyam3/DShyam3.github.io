@@ -29,15 +29,16 @@ function Thumbnail({ file }: { file: File }) {
 }
 
 /** The files waiting to be added, each with a way out. */
-export function SeveralFiles({ id, files, noun, onRemove }: {
+export function SeveralFiles({ id, label, files, noun, onRemove }: {
   id: string;
+  label: string;
   files: ChosenFile[];
   noun: { singular: string; plural: string };
   onRemove: (index: number) => void;
 }) {
   const count = `${files.length} ${(files.length === 1 ? noun.singular : noun.plural).toLowerCase()}`;
   return (
-    <div id={id} className="space-y-2">
+    <div id={id} role="group" aria-label={label} className="space-y-2">
       <p className="text-sm text-muted-foreground">{count}</p>
       <ul aria-label={count} className="grid grid-cols-3 gap-2">
         {files.map(({ key, file, error }, index) => (

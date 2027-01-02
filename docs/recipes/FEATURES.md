@@ -20,6 +20,9 @@ An opened recipe starts with how many it serves and how long it takes, such as
 page that gives only a total time fills in neither, and a yield that is not people, such as
 "1 loaf", leaves Serves empty.
 
+Ingredients and Instructions are each folded to a line that says how many items or steps they have. What is opened
+stays open for the next recipe. One of a single line shows as it is.
+
 Above the ingredients, minus and plus change how many it serves, and the amounts follow: "200 g lentils" for 4 is
 "400 g lentils" for 8. A recipe that does not say how many it serves has ½×, 1× and 2× instead. A line with no amount
 stays as written, and so do sizes and temperatures. An amount it cannot change, such as "one onion", says so, and
@@ -49,6 +52,6 @@ about the cooking is saved.
 
 The Recipes page has three views, List, Map and Books, switched with a control above the list.
 
-**Map** shows each recipe as a round picture where it is from, on the globe; one without a picture has a plain pin. Pins that would overlap become one with the number of recipes in it, and part as the map moves in. Pressing a pin opens a card of its recipes, each with its picture, title and time, and its place where the pin holds several. The countries with recipes are buttons above the map. Choosing one turns the map to it and lists only its recipes. With more than six, a search finds a country by name. Under the map the same recipes are listed by country, and a recipe with no place is under No place yet. A pin's place is worked out from its country and town each time the map opens, and is not stored.
+**Map** shows each recipe as a small round picture where it is from, on the globe; one without a picture is a dot. Pins that would overlap become one with the number of recipes in it, and part as the map moves in. Pressing a pin opens a card of its recipes, each with its picture, title and time, and its place where the pin holds several. The countries with recipes are buttons above the map. Choosing one turns the map to it and lists only its recipes. With more than six, a search finds a country by name. Under the map the same recipes are listed by country, and a recipe with no place is under No place yet. A pin's place is worked out from its country and town each time the map opens, and is not stored. Towns of about 15,000 people and up are known, and smaller ones in small countries; a town that is not found leaves the pin on its country.
 
 **Books** stands the recipes on a wall of cookbooks, with Loose pages for any recipe in none. A cookbook is either a real one from Books, which keeps its cover there, or a book made here with a name and a colour. A recipe can be in several books. Opening a book lists its recipes. An opened recipe names its books, each a way to that book, and the owner chooses them from a list. In Books, a cookbook on the wall links to its recipes.

@@ -223,6 +223,11 @@ export function EntityFormDialog<T extends CollectionRow>({
   // Uploads no saved record holds yet; deleted when the form closes.
   const unsavedUploads = useRef<string[]>([]);
   const [uploading, setUploading] = useState(false);
+  const onPage = useRef(true);
+  useEffect(() => {
+    onPage.current = true;
+    return () => { onPage.current = false; };
+  }, []);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   // `fillFrom`: what it last ran for, and what it put in, so a later answer
@@ -418,9 +423,16 @@ export function EntityFormDialog<T extends CollectionRow>({
       },
     });
     setChosen((prev) => prev.map((entry) => ({ ...entry, error: failed.get(entry.file) })));
+    // Also when none was added: one may have been saved though its answer was lost.
+    await several.done();
     if (added) {
-      await several.done();
       toast.success(`${added} ${(added === 1 ? config.noun.singular : config.noun.plural).toLowerCase()} added`);
+    }
+    if (!onPage.current) {
+      // The page was left meanwhile, so the form can neither say it nor clear up.
+      if (failed.size) toast.error(`${failed.size} of ${total} ${config.noun.plural.toLowerCase()} not added`);
+      void removeUnusedFiles(unsavedUploads.current.splice(0));
+      return;
     }
     setProgress('');
     setUploading(false);
@@ -610,6 +622,7 @@ export function EntityFormDialog<T extends CollectionRow>({
           <SeveralFiles
             id={id}
             files={chosen}
+            label={field.label}
             noun={config.noun}
             onRemove={(index) => removeChosen(field, index)}
           />

@@ -29,8 +29,6 @@ Found by reading the code on 2026-12-25 and 26. The fixes are live, and one row 
 |---|---|---|---|---|
 | FIN-F6 | P1 | L | Investment prices beyond Trading 212, which has its own update: Kraken next, then EODHD for funds held elsewhere. Then a value-over-time chart for each account and for all of them, performance against a benchmark, and allocation | check that EODHD's free key covers UK funds; see *Prices* |
 | FIN-F8 | P2 | M | Statement and broker files with any columns: the owner matches them once | Lloyds, Nationwide, Starling, Revolut and Barclays are now read directly by their column names (from memory; no real file tried). This is the rest, for good |
-| FIN-F9 | P2 | S | Edit a payment's date | nothing |
-| FIN-F10 | P2 | S | Undo a deleted payment | Must also delete the payment's row in `finance_deleted_bank_payments`, or the next sync skips it again |
 | FIN-F11 | P2 | S | Totals per tag | nothing |
 | FIN-F12 | P2 | M | Move budget between categories for one month. Test that the total is unchanged and later months follow the existing carry rules. | Surplus and overspend already carry across months and year ends in `src/lib/finance/budget-carry.ts`. A change to reset policy needs a separate owner decision. |
 | FIN-F13 | P2 | M | Savings interest expected this year against the Personal Savings Allowance | owner: which accounts are ISAs |

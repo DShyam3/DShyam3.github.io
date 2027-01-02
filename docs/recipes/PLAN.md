@@ -8,14 +8,14 @@ App folder: `src/features/recipes/`.
 
 ## Next, in order
 
-1. **REC-F12**, more towns, and ingredients and method that fold.
+1. **REC-F7**, the kit used.
 
 ## Features
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
 | REC-F7 | P3 | S | The kit used, from Inventory | the shared links table |
-| REC-F12 | P3 | S | **More towns, and less at once.** The atlas names about 1,580 cities, and a recipe's town must match one of them, else its pin is the country's. A recipe's ingredients and method fold under it and open from a line, as the show-less rule asks (both show in full now). Moving the globe out of `src/features/travel/` to shared code, as the map plan said | the atlas's city list limits the towns |
+| REC-F12 | P3 | S | **The globe in shared code.** The map still draws with `src/features/travel/`'s globe and town list. Move both out now that two apps use them, as the map plan said | no other work open on Travel's map |
 
 ## Decisions that bind
 

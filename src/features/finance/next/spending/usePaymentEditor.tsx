@@ -64,10 +64,17 @@ export function usePaymentEditor(onRemoved?: (ids: ReadonlySet<string>) => void)
     const deleted = deletePayments([...ids]);
     updateTransactions(latest.current.filter(tx => !ids.has(tx.id)));
     void deleted.then(({ ok, kept }) => {
-      if (!ok) return void fetchSupabaseData();
+      const undo = kept ? { label: 'Undo', onClick: () => void restorePayments(kept) } : undefined;
+      if (!ok) {
+        void fetchSupabaseData();
+        // Many go in parts, so some may be gone although the whole was not.
+        if (ids.size > 100 && undo) toast({ title: 'Not every payment was deleted', action: undo });
+        return;
+      }
       toast({
         title: ids.size === 1 && gone[0] ? `Deleted ${gone[0].name}` : `Deleted ${ids.size.toLocaleString('en-GB')} payments`,
-        action: kept ? { label: 'Undo', onClick: () => void restorePayments(kept) } : undefined,
+        description: undo ? undefined : 'This can’t be undone.',
+        action: undo,
       });
     });
     onRemoved?.(ids);

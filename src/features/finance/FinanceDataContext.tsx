@@ -2175,12 +2175,17 @@ function useProvideFinanceData() {
       } catch (err) {
         console.error('Error restoring payments:', err);
         if (isRestTimeout(err)) abortedSaveKeysRef.current.add('transactions');
-        toast({ title: 'Could not undo', description: 'Please check the list.', variant: 'destructive' });
         return false;
       }
     });
-    if (result && !result.payments) toast({ title: 'Could not undo', description: 'Not every payment was put back.', variant: 'destructive' });
-    else if (result?.missed) toast({ title: 'Not everything was put back', description: 'The payments are back, but some splits or matches are not.', variant: 'destructive' });
+    if (!result?.payments || result.missed) {
+      // `kept` is the only copy of what was deleted, so a failure keeps hold of it.
+      toast({
+        title: result?.payments ? 'Some splits or matches are not back' : 'Could not undo',
+        variant: 'destructive',
+        action: { label: 'Try again', onClick: () => void restorePayments(kept) },
+      });
+    }
     // Each of these does nothing to a profile other than the one on screen.
     await Promise.all([
       refreshAfterBankSync(),

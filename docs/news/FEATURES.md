@@ -10,6 +10,10 @@ is over six hours old, or has never synced, a line at the top names it. When a
 part cannot be loaded, the page lists what is missing with a "Try again" button,
 and that section says so.
 
+**Search**, at the top, looks for every word typed in the titles of all the headlines kept, about six
+months of them, and in the names and makers of all the models. While there are words in it the results
+take the place of the sections, newest headlines first, up to 50. Escape clears it.
+
 **Leaderboard** compares models across four public benchmarks: LMArena Text
 (style-controlled), LMArena Code (WebDev), LMArena Vision (style-controlled) and
 the Epoch Capabilities Index (ECI, a composite of 57 objective benchmarks under

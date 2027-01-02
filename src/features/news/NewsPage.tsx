@@ -39,7 +39,7 @@ import { RunItYourself } from './RunItYourself';
 import { SaveHeadline } from './SaveHeadline';
 import { hasWords, SEARCH_MAX_LENGTH, searchWords } from './search';
 import { oldestSync } from './sync-status';
-import { headlineSearchQuery, SEARCH_LIMIT, useNewsData, type HeadlineRow, type NewsSourceRow } from './useNewsData';
+import { headlineSearchQuery, useNewsData, type HeadlineRow, type NewsSourceRow } from './useNewsData';
 
 const NEW_MODEL_DAYS = 30;
 /** A remembered source can sit past the edge of the phone's row. */
@@ -518,9 +518,9 @@ function SearchResults({ text, words, sources, models, arenaByKey, modelsPending
   const search = useQuery(headlineSearchQuery(asked));
   const sourceName = useMemo(() => new Map(sources.map((s) => [s.id, s.name])), [sources]);
   const found = models.filter((model) => hasWords(`${model.name} ${model.author}`, words));
-  const headlines = search.data ?? [];
+  const headlines = search.data?.rows ?? [];
   const failed = search.isError && !search.data;
-  const newest = headlines.length === SEARCH_LIMIT && `Newest ${SEARCH_LIMIT}`;
+  const newest = search.data?.full && `Newest ${headlines.length}`;
   // Until the answer is for these words, neither a count nor "nothing" can be said.
   const settled = asked.join(' ') === words.join(' ') && !search.isPending && !search.isPlaceholderData && !modelsPending;
   const nothing = settled && !failed && !modelsFailed && !headlines.length && !found.length;
@@ -535,7 +535,12 @@ function SearchResults({ text, words, sources, models, arenaByKey, modelsPending
     <div className="space-y-4">
       {/* One live region: read out once, and seen only when it is the whole answer. */}
       <p role="status" className={nothing ? 'break-words rounded-lg bg-muted/30 px-4 py-6 text-center text-sm text-muted-foreground' : 'sr-only'}>{summary}</p>
-      {failed ? <LoadFailed what="the headlines" /> : !search.data ? <LoadingRows rows={3} /> : headlines.length > 0 && (
+      {failed ? (
+        <div className="space-y-2 text-center">
+          <LoadFailed what="the headlines" />
+          <Button variant="outline" onClick={() => void search.refetch()}>Try again</Button>
+        </div>
+      ) : !search.data ? <LoadingRows rows={3} /> : headlines.length > 0 && (
         <NewsSection id="news-found-headlines" title="Headlines" caption={newest || counted(headlines.length, 'headline')}>
           <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {headlines.map((item) => (

@@ -52,7 +52,7 @@ const followedQuery = queryOptions({
     return data.flatMap((source): HeadlineRow[] => source.news_items);
   },
 });
-export const SEARCH_LIMIT = 50;
+const SEARCH_LIMIT = 50;
 /** Every headline the database keeps, not only the newest the page loads. */
 export const headlineSearchQuery = (words: readonly string[]) => queryOptions({
   queryKey: ['news_items', 'search', words],
@@ -69,7 +69,11 @@ export const headlineSearchQuery = (words: readonly string[]) => queryOptions({
       .abortSignal(signal);
     if (error) throw error;
     const starred = words.filter((word) => word.includes('*'));
-    return (data as HeadlineRow[]).filter((row) => hasWords(row.title, starred));
+    return {
+      rows: (data as HeadlineRow[]).filter((row) => hasWords(row.title, starred)),
+      // There may be more than were asked for.
+      full: data.length === SEARCH_LIMIT,
+    };
   },
   enabled: words.length > 0,
   placeholderData: keepPreviousData,

@@ -7,20 +7,19 @@ App folder: `src/features/photos/`.
 
 ## Next, in order
 
-1. **PHO-F4**, sorting and several uploads at once.
+1. **PHO-F5**, group by camera and lens.
 
 ## Bugs
 
 None is known.
 
-A photo is up to three files, `gallery/`, `previews/` and `display/`; deleting it deletes all three.
+A photo is up to three files, `gallery/`, `previews/` and `display/`; deleting it deletes all three. An upload that breaks off half way can leave the smaller copies behind; Dev's file review lists them.
 
 ## Features
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
 | PHO-F3 | P2 | M | Albums | a table |
-| PHO-F4 | P2 | S | Sort by date, several uploads at once | nothing |
 | PHO-F5 | P3 | S | Group by camera and lens, matched to the camera in Inventory | nothing |
 | PHO-F6 | P3 | M | Show a photo in its Travel city or trip | the shared links table |
 | PHO-F7 | P3 | S | **Show less at once**, the last part: the card is the picture alone now. | the owner agrees what an opened photo shows; built with this app's look |

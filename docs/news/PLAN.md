@@ -24,7 +24,6 @@ App folder: `src/features/news/`.
 | NEW-F4 | P2 | S | Show a score's interval and vote count again; both are stored | nothing |
 | NEW-F5 | P2 | S | Mark the best-value models on the score and price chart | nothing |
 | NEW-F6 | P2 | M | A badge when a model takes first place, or best open model | keep yesterday's rank |
-| NEW-F7 | P2 | S | Search | nothing |
 | NEW-F8 | P3 | M | Rank and price over time. Scores and prices are written over at each sync, so the history starts on the day the table is added | a history table |
 | NEW-F9 | P3 | S | Switch the feeds News came with on and off; links to OpenRouter and Hugging Face; save a tool to Links | nothing |
 | NEW-F11 | P3 | S | **Everything named opens.** A source's name filters to it; a model's name shows it wherever it appears (leaderboard, new models, Run it yourself); its maker lists their models | the rule *What stands for something opens it* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction). A model needs an address |
