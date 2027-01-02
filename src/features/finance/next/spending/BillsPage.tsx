@@ -45,7 +45,7 @@ interface BillsPageProps {
   onSetStatus: (id: string, status: 'active' | 'inactive' | 'dismissed') => void;
   busy?: boolean;
   detectionUnavailable?: boolean;
-  paymentEvidence?: ReadonlyMap<string, readonly { date: string; amount: number; bankAccountId?: string; accountId?: string }[]>;
+  paymentEvidence?: ReadonlyMap<string, readonly { id?: string; date: string; amount: number; bankAccountId?: string; accountId?: string }[]>;
   /** Saved and found, as the Subscriptions page lists them. */
   subscriptions: readonly Subscription[];
   currentMonth: number;
@@ -171,6 +171,32 @@ export default function BillsPage({
     const seen = paymentEvidence?.get(bill.id)?.[0]?.date;
     return seen && (!bill.lastPaidDate || seen > bill.lastPaidDate) ? seen : bill.lastPaidDate;
   };
+  const spentOn = (billId: string): number | null => {
+    if (notReady) return null;
+    const list = paymentEvidence?.get(billId);
+    if (!list || list.length === 0) return null;
+    return list.reduce((sum, tx) => sum + Math.round(tx.amount * 100), 0) / 100;
+  };
+  const sumSpent = (list: readonly RecurringBill[]): number | null => {
+    if (notReady) return null;
+    const seen = new Set<string>();
+    let pence = 0;
+    let any = false;
+    for (const bill of list) {
+      const paid = paymentEvidence?.get(bill.id);
+      if (!paid || paid.length === 0) continue;
+      for (const tx of paid) {
+        if (tx.id && seen.has(tx.id)) continue;
+        if (tx.id) seen.add(tx.id);
+        any = true;
+        pence += Math.round(tx.amount * 100);
+      }
+    }
+    return any ? pence / 100 : null;
+  };
+  const shownSpentTotal = sumSpent(shownRows.map(r => r.bill));
+  const laterSpentTotal = sumSpent(shownLater.map(l => l.bill));
+  const usedToSpentTotal = sumSpent(usedTo);
 
   const menu = (bill: RecurringBill, row?: BillRow) => {
     const paidOn = lastPaid(bill);
@@ -231,17 +257,62 @@ export default function BillsPage({
     </Button>
   );
 
-  const otherRow = (bill: RecurringBill, detail: string, amount: boolean, account?: PayingAccountInfo | null, showMissing = false) => (
-    <li key={bill.id} className="flex items-center gap-2 border-t border-border py-2 [@container(min-width:26rem)]:gap-3">
-      <ThingFace thing={keyOf('bill', bill.id)} className="size-8 [@container(min-width:26rem)]:size-9" />
-      <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <ThingName thing={keyOf('bill', bill.id)} className="max-w-full truncate font-bold">{bill.name}</ThingName>
-        <span className="text-xs text-muted-foreground">{detail}</span>
-        {account !== undefined && <PayingAccountBadge account={account} showMissing={showMissing} />}
-      </span>
-      {amount && <span className="shrink-0 tabular-nums">{formatGBP(priceOn(bill, today))}</span>}
-      {menu(bill)}
-    </li>
+  const otherTable = (
+    items: readonly { bill: RecurringBill; when: string; detail: string }[],
+    label: string,
+    whenLabel: string,
+    spentLabel: string,
+    spentTotal: number | null,
+  ) => (
+    <table aria-label={label} className="w-full table-fixed text-sm">
+      <thead>
+        <tr className="text-left text-xs text-muted-foreground">
+          <th scope="col" className="py-2 pr-4 font-normal">Bill</th>
+          <th scope="col" className="hidden w-32 whitespace-nowrap py-2 pl-4 font-normal [@container(min-width:34rem)]:table-cell">{whenLabel}</th>
+          <th scope="col" className="w-24 whitespace-nowrap py-2 pl-2 text-right font-normal [@container(min-width:34rem)]:w-28 [@container(min-width:34rem)]:pl-4">Amount</th>
+          <th scope="col" className="hidden w-32 whitespace-nowrap py-2 pl-6 text-right font-normal [@container(min-width:42rem)]:table-cell">{spentLabel}</th>
+          <th scope="col" className="w-12 py-2 pl-1"><span className="sr-only">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {items.map(({ bill, when, detail }) => {
+          const spent = spentOn(bill.id);
+          return (
+            <tr key={bill.id} className="border-t border-border">
+              <th scope="row" className="py-3 pr-4 text-left font-normal">
+                <div className="flex w-full min-w-0 items-start gap-2 [@container(min-width:26rem)]:gap-3">
+                  <ThingFace thing={keyOf('bill', bill.id)} className="mt-1 size-8 [@container(min-width:26rem)]:size-9" />
+                  <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
+                    <ThingName thing={keyOf('bill', bill.id)} className="max-w-full font-bold"><span className="line-clamp-2 [overflow-wrap:anywhere]">{bill.name}</span></ThingName>
+                    <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                      <span>{detail}</span>
+                      <span className="[@container(min-width:34rem)]:hidden">{detail ? ' · ' : ''}{when}</span>
+                      {spent !== null && <span className="[@container(min-width:42rem)]:hidden"> · {formatGBP(spent)} {spentLabel.toLowerCase()}</span>}
+                    </span>
+                    <PayingAccountBadge account={paidFrom(bill)} showMissing />
+                  </span>
+                </div>
+              </th>
+              <td className="hidden whitespace-nowrap py-3 pl-4 text-muted-foreground [@container(min-width:34rem)]:table-cell">{when}</td>
+              <td className="whitespace-nowrap py-3 pl-2 text-right tabular-nums [@container(min-width:34rem)]:pl-4">{formatGBP(priceOn(bill, today))}</td>
+              <td className="hidden whitespace-nowrap py-3 pl-6 text-right tabular-nums text-muted-foreground [@container(min-width:42rem)]:table-cell">{spent !== null ? formatGBP(spent) : '–'}</td>
+              <td className="py-1 pl-1 text-right">{menu(bill)}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+      {spentTotal !== null && (
+        <tfoot className="hidden [@container(min-width:42rem)]:table-footer-group">
+          <tr className="border-t-2 border-border font-bold">
+            <th scope="row" className="py-3 pr-4 text-left">Total</th>
+            <td className="hidden [@container(min-width:34rem)]:table-cell" />
+            <td className="py-3 pl-4" />
+            <td className="whitespace-nowrap py-3 pl-6 text-right tabular-nums">{formatGBP(spentTotal)}</td>
+            <td />
+          </tr>
+        </tfoot>
+      )}
+    </table>
   );
 
   const nextUp = unpaid.slice(0, 2)
@@ -307,11 +378,12 @@ export default function BillsPage({
                 <table className="w-full table-fixed text-sm">
                   <thead>
                     <tr className="text-left text-xs text-muted-foreground">
-                      <th scope="col" className="py-2 font-normal">Bill</th>
-                      <th scope="col" className="hidden w-16 py-2 pl-2 font-normal [@container(min-width:34rem)]:table-cell">Date</th>
-                      <th scope="col" className="w-24 py-2 pl-2 text-right font-normal">Amount</th>
-                      <th scope="col" className="hidden w-32 py-2 pl-3 font-normal [@container(min-width:34rem)]:table-cell">Status</th>
-                      <th scope="col" className="w-11 py-2 [@container(min-width:34rem)]:w-36"><span className="sr-only">Actions</span></th>
+                      <th scope="col" className="py-2 pr-4 font-normal">Bill</th>
+                      <th scope="col" className="hidden w-24 whitespace-nowrap py-2 pl-4 font-normal [@container(min-width:44rem)]:table-cell">Date</th>
+                      <th scope="col" className="w-24 whitespace-nowrap py-2 pl-2 text-right font-normal [@container(min-width:44rem)]:w-28 [@container(min-width:44rem)]:pl-4">Amount</th>
+                      <th scope="col" className="hidden w-32 whitespace-nowrap py-2 pl-6 text-right font-normal [@container(min-width:54rem)]:table-cell">Spent so far</th>
+                      <th scope="col" className="hidden w-36 whitespace-nowrap py-2 pl-6 font-normal [@container(min-width:44rem)]:table-cell">Status</th>
+                      <th scope="col" className="w-12 py-2 pl-1 [@container(min-width:44rem)]:w-44 [@container(min-width:44rem)]:pl-4"><span className="sr-only">Actions</span></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -321,30 +393,35 @@ export default function BillsPage({
                       const day = date ? formatDayMonth(date) : '–';
                       const times = weeks.get(bill.id);
                       const account = paidFrom(bill);
+                      const spent = spentOn(bill.id);
                       return (
                         <tr key={bill.id} className="border-t border-border">
-                          <th scope="row" className="py-3 text-left font-normal">
+                          <th scope="row" className="py-3 pr-4 text-left font-normal">
                             <div className="flex min-w-0 flex-col items-start gap-1">
                               <div className="flex w-full min-w-0 items-start gap-2 [@container(min-width:26rem)]:gap-3">
                                 <ThingFace thing={keyOf('bill', bill.id)} className="mt-1 size-8 [@container(min-width:26rem)]:size-9" />
                                 <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
                                   <ThingName thing={keyOf('bill', bill.id)} className="max-w-full font-bold"><span className="line-clamp-2 [overflow-wrap:anywhere]">{bill.name}</span></ThingName>
-                                  <span className="line-clamp-2 max-w-full text-xs text-muted-foreground [overflow-wrap:anywhere]">{bill.category || 'Other'}{bill.provider ? ` · ${bill.provider}` : ''}{times ? ` · ${times.paid} of ${times.paid + times.left} weeks paid` : bill.frequency === 'weekly' ? ' · weekly' : ''}</span>
+                                  <span className="line-clamp-2 max-w-full text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                                    {bill.category || 'Other'}{bill.provider ? ` · ${bill.provider}` : ''}{times ? ` · ${times.paid} of ${times.paid + times.left} weeks paid` : bill.frequency === 'weekly' ? ' · weekly' : ''}
+                                    {spent !== null && <span className="[@container(min-width:54rem)]:hidden"> · {formatGBP(spent)} spent so far</span>}
+                                  </span>
                                   <PayingAccountBadge account={account} showMissing />
                                 </span>
                               </div>
-                              <span className="flex flex-wrap items-center gap-2 text-xs [@container(min-width:34rem)]:hidden">
+                              <span className="flex flex-wrap items-center gap-2 text-xs [@container(min-width:44rem)]:hidden">
                                 {day}<StatusPill status={status} />
                               </span>
-                              {canPay && <span className="[@container(min-width:34rem)]:hidden">{markPaid(bill)}</span>}
+                              {canPay && <span className="[@container(min-width:44rem)]:hidden">{markPaid(bill)}</span>}
                             </div>
                           </th>
-                          <td className="hidden whitespace-nowrap py-3 pl-2 [@container(min-width:34rem)]:table-cell">{day}</td>
-                          <td className="whitespace-nowrap py-3 pl-2 text-right tabular-nums">{formatGBP(priceOn(bill, date ?? today) * (times ? times.paid + times.left : 1))}</td>
-                          <td className="hidden py-3 pl-3 [@container(min-width:34rem)]:table-cell"><StatusPill status={status} /></td>
-                          <td className="py-1 text-right">
+                          <td className="hidden whitespace-nowrap py-3 pl-4 [@container(min-width:44rem)]:table-cell">{day}</td>
+                          <td className="whitespace-nowrap py-3 pl-2 text-right tabular-nums [@container(min-width:44rem)]:pl-4">{formatGBP(priceOn(bill, date ?? today) * (times ? times.paid + times.left : 1))}</td>
+                          <td className="hidden whitespace-nowrap py-3 pl-6 text-right tabular-nums text-muted-foreground [@container(min-width:54rem)]:table-cell">{spent !== null ? formatGBP(spent) : '–'}</td>
+                          <td className="hidden py-3 pl-6 [@container(min-width:44rem)]:table-cell"><StatusPill status={status} /></td>
+                          <td className="py-1 pl-1 text-right [@container(min-width:44rem)]:pl-4">
                             <span className="flex items-center justify-end gap-1">
-                              {canPay && <span className="hidden [@container(min-width:34rem)]:inline">{markPaid(bill)}</span>}
+                              {canPay && <span className="hidden [@container(min-width:44rem)]:inline">{markPaid(bill)}</span>}
                               {menu(bill, row)}
                             </span>
                           </td>
@@ -354,10 +431,11 @@ export default function BillsPage({
                   </tbody>
                   <tfoot>
                     <tr className="border-t-2 border-border font-bold">
-                      <th scope="row" className="py-3 text-left">Total</th>
-                      <td className="hidden [@container(min-width:34rem)]:table-cell" />
-                      <td className="whitespace-nowrap py-3 pl-2 text-right tabular-nums">{formatGBP(shownTotal)}</td>
-                      <td className="hidden [@container(min-width:34rem)]:table-cell" />
+                      <th scope="row" className="py-3 pr-4 text-left">Total</th>
+                      <td className="hidden [@container(min-width:44rem)]:table-cell" />
+                      <td className="whitespace-nowrap py-3 pl-2 text-right tabular-nums [@container(min-width:44rem)]:pl-4">{formatGBP(shownTotal)}</td>
+                      <td className="hidden whitespace-nowrap py-3 pl-6 text-right tabular-nums text-muted-foreground [@container(min-width:54rem)]:table-cell">{shownSpentTotal !== null ? formatGBP(shownSpentTotal) : '–'}</td>
+                      <td className="hidden [@container(min-width:44rem)]:table-cell" />
                       <td />
                     </tr>
                   </tfoot>
@@ -366,23 +444,33 @@ export default function BillsPage({
               {shownLater.length > 0 && (
                 <details open={laterOpen} onToggle={e => setLaterOpen(e.currentTarget.open)}>
                   <summary className={SUMMARY}>Later ({shownLater.length})</summary>
-                  <ul className="text-sm">
-                    {shownLater.map(({ bill, date }) => otherRow(bill, date ? formatMonthYear(date) : 'No date set', true, paidFrom(bill), true))}
-                  </ul>
+                  {otherTable(
+                    shownLater.map(({ bill, date }) => ({
+                      bill,
+                      when: date ? formatMonthYear(date) : 'No date set',
+                      detail: HOW_OFTEN[bill.frequency],
+                    })),
+                    'Later bills',
+                    'Next due',
+                    'Spent so far',
+                    laterSpentTotal,
+                  )}
                 </details>
               )}
               {usedTo.length > 0 && (
                 <details>
                   <summary className={SUMMARY}>Used to pay ({usedTo.length})</summary>
-                  <ul className="text-sm">
-                    {usedTo.map(bill => otherRow(
+                  {otherTable(
+                    usedTo.map(bill => ({
                       bill,
-                      [HOW_OFTEN[bill.frequency], lastPaid(bill) ? `last paid ${formatDate(lastPaid(bill)!)}` : null].filter(Boolean).join(', '),
-                      true,
-                      paidFrom(bill),
-                      true,
-                    ))}
-                  </ul>
+                      when: lastPaid(bill) ? formatDate(lastPaid(bill)!) : '–',
+                      detail: HOW_OFTEN[bill.frequency],
+                    })),
+                    'Bills you used to pay',
+                    'Last paid',
+                    'Spent in all',
+                    usedToSpentTotal,
+                  )}
                 </details>
               )}
             </>
