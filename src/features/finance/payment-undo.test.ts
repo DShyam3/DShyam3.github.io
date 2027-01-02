@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { putBackPayments, readDeletedPayments, toPutBack } from './payment-undo';
+import { DEPENDENTS, putBackPayments, readDeletedPayments, toPutBack } from './payment-undo';
 
 type Row = Record<string, unknown> & { id: string };
 
@@ -122,4 +123,13 @@ describe('undoing a deleted payment', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(await readDeletedPayments(PROFILE, ['buy'], progress)).toBeNull();
   });
+});
+
+// A table added later that a deleted payment takes with it must be kept for Undo too.
+it('knows every table that a deleted payment reaches', () => {
+  const schema = readFileSync('supabase/schemas/40_finance.sql', 'utf8');
+  const reached = schema.split(';')
+    .filter(statement => /REFERENCES\s+"?public"?\."?finance_transactions"?\s*\(/.test(statement))
+    .map(statement => /TABLE (?:IF NOT EXISTS |ONLY )*"public"\."(\w+)"/.exec(statement)?.[1]);
+  expect([...new Set(reached)].sort()).toEqual([...Object.keys(DEPENDENTS), 'finance_profile_transfers'].sort());
 });

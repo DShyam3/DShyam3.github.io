@@ -10,7 +10,7 @@ import { selectAllPages } from '@/integrations/supabase/select-all-pages';
 import { inChunks } from './save-safety';
 
 // Every table a deleted payment cascades to, with the columns naming it (supabase/schemas/40_finance.sql).
-const DEPENDENTS = {
+export const DEPENDENTS = {
   finance_transaction_splits: ['transaction_id'],
   finance_transaction_netting: ['parent_transaction_id', 'inflow_transaction_id'],
   finance_transfer_links: ['outflow_transaction_id', 'inflow_transaction_id'],
