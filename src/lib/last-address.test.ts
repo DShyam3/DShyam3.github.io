@@ -67,6 +67,8 @@ describe('what is kept', () => {
     expect(asksForMore('/watchlist/library', '?shelf=watching&title=movie-7&q=words&in=shelf')).toBe(false);
     expect(asksForMore('/books', '?category=reading&open=one')).toBe(false);
     expect(viewOf('/books', '?category=reading&open=one')).toBe('?category=reading');
+    expect(asksForMore('/travel', '?view=trips&trip=one&item=two')).toBe(false);
+    expect(viewOf('/travel', '?country=FR&city=FR:1,2')).toBe('?country=FR');
   });
 
   it('never stores typed words, a name or an amount', () => {
