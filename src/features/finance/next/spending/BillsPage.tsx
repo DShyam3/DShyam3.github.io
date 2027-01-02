@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, MoreHorizontal, Plus } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import {
@@ -29,8 +29,10 @@ import { goTo } from '../plan/bits';
 import { dayLabel } from '../today/today-model';
 import { CARD, STACK, Tile } from '../ui';
 import { BILLS_AHEAD, BillsMonths } from './BillsMonths';
+import { AccountFilterBar, PayingAccountBadge } from './PayingAccount';
 import { RepeatSuggestions } from './RepeatSuggestions';
 import { dearestMonth, laterBills, monthRows, monthsAhead, type BillRow, type BillRowStatus } from './bills-model';
+import { accountBuckets, matchesAccountFilter, payingAccountOf, type PayingAccountInfo } from './paying-account';
 
 interface BillsPageProps {
   recurrings: RecurringBill[];
@@ -43,7 +45,7 @@ interface BillsPageProps {
   onSetStatus: (id: string, status: 'active' | 'inactive' | 'dismissed') => void;
   busy?: boolean;
   detectionUnavailable?: boolean;
-  paymentEvidence?: ReadonlyMap<string, readonly { date: string; amount: number }[]>;
+  paymentEvidence?: ReadonlyMap<string, readonly { date: string; amount: number; bankAccountId?: string; accountId?: string }[]>;
   /** Saved and found, as the Subscriptions page lists them. */
   subscriptions: readonly Subscription[];
   currentMonth: number;
@@ -98,10 +100,16 @@ export default function BillsPage({
   onDeleteRecurring,
   onUndismissRecurring,
 }: BillsPageProps) {
-  const { unloaded } = useFinanceData();
+  const { unloaded, bankAccounts } = useFinanceData();
   const { exclusionsUnreliable } = useSpendingLedger();
   const today = toISODate(new Date());
   const monthHeading = useRef<HTMLHeadingElement>(null);
+  const [pickedAccount, setPickedAccount] = useState('all');
+  const [laterOpen, setLaterOpen] = useState(false);
+
+  const accountsById = useMemo(() => new Map(bankAccounts.map(account => [account.id, account])), [bankAccounts]);
+  const paidFrom = (bill: RecurringBill): PayingAccountInfo | null =>
+    payingAccountOf(accountsById, bill.linkedAccountId, paymentEvidence?.get(bill.id)?.[0]);
 
   const noBills = unloaded.includes('recurring_bills');
   const noPayments = unloaded.includes('transactions');
@@ -117,12 +125,38 @@ export default function BillsPage({
   const rows = useMemo(() => monthRows(recurrings, currentMonth, settled, today, evidence), [recurrings, currentMonth, settled, today, evidence]);
   const unplaced = useMemo(() => scheduleBills(recurrings, today, today, today, evidence).unplaced, [recurrings, today, evidence]);
   const later = useMemo(() => laterBills(recurrings, currentMonth, today), [recurrings, currentMonth, today]);
+  const accountFilters = useMemo(
+    () => accountBuckets([...rows.map(r => r.bill), ...later.map(l => l.bill)], bill => payingAccountOf(accountsById, bill.linkedAccountId, paymentEvidence?.get(bill.id)?.[0])),
+    [rows, later, accountsById, paymentEvidence],
+  );
+  const activeAccount = pickedAccount === 'all' || accountFilters.some(bucket => bucket.id === pickedAccount) ? pickedAccount : 'all';
+  const shownRows = useMemo(
+    () => (activeAccount === 'all' ? rows : rows.filter(row => matchesAccountFilter(payingAccountOf(accountsById, row.bill.linkedAccountId, paymentEvidence?.get(row.bill.id)?.[0]), activeAccount))),
+    [rows, activeAccount, accountsById, paymentEvidence],
+  );
+  const shownLater = useMemo(
+    () => (activeAccount === 'all' ? later : later.filter(item => matchesAccountFilter(payingAccountOf(accountsById, item.bill.linkedAccountId, paymentEvidence?.get(item.bill.id)?.[0]), activeAccount))),
+    [later, activeAccount, accountsById, paymentEvidence],
+  );
+  const shownTotal = useMemo(() => {
+    if (activeAccount === 'all') return totals.total;
+    const filtered = recurrings.filter(bill => matchesAccountFilter(payingAccountOf(accountsById, bill.linkedAccountId, paymentEvidence?.get(bill.id)?.[0]), activeAccount));
+    return billsThisMonth(atThisMonthsPrice(filtered, today), currentMonth, settled, weeks).total;
+  }, [activeAccount, totals.total, recurrings, accountsById, paymentEvidence, today, currentMonth, settled, weeks]);
   const usedTo = recurrings.filter(b => b.status === 'inactive');
   const dismissed = recurrings.filter(b => b.status === 'dismissed');
   const months = useMemo(() => monthsAhead(recurrings, today, evidence), [recurrings, today, evidence]);
   const subs = yearTotals(subscriptions);
 
   const unpaid = rows.filter(r => r.status === 'due' || r.status === 'late');
+  const shownUnpaid = shownRows.filter(r => r.status === 'due' || r.status === 'late');
+  const pickAccount = (next: string) => {
+    setPickedAccount(next);
+    if (next === 'all') return;
+    const hasMonth = rows.some(r => matchesAccountFilter(paidFrom(r.bill), next));
+    const hasLater = later.some(l => matchesAccountFilter(paidFrom(l.bill), next));
+    if (!hasMonth && hasLater) setLaterOpen(true);
+  };
   const month = monthName.format(new Date());
   const dearest = dearestMonth(months);
   const anyAhead = months.some(m => m.total !== 0);
@@ -215,11 +249,12 @@ export default function BillsPage({
     </Button>
   );
 
-  const otherRow = (bill: RecurringBill, detail: string, amount: boolean) => (
+  const otherRow = (bill: RecurringBill, detail: string, amount: boolean, account?: PayingAccountInfo | null) => (
     <li key={bill.id} className="flex items-center gap-3 border-t border-border py-1">
-      <span className="flex min-w-0 flex-1 flex-col">
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
         <ThingName thing={keyOf('bill', bill.id)} className="max-w-full truncate font-bold">{bill.name}</ThingName>
         <span className="text-xs text-muted-foreground">{detail}</span>
+        {account !== undefined && <PayingAccountBadge account={account} showMissing />}
       </span>
       {amount && <span className="shrink-0 tabular-nums">{formatGBP(priceOn(bill, today))}</span>}
       {menu(bill)}
@@ -271,15 +306,20 @@ export default function BillsPage({
         <section aria-label={`Bills in ${month}`} className={cn(CARD, 'flex min-w-0 flex-col gap-2 p-4 sm:p-6 [container-type:inline-size]')}>
           <div className="flex items-center justify-between gap-3">
             <h2 ref={monthHeading} id={MONTH} tabIndex={-1} className="text-base font-bold outline-none">{month}</h2>
-            {!notReady && unpaid.length > 0 && <span className="rounded-full bg-chart-4/10 px-2 py-1 text-xs font-bold text-chart-4">{unpaid.length} left</span>}
+            {!notReady && shownUnpaid.length > 0 && <span className="rounded-full bg-chart-4/10 px-2 py-1 text-xs font-bold text-chart-4">{shownUnpaid.length} left</span>}
           </div>
           {noBills ? (
             <p className="text-sm text-muted-foreground">Bills did not load.</p>
           ) : (
             <>
               {notReady && <p className="text-sm text-muted-foreground">{notReady}, so a bill your bank has paid may show as due.</p>}
-              {rows.length === 0 ? (
-                <p className="text-sm text-muted-foreground">{recurrings.length === 0 ? 'No bills yet. Add one and it shows here.' : 'No bills due this month.'}</p>
+              <AccountFilterBar buckets={accountFilters} total={rows.length + later.length} value={activeAccount} onChange={pickAccount} />
+              {shownRows.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  {recurrings.length === 0 ? 'No bills yet. Add one and it shows here.'
+                    : activeAccount !== 'all' && shownLater.length > 0 ? 'No bills from this account this month — see Later below.'
+                      : 'No bills due this month.'}
+                </p>
               ) : (
                 <table className="w-full table-fixed text-sm">
                   <thead>
@@ -292,17 +332,19 @@ export default function BillsPage({
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map(row => {
+                    {shownRows.map(row => {
                       const { bill, date, status } = row;
                       const canPay = (status === 'due' || status === 'late') && !row.noTick;
                       const day = date ? formatDayMonth(date) : '–';
                       const times = weeks.get(bill.id);
+                      const account = paidFrom(bill);
                       return (
                         <tr key={bill.id} className="border-t border-border">
                           <th scope="row" className="py-3 text-left font-normal">
                             <span className="flex min-w-0 flex-col items-start gap-1">
                               <ThingName thing={keyOf('bill', bill.id)} className="max-w-full font-bold"><span className="line-clamp-2 [overflow-wrap:anywhere]">{bill.name}</span></ThingName>
                               <span className="line-clamp-2 max-w-full text-xs text-muted-foreground [overflow-wrap:anywhere]">{bill.category || 'Other'}{bill.provider ? ` · ${bill.provider}` : ''}{times ? ` · ${times.paid} of ${times.paid + times.left} weeks paid` : bill.frequency === 'weekly' ? ' · weekly' : ''}</span>
+                              <PayingAccountBadge account={account} showMissing />
                               <span className="flex flex-wrap items-center gap-2 text-xs [@container(min-width:34rem)]:hidden">
                                 {day}<StatusPill status={status} />
                               </span>
@@ -326,18 +368,18 @@ export default function BillsPage({
                     <tr className="border-t-2 border-border font-bold">
                       <th scope="row" className="py-3 text-left">Total</th>
                       <td className="hidden [@container(min-width:34rem)]:table-cell" />
-                      <td className="whitespace-nowrap py-3 pl-2 text-right tabular-nums">{formatGBP(totals.total)}</td>
+                      <td className="whitespace-nowrap py-3 pl-2 text-right tabular-nums">{formatGBP(shownTotal)}</td>
                       <td className="hidden [@container(min-width:34rem)]:table-cell" />
                       <td />
                     </tr>
                   </tfoot>
                 </table>
               )}
-              {later.length > 0 && (
-                <details>
-                  <summary className={SUMMARY}>Later ({later.length})</summary>
+              {shownLater.length > 0 && (
+                <details open={laterOpen} onToggle={e => setLaterOpen(e.currentTarget.open)}>
+                  <summary className={SUMMARY}>Later ({shownLater.length})</summary>
                   <ul className="text-sm">
-                    {later.map(({ bill, date }) => otherRow(bill, date ? formatMonthYear(date) : 'No date set', true))}
+                    {shownLater.map(({ bill, date }) => otherRow(bill, date ? formatMonthYear(date) : 'No date set', true, paidFrom(bill)))}
                   </ul>
                 </details>
               )}

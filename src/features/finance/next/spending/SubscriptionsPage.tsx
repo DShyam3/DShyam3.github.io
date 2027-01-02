@@ -19,11 +19,13 @@ import { formatGBP, formatWholeGBP } from '../../utils/calculations';
 import { filesBehind, lastPayments } from '../accounts/accounts-model';
 import { PageHead } from '../PageHead';
 import { CARD, FIGURE, OpenRow, STACK } from '../ui';
+import { AccountFilterBar, PayingAccountBadge } from './PayingAccount';
 import { Overlaps, PriceRises, YoursToUse } from './SubscriptionExtras';
 import { SubscriptionCheck } from './SubscriptionCheck';
 import { AllTime, UsedToHave } from './SubscriptionHistory';
 import { SubscriptionSheet } from './SubscriptionSheet';
 import { dayText, priceText, sizeText } from './subscription-words';
+import { accountBuckets, matchesAccountFilter, payingAccountOf } from './paying-account';
 
 interface SubscriptionsPageProps {
   subs: readonly Subscription[];
@@ -79,6 +81,7 @@ export default function SubscriptionsPage({
   const today = toISODate(new Date());
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const [editing, setEditing] = useState<string | null>(null);
+  const [pickedAccount, setPickedAccount] = useState('all');
   const foundHeading = useRef<HTMLHeadingElement>(null);
 
   const totals = yearTotals(subs);
@@ -100,7 +103,16 @@ export default function SubscriptionsPage({
 
   const behind = useMemo(() => filesBehind(bankAccounts, lastPayments(mockTransactions, today), today), [bankAccounts, mockTransactions, today]);
 
-  const account = (sub: Subscription) => bankAccounts.find(one => one.id === (sub.payments[0]?.bankAccountId || sub.payments[0]?.accountId || sub.bill.linkedAccountId))?.name;
+  const accountsById = useMemo(() => new Map(bankAccounts.map(one => [one.id, one])), [bankAccounts]);
+  const payingAccount = (sub: Subscription) => payingAccountOf(accountsById, sub.bill.linkedAccountId, sub.payments[0]);
+  const account = (sub: Subscription) => payingAccount(sub)?.name;
+  const subBuckets = useMemo(() => accountBuckets(subs, sub => payingAccountOf(accountsById, sub.bill.linkedAccountId, sub.payments[0])), [subs, accountsById]);
+  const activeAccount = pickedAccount === 'all' || subBuckets.some(b => b.id === pickedAccount) ? pickedAccount : 'all';
+  const shownSubs = useMemo(
+    () => (activeAccount === 'all' ? subs : subs.filter(sub => matchesAccountFilter(payingAccountOf(accountsById, sub.bill.linkedAccountId, sub.payments[0]), activeAccount))),
+    [subs, activeAccount, accountsById],
+  );
+  const shownYearly = useMemo(() => shownSubs.reduce((sum, sub) => sum + Math.round(sub.yearly * 100), 0) / 100, [shownSubs]);
   const facts = (sub: Subscription): [string, string][] => {
     const [bank, size, last] = [paidWith(sub), sub.plan?.storage ? storageSize(sub.bill, sub.plan) : undefined, sub.payments[0]];
     const same = (Object.keys(KIND_LABEL) as Kind[]).flatMap(kind => {
@@ -210,17 +222,21 @@ export default function SubscriptionsPage({
           <section aria-label="Everything you pay for" className={cn(CARD, 'flex min-w-0 flex-col gap-2 p-4 sm:p-6')}>
             <div className="flex items-baseline justify-between gap-3">
               <h2 id={HEADING} tabIndex={-1} className="text-base font-bold outline-none">Everything you pay for</h2>
-              <span className="shrink-0 text-sm text-muted-foreground">in {today.slice(0, 4)}</span>
+              <span className="shrink-0 text-sm tabular-nums text-muted-foreground">
+                {activeAccount === 'all' ? `in ${today.slice(0, 4)}` : `${formatWholeGBP(shownYearly)} in ${today.slice(0, 4)}`}
+              </span>
             </div>
+            <AccountFilterBar buckets={subBuckets} total={subs.length} value={activeAccount} onChange={setPickedAccount} />
             <SubscriptionCheck subscriptions={radar.all} rises={radar.rises} today={today} formatGBP={formatGBP} headingId={HEADING} />
             <ul>
-              {subs.map(sub => (
+              {shownSubs.map(sub => (
                 <OpenRow key={sub.id} open={open.has(sub.id)} onToggle={() => setOpen(was => { const next = new Set(was); if (!next.delete(sub.id)) next.add(sub.id); return next; })} face={(
                   <span className="flex items-center gap-3 text-sm">
                     <MerchantAvatar merchant={sub.name} />
-                    <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="flex min-w-0 flex-1 flex-col gap-1">
                       <b className="line-clamp-2 [overflow-wrap:anywhere]">{sub.name}</b>
                       <span className="text-muted-foreground">{priceText(sub, today)}</span>
+                      <PayingAccountBadge account={payingAccount(sub)} showMissing />
                     </span>
                     <span className="flex shrink-0 flex-col items-end">
                       <b className={cn('tabular-nums', sub.free && 'text-positive')}>{sub.free ? 'Free' : formatGBP(sub.yearly)}</b>
