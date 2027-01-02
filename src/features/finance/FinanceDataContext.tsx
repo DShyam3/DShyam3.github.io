@@ -116,6 +116,7 @@ import {
 import { createListReads } from './finance-list-reads';
 import { createListWrites } from './finance-list-writes';
 import { createLateWrites } from './late-writes';
+import { putBackPayments, readDeletedPayments, type DeletedPayments, type PutBack } from './payment-undo';
 import {
   ALL_GUARDED_SAVE_KEYS,
   changedColumns,
@@ -2118,10 +2119,16 @@ function useProvideFinanceData() {
    * after it and bring it back. Chunked: 3,700 ids in one filter made a URL
    * of ~190 KB.
    */
-  const deleteFinanceRows = (table: 'finance_transactions' | 'finance_bank_accounts' | 'finance_credit_scores', ids: readonly string[]) =>
+  const deleteFinanceRows = (
+    table: 'finance_transactions' | 'finance_bank_accounts' | 'finance_credit_scores',
+    ids: readonly string[],
+    /** Run in the same turn of the queue, just before the delete. Must not throw. */
+    before?: () => Promise<void>,
+  ) =>
     enqueueSave(SAVE_KEY_OF[table], async () => {
       if (!isAdmin || !profileId || ids.length === 0) return false;
       try {
+        await before?.();
         for (const chunk of inChunks(ids, 100)) {
           const query = supabase.from<RowTable, never>(table).delete()
             .eq('profile_id', profileId).eq('is_default', false).in('id', chunk);
@@ -2145,6 +2152,48 @@ function useProvideFinanceData() {
         return false;
       }
     });
+
+  /** Deletes payments. `kept` is what would put them back, null when it could not all be read. */
+  const deletePayments = async (ids: readonly string[]) => {
+    // An edit still waiting to be saved goes first, so what is kept has it.
+    for (const flush of beforeLoadFlushesRef.current) flush();
+    let kept: DeletedPayments | null = null;
+    const ok = await deleteFinanceRows('finance_transactions', ids, async () => {
+      if (profileId) kept = await readDeletedPayments(profileId, ids, () => markSaveProgress('finance_transactions'));
+    });
+    return { ok, kept: kept as DeletedPayments | null };
+  };
+
+  /** Puts deleted payments back into the profile they came from, whichever is on screen. */
+  const restorePayments = async (kept: DeletedPayments) => {
+    let result = null as PutBack | null;
+    await enqueueSave('transactions', async () => {
+      if (!isAdmin) return false;
+      try {
+        result = await putBackPayments(kept, () => markSaveProgress('finance_transactions'));
+        return result.payments;
+      } catch (err) {
+        console.error('Error restoring payments:', err);
+        if (isRestTimeout(err)) abortedSaveKeysRef.current.add('transactions');
+        toast({ title: 'Could not undo', description: 'Please check the list.', variant: 'destructive' });
+        return false;
+      }
+    });
+    if (result && !result.payments) toast({ title: 'Could not undo', description: 'Not every payment was put back.', variant: 'destructive' });
+    else if (result?.missed) toast({ title: 'Not everything was put back', description: 'The payments are back, but some splits or matches are not.', variant: 'destructive' });
+    // Each of these does nothing to a profile other than the one on screen.
+    await Promise.all([
+      refreshAfterBankSync(),
+      rereadAfterSave('transfers', fetchTransfers),
+      rereadAfterSave('transaction_splits', fetchTransactionSplits),
+      rereadAfterSave('transaction_netting', fetchTransactionNetting),
+      rereadAfterSave('transfer_links', fetchTransferLinks),
+      rereadAfterSave('transfer_dismissals', fetchTransferDismissals),
+      rereadAfterSave('transfer_single_legs', fetchTransferSingleLegs),
+      rereadAfterSave('payslip_reconciliations', fetchPayslipReconciliations),
+      rereadAfterSave('payslip_reimbursement_links', fetchPayslipReimbursementLinks),
+    ]);
+  };
 
   // Saves of one collection run one after another (saveChains). Refused
   // when asked for, not when their turn comes: a save requested while this
@@ -2694,6 +2743,8 @@ function useProvideFinanceData() {
     registerBeforeLoadFlush,
     refreshIfStale,
     deleteFinanceRows,
+    deletePayments,
+    restorePayments,
     categoryRules,
     setCategoryRules,
     saveCategoryRule,
