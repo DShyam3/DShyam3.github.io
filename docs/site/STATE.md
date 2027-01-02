@@ -2,6 +2,9 @@
 
 Updated 2027-01-02 · [Site plan](PLAN.md) · [All apps](../README.md) · [Audit](../FEATURE_AUDIT.md) · [Roadmap](../ROADMAP.md)
 
+## Pre-push CI gate
+Published to `main` on 2027-01-02: added `npm run ci` in `package.json`, switched both `.github/workflows/deploy.yml` and `.github/workflows/ci.yml` to run it as one shared source of truth, added `.githooks/pre-push` (requiring clean `HEAD` and passing `npm run ci` before any push to `main`, enabled via `prepare` when `core.hooksPath` is unset), and updated `AGENTS.md`. One review (Pro): findings fixed, the fixes verified by `npm run ci` and the live `pre-push` hook during push, not reviewed again. Note: older worktrees checked out before `.githooks/` existed do not run the relative hook until rebased/merged onto `main`.
+
 ## One scroll bar everywhere
 Published to `main` on 2027-01-02: every box that scrolls has the same slim bar, drawn in `src/index.css`. Also in Watchlist's Today on a wide screen: long titles in Updates no longer overlap, and below 1100px of height the page scrolls as one. Lint, typecheck, 5,632 tests, the build and Impeccable pass. `check:layout`, run with the bars showing, passes on all 53 pages; `/finance/income/breakdown` timed out once at 1024px and passed on a second run.
 Seen in Chrome with invented data. Not seen in Safari, Firefox, on a phone or with real rows.

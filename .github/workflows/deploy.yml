@@ -84,23 +84,9 @@ jobs:
             exit 1
           fi
 
-      - name: Lint
-        run: npm run lint
-
-      - name: Typecheck
-        run: npm run typecheck
-
-      - name: Typecheck Edge Functions
-        run: npm run typecheck:functions
-
-      - name: Test Edge Function modules
-        run: npm run test:functions
-
-      - name: Test
-        run: npm test
-
-      - name: Build
-        run: npm run build
+      # Single source of truth shared with .github/workflows/ci.yml and .githooks/pre-push.
+      - name: Run CI checks and build
+        run: npm run ci
 
       - name: Setup Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0

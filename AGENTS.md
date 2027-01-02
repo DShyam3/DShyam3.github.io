@@ -126,11 +126,16 @@ This project maintains two complementary code graphs — `graphify-out/` (AST sy
 
 ## Checks before shipping
 
-- `npm run lint` -- 0 errors, 0 warnings
-- `npm run typecheck` -- covers `src` only
-- `npm run typecheck:functions` -- `deno check` over `supabase/functions`, which no
-  npm script reaches; Deno is the runtime they actually run on
-- `npm run build`
+- `npm run ci` -- **mandatory before every push to `main`**. Runs the six local
+  check and build gates shared with `.github/workflows/deploy.yml` and `ci.yml`:
+  `npm run lint`, `npm run typecheck` (`src/` only), `npm run typecheck:functions`,
+  `npm run test:functions`, the full `npm test` suite (including `card-spacing`
+  and `spacing-grid`), and `npm run build` (including `postbuild`). `deploy.yml`
+  additionally runs `Verify Env` against GitHub Secrets. `.githooks/pre-push`
+  enforces `npm run ci` automatically on every push to `main`; never bypass it
+  with `--no-verify`. After pushing to `main`, find the run via `gh run list`
+  and watch `Deploy static content to Pages` (`gh run watch <id> --exit-status`)
+  until it completes with `success`.
 - `yes | npx --yes impeccable detect src/` -- 0 UI anti-patterns (also run `npx --yes impeccable detect http://localhost:PORT` against the running preview/dev server when verifying rendered pages)
 - `npm run check:layout` -- opens every page and sub page at phone, tablet and laptop widths, invented
   rows and no backend, and fails on buttons that cover each other or anything wider than the screen.

@@ -22,7 +22,9 @@
     "check:layout": "node scripts/layout-check.mjs",
     "typecheck:functions": "deno check supabase/functions/**/*.ts",
     "test:functions": "deno test supabase/functions/_shared/ supabase/functions/watchlist-cron-sync/ supabase/functions/links-check/ supabase/functions/links-metadata/ supabase/functions/item-image/ supabase/functions/travel-photo/ supabase/functions/news-sync/ supabase/functions/books-nightly-fill/",
-    "test:sql": "sh -c 'for f in supabase/sql-tests/*.sql; do psql \"${DATABASE_URL:?Set DATABASE_URL}\" -v ON_ERROR_STOP=1 -f \"$f\" || exit 1; done'"
+    "test:sql": "sh -c 'for f in supabase/sql-tests/*.sql; do psql \"${DATABASE_URL:?Set DATABASE_URL}\" -v ON_ERROR_STOP=1 -f \"$f\" || exit 1; done'",
+    "ci": "npm run lint && npm run typecheck && npm run typecheck:functions && npm run test:functions && npm test && npm run build",
+    "prepare": "sh -c '[ -z \"${CI:-}\" ] && [ -d .githooks ] && git rev-parse --git-dir >/dev/null 2>&1 && [ -z \"$(git config --get core.hooksPath 2>/dev/null)\" ] && git config core.hooksPath .githooks || true'"
   },
   "dependencies": {
     "@fontsource/doto": "5.3.0",

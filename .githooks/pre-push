@@ -1,0 +1,45 @@
+#!/usr/bin/env sh
+set -eu
+
+# Mirror GitHub Pages deployment checks locally before any push to main.
+zero="0000000000000000000000000000000000000000"
+main_oid=""
+
+while read -r _local_ref local_oid remote_ref _remote_oid || [ -n "${remote_ref:-}" ]; do
+  if [ "${remote_ref:-}" = "refs/heads/main" ] && [ "${local_oid:-}" != "$zero" ]; then
+    main_oid="$local_oid"
+  fi
+done
+
+if [ -z "$main_oid" ]; then
+  exit 0
+fi
+
+head_oid="$(git rev-parse HEAD)"
+if [ "$main_oid" != "$head_oid" ]; then
+  echo "pre-push: refusing to push $main_oid to main while HEAD is $head_oid; check out the exact commit so npm run ci verifies it." >&2
+  exit 1
+fi
+
+if ! git diff --quiet HEAD || [ -n "$(git ls-files --others --exclude-standard)" ]; then
+  echo "pre-push: working tree has uncommitted or untracked files; commit, stash, or push from a clean worktree so npm run ci tests the exact commit pushed to main." >&2
+  exit 1
+fi
+
+if ! command -v npm >/dev/null 2>&1; then
+  echo "pre-push: npm is not installed or not in PATH; cannot run npm run ci before pushing to main." >&2
+  exit 1
+fi
+
+if ! command -v deno >/dev/null 2>&1; then
+  echo "pre-push: deno is not installed or not in PATH; cannot run npm run ci before pushing to main." >&2
+  exit 1
+fi
+
+if [ ! -d node_modules ]; then
+  echo "pre-push: node_modules is missing; run npm ci before pushing to main." >&2
+  exit 1
+fi
+
+echo "pre-push: running npm run ci before pushing $main_oid to main..."
+npm run ci

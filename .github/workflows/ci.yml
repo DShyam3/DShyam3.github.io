@@ -1,10 +1,11 @@
-# The same five gates the deploy runs, but before the code reaches main.
+# The same six gates the deploy runs, but before the code reaches main.
 #
-# deploy.yml only fires on a push to main, so until now lint, typecheck, test
-# and build first ran once the commit was already the default branch: a
-# failure meant main was broken *and* undeployed, with nothing having said so
-# earlier. This runs them on pull requests and on every other branch instead.
-# The deploy keeps its own copy as the last word -- this does not replace it.
+# deploy.yml only fires on a push to main, so until now lint, typecheck, edge
+# function checks/tests, app tests and build first ran once the commit was
+# already the default branch: a failure meant main was broken *and* undeployed,
+# with nothing having said so earlier. This runs them on pull requests and on
+# every other branch instead. The deploy keeps its own copy as the last word --
+# this does not replace it.
 name: CI
 
 on:
@@ -60,24 +61,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Lint
-        run: npm run lint
-
-      - name: Typecheck
-        run: npm run typecheck
-
-      - name: Typecheck Edge Functions
-        run: npm run typecheck:functions
-
-      - name: Test Edge Function modules
-        run: npm run test:functions
-
-      - name: Test
-        run: npm test
-
+      # Single source of truth shared with .github/workflows/deploy.yml and .githooks/pre-push.
       # No env check here, unlike the deploy: a build with a secret missing is
       # worth catching before it ships, not before it is reviewed, and this
       # workflow has to stay useful on a branch where the secrets are not
       # available at all.
-      - name: Build
-        run: npm run build
+      - name: Run CI checks and build
+        run: npm run ci
