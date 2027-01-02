@@ -271,6 +271,23 @@ function EditDetails({ payment, onChange }: { payment: MockTransaction; onChange
             <Button type="button" variant="outline" className="h-11" onClick={() => onChange({ amount: -payment.amount })}>{payment.amount < 0 ? 'Money in' : 'Money out'}</Button>
           </div>
         </div>
+        <label className={field}>
+          Date
+          <Input
+            key={payment.date}
+            type="date"
+            min="1950-01-01"
+            max="2150-12-31"
+            defaultValue={payment.date}
+            onBlur={e => {
+              // Only on leaving: a date typed part by part passes through years such as 0002.
+              const { value: date, validity } = e.target;
+              if (!date || !validity.valid) e.target.value = payment.date;
+              else if (date !== payment.date) onChange({ date });
+            }}
+            className="min-h-11 text-foreground"
+          />
+        </label>
         <PlainSelect
           label="Account"
           value={payment.bankAccountId || payment.accountId || 'none'}

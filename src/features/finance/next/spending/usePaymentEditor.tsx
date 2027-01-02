@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useDeleteConfirm, type DeleteConfirmRequest } from '@/hooks/useDeleteConfirm';
+import { useToast } from '@/hooks/use-toast';
 import { findPayslipReimbursementCandidates, type CategoryRule } from '@/lib/finance';
 import { CategoryRulesDialog } from '../../components/CategoryRulesDialog';
 import { useFinanceData } from '../../FinanceDataContext';
@@ -28,10 +29,11 @@ export interface PaymentEditor {
 export function usePaymentEditor(onRemoved?: (ids: ReadonlySet<string>) => void): PaymentEditor {
   const {
     mockTransactions: transactions, spendingLedger, payslips, payslipReimbursementLinks, storedSplits, savePaymentSplit,
-    categoryRules, saveCategoryRule, deleteCategoryRule, deleteFinanceRows, fetchSupabaseData,
+    categoryRules, saveCategoryRule, deleteCategoryRule, deletePayments, restorePayments, fetchSupabaseData,
   } = useFinanceData();
   const { updateTransactions } = useThings();
   const categories = useCategoryOptions();
+  const { toast } = useToast();
   const { askDelete, deleteDialog } = useDeleteConfirm();
   const [splitting, setSplitting] = useState<{ id: string; open: boolean; key: number }>({ id: '', open: false, key: 0 });
   const [rule, setRule] = useState<CategoryRule | null>(null);
@@ -57,8 +59,16 @@ export function usePaymentEditor(onRemoved?: (ids: ReadonlySet<string>) => void)
   const latest = useRef(transactions);
   useEffect(() => { latest.current = transactions; }, [transactions]);
   const remove = (ids: ReadonlySet<string>) => {
+    const gone = latest.current.filter(tx => ids.has(tx.id));
+    const deleted = deletePayments([...ids]);
     updateTransactions(latest.current.filter(tx => !ids.has(tx.id)));
-    void deleteFinanceRows('finance_transactions', [...ids]).then(ok => { if (!ok) void fetchSupabaseData(); });
+    void deleted.then(({ ok, kept }) => {
+      if (!ok) return void fetchSupabaseData();
+      toast({
+        title: ids.size === 1 && gone[0] ? `Deleted ${gone[0].name}` : `Deleted ${ids.size.toLocaleString('en-GB')} payments`,
+        action: kept ? { label: 'Undo', onClick: () => void restorePayments(kept) } : undefined,
+      });
+    });
     onRemoved?.(ids);
   };
 
