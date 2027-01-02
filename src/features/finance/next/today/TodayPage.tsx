@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { atThisMonthsPrice } from '@/lib/finance/bill-plan';
 import { evidenceOf, settledBillIdsForCurrentMonth, weeksThisMonth } from '@/lib/finance/bill-schedule';
 import { monthlyCashFlow } from '@/lib/finance/cash-flow';
 import { deriveFinanceChangeSummary } from '@/lib/finance/change-summary';
@@ -41,7 +42,7 @@ export default function TodayPage({ review, connections }: { review: ReviewLists
   }, [recurrings, today, payments]);
   const flow = useMemo(() => {
     // Repaying a card settles spending already counted when it was spent.
-    const bills = recurrings.filter(bill => !bill.paysAccountId);
+    const bills = atThisMonthsPrice(recurrings.filter(bill => !bill.paysAccountId), today);
     const soFar = (tx: MockTransaction) => tx.date.slice(0, 10) <= today;
     const [cash] = monthlyCashFlow(toCashRows(categoryLedger.filter(soFar)), month, month, month);
     const paid = billPaymentsIn(month, everydayLedger, bills, today);

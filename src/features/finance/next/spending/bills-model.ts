@@ -1,5 +1,6 @@
 import { isDueThisMonth } from '@/features/finance/finance-defaults';
 import type { RecurringBill } from '@/features/finance/finance-types';
+import { priceOn } from '@/lib/finance/bill-plan';
 import { billOccurrences, scheduleBills, type BillEvidence } from '@/lib/finance/bill-schedule';
 import { toISODate } from '@/lib/finance/dates';
 import { isActiveRecurring, tickIsForEarlierDate } from '@/lib/finance/recurring-detection';
@@ -81,21 +82,17 @@ export const monthsAhead = (
   const ranges = Array.from({ length: 12 }, (_, i) => monthRange(today, i + 1));
   const active = bills.filter(isActiveRecurring).map(bill => {
     const latest = evidence.get(bill.id)?.find(date => date <= today);
-    const pence = Math.round(bill.amount * 100);
-    return {
-      name: bill.name,
-      pence: Number.isSafeInteger(pence) ? pence : 0,
-      counts: ranges.map(r => billOccurrences(bill, r.from, r.to, latest).length),
-    };
+    const pence = (date: string) => { const price = Math.round(priceOn(bill, date) * 100); return Number.isSafeInteger(price) ? price : 0; };
+    return { name: bill.name, sums: ranges.map(r => billOccurrences(bill, r.from, r.to, latest).map(pence)) };
   });
   return ranges.map(({ year, month }, i) => {
     let total = 0;
     let extraTotal = 0;
     const extras: AheadMonth['extras'] = [];
-    for (const { name, pence, counts } of active) {
-      const sum = pence * counts[i];
+    for (const { name, sums } of active) {
+      const sum = sums[i].reduce((all, price) => all + price, 0);
       total += sum;
-      if (sum !== 0 && counts.includes(0)) {
+      if (sum !== 0 && sums.some(due => due.length === 0)) {
         extraTotal += sum;
         extras.push({ name, amount: sum / 100 });
       }

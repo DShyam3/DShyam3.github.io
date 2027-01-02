@@ -56,6 +56,8 @@ const rewatches = [...[20, 200, 400, 600, 800].map(ago => ({ movie_id: 100, ago 
 const money = () => ({ id: uuid(), ...stamp(), is_default: false, profile_id: PROFILE, emoji: null });
 const account = (name, type, balance) => ({ ...money(), name, type, balance, issuer: 'Example Bank', color: null, credit_limit: type === 'credit' ? 3000 : null, interest_rate: type === 'savings' ? 4.1 : null, annual_fee: 0, account_number_last4: '1234', sort_code: null, closed_on: null, opened_on: '2020-01-01', use_case: null });
 const accounts = [account('Everyday Current', 'checking', 1234.5), account('Rainy Day Savings', 'savings', 8200), account('Travel Card', 'credit', -412.33), { ...account('Stocks ISA', 'investment', 15400), issuer: 'Trading 212' }];
+const filed = { ...account('Old Card', 'credit', -20), issuer: 'Sample Card Company' };
+accounts.push(filed);
 const categories = [['Housing', 'needs', 1100], ['Groceries', 'needs', 350], ['Eating out', 'wants', 200], ['Transport', 'needs', 160], [`Hobbies ${LONG}`, 'wants', 250], ['Savings', 'savings', 500]].map(([name, group_type, budgeted]) => ({ ...money(), name, group_type, budgeted, budget_history: [], is_template: false }));
 const items = categories.flatMap(c => [1, 2].map(n => ({ ...money(), name: `${c.name} ${n}`, category_id: c.id, budgeted: c.budgeted / 2, spent: c.budgeted / 4, every_weeks: n === 2 ? 4 : null, is_template: false, linked_account_id: null, provider: null })));
 // Money out is positive, as in the app.
@@ -65,6 +67,16 @@ const shops = ['Example Grocer', 'Sample Coffee House', 'Placeholder Rail', `Dem
 const friends = [['Sample Bistro', 'Eating out', 90, 12], ['From Alex Example - Dinner', 'Transfers', -30, 10], ['From Sam Placeholder - Dinner', 'Transfers', -30, 9], ['To Alex Example - Tickets', 'Transfers', 45.5, 40], ['From Maximiliana Featherstonehaugh-Exampleton', 'Transfers', -1250, 70], ['To Jo Mockton', 'Transfers', 18, 25],
   ['Mock Brasserie', 'Eating out', 120, 31], ['From Alex Example - Brunch', 'Transfers', -40, 19]]
   .map(([name, category, amount, ago], i) => payment(name, category, amount, day(ago), i * 3));
+// Each part of the Subscriptions page: a price going up, two batches of tickets, storage nearly full, one job done twice, and one saved nowhere.
+const subscriptions = [
+  ['Example Cloud', 8.99, 'monthly', { id: 'icloud', next: { amount: 1234.5, from: day(-60) }, readings: [{ on: day(90), gb: 1550 }, { on: day(2), gb: 1930 }], extra: [`Perk ${LONG}`] }],
+  ['Google AI Pro', 18.99, 'monthly', { id: 'google-ai-pro' }], ['Example Assistant', 20, 'monthly', { id: 'chatgpt' }], ['YouTube Premium', 12.99, 'monthly', null],
+  ['Example Bank Account', 5, 'monthly', { id: 'club-lloyds', pick: 'vue', tickets: [{ left: 1, of: 6, until: day(-40) }, { left: 6, of: 6, until: day(-400) }] }], ['Disney+', 99.9, 'annually', null],
+].map(([name, amount, frequency, plan]) => ({ ...money(), name, amount, frequency, plan, due_date: 9, due_month: 4, category: 'Subscriptions', detection_key: null, is_paid: false, last_paid_date: null, linked_account_id: accounts[0].id, linked_budget_item_id: null, paid_for_due_date: null, pays_account_id: null, provider: null, status: 'active', tag: null }));
+const hiding = [...times(5, i => payment('Example Dental Plan', 'Health', 14.2, day(i * 30 + 2), i * 3)), payment('Cashback Reward', 'Income', -12.34, day(3), 0),
+  // One just started, one that comes yearly, and a card known only from a file that ends weeks ago.
+  payment('Netflix', 'Entertainment', 7.5, day(4), 0), payment('Vehicle Tax', 'Transport', 33, day(150), 0),
+  { ...payment('Mock Books', 'Hobbies', 9, day(40), 0), id: 'statement_example', account_id: filed.id, bank_account_id: filed.id }];
 const debt = (name, type, balance, more) => ({ ...money(), name, type, balance, original_amount: balance * 1.5, interest_rate: 4.3, min_payment: 180, lender: 'Sample Finance', color: null, course_end_date: null, draws: [], final_payment: 0, notes: null, payoff_date: null, rate_periods: [], repayment_type: 'amortising', start_date: '2024-01-01', student_loan_plan: null, write_off_years: null, ...more });
 
 const finance = {
@@ -72,10 +84,10 @@ const finance = {
   finance_bank_accounts: accounts,
   finance_budget_categories: categories,
   finance_budget_items: items,
-  finance_transactions: [...times(150, i => payment(shops[i % 5], categories[i % 5].name, 3 + i * 37 % 90 + 0.45, day(i), i)), ...times(9, i => payment('Example Employer', 'Income', -2500, day(i * 30 + 3), 1)), ...friends],
+  finance_transactions: [...times(150, i => payment(shops[i % 5], categories[i % 5].name, 3 + i * 37 % 90 + 0.45, day(i), i)), ...times(9, i => payment('Example Employer', 'Income', -2500, day(i * 30 + 3), 1)), ...friends, ...hiding],
   finance_transaction_netting: [{ ...money(), kind: 'reimbursement', parent_transaction_id: friends[6].id, inflow_transaction_id: friends[7].id }],
   finance_payslips: times(8, i => ({ ...money(), employer: 'Example Employer Ltd', gross: 3200, income_tax: 430, national_insurance: 180, net: 2500, notes: null, other_deductions: 0, pay_date: day(i * 30 + 3), pension_employee: 90, pension_employer: 160, period_start: null, period_end: null, storage_path: null, student_loan: 0, lines: [] })),
-  finance_recurring_bills: [['Rent', 900, 1], ['Demo Stream', 10.99, 5], [`Gym ${LONG}`, 35, 18], ['Broadband', 30, 27]].map(([name, amount, due_date]) => ({ ...money(), name, amount, due_date, category: 'Housing', detection_key: null, due_month: null, frequency: 'monthly', is_paid: false, last_paid_date: null, linked_account_id: accounts[0].id, linked_budget_item_id: null, paid_for_due_date: null, pays_account_id: null, provider: null, status: 'active', tag: null })),
+  finance_recurring_bills: [['Rent', 900, 1], ['Demo Stream', 10.99, 5], [`Gym ${LONG}`, 35, 18], ['Broadband', 30, 27]].map(([name, amount, due_date]) => ({ ...money(), name, amount, due_date, category: 'Housing', detection_key: null, due_month: null, frequency: 'monthly', is_paid: false, last_paid_date: null, linked_account_id: accounts[0].id, linked_budget_item_id: null, paid_for_due_date: null, pays_account_id: null, plan: null, provider: null, status: 'active', tag: null })).concat(subscriptions),
   finance_goals: [['House deposit', 20000, 8200], ['New bike', 900, 300]].map(([name, target_amount, current_amount], i) => ({ ...money(), name, target_amount, current_amount, is_emergency_fund: i === 0, monthly_contribution: 200, start_date: day(300), status: 'active', target_date: day(-500) })),
   finance_debts: [debt('Student loan', 'student', 31000, { course_end_date: '2018-06-30', repayment_type: 'income_contingent', start_date: '2015-09-01', student_loan_plan: 'plan2', write_off_years: 30 }), debt('Car loan', 'auto', 4200)],
   finance_investment_holdings: [['Example Global Fund', 120, 80, 95], ['Sample Shares', 10, 150, 210]].map(([name, shares, avg_price, current_price]) => ({ ...money(), name, shares, avg_price, current_price, account_id: accounts[3].id, category: 'ETF', cost_basis_known: true, current_price_known: true, ticker: null })),

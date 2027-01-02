@@ -37,6 +37,18 @@ If unable to write, send the checkpoint in chat.
 Remove the block for that task during normal closeout. A checkpoint alone
 never closes a plan item or triggers a commit, push or deployment.
 
+## Start from the latest main, delete the branch once it lands
+
+- **Start fresh.** Run `git fetch origin`, then branch from `origin/main`,
+  never from a local `main` or an older branch. One task, one branch.
+- **Catch up before publishing.** If `origin/main` has moved, bring it into the
+  branch and run the checks again.
+- **Delete after landing.** Once the work is on `origin/main` and the deploy has
+  passed, delete the branch here and on GitHub, and its worktree.
+- **Check before deleting.** `git merge-base --is-ancestor <branch> origin/main`
+  must pass, the worktree must have no changed or untracked files, and no other
+  session may be using it. If any of these fails, keep it and ask the owner.
+
 ## Always close out `STATE.md` when work lands
 
 It lives with the app: `docs/<app>/STATE.md`. Finance, Watchlist, Travel and

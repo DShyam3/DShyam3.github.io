@@ -125,7 +125,7 @@ export function FranchiseCard({
               >
                 <span
                   className={cn(
-                    'block h-full rounded-full transition-[width] duration-200 motion-reduce:transition-none',
+                    'block h-full transition-[width] duration-200 motion-reduce:transition-none',
                     isComplete ? 'bg-positive' : 'bg-chart-1',
                   )}
                   style={{ width: `${pct}%` }}

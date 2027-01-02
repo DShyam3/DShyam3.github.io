@@ -66,7 +66,6 @@ describe('auditSubscriptions price rises', () => {
     const s = sub({ status: 'cancelled', priceHistory: [change(10, 12, '2026-08-01')] });
     const a = auditSubscriptions([s], TODAY);
     expect(a.priceRises).toEqual([]);
-    expect(a.byYearlyCost).toEqual([]);
   });
 
   it('annualises quarterly x4, annual x1 and weekly x52', () => {
@@ -88,45 +87,17 @@ describe('auditSubscriptions price rises', () => {
     expect(r.map(x => x.slug)).toEqual(['c', 'a', 'b']);
   });
 
-  it('sums the extra per year and rounds to pence', () => {
+  it('rounds the extra per year to pence', () => {
     const mk = (slug: string) =>
       sub({ slug, canonicalName: slug, currentAmount: 10.33, priceHistory: [change(10, 10.33, '2026-08-01')] });
     const a = auditSubscriptions([mk('a'), mk('b')], TODAY);
     expect(a.priceRises[0].extraPerYear).toBe(3.96);
     expect(a.priceRises[0].delta).toBe(0.33);
-    expect(a.riseExtraPerYear).toBe(7.92);
-  });
-});
-
-describe('auditSubscriptions cost shares', () => {
-  it('ranks by yearly cost, shares sum to about 100 and totals add up', () => {
-    const subs = [
-      sub({ slug: 'a', canonicalName: 'Alpha', annualisedCost: 100 }),
-      sub({ slug: 'b', canonicalName: 'Bravo', annualisedCost: 200 }),
-      sub({ slug: 'c', canonicalName: 'Cee', annualisedCost: 100 }),
-    ];
-    const a = auditSubscriptions(subs, TODAY);
-    expect(a.byYearlyCost.map(x => x.slug)).toEqual(['b', 'a', 'c']);
-    expect(a.byYearlyCost.map(x => x.sharePercent)).toEqual([50, 25, 25]);
-    expect(a.annualTotal).toBe(400);
-    expect(a.monthlyTotal).toBe(33.33);
-    const sum = a.byYearlyCost.reduce((n, x) => n + x.sharePercent, 0);
-    expect(Math.abs(sum - 100)).toBeLessThan(0.2);
-  });
-
-  it('gives a zero share when the total is zero', () => {
-    const a = auditSubscriptions([sub({ annualisedCost: 0 })], TODAY);
-    expect(a.byYearlyCost[0].sharePercent).toBe(0);
-  });
-
-  it('handles a single row', () => {
-    const a = auditSubscriptions([sub()], TODAY);
-    expect(a.byYearlyCost[0].sharePercent).toBe(100);
   });
 });
 
 describe('auditSubscriptions edges', () => {
-  const empty = { priceRises: [], byYearlyCost: [], annualTotal: 0, monthlyTotal: 0, riseExtraPerYear: 0 };
+  const empty = { priceRises: [] };
   it('is empty for empty input', () => {
     expect(auditSubscriptions([], TODAY)).toEqual(empty);
   });

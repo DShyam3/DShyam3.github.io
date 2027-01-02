@@ -1964,6 +1964,7 @@ export type Database = {
           name: string
           paid_for_due_date: string | null
           pays_account_id: string | null
+          plan: Json | null
           profile_id: string | null
           provider: string | null
           status: string
@@ -1989,6 +1990,7 @@ export type Database = {
           name: string
           paid_for_due_date?: string | null
           pays_account_id?: string | null
+          plan?: Json | null
           profile_id?: string | null
           provider?: string | null
           status?: string
@@ -2013,6 +2015,7 @@ export type Database = {
           name?: string
           paid_for_due_date?: string | null
           pays_account_id?: string | null
+          plan?: Json | null
           profile_id?: string | null
           provider?: string | null
           status?: string

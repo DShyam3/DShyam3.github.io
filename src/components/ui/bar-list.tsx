@@ -166,7 +166,7 @@ export function CategoryBar({
       <div
         role="img"
         aria-label={ariaLabel}
-        className="bar-track relative flex h-3 w-full overflow-hidden"
+        className="relative flex h-3 w-full gap-1"
       >
         {total > 0 &&
           segments.map((seg, idx) => {
@@ -176,9 +176,9 @@ export function CategoryBar({
               <div
                 key={`${seg.label}-${idx}`}
                 title={`${seg.label}: ${pct.toFixed(0)}%`}
-                className="h-full transition-[width] duration-300"
+                className="ticks min-w-2"
                 style={{
-                  width: `${pct}%`,
+                  flex: `${pct} 0 0`,
                   backgroundColor: seg.color,
                 }}
               />

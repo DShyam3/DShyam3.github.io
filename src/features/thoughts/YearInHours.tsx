@@ -680,14 +680,14 @@ export function YearInHours() {
                 <span className="tabular-nums">{total.hoursPerDay.toFixed(1)} hrs accounted for</span>
               </div>
 
-              <div className="w-full h-3 overflow-hidden flex bar-track gap-1 p-px">
+              <div className="flex h-3 w-full gap-1">
                 {drawnSlices.map((slice) => (
                   <TooltipProvider key={slice.key}>
                     <Tooltip>
                       <TooltipTrigger asChild>
                         <div
-                          style={{ width: `${(slice.hoursPerYear / result.totalHours) * 100}%`, backgroundColor: slice.color }}
-                          className="h-full rounded-full transition-[width,opacity] duration-200 ease-out hover:opacity-80 cursor-pointer"
+                          style={{ flex: `${slice.hoursPerYear} 0 0`, backgroundColor: slice.color }}
+                          className="ticks h-full min-w-2 transition-opacity duration-200 ease-out hover:opacity-80 cursor-pointer"
                         />
                       </TooltipTrigger>
                       <TooltipContent className="rounded-lg p-3 font-mono text-xs max-w-56">
@@ -705,7 +705,7 @@ export function YearInHours() {
               </div>
 
               <div className="flex flex-wrap gap-x-4 gap-y-2 pt-1">
-                {slices.map((slice) => (
+                {drawnSlices.map((slice) => (
                   <div key={slice.key} className="flex items-center gap-2 text-xs font-mono text-muted-foreground">
                     <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: slice.color }} />
                     <span className="text-foreground font-medium">{slice.label}</span>
@@ -748,7 +748,7 @@ export function YearInHours() {
                   </div>
                   <div className="h-2 bar-track overflow-hidden">
                     <div
-                      className="h-full rounded-full"
+                      className="h-full"
                       style={{
                         width: freeTimeScale > 0 ? `${(a.hoursPerYear / freeTimeScale) * 100}%` : '0%',
                         backgroundColor: colorOf(a.key),

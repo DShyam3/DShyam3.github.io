@@ -10,6 +10,7 @@ import { useFinanceData } from './FinanceDataContext';
 import { useFinanceTotals } from './useFinanceTotals';
 import { useRecurringEvidence } from './useRecurringEvidence';
 import { cashRateOf, deriveAlerts, rateInForce, type FinanceAlert } from '@/lib/finance';
+import { atThisMonthsPrice } from '@/lib/finance/bill-plan';
 import { evidenceOf, settledBillIdsForCurrentMonth } from '@/lib/finance/bill-schedule';
 import { BUREAU_NAMES } from '@/lib/finance/credit-history';
 import { taxYearOf } from '@/lib/finance/payslip';
@@ -82,7 +83,7 @@ export function useFinanceAlerts(today: string, review?: ReviewLists): FinanceAl
       emergencyFundTarget: unloaded.includes('bank_accounts') ? 0 : emergency?.targetAmount ?? 0,
       unreviewedCount: unfiled.payments,
       // With no bank evidence (useRecurringEvidence), a bill the bank has already taken would read as late.
-      bills: !recurringDataReady || transferExclusionsFailed ? [] : recurrings.map(r => ({
+      bills: !recurringDataReady || transferExclusionsFailed ? [] : atThisMonthsPrice(recurrings, today).map(r => ({
         id: r.id,
         name: r.name,
         amount: r.amount,

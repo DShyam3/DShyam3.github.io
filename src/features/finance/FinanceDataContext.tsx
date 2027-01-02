@@ -23,6 +23,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { asBillPlan, settlePrice } from '@/lib/finance/bill-plan';
 import { detectRecurringPayments, followBills, isActiveRecurring, isRecurringPaidForPeriod } from '@/lib/finance/recurring-detection';
 import defaultPresets from '@/data/presets.json';
 import { SITE } from '@/config/site';
@@ -133,6 +134,7 @@ import {
   rowsToWrite,
   saveKeysBlockedBy,
   scopeToProfile,
+  asStoredPrice,
   type StoredRow,
 } from './save-safety';
 import { PROFILE_COLLECTIONS, SIDE_LIST_WAIT_MS, createReadOrder, describeTables, planFailedLoad, unansweredAfter } from './unloaded-tables';
@@ -1162,7 +1164,7 @@ function useProvideFinanceData() {
             .order('id').range(from, to), row => row.id),
           selectAllPages((from, to) => scoped(supabase.from('finance_budget_items').select('id, is_default, is_template, category_id, name, budgeted, spent, linked_account_id, emoji, provider, every_weeks', { count: 'exact' }))
             .order('id').range(from, to), row => row.id),
-          selectAllPages((from, to) => scoped(supabase.from('finance_recurring_bills').select('id, is_default, name, amount, due_date, is_paid, frequency, due_month, emoji, category, tag, linked_budget_item_id, linked_account_id, pays_account_id, provider, status, detection_key, last_paid_date, paid_for_due_date', { count: 'exact' }))
+          selectAllPages((from, to) => scoped(supabase.from('finance_recurring_bills').select('id, is_default, name, amount, due_date, is_paid, frequency, due_month, emoji, category, tag, linked_budget_item_id, linked_account_id, pays_account_id, provider, status, detection_key, last_paid_date, paid_for_due_date, plan', { count: 'exact' }))
             .order('id').range(from, to), row => row.id),
           transactions,
           cachedRef ? Promise.resolve(cachedRef.recurringTemplatesRes) : readRecurringTemplates(),
@@ -1536,7 +1538,8 @@ function useProvideFinanceData() {
           status: r.status === 'inactive' || r.status === 'dismissed' ? r.status : 'active',
           detectionKey: r.detection_key || undefined,
           lastPaidDate: r.last_paid_date || undefined,
-          paidForDueDate: r.paid_for_due_date || undefined
+          paidForDueDate: r.paid_for_due_date || undefined,
+          plan: asBillPlan(r.plan),
         }));
         if (!recurringBillsRes.error) {
           const loadedBills = materialiseRecurringsForProfile(
@@ -1546,8 +1549,10 @@ function useProvideFinanceData() {
             budgetLoaded ? loadedBudget : null,
           );
           rememberStoredRows('finance_recurring_bills', userRecurrings.length ? loadedBills : [], r => recurringRow(r, profileId), profileId, true);
-          markLoaded('finance_recurring_bills', loadedBills);
-          setRecurrings(loadedBills);
+          const monthStart = `${todayInLocalTimezone().slice(0, 7)}-01`;
+          const priced = loadedBills.map(bill => settlePrice(bill, monthStart));
+          markLoaded('finance_recurring_bills', priced);
+          setRecurrings(priced);
         } else if (clearing.has('recurring_bills')) {
           setRecurrings([]);
         }
@@ -2406,7 +2411,9 @@ function useProvideFinanceData() {
         for (const remove of deferDeletes.reverse()) await remove();
       } else if (key === 'recurrings') {
         const deferDeletes: Array<() => Promise<void>> = [];
-        await writeEditedRows('finance_recurring_bills', contentData as RecurringBill[], r => recurringRow(r, owner), requestedAt.finance_recurring_bills, { deleteMissing: true, deferDeletes });
+        const knownBills = storedRowsRef.current.get('finance_recurring_bills');
+        const monthStart = `${todayInLocalTimezone().slice(0, 7)}-01`;
+        await writeEditedRows('finance_recurring_bills', contentData as RecurringBill[], r => asStoredPrice(recurringRow(r, owner), knownBills?.get(r.id), monthStart), requestedAt.finance_recurring_bills, { deleteMissing: true, deferDeletes });
         for (const remove of deferDeletes) await remove();
       } else if (key === 'transactions') {
         await writeEditedRows('finance_transactions', contentData as MockTransaction[], t => transactionRow(t, owner), requestedAt.finance_transactions, {

@@ -19,6 +19,7 @@
  */
 
 import type { BudgetCategory, RecurringBill } from '@/features/finance/finance-types';
+import { settlePrice } from '@/lib/finance/bill-plan';
 
 /**
  * The save keys a failed table load makes unsafe: every key whose save
@@ -308,6 +309,20 @@ export const orderUpdates = <U extends { patch: Record<string, unknown> }>(
   updates: readonly U[],
   releases: (patch: Record<string, unknown>) => boolean,
 ): U[] => [...updates.filter(u => releases(u.patch)), ...updates.filter(u => !releases(u.patch))];
+
+/**
+ * A bill's row with its price as stored, when all that differs is a noted price change the load applied
+ * (`settlePrice`). Nobody edited it, so a save of another bill must not send it over a newer copy.
+ */
+export const asStoredPrice = <R extends Pick<RecurringBill, 'amount'> & { plan: unknown }>(row: R, known: StoredRow | undefined, monthStart: string): R => {
+  const shown = JSON.stringify([row.amount, row.plan]);
+  for (const stored of known ? [known.row, ...known.seen.map(one => one.row)] : []) {
+    const before = { amount: stored.amount, plan: stored.plan ?? undefined } as RecurringBill;
+    const settled = settlePrice(before, monthStart);
+    if (settled !== before && JSON.stringify([settled.amount, settled.plan]) === shown) return { ...row, amount: before.amount, plan: stored.plan };
+  }
+  return row;
+};
 
 /**
  * The rows a save of a whole list removed: stored for this profile, recorded

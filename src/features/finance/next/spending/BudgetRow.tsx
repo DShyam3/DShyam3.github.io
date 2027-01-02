@@ -32,10 +32,12 @@ export interface CategoryMonth {
 export function BudgetBar({ spent, total, thick }: { spent: number; total: number; thick?: boolean }) {
   const over = spent > total;
   const share = over ? (Math.max(0, total) / spent) * 100 : total > 0 ? (spent / total) * 100 : 0;
+  const height = thick ? 'h-3' : 'h-2';
+  if (!over) return <span aria-hidden="true" className={cn('ticks block overflow-hidden bg-muted', height)}><span className="block h-full bg-chart-2" style={{ width: `${share}%` }} /></span>;
   return (
-    <span aria-hidden="true" className={cn('ticks flex overflow-hidden bg-muted', thick ? 'h-3' : 'h-2')}>
-      {share > 0 && <span className="bg-chart-2" style={{ width: `${share}%` }} />}
-      {over && <span className="min-w-2 flex-1 bg-destructive" />}
+    <span aria-hidden="true" className={cn('flex gap-1', height)}>
+      {share > 0 && <span className="ticks min-w-2 bg-chart-2" style={{ flex: `${share} 0 0` }} />}
+      <span className="ticks min-w-2 bg-destructive" style={{ flex: `${100 - share} 0 0` }} />
     </span>
   );
 }

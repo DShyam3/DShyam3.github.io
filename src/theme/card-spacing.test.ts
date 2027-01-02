@@ -169,3 +169,7 @@ it('leaves a button drawn taller than 44px its height on a touch screen', () => 
   expect(kept).toHaveLength(3);
   for (const list of kept) expect([...taller].filter(size => !list!.split(', ').includes(size))).toEqual([]);
 });
+
+it('gives each part of a bar its own ticks, so none is cut at a join', () => {
+  expect(broken(classes => classes.some(name => name === 'ticks' || name === 'bar-track') && classes.includes('flex'))).toEqual([]);
+});

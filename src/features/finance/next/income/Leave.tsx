@@ -449,8 +449,8 @@ export function Leave({ asked, onEditSetup }: {
             <li key={b.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 [@container(min-width:36rem)]:grid-cols-[8rem_minmax(0,1fr)_16rem]">
               <span className="text-muted-foreground">{b.label}</span>
               <span className="text-right tabular-nums [@container(min-width:36rem)]:order-last"><b>{b.off}</b> {b.note}</span>
-              <div className="ticks col-span-2 h-2 overflow-hidden [@container(min-width:36rem)]:col-span-1">
-                <div className={cn('h-full', BAR_CLASS[b.key])} style={{ width: `${b.pct}%` }} />
+              <div className="col-span-2 h-2 [@container(min-width:36rem)]:col-span-1">
+                <div className={cn('ticks h-full', BAR_CLASS[b.key])} style={{ width: `${b.pct}%` }} />
               </div>
             </li>
           ))}

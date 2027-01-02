@@ -4,7 +4,7 @@ import { toISODate } from '@/lib/finance/dates';
 import { statementTransactionId } from '@/lib/finance/statement-import';
 import type { BankAccount, MockTransaction, TrueLayerConnection } from '../../finance-types';
 import { priceOf } from '../../utils/calculations';
-import { accountTail, bankLink, banksBehind, compact, datedPoints, feedOf, followedAccounts, lastPaymentDay, lastPayments, linkNote, linksByBank, linkSentence, milestoneLabel, pounds, rateOf, spacedMilestones, splitWords, stampTyped, typedBalance, wholeCash } from './accounts-model';
+import { accountTail, bankLink, banksBehind, compact, datedPoints, feedOf, filesBehind, followedAccounts, lastPaymentDay, lastPayments, linkNote, linksByBank, linkSentence, milestoneLabel, pounds, rateOf, spacedMilestones, splitWords, stampTyped, typedBalance, wholeCash } from './accounts-model';
 
 const NOW = Date.parse('2026-12-23T12:00:00Z');
 const connection = (id: string, provider_name: string, consent_expires_at: string | null, created_at?: string): TrueLayerConnection => ({
@@ -86,6 +86,19 @@ describe('feedOf', () => {
     // A bank that stopped is still worth saying, and so is a balance that follows payments.
     expect(feedOf(account('tl_1'), undefined, false, file)).toBe('stopped');
     expect(feedOf(account('a_1'), undefined, true, file)).toBe('payments');
+  });
+});
+
+describe('filesBehind', () => {
+  const account = (id: string, issuer: string, more: Partial<BankAccount> = {}) => ({ id, name: id, issuer, type: 'checking', balance: 0, ...more }) as BankAccount;
+  const last = (on: string, fromFile = true) => ({ on, fromFile });
+  it('names a bank once, by its newest file, and leaves out linked, closed and recent ones', () => {
+    const accounts = [account('a', 'Monzo'), account('b', 'Monzo'), account('tl_c', 'HSBC'), account('d', 'Starling', { closedOn: '2026-11-30' }), account('e', 'Example Bank')];
+    const days = new Map([['a', last('2026-11-20')], ['b', last('2026-12-01')], ['tl_c', last('2026-10-01')], ['d', last('2026-10-01')], ['e', last('2026-12-15')]]);
+    expect(filesBehind(accounts, days, '2026-12-23')).toEqual([{ name: 'Monzo', on: '2026-12-01' }]);
+    expect(filesBehind(accounts, days, '2026-12-15')).toEqual([]);
+    // A bank that is linked as well is up to date.
+    expect(filesBehind([...accounts, account('tl_f', 'Monzo')], days, '2026-12-23')).toEqual([]);
   });
 });
 

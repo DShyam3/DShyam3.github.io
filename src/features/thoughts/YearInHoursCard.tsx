@@ -39,12 +39,12 @@ export function YearInHoursCard() {
             {HOURS_IN_YEAR.toLocaleString('en-GB')}
             <span className="ml-1 text-xs font-normal text-muted-foreground">hours</span>
           </p>
-          <div className="flex h-3 gap-px">
+          <div className="flex h-3 gap-1">
             {PREVIEW_SLICES.map((slice) => (
               <span
                 key={slice.key}
-                className="rounded-[2px]"
-                style={{ flexGrow: slice.hoursPerYear, backgroundColor: SLICE_COLOR[slice.key] }}
+                className="ticks min-w-2"
+                style={{ flex: `${slice.hoursPerYear} 0 0`, backgroundColor: SLICE_COLOR[slice.key] }}
               />
             ))}
           </div>

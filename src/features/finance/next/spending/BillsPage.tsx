@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Check, MoreHorizontal, Plus } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import {
@@ -11,14 +11,15 @@ import {
 } from '@/components/ui/dropdown-menu';
 import type { RecurringBill } from '@/features/finance/finance-types';
 import { evidenceOf, scheduleBills, settledBillIdsForCurrentMonth, weeksThisMonth } from '@/lib/finance/bill-schedule';
+import { atThisMonthsPrice, priceOn } from '@/lib/finance/bill-plan';
 import { toISODate } from '@/lib/finance/dates';
 import { earlyPaymentTarget, joinCandidates, type RecurringCandidate } from '@/lib/finance/recurring-detection';
-import { auditSubscriptions } from '@/lib/finance/subscription-audit';
-import { detectSubscriptionLifecycles, subscriptionPayments, type SubscriptionFrequency } from '@/lib/finance/subscription-lifecycle';
+import { yearTotals, type Subscription } from '@/lib/finance/subscriptions';
 import { formatDate, formatDayMonth, formatMonthYear } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 import { useFinanceData } from '../../FinanceDataContext';
 import { billsThisMonth } from '../../finance-defaults';
+import { pathForTab } from '../../surfaces';
 import { useSpendingLedger } from '../../useSpendingLedger';
 import { MoneyCalendar } from '../calendar/MoneyCalendar';
 import { ThingName } from '../links/pieces';
@@ -26,10 +27,9 @@ import { keyOf } from '../links/things';
 import { PageHead } from '../PageHead';
 import { goTo } from '../plan/bits';
 import { dayLabel } from '../today/today-model';
-import { CARD, LINK, STACK, Tile } from '../ui';
+import { CARD, STACK, Tile } from '../ui';
 import { BILLS_AHEAD, BillsMonths } from './BillsMonths';
 import { RepeatSuggestions } from './RepeatSuggestions';
-import { SubscriptionCheck } from './SubscriptionCheck';
 import { dearestMonth, laterBills, monthRows, monthsAhead, type BillRow, type BillRowStatus } from './bills-model';
 
 interface BillsPageProps {
@@ -43,6 +43,8 @@ interface BillsPageProps {
   busy?: boolean;
   detectionUnavailable?: boolean;
   paymentEvidence?: ReadonlyMap<string, readonly { date: string; amount: number }[]>;
+  /** Saved and found, as the Subscriptions page lists them. */
+  subscriptions: readonly Subscription[];
   currentMonth: number;
   formatGBP: (num: number) => string;
   onOpenAddModal: () => void;
@@ -54,15 +56,14 @@ interface BillsPageProps {
 }
 
 const monthName = new Intl.DateTimeFormat('en-GB', { month: 'long' });
-const PAID_EVERY: Record<SubscriptionFrequency, string> = { weekly: 'Weekly', monthly: 'Monthly', quarterly: 'Quarterly', annually: 'Yearly' };
 const PILL: Record<BillRowStatus, { label: string; tone: string }> = {
   due: { label: 'Due', tone: 'bg-chart-4/10 text-chart-4' },
   late: { label: 'Late', tone: 'bg-destructive/10 text-destructive' },
   paid: { label: 'Paid', tone: 'bg-positive/10 text-positive' },
   seen: { label: 'Seen in bank', tone: 'bg-positive/10 text-positive' },
 };
-/** Parts of the page its tiles lead to. */
-const [MONTH, SUBSCRIPTIONS] = ['bills-month', 'bills-subscriptions'];
+/** The part of the page its tiles lead to. */
+const MONTH = 'bills-month';
 const SUMMARY = 'flex min-h-11 cursor-pointer items-center rounded-lg text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 function StatusPill({ status }: { status: BillRowStatus }) {
@@ -85,6 +86,7 @@ export default function BillsPage({
   busy = false,
   detectionUnavailable = false,
   paymentEvidence,
+  subscriptions,
   currentMonth,
   formatGBP,
   onOpenAddModal,
@@ -95,9 +97,8 @@ export default function BillsPage({
   onUndismissRecurring,
 }: BillsPageProps) {
   const { unloaded } = useFinanceData();
-  const { ledger, exclusionsUnreliable } = useSpendingLedger();
+  const { exclusionsUnreliable } = useSpendingLedger();
   const today = toISODate(new Date());
-  const [showCancelled, setShowCancelled] = useState(false);
   const monthHeading = useRef<HTMLHeadingElement>(null);
 
   const noBills = unloaded.includes('recurring_bills');
@@ -110,22 +111,13 @@ export default function BillsPage({
   const evidence = useMemo(() => evidenceOf(paymentEvidence ?? new Map()), [paymentEvidence]);
   const settled = useMemo(() => settledBillIdsForCurrentMonth(recurrings, today, evidence), [recurrings, today, evidence]);
   const weeks = useMemo(() => weeksThisMonth(recurrings, today, evidence), [recurrings, today, evidence]);
-  const totals = billsThisMonth(recurrings, currentMonth, settled, weeks);
+  const totals = billsThisMonth(atThisMonthsPrice(recurrings, today), currentMonth, settled, weeks);
   const rows = useMemo(() => monthRows(recurrings, currentMonth, settled, today, evidence), [recurrings, currentMonth, settled, today, evidence]);
   const unplaced = useMemo(() => scheduleBills(recurrings, today, today, today, evidence).unplaced, [recurrings, today, evidence]);
   const later = useMemo(() => laterBills(recurrings, currentMonth, today), [recurrings, currentMonth, today]);
   const inactive = recurrings.filter(b => b.status === 'inactive' || b.status === 'dismissed');
   const months = useMemo(() => monthsAhead(recurrings, today, evidence), [recurrings, today, evidence]);
-  const subs = useMemo(() => {
-    const radar = detectSubscriptionLifecycles(subscriptionPayments(ledger), today);
-    return {
-      audit: auditSubscriptions(radar.subscriptions, today),
-      all: radar.subscriptions,
-      byId: new Map(radar.subscriptions.map(s => [s.id, s])),
-      cancelled: radar.subscriptions.filter(s => s.status === 'cancelled'),
-    };
-  }, [ledger, today]);
-  const rises = new Map(subs.audit.priceRises.map(r => [r.id, r]));
+  const subs = yearTotals(subscriptions);
 
   const unpaid = rows.filter(r => r.status === 'due' || r.status === 'late');
   const month = monthName.format(new Date());
@@ -216,7 +208,7 @@ export default function BillsPage({
         <ThingName thing={keyOf('bill', bill.id)} className="max-w-full truncate font-bold">{bill.name}</ThingName>
         <span className="text-xs text-muted-foreground">{detail}</span>
       </span>
-      {amount && <span className="shrink-0 tabular-nums">{formatGBP(bill.amount)}</span>}
+      {amount && <span className="shrink-0 tabular-nums">{formatGBP(priceOn(bill, today))}</span>}
       {menu(bill)}
     </li>
   );
@@ -244,9 +236,9 @@ export default function BillsPage({
         />
         <Tile
           label="Subscriptions"
-          onOpen={subs.audit.byYearlyCost.length > 0 ? () => goTo(SUBSCRIPTIONS) : undefined}
-          value={noPayments ? '–' : formatGBP(subs.audit.annualTotal)}
-          detail={noPayments ? 'Payments did not load' : `a year · ${formatGBP(subs.audit.monthlyTotal)} a month`}
+          to={pathForTab('subscriptions')}
+          value={notReady ? '–' : formatGBP(subs.total)}
+          detail={notReady ?? (subs.missed > 0 ? `in ${today.slice(0, 4)}, ${formatGBP(subs.missed)} not saved yet` : `in ${today.slice(0, 4)}`)}
         />
         <Tile
           label="Dearest month ahead"
@@ -305,7 +297,7 @@ export default function BillsPage({
                             </span>
                           </th>
                           <td className="hidden whitespace-nowrap py-3 pl-2 [@container(min-width:34rem)]:table-cell">{day}</td>
-                          <td className="whitespace-nowrap py-3 pl-2 text-right tabular-nums">{formatGBP(times ? bill.amount * (times.paid + times.left) : bill.amount)}</td>
+                          <td className="whitespace-nowrap py-3 pl-2 text-right tabular-nums">{formatGBP(priceOn(bill, date ?? today) * (times ? times.paid + times.left : 1))}</td>
                           <td className="hidden py-3 pl-3 [@container(min-width:34rem)]:table-cell"><StatusPill status={status} /></td>
                           <td className="py-1 text-right">
                             <span className="flex items-center justify-end gap-1">
@@ -381,90 +373,6 @@ export default function BillsPage({
       </div>
 
       {!noBills && anyAhead && <BillsMonths months={months} formatGBP={formatGBP} />}
-
-      {(noPayments || subs.audit.byYearlyCost.length > 0 || subs.cancelled.length > 0) && (
-        <section aria-label="Subscriptions" className={cn(CARD, 'flex min-w-0 flex-col gap-2 p-4 sm:p-6 [container-type:inline-size]')}>
-          <div className="flex flex-wrap items-center justify-between gap-x-3">
-            <h2 id={SUBSCRIPTIONS} tabIndex={-1} className="text-base font-bold outline-none">Subscriptions, by yearly cost</h2>
-            {!noPayments && subs.cancelled.length > 0 && (
-              <button type="button" aria-expanded={showCancelled} onClick={() => setShowCancelled(v => !v)} className={LINK}>
-                {subs.cancelled.length} cancelled
-              </button>
-            )}
-          </div>
-          {noPayments ? (
-            <p className="text-sm text-muted-foreground">Payments did not load.</p>
-          ) : (
-            <>
-              <SubscriptionCheck subscriptions={subs.all} rises={rises} today={today} formatGBP={formatGBP} headingId={SUBSCRIPTIONS} />
-              {showCancelled && (
-                <ul aria-label="Cancelled" className="text-sm">
-                  {subs.cancelled.map(s => (
-                    <li key={s.id} className="flex items-center justify-between gap-3 border-t border-border py-2">
-                      <ThingName thing={keyOf('shop', s.slug)} className="min-w-0 truncate">{s.canonicalName}</ThingName>
-                      <span className="shrink-0 text-right text-xs text-muted-foreground">Last paid {formatGBP(s.currentAmount)} on {formatDate(s.lastPaidDate)}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {subs.audit.byYearlyCost.length > 0 && (
-                <table className="w-full table-fixed text-sm">
-                  <thead>
-                    <tr className="text-left text-xs text-muted-foreground">
-                      <th scope="col" className="py-2 font-normal">Subscription</th>
-                      <th scope="col" className="hidden w-24 py-2 pl-3 text-right font-normal [@container(min-width:48rem)]:table-cell">Price</th>
-                      <th scope="col" className="hidden w-24 py-2 pl-3 font-normal [@container(min-width:48rem)]:table-cell">Paid</th>
-                      <th scope="col" className="w-28 py-2 pl-3 text-right font-normal">A year</th>
-                      <th scope="col" className="hidden w-48 py-2 pl-6 font-normal [@container(min-width:48rem)]:table-cell">Price change</th>
-                      <th scope="col" className="hidden w-24 py-2 pl-3 text-right font-normal [@container(min-width:30rem)]:table-cell">Next</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {subs.audit.byYearlyCost.map(s => {
-                      const rise = rises.get(s.id);
-                      const life = subs.byId.get(s.id);
-                      const next = life?.nextExpectedDate;
-                      const change = rise && (
-                        <><b className="text-destructive">+{formatGBP(rise.delta)}</b> in {formatMonthYear(rise.lastChangedOn)}</>
-                      );
-                      return (
-                        <tr key={s.id} className="border-t border-border">
-                          <th scope="row" className="py-3 text-left font-normal">
-                            <span className="flex min-w-0 flex-col">
-                              <ThingName thing={keyOf('shop', s.slug)} className="max-w-full truncate font-bold">{s.canonicalName}</ThingName>
-                              <span className="text-xs text-muted-foreground [@container(min-width:48rem)]:hidden">
-                                {formatGBP(s.currentAmount)}, {PAID_EVERY[s.frequency].toLowerCase()}
-                                {change && <span className="block">{change}</span>}
-                              </span>
-                            </span>
-                          </th>
-                          <td className="hidden py-3 pl-3 text-right tabular-nums [@container(min-width:48rem)]:table-cell">{formatGBP(s.currentAmount)}</td>
-                          <td className="hidden py-3 pl-3 [@container(min-width:48rem)]:table-cell">{PAID_EVERY[s.frequency]}</td>
-                          <td className="whitespace-nowrap py-3 pl-2 text-right font-bold tabular-nums">{formatGBP(s.annualisedCost)}</td>
-                          <td className="hidden py-3 pl-6 [@container(min-width:48rem)]:table-cell">{change || '–'}</td>
-                          <td className="hidden py-3 pl-3 text-right [@container(min-width:30rem)]:table-cell">
-                            {!next ? '–' : (life.daysUntilRenewal ?? 0) <= 60 ? formatDayMonth(next) : formatMonthYear(next)}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                  <tfoot>
-                    <tr className="border-t-2 border-border font-bold">
-                      <th scope="row" className="py-3 text-left">Total</th>
-                      <td className="hidden [@container(min-width:48rem)]:table-cell" />
-                      <td className="hidden [@container(min-width:48rem)]:table-cell" />
-                      <td className="whitespace-nowrap py-3 pl-2 text-right tabular-nums">{formatGBP(subs.audit.annualTotal)}</td>
-                      <td className="hidden [@container(min-width:48rem)]:table-cell" />
-                      <td className="hidden [@container(min-width:30rem)]:table-cell" />
-                    </tr>
-                  </tfoot>
-                </table>
-              )}
-            </>
-          )}
-        </section>
-      )}
     </div>
   );
 }

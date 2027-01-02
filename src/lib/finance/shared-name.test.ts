@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { expectedRepeats } from './expected-repeats';
 import { bankNames, billLikeCandidate, candidateMatchesBill, detectionKeys, detectRecurringPayments, draftFromCandidate, followBills, joinDetectionKeys, joinSameShop, recurringPaymentKey, recurringPayments } from './recurring-detection';
-import { subscriptionsByPrice } from './shared-name';
+import { subscriptionsByPrice, yearlyByDate } from './shared-name';
 import { detectSubscriptionLifecycles } from './subscription-lifecycle';
 import { applyTransactionNetting } from './tx-netting';
 import type { MockTransaction, RecurringBill } from './types';
@@ -150,4 +150,39 @@ describe('what is not a subscription', () => {
     // The same price, a few days late, comes before another on the day.
     expect(subscriptionsByPrice([...rows, ...paid(STORE, 5, ['2026-11-07']), ...paid(STORE, 4, ['2026-11-10'], 'new')])[0]!.at(-1)).toMatchObject({ amount: 4, date: '2026-11-10' });
   });
+});
+
+describe('yearly and paused subscriptions', () => {
+  // Made up: a yearly plan that goes up every April, among other things bought from the same store.
+  const yearly = [...paid(STORE, 40, ['2024-04-03']), ...paid(STORE, 48, ['2025-04-03']), ...paid(STORE, 55, ['2026-04-04'])];
+
+  it('finds a yearly one under a shared name though its price goes up', () => {
+    const found = detectRecurringPayments([...yearly, ...store, ...paid(STORE, 90, ['2025-10-09'])], TODAY).find(c => c.frequency === 'annually')!;
+    expect(found).toMatchObject({ amount: 55, lastPaidDate: '2026-04-04', stale: false });
+    expect(found.payments.map(row => row.amount)).toEqual([40, 48, 55]);
+  });
+
+  it('needs three years, or two at one price', () => {
+    const often = (rows: MockTransaction[]) => detectRecurringPayments([...rows, ...store], TODAY).filter(c => c.frequency === 'annually').length;
+    expect(often(yearly.slice(1))).toBe(0);
+    expect(often([...paid(STORE, 48, ['2025-04-03']), ...paid(STORE, 48, ['2026-04-04'])])).toBe(1);
+    expect(often([...paid(STORE, 6, ['2025-04-03']), ...paid(STORE, 6, ['2026-04-04'])])).toBe(0);
+  });
+
+  it('finds one that skipped months and came back, but not a shop visited twice in a month', () => {
+    const back = paid('Example Lenses - D100', 21, ['2025-10-24', '2025-12-24', '2026-03-24', '2026-09-24', '2026-10-26', '2026-11-24']);
+    expect(detectRecurringPayments(back, TODAY)).toMatchObject([{ amount: 21, frequency: 'monthly', lastPaidDate: '2026-11-24' }]);
+    expect(detectRecurringPayments([...back, ...paid('Example Lenses - D100', 21, ['2026-09-28'])], TODAY)).toEqual([]);
+    // One pair of frames among many payments does not hide it, and is not one of them.
+    const longer = [...paid('Example Lenses - D100', 21, ['2025-01-24', '2025-02-24', '2025-03-24', '2025-04-24']), ...back];
+    const found = detectRecurringPayments([...longer, ...paid('Example Lenses - D100', 80, ['2025-10-30'])], TODAY);
+    expect(found.map(c => [c.frequency, c.payments.length])).toEqual([['monthly', 10]]);
+  });
+});
+
+it('looks for yearly payments among thousands quickly', () => {
+  const rows = Array.from({ length: 2000 }, (_, i) => ({ id: `q${i}`, name: 'Apple / iTunes', amount: 20 + (i % 700) / 10, date: new Date(Date.UTC(2023, 0, 1 + (i * 7) % 1400)).toISOString().slice(0, 10) }));
+  const start = performance.now();
+  yearlyByDate(rows);
+  expect(performance.now() - start).toBeLessThan(1500);
 });

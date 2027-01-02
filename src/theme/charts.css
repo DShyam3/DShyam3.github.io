@@ -70,8 +70,13 @@
 .bar-track {
   min-height: 0.625rem;
   background-color: hsl(var(--muted));
-  -webkit-mask: linear-gradient(90deg, #000 75%, transparent 75%) 0 0 / 8px 100% round;
-  mask: linear-gradient(90deg, #000 75%, transparent 75%) 0 0 / 8px 100% round;
+  -webkit-mask: linear-gradient(90deg, transparent 12.5%, #000 12.5% 87.5%, transparent 87.5%) 0 0 / 8px 100% round;
+  mask: linear-gradient(90deg, transparent 12.5%, #000 12.5% 87.5%, transparent 87.5%) 0 0 / 8px 100% round;
+}
+
+/* A rounded end cuts the last tick in two. */
+.bar-track > *, .ticks > * {
+  border-radius: 0 !important;
 }
 
 /* A column is printed in cells, counted up from the baseline, as the lettering
@@ -130,11 +135,12 @@
   from { opacity: 0; transform: translateY(8px); }
 }
 
-/* A share of a whole, in ticks. On a track, the fill and what is left of it are
+/* A share of a whole, in ticks. Each tick sits in the middle of its step: one that began at the edge
+   would show a sliver of the next where the bar ends. On a track, the fill and what is left of it are
    cut by the same ticks; on a part of a strip, each part keeps whole ones. */
 .ticks {
-  -webkit-mask: linear-gradient(90deg, #000 75%, transparent 75%) 0 0 / 8px 100% round;
-  mask: linear-gradient(90deg, #000 75%, transparent 75%) 0 0 / 8px 100% round;
+  -webkit-mask: linear-gradient(90deg, transparent 12.5%, #000 12.5% 87.5%, transparent 87.5%) 0 0 / 8px 100% round;
+  mask: linear-gradient(90deg, transparent 12.5%, #000 12.5% 87.5%, transparent 87.5%) 0 0 / 8px 100% round;
 }
 
 @media (prefers-reduced-motion: reduce) {

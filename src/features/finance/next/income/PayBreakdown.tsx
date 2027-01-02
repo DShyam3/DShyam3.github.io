@@ -108,7 +108,7 @@ function SliceTable({ rows, salary }: { rows: SliceRow[]; salary: number }) {
                   <div className="flex items-center gap-2">
                     <b className="w-8 shrink-0 text-left text-positive">{r.yours}p</b>
                     <div className="h-2 min-w-12 flex-1 bar-track" aria-hidden="true">
-                      <div className="h-full rounded-full bg-positive" style={{ width: `${r.yours}%` }} />
+                      <div className="h-full bg-positive" style={{ width: `${r.yours}%` }} />
                     </div>
                   </div>
                 </td>

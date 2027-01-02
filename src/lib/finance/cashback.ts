@@ -85,6 +85,12 @@ export function isCashbackTransaction(
   return matches(tx, indexAccounts(context), context?.excludedIds);
 }
 
+/** The newest cashback up to `today`, with which account it went to. */
+export const latestCashback = <T extends Parameters<typeof isCashbackTransaction>[0] & { date: string }>(rows: readonly T[], context: CashbackContext, today: string) => {
+  const last = rows.reduce<T | null>((newest, row) => (row.date <= today && row.date > (newest?.date ?? '') && isCashbackTransaction(row, context) ? row : newest), null);
+  return last && { date: last.date, amount: Math.abs(last.amount), accountId: last.bankAccountId || last.accountId || '' };
+};
+
 function parseIso(raw: string | null | undefined) {
   if (!raw) return null;
   const m = ISO_DATE_RE.exec(raw.trim());

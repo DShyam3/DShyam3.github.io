@@ -275,6 +275,8 @@ CREATE TABLE IF NOT EXISTS "public"."finance_recurring_bills" (
     "paid_for_due_date" date,
     -- Id of the credit card account this bill pays off; NULL when it pays no card.
     "pays_account_id" "text",
+    "plan" "jsonb",
+    CONSTRAINT "finance_recurring_bills_plan_check" CHECK ("jsonb_typeof"("plan") = 'object'),
     CONSTRAINT "finance_recurring_bills_status_check" CHECK ("status" IN ('active', 'inactive', 'dismissed'))
 );
 
@@ -297,6 +299,9 @@ COMMENT ON COLUMN "public"."finance_recurring_bills"."paid_for_due_date" IS
 
 COMMENT ON COLUMN "public"."finance_recurring_bills"."pays_account_id" IS
     'The id of the credit card account this bill pays off. NULL when it pays no card.';
+
+COMMENT ON COLUMN "public"."finance_recurring_bills"."plan" IS
+    'What the owner typed about a subscription: which known plan it is, a price change with its date, what else it gives, tickets with their last day, and storage readings. NULL when nothing was. Read by asBillPlan in src/lib/finance/bill-plan.ts.';
 
 CREATE TABLE IF NOT EXISTS "public"."finance_recurring_templates" (
     "id" "text" DEFAULT ("gen_random_uuid"())::"text" NOT NULL,

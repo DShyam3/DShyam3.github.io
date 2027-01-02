@@ -6,6 +6,9 @@ Updated 2027-01-02 · [Site plan](PLAN.md) · [All apps](../README.md) · [Audit
 Published to `main` on 2027-01-02: every box that scrolls has the same slim bar, drawn in `src/index.css`. Also in Watchlist's Today on a wide screen: long titles in Updates no longer overlap, and below 1100px of height the page scrolls as one. Lint, typecheck, 5,632 tests, the build and Impeccable pass. `check:layout`, run with the bars showing, passes on all 53 pages; `/finance/income/breakdown` timed out once at 1024px and passed on a second run.
 Seen in Chrome with invented data. Not seen in Safari, Firefox, on a phone or with real rows.
 
+## Bars in ticks
+Published to `main` on 2027-01-02: no tick is cut in half, at the ends of a bar or where its parts meet. The owner pointed at the average day on A year in hours; the same was fixed on every bar. All 48 pages were opened and searched for it; cards and sheets that open over a page were not. The rule is in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md) and a test holds the joins.
+
 ## Small fixes the owner pointed at
 Published to `main` on 2027-01-02: no picture on an empty Asset allocation card, 4× on the Travel replay, every Inventory item without "Show all", even space round the buttons under a list, and a turned book that stands on the shelf's line. Lint, typecheck, 5,629 tests and the build pass; `check:layout` passed on the five changed pages before three small review fixes, which were tried in Chrome alone. Not tried in Safari, on a phone or with real covers.
 Open: 72 card headings are too small for Doto and show in Space Mono. The owner has not said whether to change them.

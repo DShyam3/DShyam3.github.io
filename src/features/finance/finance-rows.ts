@@ -12,6 +12,7 @@
 
 import type { Json, Tables, TablesInsert } from '@/integrations/supabase/types';
 import type { StudentLoanPlanKey } from '@/lib/finance';
+import { asBillPlan } from '@/lib/finance/bill-plan';
 import type {
   BankAccount,
   BudgetCategory,
@@ -401,4 +402,6 @@ export const recurringRow = (r: RecurringBill, profileId: string) => ({
   detection_key: r.detectionKey || null,
   last_paid_date: r.lastPaidDate || null,
   paid_for_due_date: r.paidForDueDate || null,
+  // Through the reader, so the stored and the edited copy always list their parts in one order.
+  plan: (asBillPlan(r.plan) ?? null) as Json,
 }) satisfies TablesInsert<'finance_recurring_bills'>;

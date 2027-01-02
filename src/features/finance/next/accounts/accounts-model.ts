@@ -159,6 +159,21 @@ export function lastPayments(transactions: readonly MockTransaction[], today: st
   return last;
 }
 
+/** Banks known only from a file, none of them linked, and the day it ends, once that is two weeks back: nothing newer on them can be found. */
+export function filesBehind(accounts: readonly BankAccount[], last: ReadonlyMap<string, LastPayment>, today: string): { name: string; on: string }[] {
+  const banks = new Map<string, { name: string; on: string }>();
+  const open = accounts.filter(account => !account.closedOn);
+  const bank = (account: BankAccount) => bankOf(account.issuer?.trim() || account.name);
+  const linked = new Set(open.filter(account => account.id.startsWith('tl_')).map(account => bank(account).key));
+  for (const account of open) {
+    const paid = last.get(account.id);
+    const { key, name } = bank(account);
+    if (!paid?.fromFile || linked.has(key)) continue;
+    if (paid.on > (banks.get(key)?.on ?? '')) banks.set(key, { name, on: paid.on });
+  }
+  return [...banks.values()].filter(bank => epochDay(today) - epochDay(bank.on) > 14);
+}
+
 /** `28 Dec`, with the year once it is over half a year back and the day alone could mean another one. */
 export const lastPaymentDay = ({ on }: LastPayment, today: string): string => formatDayMonth(on, { withYear: epochDay(today) - epochDay(on) > 183 });
 

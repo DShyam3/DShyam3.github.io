@@ -613,6 +613,10 @@ an item's position in a list, so colours do not change whenever it is sorted.
   `cellGround()`, both in `chart-cells.tsx`. Two grounds never cross: the second
   line has none. Where a month is chosen (`MonthBars`), its column alone is in ink. Cells print from the left
   once, each column in 160ms, and not at all with reduced motion.
+- **A tick is never cut.** A bar in ticks has square ends, and one made of
+  several parts gives each part its own `.ticks`, with `gap-1` between and no
+  track behind: parts that share one row of ticks split a tick at every join.
+  A part with nothing in it is left out of the bar and its key.
 - **Figures lead the chart they choose.** A page with a few totals and a chart
   of them is one card: `FigureStrip` on top, split by hairlines, and the chart
   below drawing the pressed one. Separate tiles are for figures no chart on the

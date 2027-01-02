@@ -264,7 +264,7 @@ function Bar({ pct, label, className }: { pct: number; label?: string; className
   return (
     <div className="flex items-center gap-2">
       <div className="h-2 min-w-0 flex-1 overflow-hidden bar-track" aria-hidden="true">
-        <div className={`h-full rounded-full ${className}`} style={{ width: `${pct}%` }} />
+        <div className={`h-full ${className}`} style={{ width: `${pct}%` }} />
       </div>
       {label && <span className="w-10 shrink-0 text-right text-xs font-normal tabular-nums text-muted-foreground">{label}</span>}
     </div>

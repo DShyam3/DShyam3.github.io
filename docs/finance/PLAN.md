@@ -21,6 +21,7 @@ Found by reading the code on 2026-12-25 and 26. The fixes are live, and one row 
 
 | ID | Pri | Size | What goes wrong | Where and how |
 |---|---|---|---|---|
+| FIN-B25 | P3 | S | **One dearer purchase can pass for the price.** On a steady monthly name, when the newest payment is an odd one-off, its amount is taken as the monthly price until the next one | `candidateOf` in `src/lib/finance/recurring-detection.ts` takes the latest payment. Older than the Subscriptions page |
 | FIN-B5 | P3 | S | **Check one real Trading 212 export.** Pence and other currencies are read since 2026-12-27, tried on an invented file; no real one was tried | `src/lib/finance/investment-import.ts:294`. Ticker, symbol and epic are read first, ISIN last |
 
 ## Features
@@ -56,6 +57,7 @@ Found by reading the code on 2026-12-25 and 26. The fixes are live, and one row 
 | FIN-F23 | P3 | M | A public demo with an invented profile, with example budgets for a few salaries | an access-rule decision as much as a page |
 | FIN-F24 | P2 | M | A catalogue of UK cards and accounts, filled by hand, beside your own: **whether the app can follow it, shown first**, then fee, rewards, what each is best used for, offers and when they end, and one marked as wanted next. Facts side by side, never a recommendation | the FCA line below |
 | FIN-F25 | P2 | S | Long-term wealth beside net worth: savings, investments, pension and assets, less loans. Current accounts and cards left out | nothing |
+| FIN-F56 | P3 | M | **Google storage read by itself** on Subscriptions, in place of typing it. Apple offers no way to ask | owner: a Google sign-in for Drive, kept on the server |
 | FIN-F37 | P3 | L | A message when pay lands or a subscription is taken | a record of what was sent; see *Knowing sooner* |
 | FIN-F38 | P3 | M | An Amazon order file matched to its payments, so each shows what was bought | the file Amazon sends on request; check its columns with a real one |
 | FIN-F39 | P3 | S | Needs, wants or savings changed for one payment without moving its category | nothing; the kind is set per category today |

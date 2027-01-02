@@ -1,5 +1,5 @@
 /**
- * What subscriptions cost, and which have crept up.
+ * Which subscriptions have crept up in price.
  *
  * Rules over the lifecycle rows `detectSubscriptionLifecycles` already built:
  * nothing is re-detected here, and no figure comes from a model.
@@ -27,23 +27,8 @@ export interface SubscriptionPriceRise {
   lastChangedOn: string;
 }
 
-export interface SubscriptionCostShare {
-  id: string;
-  slug: string;
-  canonicalName: string;
-  frequency: SubscriptionFrequency;
-  currentAmount: number;
-  annualisedCost: number;
-  /** Share of the summed annualised cost, 1 dp. */
-  sharePercent: number;
-}
-
 export interface SubscriptionAudit {
   priceRises: SubscriptionPriceRise[];
-  byYearlyCost: SubscriptionCostShare[];
-  annualTotal: number;
-  monthlyTotal: number;
-  riseExtraPerYear: number;
 }
 
 /** A price change counts as a rise this many days back, today's date included. */
@@ -65,7 +50,7 @@ export const auditSubscriptions = (
 ): SubscriptionAudit => {
   const todayDay = epochDay(today);
   if (todayDay === undefined) {
-    return { priceRises: [], byYearlyCost: [], annualTotal: 0, monthlyTotal: 0, riseExtraPerYear: 0 };
+    return { priceRises: [] };
   }
   const live = subs.filter(s => s.status !== 'cancelled');
   const byName = (a: { canonicalName: string }, b: { canonicalName: string }) =>
@@ -99,24 +84,5 @@ export const auditSubscriptions = (
   }
   priceRises.sort((a, b) => b.extraPerYear - a.extraPerYear || byName(a, b));
 
-  const annualTotal = round2(live.reduce((n, s) => n + s.annualisedCost, 0));
-  const byYearlyCost = live
-    .map(s => ({
-      id: s.id,
-      slug: s.slug,
-      canonicalName: s.canonicalName,
-      frequency: s.frequency,
-      currentAmount: s.currentAmount,
-      annualisedCost: s.annualisedCost,
-      sharePercent: annualTotal > 0 ? round1((s.annualisedCost / annualTotal) * 100) : 0,
-    }))
-    .sort((a, b) => b.annualisedCost - a.annualisedCost || byName(a, b));
-
-  return {
-    priceRises,
-    byYearlyCost,
-    annualTotal,
-    monthlyTotal: round2(annualTotal / 12),
-    riseExtraPerYear: round2(priceRises.reduce((n, r) => n + r.extraPerYear, 0)),
-  };
+  return { priceRises };
 };

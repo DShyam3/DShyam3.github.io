@@ -18,6 +18,7 @@ import {
   buildAddedRecurringBill,
   SpendingPage,
   BillsPage,
+  SubscriptionsPage,
   CashFlowPage,
   TodaySurface,
   DebtsSurface,
@@ -50,6 +51,10 @@ import {
   type BankName, type PaidFields, type RecurringCandidate,
   HOW_OFTEN,
 } from '@/lib/finance/recurring-detection';
+import { settlePrice } from '@/lib/finance/bill-plan';
+import type { Subscription } from '@/lib/finance/subscriptions';
+import type { BillPlan } from '@/lib/finance/types';
+import { useSubscriptions } from './next/spending/useSubscriptions';
 import { useFinanceTotals } from './useFinanceTotals';
 import { ProfileAvatar } from './components/ProfileAvatar';
 import { FinanceBottomNav, FinanceSubNav, FinanceTopNav, type SubTab } from './components/FinanceNav';
@@ -103,6 +108,9 @@ const SUBTITLES: Partial<Record<SurfaceKey, string>> = {
 const CONTROL = 'border-transparent bg-card shadow-card [@media(hover:none)]:hover:bg-card [@media(hover:none)]:hover:text-foreground';
 
 const dayFormat = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+
+/** One list, so a page that needs none does not work them out again on every draw. */
+const NO_BILLS: RecurringBill[] = [];
 
 /**
  * The finance shell. Data comes from `FinanceDataProvider` below rather than
@@ -281,17 +289,18 @@ function FinanceView() {
   recurringProfile.current = profileId;
   const { ledger, exclusionsUnreliable } = useSpendingLedger();
   const todayISO = toISODate(new Date());
+  const findsRepeats = activeTab === 'recurrings' || activeTab === 'subscriptions';
   const detectedRecurrings = useMemo(
-    () => (activeTab === 'recurrings' && recurringDataReady && !exclusionsUnreliable)
+    () => (findsRepeats && recurringDataReady && !exclusionsUnreliable)
       ? detectRecurringPayments(ledger, todayISO)
       : [],
-    [activeTab, ledger, todayISO, recurringDataReady, exclusionsUnreliable],
+    [findsRepeats, ledger, todayISO, recurringDataReady, exclusionsUnreliable],
   );
   const recurringCandidates = useMemo(
     () => joinSameShop(detectedRecurrings.filter(c => !recurrings.some(b => candidateMatchesBill(c, b)))),
     [detectedRecurrings, recurrings],
   );
-  const paymentEvidence = useRecurringEvidence(activeTab === 'recurrings');
+  const paymentEvidence = useRecurringEvidence(findsRepeats);
   useEffect(() => {
     setBillCard(null);
   }, [profileId]);
@@ -304,6 +313,8 @@ function FinanceView() {
     [recurringCandidates, recurrings, paymentEvidence],
   );
 
+  const subscriptions = useSubscriptions(findsRepeats ? recurrings : NO_BILLS, paymentEvidence, recurringCandidates, likeBill);
+
   const billFrom = (candidate: RecurringCandidate): Omit<RecurringBill, 'id'> => {
     // Payments are filed under a budget line or its group; a bill takes the group.
     const filed = candidate.payments[candidate.payments.length - 1]?.category;
@@ -311,14 +322,14 @@ function FinanceView() {
     return { ...draftFromCandidate(candidate), category: group?.name };
   };
 
-  const reviewRecurringCandidate = (candidate: RecurringCandidate) =>
-    setBillCard({ draft: billFrom(candidate), names: bankNames(candidate.key, candidate.payments), from: candidate });
+  const reviewRecurringCandidate = (candidate: RecurringCandidate, plan?: BillPlan) =>
+    setBillCard({ draft: { ...billFrom(candidate), plan }, names: bankNames(candidate.key, candidate.payments), from: candidate });
 
   const editBill = (bill: RecurringBill) =>
-    setBillCard({ draft: bill, names: bankNames(bill.detectionKey, paymentEvidence.get(bill.id) ?? []) });
+    setBillCard({ draft: settlePrice(bill, todayISO), names: bankNames(bill.detectionKey, paymentEvidence.get(bill.id) ?? []) });
 
   const editFromCard = (bill: RecurringBill) =>
-    setBillCard(card => card && { draft: bill, names: bankNames(bill.detectionKey, paymentEvidence.get(bill.id) ?? []), back: card });
+    setBillCard(card => card && { draft: settlePrice(bill, todayISO), names: bankNames(bill.detectionKey, paymentEvidence.get(bill.id) ?? []), back: card });
   const closeBillCard = () => setBillCard(card => card?.back ?? null);
 
   /** Bank names ticked on or off. A new bill takes the price, day and account of those left. */
@@ -327,8 +338,8 @@ function FinanceView() {
     const detectionKey = joinDetectionKeys(keys, card.names.map(known => known.key));
     const parts = card.from?.parts?.filter(part => keys.includes(part.key));
     if (!parts?.length) return { ...card, draft: { ...card.draft, detectionKey } };
-    const { name, category, linkedBudgetItemId, paysAccountId } = card.draft;
-    return { ...card, draft: { ...draftFromCandidate(joinCandidates(parts)), detectionKey, name, category, linkedBudgetItemId, paysAccountId } };
+    const { name, category, linkedBudgetItemId, paysAccountId, plan } = card.draft;
+    return { ...card, draft: { ...draftFromCandidate(joinCandidates(parts)), detectionKey, name, category, linkedBudgetItemId, paysAccountId, plan } };
   });
 
   // A review records an obligation, never another debit against a bank balance.
@@ -359,7 +370,7 @@ function FinanceView() {
   const dismissRecurringCandidate = async (candidate: RecurringCandidate) => {
     if (recurrings.some(b => candidateMatchesBill(candidate, b))) return;
     await persistRecurringReview([...recurrings, {
-      ...draftFromCandidate(candidate), id: crypto.randomUUID(), status: 'dismissed',
+      ...draftFromCandidate(candidate), id: crypto.randomUUID(), status: 'dismissed', plan: { out: true },
     }]);
   };
 
@@ -371,7 +382,7 @@ function FinanceView() {
   };
 
   const linkRecurringCandidate = async (candidate: RecurringCandidate, bill: RecurringBill) => {
-    const linked = linkCandidate(bill, candidate, paymentEvidence.get(bill.id) ?? [], todayISO);
+    const linked = linkCandidate(settlePrice(bill, todayISO), candidate, paymentEvidence.get(bill.id) ?? [], todayISO);
     if (!(await persistRecurringReview(recurrings.map(r => r.id === bill.id ? linked : r)))) return;
     toast({
       title: `Linked to ${bill.name}`,
@@ -379,6 +390,19 @@ function FinanceView() {
         ? `${candidate.payments.length} payments added.`
         : `Now ${formatGBP(linked.amount)} ${HOW_OFTEN[linked.frequency]}, was ${formatGBP(bill.amount)} ${HOW_OFTEN[bill.frequency]}.`,
     });
+  };
+
+  /** One the Subscriptions page found: a suggestion, or a bill turned down before that is still being paid. */
+  const saveFound = async ({ name, bill, plan, found }: Subscription) => {
+    const candidate = found?.candidate;
+    if (candidate && recurrings.some(b => candidateMatchesBill(candidate, b))) return;
+    await persistRecurringReview(candidate
+      ? [...recurrings, { ...billFrom(candidate), name, plan: bill.plan, id: crypto.randomUUID() }]
+      : recurrings.map(r => r.id === bill.id ? { ...r, name, status: 'active', amount: bill.amount, plan: plan ? { ...r.plan, id: plan.id } : r.plan } : r));
+  };
+  const leaveOut = async ({ bill, found }: Subscription) => {
+    if (found?.candidate) { await dismissRecurringCandidate(found.candidate); return; }
+    await persistRecurringReview(recurrings.map(r => r.id === bill.id ? { ...r, plan: { ...r.plan, out: true } } : r));
   };
 
   const setRecurringStatus = (id: string, status: 'active' | 'inactive') => {
@@ -893,7 +917,7 @@ function FinanceView() {
                 <BillsPage
                   recurrings={recurrings}
                   candidates={recurringCandidates}
-                  onReviewCandidate={reviewRecurringCandidate}
+                  onReviewCandidate={candidate => reviewRecurringCandidate(candidate)}
                   onDismissCandidate={dismissRecurringCandidate}
                   likeBill={likeBill}
                   onLinkCandidate={(candidate, bill) => { void linkRecurringCandidate(candidate, bill); }}
@@ -901,6 +925,7 @@ function FinanceView() {
                   busy={recurringBusy || loadingDb || !recurringDataReady}
                   paymentEvidence={paymentEvidence}
                   detectionUnavailable={!recurringDataReady || exclusionsUnreliable}
+                  subscriptions={subscriptions}
                   currentMonth={currentMonth}
                   formatGBP={formatGBP}
                   onOpenAddModal={openAddBill}
@@ -909,6 +934,22 @@ function FinanceView() {
                   onEditRecurring={linkActions.editBill}
                   onDeleteRecurring={handleDeleteRecurring}
                   onUndismissRecurring={(id) => { void undismissRecurring(id); }}
+                />
+              )}
+              {activeTab === 'subscriptions' && (
+                <SubscriptionsPage
+                  key={profileId}
+                  subs={subscriptions}
+                  busy={recurringBusy || loadingDb || !recurringDataReady}
+                  unavailable={unloaded.includes('recurring_bills') ? 'Bills did not load'
+                    : unloaded.includes('transactions') ? 'Payments did not load'
+                    : exclusionsUnreliable ? 'Transfers did not load' : null}
+                  onAdd={openAddBill}
+                  onSaveFound={sub => { void saveFound(sub); }}
+                  onName={sub => { if (sub.found?.candidate) reviewRecurringCandidate(sub.found.candidate, { id: 'none' }); }}
+                  onLeaveOut={sub => { void leaveOut(sub); }}
+                  onEditBill={editBill}
+                  onSaveBill={bill => persistRecurringReview(recurrings.map(r => r.id === bill.id ? settlePrice(bill, `${todayISO.slice(0, 7)}-01`) : r))}
                 />
               )}
               {activeTab === 'transactions' && (

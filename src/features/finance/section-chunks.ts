@@ -21,6 +21,7 @@ export const sectionChunks = {
   review: again(() => import('./next/spending/ReviewPage')),
   budget: again(() => import('./next/spending/BudgetsPage')),
   recurrings: again(() => import('./next/spending/BillsPage')),
+  subscriptions: again(() => import('./next/spending/SubscriptionsPage')),
   transfers: again(() => import('./surfaces/TransfersSurface')),
   'cash-flow': again(() => import('./next/spending/CashFlowPage')),
   merchants: again(() => import('./next/spending/MerchantsPage')),

@@ -7,6 +7,7 @@
  */
 
 import { forecastBalance, type BalanceForecastInput } from '@/lib/finance/balance-forecast';
+import { atThisMonthsPrice, priceOn } from '@/lib/finance/bill-plan';
 import { scheduleBills, settledBillIdsForCurrentMonth, weeksThisMonth } from '@/lib/finance/bill-schedule';
 import { countsUnder, type Budgets } from '@/lib/finance/budget-carry';
 import { monthlyCashFlow, type CashFlowMonth } from '@/lib/finance/cash-flow';
@@ -370,7 +371,7 @@ export function buildLinks(data: LinkData): Links {
       }
       case 'bill': {
         const bill = billById.get(id);
-        return bill ? { name: bill.name, figure: `${formatGBP(bill.amount)}, ${dueText(bill)}` } : null;
+        return bill ? { name: bill.name, figure: `${formatGBP(priceOn(bill, today))}, ${dueText(bill)}` } : null;
       }
       case 'bills': return bills.length ? { name: 'All bills', figure: plural(bills.length, 'bill') } : null;
       case 'goal': {
@@ -517,7 +518,7 @@ export function buildLinks(data: LinkData): Links {
         const debt = data.debts.find(d => billForDebt(d)?.id === id);
         const every = { monthly: 'a month', annually: 'a year', quarterly: 'a quarter', weekly: 'a week' }[bill.frequency];
         return {
-          name, figure: formatGBP(bill.amount), bad: !isPaid(bill) && (nextDue.get(id) ?? today) < today,
+          name, figure: formatGBP(priceOn(bill, today)), bad: !isPaid(bill) && (nextDue.get(id) ?? today) < today,
           note: `${every}, ${dueText(bill)}`,
           bars: chart,
           links: links(self, [
@@ -533,7 +534,7 @@ export function buildLinks(data: LinkData): Links {
         };
       }
       case 'bills': {
-        const month = billsThisMonth(bills, Number(thisMonth.slice(5)), settled, weeksThisMonth(bills, today, evidence));
+        const month = billsThisMonth(atThisMonthsPrice(bills, today), Number(thisMonth.slice(5)), settled, weeksThisMonth(bills, today, evidence));
         const order = [...bills].sort((a, b) => Number(settled.has(a.id)) - Number(settled.has(b.id))
           || (nextDue.get(a.id) ?? '9').localeCompare(nextDue.get(b.id) ?? '9') || a.name.localeCompare(b.name));
         return {

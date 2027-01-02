@@ -110,16 +110,16 @@ function MachineGaugeCard({
       <div className="space-y-1">
         <div
           aria-hidden="true"
-          className="flex h-2 w-full overflow-hidden bar-track"
+          className="flex h-2 w-full gap-1"
         >
           <div
-            className="h-full rounded-l-full"
-            style={{ width: `${fastPct}%`, backgroundColor: 'hsl(var(--positive))' }}
+            className="ticks min-w-2"
+            style={{ flex: `${fastPct} 0 0`, backgroundColor: 'hsl(var(--positive))' }}
           />
           {machine.slowGb > 0 && (
             <div
-              className="h-full rounded-r-full"
-              style={{ width: `${100 - fastPct}%`, backgroundColor: 'hsl(var(--chart-4))' }}
+              className="ticks min-w-2"
+              style={{ flex: `${100 - fastPct} 0 0`, backgroundColor: 'hsl(var(--chart-4))' }}
             />
           )}
         </div>
@@ -365,7 +365,7 @@ export function RunItYourself({ models, arenaByKey, devices, loading, failed, fo
                           </div>
                           <div aria-hidden="true" className="h-2 w-full overflow-hidden bar-track">
                             <div
-                              className="h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none"
+                              className="h-full transition-[width] duration-300 motion-reduce:transition-none"
                               style={{
                                 width: `${memPct}%`,
                                 backgroundColor: spills ? 'hsl(var(--chart-4))' : 'hsl(var(--chart-2))',
@@ -383,7 +383,7 @@ export function RunItYourself({ models, arenaByKey, devices, loading, failed, fo
                           </div>
                           <div aria-hidden="true" className="h-2 w-full overflow-hidden bar-track">
                             <div
-                              className="h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none"
+                              className="h-full transition-[width] duration-300 motion-reduce:transition-none"
                               style={{
                                 width: `${speedPct}%`,
                                 backgroundColor: VERDICT_BAR[fit.verdict],

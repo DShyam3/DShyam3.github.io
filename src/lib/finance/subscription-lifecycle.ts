@@ -85,6 +85,8 @@ const LIVING_COST_CATEGORIES = new Set([
   'groceries', 'food & drink', 'eating out', 'dining', 'transport', 'transportation', 'debt', 'savings',
 ]);
 
+export const isLivingCost = (category: string | null | undefined): boolean => LIVING_COST_CATEGORIES.has((category ?? '').trim().toLowerCase());
+
 /**
  * The payments that could be subscriptions. Rent repeats every month too, but nobody would look for it there.
  * A shop is in or out by its newest payment: dropping only some would read as a cancelled subscription.
@@ -98,7 +100,7 @@ export function subscriptionPayments<T extends SubscriptionInputTransaction & { 
     const seen = newest.get(slug);
     if (!seen || tx.date > seen.date) newest.set(slug, tx);
   }
-  return ledger.filter(tx => !LIVING_COST_CATEGORIES.has(((newest.get(slugOf(tx)) ?? tx).category ?? '').trim().toLowerCase()));
+  return ledger.filter(tx => !isLivingCost((newest.get(slugOf(tx)) ?? tx).category));
 }
 
 const CADENCE_SPECS: Array<{

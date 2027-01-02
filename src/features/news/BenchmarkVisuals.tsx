@@ -130,7 +130,7 @@ export function TopModelsChart({
                   className="h-2 flex-1 overflow-hidden bar-track"
                 >
                   <div
-                    className="h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none"
+                    className="h-full transition-[width] duration-300 motion-reduce:transition-none"
                     style={{
                       width: `${pct}%`,
                       backgroundColor: color,

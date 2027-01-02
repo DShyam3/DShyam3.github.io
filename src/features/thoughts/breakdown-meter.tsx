@@ -87,7 +87,7 @@ export function BreakdownMeter({
         if (!el) return;
         const pct = clamp(ws[i].x, 0, 100);
         const sy = clamp(ps[i].x, 0.85, 1.3);
-        el.style.width = `${pct.toFixed(3)}%`;
+        el.style.flex = `${(pct / 100).toFixed(5)} 0 0`;
         el.style.transform = `scaleY(${sy.toFixed(4)})`;
         const dimmed = selectedId !== null && selectedId !== seg.id;
         el.style.opacity = dimmed ? '0.38' : '1';
@@ -134,7 +134,7 @@ export function BreakdownMeter({
       <div
         role="group"
         aria-label={`${title} breakdown`}
-        className="flex h-4 w-full items-center overflow-hidden bar-track p-0 gap-0"
+        className="flex h-4 w-full items-center gap-1"
       >
         {segments.map((seg, i) => {
           const isSelected = selectedId === seg.id;
@@ -149,9 +149,11 @@ export function BreakdownMeter({
               aria-pressed={isSelected}
               aria-label={`${seg.label}: ${seg.formatted} (${pct}%)`}
               onClick={() => setSelectedId(prev => (prev === seg.id ? null : seg.id))}
-              style={{ backgroundColor: seg.color }}
-              className="h-full !min-w-0 shrink-0 cursor-pointer transition-opacity duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring first:rounded-l-full last:rounded-r-full will-change-transform"
-            />
+              className="h-full !min-w-2 cursor-pointer transition-opacity duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring will-change-transform"
+            >
+              {/* On a span of its own, or the ticks would cut the focus ring too. */}
+              <span aria-hidden="true" className="ticks block h-full" style={{ backgroundColor: seg.color }} />
+            </button>
           );
         })}
       </div>

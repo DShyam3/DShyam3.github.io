@@ -11,6 +11,7 @@
 
 import { useMemo } from 'react';
 import { deriveFinanceChangeSummary, leftThisMonth, toISODate, type ScenarioState } from '@/lib/finance';
+import { atThisMonthsPrice } from '@/lib/finance/bill-plan';
 import { evidenceOf, settledBillIdsForCurrentMonth, weeksThisMonth } from '@/lib/finance/bill-schedule';
 import { billPaymentsIn, billsGone } from '@/lib/finance/month-money';
 import { billsThisMonth, isDueThisMonth } from './finance-defaults';
@@ -28,7 +29,7 @@ function useLeftThisMonth(payments: ReadonlyMap<string, readonly MockTransaction
   const today = toISODate(new Date());
   return useMemo(() => {
     // Repaying a card settles spending already counted when it was spent.
-    const bills = recurrings.filter(bill => !bill.paysAccountId);
+    const bills = atThisMonthsPrice(recurrings.filter(bill => !bill.paysAccountId), today);
     const seen = evidenceOf(payments);
     const settled = settledBillIdsForCurrentMonth(bills, today, seen);
     const weeks = weeksThisMonth(bills, today, seen);

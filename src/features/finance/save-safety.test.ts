@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ALL_GUARDED_SAVE_KEYS,
+  asStoredPrice,
   changedColumns,
   editedFields,
   inChunks,
@@ -450,5 +451,28 @@ describe('editedFields', () => {
   it('includes a field set back to null or changed to an equal-looking value of another type', () => {
     expect(editedFields({ limit: 500 as number | null }, { limit: null })).toEqual({ limit: null });
     expect(editedFields({ fee: 0 as number | string }, { fee: '0' })).toEqual({ fee: '0' });
+  });
+});
+
+describe('asStoredPrice', () => {
+  const old = { amount: 8, plan: { id: 'x', next: { amount: 9, from: '2027-02-10' }, sizeGb: 200 } };
+  const known = (row: Record<string, unknown>, ...before: Record<string, unknown>[]): StoredRow =>
+    ({ profileId: OWNER, row, firstSeen: 1, seen: [...before, row].map((one, i) => ({ generation: i + 1, row: one })) });
+  const settled = { amount: 9, plan: { id: 'x', sizeGb: 200 } };
+
+  it('puts a price the load applied back as it was stored, so it is not an edit', () => {
+    expect(asStoredPrice(settled, known(old), '2027-03-01')).toEqual(old);
+    // Also where another device has changed the row since.
+    expect(asStoredPrice(settled, known({ ...old, plan: { ...old.plan, sizeGb: 500 } }, old), '2027-03-01')).toEqual(old);
+    expect(asStoredPrice({ amount: 9, plan: {} }, known({ amount: 8, plan: { next: old.plan.next } }), '2027-03-01').amount).toBe(8);
+  });
+
+  it('leaves an edit alone', () => {
+    const edited = { amount: 9, plan: { id: 'x', sizeGb: 500 } };
+    expect(asStoredPrice(edited, known(old), '2027-03-01')).toBe(edited);
+    // Brought forward by hand in its own month, before the load would have.
+    expect(asStoredPrice(settled, known(old), '2027-02-01')).toBe(settled);
+    expect(asStoredPrice(settled, known({ amount: 9, plan: null }), '2027-03-01')).toBe(settled);
+    expect(asStoredPrice(settled, undefined, '2027-03-01')).toBe(settled);
   });
 });

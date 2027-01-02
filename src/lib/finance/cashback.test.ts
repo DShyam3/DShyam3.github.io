@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cashbackByBank, isCashbackTransaction, summarizeCashback, type CashbackInput } from './cashback';
+import { cashbackByBank, isCashbackTransaction, latestCashback, summarizeCashback, type CashbackInput } from './cashback';
 
 const tx = (
   name: string,
@@ -183,4 +183,10 @@ describe('cashbackByBank', () => {
     const { byAccount } = summarizeCashback([tx('Cashback', -3, '2026-01-01', 'old'), tx('Cashback', -2, '2026-01-02', 'older'), tx('Cashback', -1, '2026-01-03')]);
     expect(cashbackByBank(byAccount, accounts).map(b => [b.name, b.accounts, b.total])).toEqual([['Removed accounts', 2, 5], ['Unlinked account', 1, 1]]);
   });
+});
+
+it('finds the newest cashback that has arrived', () => {
+  const rows = [tx('Cashback', -3, '2026-01-01', 'old'), tx('Cashback', -2, '2026-01-09', 'card'), tx('Cashback', -9, '2026-03-01'), tx('Example Shop', 5, '2026-01-20')];
+  expect(latestCashback(rows, {}, '2026-02-01')).toEqual({ date: '2026-01-09', amount: 2, accountId: 'card' });
+  expect(latestCashback([], {}, '2026-02-01')).toBeNull();
 });

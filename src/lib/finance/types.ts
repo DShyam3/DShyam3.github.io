@@ -178,6 +178,34 @@ export interface BudgetCategory {
   history?: readonly BudgetAmount[];
 }
 
+/** Tickets that came together. New ones can come before the old ones run out. */
+export interface TicketBatch {
+  left: number;
+  of: number;
+  /** The last day they work. */
+  until: string;
+}
+
+/** What a subscription gives and costs next, as typed: `src/lib/finance/bill-plan.ts` reads and uses it. */
+export interface BillPlan {
+  /** A known plan, by its id in `subscription-plans.ts`; `none` when the owner said it is none of them. */
+  id?: string;
+  /** The price from a day on. */
+  next?: { amount: number; from: string };
+  /** Which of a plan's yearly choices was taken. */
+  pick?: string;
+  /** Its tickets, a batch for each time some came, soonest to run out first. */
+  tickets?: TicketBatch[];
+  /** What else it gives, in the owner's words. */
+  extra?: string[];
+  /** Its size in GB, where the plan does not say. */
+  sizeGb?: number;
+  /** How full it was, oldest first. */
+  readings?: { on: string; gb: number }[];
+  /** Answered no for good, so it is never asked about again. */
+  out?: boolean;
+}
+
 export interface RecurringBill {
   /** Missing status on legacy defaults means active. */
   status?: 'active' | 'inactive' | 'dismissed';
@@ -206,6 +234,8 @@ export interface RecurringBill {
   /** The credit card account this bill pays off. */
   paysAccountId?: string;
   provider?: string;
+  /** What the owner typed about it as a subscription. */
+  plan?: BillPlan;
 }
 
 export interface CreditScoreEntry {

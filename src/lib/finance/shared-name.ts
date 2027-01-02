@@ -36,6 +36,9 @@ const DAY_SLIP = 4;
 /** With a new price, the day is what says it is the same subscription. */
 const NEW_PRICE_SLIP = 2;
 const RECENT = 6;
+/** A yearly payment keeps its date to within a week, and below this price two a year apart are as likely chance. */
+const YEAR_SLIP = 7;
+const YEARLY_FROM_PENCE = 2000;
 
 /** The same on every page, whatever was paid back since. */
 export const pricePence = (row: Pick<Charge, 'amount' | 'bankAmount'>): number => Math.round((row.bankAmount ?? row.amount) * 100);
@@ -43,6 +46,19 @@ const dayOf = (row: Pick<Charge, 'date'>): number => Number(row.date.slice(8, 10
 const daysApart = (a: number, b: number): number => { const off = Math.abs(a - b); return Math.min(off, 31 - off); };
 const gapDays = (from: Charge, to: Charge): number => epochDay(to.date)! - epochDay(from.date)!;
 const aMonthLater = (gap: number): boolean => gap >= 25 && gap <= 35;
+
+const oldestFirst = (a: Charge, b: Charge) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id);
+
+const brands = new Map<string, string | null>();
+/** The known brand a payment went to, or null for an unknown one or a shop people go back to by habit. */
+export const subscriptionBrand = (row: Pick<Charge, 'name' | 'merchant'>): string | null => {
+  const text = (row.merchant?.trim() || row.name).trim();
+  if (!brands.has(text)) {
+    const slug = brandOf(text)?.slug ?? null;
+    brands.set(text, slug && !NON_SUBSCRIPTION_SLUGS.has(slug) && !HABITS.has(merchantCategoryFor(text)) ? slug : null);
+  }
+  return brands.get(text)!;
+};
 
 /** The day of the month most of the latest payments left on, the earliest of any that tie. */
 export const commonDay = (rows: readonly Pick<Charge, 'date'>[]): number | undefined => {
@@ -68,6 +84,46 @@ const monthlyAmong = <T extends Charge>(rows: readonly T[]): T[] | null => {
   return kept.length >= ENOUGH && steady >= (kept.length - 1) * 0.8 && onDay.length * 3 >= rows.length * 2 ? kept : null;
 };
 
+/**
+ * Yearly subscriptions among payments nothing monthly claimed, oldest first. A shop that bills many things under one
+ * name gets a new price most years, so the date says which is which: three in a row, or two at one price.
+ */
+export function yearlyByDate<T extends Charge>(rows: readonly T[]): T[][] {
+  // Worked out once for each payment: every pair at a brand is compared.
+  const byBrand = new Map<string, { row: T; pence: number; day: number }[]>();
+  for (const row of [...rows].sort(oldestFirst)) {
+    const pence = pricePence(row);
+    const brand = pence >= YEARLY_FROM_PENCE ? subscriptionBrand(row) : null;
+    if (brand === null) continue;
+    if (!byBrand.has(brand)) byBrand.set(brand, []);
+    byBrand.get(brand)!.push({ row, pence, day: epochDay(row.date) ?? 0 });
+  }
+  return [...byBrand.values()].flatMap(left => {
+    const found: T[][] = [];
+    const used = new Set<(typeof left)[number]>();
+    for (const first of left) {
+      if (used.has(first)) continue;
+      const series = [first];
+      for (;;) {
+        const last = series[series.length - 1]!;
+        const off = (one: typeof last) => Math.abs(one.day - last.day - 365);
+        const next = left
+          .filter(one => off(one) <= YEAR_SLIP && !used.has(one) && Math.max(one.pence, last.pence) <= Math.min(one.pence, last.pence) * 1.5)
+          .sort((a, b) => Number(b.pence === last.pence) - Number(a.pence === last.pence) || off(a) - off(b))[0];
+        if (!next) break;
+        series.push(next);
+      }
+      if (series.length < ENOUGH && !(series.length === 2 && series[0]!.pence === series[1]!.pence)) continue;
+      // The same price at other times of the year is something else, paid more often.
+      const prices = new Set(series.map(one => one.pence));
+      if (left.some(one => prices.has(one.pence) && !series.includes(one))) continue;
+      for (const one of series) used.add(one);
+      found.push(series.map(one => one.row));
+    }
+    return found;
+  });
+}
+
 /** How well a payment carries a subscription on into the next month, lowest best, or null when it does not. */
 const carriesOn = (series: readonly Charge[], next: Charge): number | null => {
   const last = series[series.length - 1]!;
@@ -84,26 +140,15 @@ const carriesOn = (series: readonly Charge[], next: Charge): number | null => {
  * with those in `steady`, which do. Any of them is then followed through a new name, card or price.
  */
 export function subscriptionsByPrice<T extends Charge>(loose: readonly T[], steady: readonly (readonly T[])[] = []): T[][] {
-  const brands = new Map<string, string | null>();
-  const brand = (row: Charge): string | null => {
-    const text = (row.merchant?.trim() || row.name).trim();
-    if (!brands.has(text)) {
-      const slug = brandOf(text)?.slug ?? null;
-      brands.set(text, slug && !NON_SUBSCRIPTION_SLUGS.has(slug) && !HABITS.has(merchantCategoryFor(text)) ? slug : null);
-    }
-    return brands.get(text)!;
-  };
-  const oldestFirst = (a: Charge, b: Charge) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id);
-
   const pools = new Map<string, T[]>();
   for (const row of [...loose].sort(oldestFirst)) {
-    const slug = brand(row);
+    const slug = subscriptionBrand(row);
     if (slug) pools.set(slug, [...(pools.get(slug) ?? []), row]);
   }
   const found: T[][] = [];
   const known = new Map<string, T[][]>();
   for (const rows of steady) {
-    const slug = brand(rows[rows.length - 1]!);
+    const slug = subscriptionBrand(rows[rows.length - 1]!);
     if (slug) known.set(slug, [...(known.get(slug) ?? []), [...rows]]);
     else found.push([...rows]);
   }

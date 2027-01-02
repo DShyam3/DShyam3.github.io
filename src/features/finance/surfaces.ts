@@ -12,7 +12,7 @@
 
 export const SURFACES = [
   { key: 'home', label: 'Today', tabs: ['dashboard'] },
-  { key: 'spending', label: 'Spending', tabs: ['transactions', 'review', 'budget', 'recurrings', 'cash-flow', 'merchants', 'transfers'] },
+  { key: 'spending', label: 'Spending', tabs: ['transactions', 'review', 'budget', 'recurrings', 'subscriptions', 'cash-flow', 'merchants', 'transfers'] },
   { key: 'income', label: 'Income', tabs: ['tax-income'] },
   { key: 'wealth', label: 'Net worth', tabs: ['accounts', 'investments', 'debts', 'student-loan'] },
   { key: 'plan', label: 'Plan', tabs: ['goals', 'forecast', 'scenarios', 'retirement'] },
@@ -28,6 +28,7 @@ export const TAB_LABELS: Record<TabKey, string> = {
   review: 'Review',
   budget: 'Budgets',
   recurrings: 'Bills',
+  subscriptions: 'Subscriptions',
   transfers: 'Between profiles',
   'cash-flow': 'Cash flow',
   merchants: 'Shops',

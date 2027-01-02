@@ -3,7 +3,7 @@ import type { MockTransaction, RecurringBill } from './types';
 import { epochDay } from './dates';
 import { canonicalMerchantName, resolveMerchant } from './merchant';
 import { brandOf } from './merchant-category';
-import { commonDay, pricePence, subscriptionsByPrice } from './shared-name';
+import { commonDay, pricePence, subscriptionsByPrice, yearlyByDate } from './shared-name';
 
 export interface RecurringCandidate {
   /** One bank name and account, or several joined: read it with `detectionKeys`. */
@@ -408,7 +408,7 @@ const cadences: { frequency: RecurringBill['frequency']; min: number; max: numbe
  * exclusions. No amounts are estimated: varying bills use the latest payment.
  * At least 80% of consecutive date gaps must support a cadence. Same-day rows
  * count once; ties use transaction ID, then amount/name to remain input-order independent.
- * What keeps no rhythm under its own name and account is looked at again by price (`shared-name.ts`).
+ * What keeps no rhythm under its own name and account is looked at again by price, then by the day of the year (`shared-name.ts`).
  */
 export const detectRecurringPayments = (
   transactions: readonly MockTransaction[],
@@ -459,19 +459,56 @@ export const detectRecurringPayments = (
     else candidates.push(candidateOf(key, payments, cadence));
   }
 
-  const aMonth = cadences.find(({ frequency }) => frequency === 'monthly')!;
-  for (const series of subscriptionsByPrice(loose, monthly)) {
+  const rhythm = (wanted: RecurringBill['frequency']) => cadences.find(({ frequency }) => frequency === wanted)!;
+  const claimed = new Set<string>();
+  const addSeries = (series: MockTransaction[], cadence: (typeof cadences)[number]) => {
     const ids = new Set(series.map(row => row.id));
     const byKey = new Map<string, MockTransaction[]>();
     for (const row of series) {
+      claimed.add(row.id);
       const name = paymentKey(row);
       // The name alone will do while nothing else is paid under it, and it outlasts a change of price.
       const key = steady.has(name) || groups.get(name)!.every(other => ids.has(other.id)) ? name : withPrice(name, pricePence(row));
       byKey.set(key, [...(byKey.get(key) ?? []), row]);
     }
-    candidates.push(joinCandidates([...byKey].map(([key, payments]) => candidateOf(key, payments, aMonth))));
+    candidates.push(joinCandidates([...byKey].map(([key, payments]) => candidateOf(key, payments, cadence))));
+  };
+  for (const series of subscriptionsByPrice(loose, monthly)) addSeries(series, rhythm('monthly'));
+  for (const series of yearlyByDate(loose.filter(row => !claimed.has(row.id)))) addSeries(series, rhythm('annually'));
+
+  // One that skipped months and came back: three in a row at one price is a rhythm again. Skipped, never extra: a shop
+  // visited twice in a month is a habit.
+  const { min, max } = rhythm('monthly');
+  for (const key of new Set(loose.map(paymentKey))) {
+    const rows = groups.get(key)!;
+    if (rows.some(row => claimed.has(row.id))) continue;
+    const payments = rows.filter((row, index) => index === 0 || row.date !== rows[index - 1]!.date);
+    if (new Set(payments.slice(-3).map(pricePence)).size !== 1) continue;
+    const cameBack = (series: MockTransaction[]) => {
+      const gaps = series.slice(1).map((row, index) => epochDay(row.date)! - epochDay(series[index]!.date)!);
+      return gaps.length >= 2 && gaps.slice(-2).every(gap => gap >= min && gap <= max) && gaps.filter(gap => gap < min).length * 10 <= gaps.length;
+    };
+    // The odd thing bought there as well is left aside, when nearly all the rest is at the one price.
+    const atPrice = payments.filter(row => pricePence(row) === pricePence(payments[payments.length - 1]!));
+    const series = [atPrice, payments].find(one => one.length * 10 >= payments.length * 9 && cameBack(one));
+    if (series) addSeries(series, rhythm('monthly'));
   }
   return candidates.sort((a, b) => compare(a.key, b.key));
+};
+
+/** One monthly suggestion for payments at a price a store is known to charge: one payment is enough to ask about. */
+export const pricedCandidate = (payments: readonly MockTransaction[]): RecurringCandidate => {
+  const latest = payments[payments.length - 1]!;
+  return {
+    key: withPrice(paymentKey(latest), pricePence(latest)),
+    name: latest.merchant?.trim() || latest.name.trim(),
+    accountId: latest.bankAccountId || latest.accountId,
+    amount: Math.round((latest.chargedAmount ?? latest.amount) * 100) / 100,
+    frequency: 'monthly',
+    lastPaidDate: latest.date,
+    payments: [...payments],
+    stale: false,
+  };
 };
 
 /* ---- One subscription, several bank names ---- */

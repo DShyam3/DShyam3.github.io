@@ -2259,3 +2259,21 @@ Decision: opening Finance, or coming back to it, starts one quiet sync when no b
 Reason: TrueLayer says [many European banks allow four requests a day](https://docs.truelayer.com/docs/data-api-errors) for each person and kind of data, unless that person started the request. It names no limit for UK banks, and none for requests the person did start. [The `X-PSU-IP` header](https://docs.truelayer.com/docs/http-headers) says the person is there; `truelayer-sync` already sends it for a signed-in owner and not for the nightly run. Opening Finance is the owner being there, so these fall outside the four. Six hours would keep to about four a day even at a bank that counted them.
 
 Counting only successes would ask a bank that always fails on every visit. Going by the oldest bank would do the same for one left behind, so the newest answer decides. Two windows opened in the same instant can both ask; the server's 15 minute wait then refuses, and the next chance is six hours later or the Sync button.
+
+### Subscriptions get a page, and a guess has to earn its question — 2027-01-02
+
+Decision: a subscription that was never saved is found four ways: it repeats, its price is a known plan's price at a shop that bills for many, a yearly payment is paid back by someone naming it, or a bill once turned down is still being paid. Shops, food, travel, card payments and money to a person are left out first. A yearly price also seen at another time of the year is not yearly. Each is asked about, and nothing counts in Bills or safe to spend until it is saved.
+
+Reason: a store charges every subscription under its own name, so the name alone hides them. Looser rules also offer card repayments, and read a monthly payment as yearly. A page that asks wrong questions stops being read.
+
+Decision: a new one is asked about early. One payment is enough for a service sold only as a subscription or for something paid once a year; for any other name, the same price twice a month apart.
+
+Reason: waiting for three payments means it has cost three months. Two at one price, a month apart, is seldom chance once shops, food, travel and people are left out.
+
+Decision: what a plan gives is a list in the code. What only the owner knows (which plan, a price change and its date, tickets, how full storage is) is typed, in one `plan` column on the bill.
+
+Reason: no bank sends any of it. Apple offers no way to ask how full iCloud is, and Google's needs its own sign-in, so a typed reading works for both today.
+
+Decision: a price change is kept with its date, and every sum asks for the price on a day. The new price becomes the bill's amount from the month after it starts, so what was paid that month still reads as it was.
+
+Reason: typing the new price early made this month wrong, and waiting for the day meant the months ahead were wrong until then.

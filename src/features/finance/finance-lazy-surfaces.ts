@@ -39,6 +39,7 @@ export {
 export const SpendingPage = lazy(sectionChunks.transactions);
 export const ReviewPage = lazy(sectionChunks.review);
 export const BillsPage = lazy(sectionChunks.recurrings);
+export const SubscriptionsPage = lazy(sectionChunks.subscriptions);
 export const CashFlowPage = lazy(sectionChunks['cash-flow']);
 export const MerchantsPage = lazy(sectionChunks.merchants);
 export const PlanPage = lazy(sectionChunks.goals);
