@@ -845,3 +845,9 @@ Counts, progress, statistics and the sync all read the first watch where it has 
 ### Give each source a turn before filling the grid — 2027-01-02
 
 A single slow response could hold the grid at four cards even when enough matches had arrived to fill it. A quarter of a second gives several sources a chance to contribute. After that, available matches take the open places. A stronger match arriving later can appear further down the grid because titles already on screen keep their places.
+
+### A date that repeats the release date is not a watch date — 2027-01-02
+
+Most early rows were dated by copying the day a title came out. Charting those would show when programmes air, not when they were seen, so When you watch leaves them out, says how many, and starts at the first month with five real dates. A watch pressed on release day keeps its own time and counts. More than five hours marked within ten minutes of each other is catching up on old episodes, so it is left out too. Year in review still uses every date, as it always has.
+
+The time of day is shown to the owner only, since it says when somebody is at home. Length is given for each season of a series rather than the whole series, because no series of several seasons has a real date on every episode yet.

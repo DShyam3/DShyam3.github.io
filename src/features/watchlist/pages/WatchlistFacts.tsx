@@ -31,6 +31,7 @@ import { SectionFailure } from '@/features/watchlist/components/SectionFailure';
 import { DecadesChartCard } from '@/features/watchlist/components/facts/DecadesChartCard';
 import { HighestRatedSection } from '@/features/watchlist/components/facts/HighestRatedSection';
 import { PersonLeaderboardCard } from '@/features/watchlist/components/facts/PeopleLeaderboard';
+import { WhenYouWatchSection } from '@/features/watchlist/components/facts/WhenYouWatchSection';
 import { EYEBROW, RecordCard } from '@/features/watchlist/components/facts/RecordCard';
 import {
   computeCoolFacts,
@@ -38,6 +39,8 @@ import {
 } from '@/features/watchlist/cool-facts';
 import { fetchWatchlistCreditsIndex } from '@/features/watchlist/cool-facts-query';
 import { useWatchlist } from '@/features/watchlist/useWatchlist';
+import { buildWhenWatched } from '@/features/watchlist/when-watched';
+import { useAuth } from '@/contexts/AuthContext';
 import { useChoice } from '@/hooks/useChoice';
 import { personLink } from '@/features/watchlist/useTitleInAddress';
 import { tabAddress } from '@/lib/last-address';
@@ -70,6 +73,7 @@ function formatRuntimeHoursMinutes(totalMinutes: number): string {
 /** Cool facts: most-watched cast, directors, creators, genres, and watch time. */
 export default function WatchlistFacts() {
   const { watchlist, loading: libraryLoading } = useWatchlist();
+  const { isAdmin } = useAuth();
   const [peopleTab, setPeopleTab] = useChoice('people', PEOPLE_TABS.map((tab) => tab.key), 'all');
   const [personQuery, setPersonQuery] = useState('');
 
@@ -90,6 +94,12 @@ export default function WatchlistFacts() {
   const facts = useMemo(
     () => computeCoolFacts(watchlist, hasHydratedCredits ? new Map() : creditsQuery.data ?? new Map()),
     [watchlist, hasHydratedCredits, creditsQuery.data],
+  );
+
+  // Hidden titles are the owner's own shelf, as in the Diary.
+  const when = useMemo(
+    () => buildWhenWatched(watchlist.filter((item) => isAdmin || item.library_state !== 'hidden')),
+    [watchlist, isAdmin],
   );
 
   const watchedHours = Math.round(facts.totalWatchedMinutes / 60);
@@ -293,6 +303,8 @@ export default function WatchlistFacts() {
                 </div>
               ) : null}
             </div>
+
+            {when && <WhenYouWatchSection when={when} showTime={isAdmin} />}
 
             <HighestRatedSection highestRated={facts.highestRated} />
 

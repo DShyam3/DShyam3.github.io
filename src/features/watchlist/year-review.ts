@@ -72,7 +72,7 @@ const minutesOf = (r: WatchRecord): number => r.runtime ?? 0;
 const byName = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 /** Calendar day number for a YYYY-MM-DD, DST-proof. */
-function dayNumber(day: string): number {
+export function dayNumber(day: string): number {
   const [y, m, d] = day.split('-').map(Number);
   return Date.UTC(y, m - 1, d) / 86_400_000;
 }
