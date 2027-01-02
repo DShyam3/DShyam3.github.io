@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import type { GlobeView } from '@/features/travel/globe/globeProjection';
 import { countriesNear, decodeHexTierBin } from '@/features/travel/globe/hexMapData';
+import { getMapProjection } from '@/features/travel/globe/mapProjections';
+import { groupPins } from '@/features/travel/globe/plannerOverlay';
 import { recipePlace, type PlaceLabel } from './recipe-places';
 
 const labels: PlaceLabel[] = [
@@ -48,4 +51,28 @@ it('finds cities on the real map, also where a neighbour has their hex', () => {
     expect(at(country, city), `${city}, ${country}`).toBe(city);
   }
   expect(at('JP', 'Rome')).toBeUndefined();
+});
+
+describe('groupPins', () => {
+  // A globe facing 0, 0: a degree is about radius / 57 pixels.
+  const view = (radius: number, turn = 0) => ({ width: 400, height: 400, radius, cosRot: Math.cos(turn), sinRot: Math.sin(turn), cosLat: 1, sinLat: 0, progress: 1 }) as GlobeView;
+  const pin = (id: string, lon: number, count = 1) => ({ id, lat: 0, lon, pictures: Array<undefined>(count).fill(undefined) });
+  const pins = [pin('b', 5, 2), pin('a', 0), pin('c', 15)];
+  const grouped = (radius: number, turn?: number, of = pins) =>
+    groupPins(of, view(radius, turn), getMapProjection('equal-earth')).map((group) => [group.ids.join(''), group.pictures.length]);
+
+  it('gathers pins that would overlap, counting recipes, and parts them as the map moves in', () => {
+    expect(grouped(200)).toEqual([['ab', 3], ['c', 1]]);
+    expect(grouped(1000)).toEqual([['a', 1], ['b', 2]]);
+    expect(grouped(500)).toEqual([['a', 1], ['b', 2], ['c', 1]]);
+  });
+
+  it('keeps the same groups while the map turns a little, whatever order the pins come in', () => {
+    for (const turn of [-0.02, 0, 0.02]) expect(grouped(200, turn, [...pins].reverse())).toEqual([['ab', 3], ['c', 1]]);
+  });
+
+  it('leaves out pins behind the globe, off screen or without pictures', () => {
+    expect(grouped(200, 0, [pin('far', 180), { id: 'plain', lat: 0, lon: 0 } as ReturnType<typeof pin>])).toEqual([]);
+    expect(grouped(1000, 0, [pin('off', 40)])).toEqual([]);
+  });
 });

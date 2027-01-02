@@ -161,7 +161,8 @@ interface DotMatrixGlobeProps {
     savedPins?: SavedPin[];
     focusPin?: SavedPin;
     photoPoints?: { lat: number; lon: number }[];
-    onPinClick?: (id: string) => void;
+    /** `ids` names every pin gathered into the one pressed, for picture pins. */
+    onPinClick?: (id: string, ids?: string[]) => void;
     onPickPoint?: (point: { lat: number; lon: number }) => void;
     /** A city to turn to and mark, in degrees. `dotKey` names its dot where the caller knows it. */
     focusedCity?: { lat: number; lon: number; countryCode: string; dotKey?: string } | null;
@@ -1352,7 +1353,7 @@ export function DotMatrixGlobe({
             routeFrameRef.current = null;
         }
 
-        pinFrame.current = drawPlanner(ctx, view, projection, savedPins ?? [], photoPoints ?? [], focusPin?.id);
+        pinFrame.current = drawPlanner(ctx, view, projection, savedPins ?? [], photoPoints ?? [], focusPin?.id, requestDraw);
         if (locationPoint) {
             ctx.save();
             ctx.beginPath();
@@ -1722,7 +1723,7 @@ export function DotMatrixGlobe({
         }
         const id = nearestPin(pinFrame.current, x, y);
         if (!id || !onPinClick) return false;
-        onPinClick(id);
+        onPinClick(id, pinFrame.current.find(hit => hit.id === id)?.ids);
         return true;
     }, [projection, onPickPoint, onPinClick]);
 

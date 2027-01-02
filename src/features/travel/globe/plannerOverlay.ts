@@ -3,8 +3,85 @@ import type { MapProjection } from './mapProjections';
 import type { GlobeView } from './globeProjection';
 import { mapPosition } from './localPlaces';
 
-export type SavedPin = GeoPoint & { id: string };
-export type PinHit = { id: string; x: number; y: number };
+/** `pictures`, one to each thing at the point, makes it a picture pin that gathers with its neighbours. */
+export type SavedPin = GeoPoint & { id: string; pictures?: (string | undefined)[] };
+export type PinHit = { id: string; x: number; y: number; ids?: string[] };
+
+const PICTURE_PIN = 40;
+
+/**
+ * The picture pins in view, those that would overlap gathered into one. Each joins the first group within a pin's
+ * width of its first pin, in id order, so a group stays put while the map moves and no two groups overlap.
+ */
+export function groupPins(pins: SavedPin[], view: GlobeView, projection: MapProjection) {
+    const groups: { id: string; ids: string[]; x: number; y: number; pictures: (string | undefined)[] }[] = [];
+    for (const pin of [...pins].sort((a, b) => a.id.localeCompare(b.id))) {
+        const p = pin.pictures && mapPosition(pin, view, projection);
+        if (!p || p.x < 0 || p.x > view.width || p.y < 0 || p.y > view.height) continue;
+        const near = groups.find(group => Math.hypot(group.x - p.x, group.y - p.y) < PICTURE_PIN);
+        if (near) {
+            near.ids.push(pin.id);
+            near.pictures.push(...pin.pictures!);
+        } else groups.push({ id: pin.id, ids: [pin.id], x: p.x, y: p.y, pictures: [...pin.pictures!] });
+    }
+    return groups;
+}
+
+// No crossOrigin: nothing reads this canvas back, and many picture hosts send no CORS headers.
+const images = new Map<string, HTMLImageElement>();
+
+/** The picture once it has arrived; `redraw` is asked for when it does. */
+function loaded(src: string, redraw: () => void) {
+    let image = images.get(src);
+    if (!image) {
+        image = new Image();
+        image.src = src;
+        images.set(src, image);
+    }
+    // The same listener added twice counts once.
+    if (!image.complete) image.addEventListener('load', redraw, { once: true });
+    return image.complete && image.naturalWidth > 0 ? image : undefined;
+}
+
+function drawPicturePin(ctx: CanvasRenderingContext2D, x: number, y: number, pictures: (string | undefined)[], redraw: () => void) {
+    const r = PICTURE_PIN / 2;
+    let image: HTMLImageElement | undefined;
+    for (const src of pictures) if (src && (image = loaded(src, redraw))) break;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, r - 1, 0, Math.PI * 2);
+    ctx.fillStyle = '#8b2450';
+    ctx.fill();
+    if (image) {
+        ctx.save();
+        ctx.clip();
+        const side = Math.min(image.naturalWidth, image.naturalHeight);
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side,
+            x - r, y - r, PICTURE_PIN, PICTURE_PIN);
+        ctx.restore();
+    }
+    ctx.strokeStyle = '#fff8eb';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    if (pictures.length > 1) {
+        const text = String(pictures.length);
+        ctx.font = 'bold 12px "Space Mono", monospace';
+        const width = Math.max(18, ctx.measureText(text).width + 8);
+        ctx.beginPath();
+        ctx.roundRect(x + r - 5 - width / 2, y - r - 4, width, 18, 9);
+        ctx.fillStyle = '#fff8eb';
+        ctx.strokeStyle = '#8b2450';
+        ctx.lineWidth = 1.5;
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#8b2450';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, x + r - 5, y - r + 5);
+    }
+    ctx.restore();
+}
 
 export function photoBins(points: GeoPoint[], view: GlobeView, projection: MapProjection) {
     const bins = new Map<number, { x: number; y: number; count: number }>();
@@ -24,7 +101,7 @@ export function photoBins(points: GeoPoint[], view: GlobeView, projection: MapPr
 }
 
 export function drawPlanner(ctx: CanvasRenderingContext2D, view: GlobeView, projection: MapProjection,
-    pins: SavedPin[], photos: GeoPoint[], selected?: string) {
+    pins: SavedPin[], photos: GeoPoint[], selected?: string, redraw: () => void = () => {}) {
     const hits: PinHit[] = [];
     if (!pins.length && !photos.length) return hits;
     ctx.save();
@@ -38,8 +115,12 @@ export function drawPlanner(ctx: CanvasRenderingContext2D, view: GlobeView, proj
         ctx.fillStyle = heat;
         ctx.fillRect(x - radius, y - radius, 2 * radius, 2 * radius);
     }
+    for (const group of groupPins(pins, view, projection)) {
+        drawPicturePin(ctx, group.x, group.y, group.pictures, redraw);
+        hits.push(group);
+    }
     for (const pin of pins) {
-        const p = mapPosition(pin, view, projection);
+        const p = !pin.pictures && mapPosition(pin, view, projection);
         if (!p || p.x < 0 || p.x > view.width || p.y < 0 || p.y > view.height) continue;
         const { x, y } = p;
         const r = pin.id === selected ? 9 : 6;
