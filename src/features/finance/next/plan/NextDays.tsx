@@ -3,6 +3,7 @@ import { ChevronDown } from '@/components/ui/icons';
 import { useNavigate } from 'react-router-dom';
 import { InfoTip } from '@/components/ui/info-tip';
 import { Skeleton } from '@/components/ui/skeleton';
+import { billTitle } from '@/lib/finance/bill-face';
 import type { BalanceForecast, PlannedEvent, PlannedForecast } from '@/lib/finance/balance-forecast';
 import { formatDayMonth } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
@@ -79,7 +80,7 @@ export function NextDays({ forecast, planned, ready, accountsFailed, rough }: {
   const left = new Map<string, { name: string; why: string }>();
   const leave = (id: string, name: string, why: string) => { if (!left.has(id)) left.set(id, { name, why }); };
   excluded.forEach(bill => leave(bill.billId, bill.name, 'paid from another account'));
-  unplaced.forEach(bill => leave(bill.id, bill.name, 'no date or amount'));
+  unplaced.forEach(bill => leave(bill.id, billTitle(bill), 'no date or amount'));
   overdue.forEach(bill => leave(bill.billId, bill.name, `${formatDayMonth(bill.date)}, not confirmed`));
   const open = (event: PlannedEvent) => {
     if (event.kind === 'bill') openThing(keyOf('bill', event.billId!));

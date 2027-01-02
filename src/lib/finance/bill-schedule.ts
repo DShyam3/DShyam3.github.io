@@ -4,6 +4,7 @@
  * upcoming-bills calendar both read this, so they cannot disagree about whether
  * a bill is still to be paid.
  */
+import { billTitle } from './bill-face';
 import { priceOn } from './bill-plan';
 import type { RecurringBill } from './types';
 import { epochDay, isoOfEpochDay } from './dates';
@@ -97,7 +98,7 @@ const isPlaceable = (bill: RecurringBill, from: string, latestPayment?: string):
   bill.frequency === 'weekly' ? weeklyAnchor(bill, latestPayment) !== undefined : recurringPeriodDue(bill, from) !== undefined;
 
 const toOccurrence = (bill: RecurringBill, date: string, status: BillOccurrenceStatus): BillOccurrence => {
-  const occurrence: BillOccurrence = { billId: bill.id, name: bill.name, amount: priceOn(bill, date), date, status };
+  const occurrence: BillOccurrence = { billId: bill.id, name: billTitle(bill), amount: priceOn(bill, date), date, status };
   if (bill.linkedAccountId) occurrence.linkedAccountId = bill.linkedAccountId;
   if (bill.paysAccountId) occurrence.paysAccountId = bill.paysAccountId;
   if (bill.emoji) occurrence.emoji = bill.emoji;

@@ -7,7 +7,7 @@
  */
 
 import { forecastBalance, type BalanceForecastInput } from '@/lib/finance/balance-forecast';
-import { billFace } from '@/lib/finance/bill-face';
+import { billFace, billTitle } from '@/lib/finance/bill-face';
 import { atThisMonthsPrice, priceOn } from '@/lib/finance/bill-plan';
 import { scheduleBills, settledBillIdsForCurrentMonth, weeksThisMonth } from '@/lib/finance/bill-schedule';
 import { countsUnder, type Budgets } from '@/lib/finance/budget-carry';
@@ -480,9 +480,9 @@ export function buildLinks(data: LinkData): Links {
       case 'bill': {
         const bill = billById.get(id);
         if (!bill) return null;
-        if (bill.status === 'inactive') return { name: bill.name, figure: `${formatGBP(priceOn(bill, today))}, used to pay` };
-        if (bill.status === 'dismissed') return { name: bill.name, figure: 'not recurring' };
-        return { name: bill.name, figure: `${formatGBP(priceOn(bill, today))}, ${dueText(bill)}` };
+        if (bill.status === 'inactive') return { name: billTitle(bill), figure: `${formatGBP(priceOn(bill, today))}, used to pay` };
+        if (bill.status === 'dismissed') return { name: billTitle(bill), figure: 'not recurring' };
+        return { name: billTitle(bill), figure: `${formatGBP(priceOn(bill, today))}, ${dueText(bill)}` };
       }
       case 'bills': return bills.length ? { name: 'All bills', figure: plural(bills.length, 'bill') } : null;
       case 'goal': {

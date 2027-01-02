@@ -10,7 +10,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import type { RecurringBill } from '@/features/finance/finance-types';
-import { billFace, byCompany } from '@/lib/finance/bill-face';
+import { billFace, billTitle, byCompany } from '@/lib/finance/bill-face';
 import { evidenceOf, scheduleBills, settledBillIdsForCurrentMonth, weeksThisMonth } from '@/lib/finance/bill-schedule';
 import { atThisMonthsPrice, priceOn } from '@/lib/finance/bill-plan';
 import { toISODate } from '@/lib/finance/dates';
@@ -245,7 +245,7 @@ export default function BillsPage({
     return (
       <DropdownMenu>
         <DropdownMenuTrigger
-          aria-label={`More for ${bill.name}`}
+          aria-label={`More for ${billTitle(bill)}`}
           className="inline-grid size-11 shrink-0 place-items-center rounded-lg text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <MoreHorizontal className="size-4" aria-hidden="true" />
@@ -286,7 +286,7 @@ export default function BillsPage({
       className="h-11 whitespace-nowrap px-3 aria-disabled:opacity-50"
       // Not `disabled`: that would drop keyboard focus on every save.
       aria-disabled={busy}
-      aria-label={`Mark ${bill.name} paid`}
+      aria-label={`Mark ${billTitle(bill)} paid`}
       onClick={() => {
         if (busy) return;
         onTogglePaid(bill.id);
@@ -361,7 +361,7 @@ export default function BillsPage({
   );
 
   const nextUp = unpaid.slice(0, 2)
-    .map(r => `${r.bill.name} ${r.status === 'late' ? 'late' : r.date ? dayLabel(r.date) : 'due'}`)
+    .map(r => `${billTitle(r.bill)} ${r.status === 'late' ? 'late' : r.date ? dayLabel(r.date) : 'due'}`)
     .join(', ');
 
   return (
@@ -539,7 +539,7 @@ export default function BillsPage({
               <MoneyCalendar today={today} only="bills" unavailable={notReady ?? (detectionUnavailable ? 'Bills and payments did not refresh' : null)} />
               {unplaced.length > 0 && (
                 <p className="px-4 text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                  Not on the calendar: {unplaced.map(b => b.name).join(', ')}. Check the amount and due date. A weekly bill also needs one payment marked paid.
+                  Not on the calendar: {unplaced.map(billTitle).join(', ')}. Check the amount and due date. A weekly bill also needs one payment marked paid.
                 </p>
               )}
             </div>

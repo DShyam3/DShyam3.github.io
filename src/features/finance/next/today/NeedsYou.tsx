@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, ChevronLeft, ChevronRight } from '@/components/ui/icons';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { billTitle } from '@/lib/finance/bill-face';
 import type { BillAsk } from '@/lib/finance/month-money';
 import { epochDay, isoOfEpochDay } from '@/lib/finance/dates';
 import { payslipMatchFingerprint } from '@/lib/finance/pay-received';
@@ -126,7 +127,7 @@ export function NeedsYou({ items, bills, review, today, incomplete }: {
       const bill = allRecurrings.find(b => b.id === billId);
       // The bank may already show today's as paid, though nobody has ticked it.
       return bill && canTick(bill, date, today) && (late || links().due(billId) === date) ? [{ key: `bill:${billId}:${date}`, ask: () => ({
-        title: `${bill.name} ${late ? 'looks late' : 'is due today'}`,
+        title: `${billTitle(bill)} ${late ? 'looks late' : 'is due today'}`,
         about: keyOf('bill', billId),
         body: <ThingLink thing={keyOf('bill', billId)} />,
         answers: <><Answer busy={busy} onClick={later}>Not yet</Answer><Answer main busy={busy} onClick={() => save(() => toggleRecurringPaid(billId))}>Paid</Answer></>,
@@ -162,7 +163,7 @@ export function NeedsYou({ items, bills, review, today, incomplete }: {
     } })),
     // Last, as the calendar shows them either way: a yes is what lets the budget and safe to spend count them.
     ...links().repeats().filter(repeat => !repeat.comesBack && !repeat.cardId).slice(0, REPEATS).map(({ bill, candidate, paymentId }) => ({ key: bill.id, ask: () => ({
-      title: `Is ${bill.name} a ${HOW_OFTEN[bill.frequency]} bill?`,
+      title: `Is ${billTitle(bill)} a ${HOW_OFTEN[bill.frequency]} bill?`,
       detail: `${formatGBP(bill.amount)}, ${candidate.payments.length} times so far.`,
       body: <ThingLink thing={keyOf('payment', paymentId)} />,
       answers: <><Answer busy={busy} onClick={() => save(() => answerRepeat(candidate, false))}>No</Answer><Answer main busy={busy} onClick={() => save(() => answerRepeat(candidate, true))}>Yes</Answer></>,

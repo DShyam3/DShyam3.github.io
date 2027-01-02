@@ -43,6 +43,16 @@ export const billFace = (bill: Named): BillFace => {
   return what ? { company, what } : { company };
 };
 
+/** Both parts as one name, for where a bill stands alone: OpenAI ChatGPT. Google One and Club Lloyds already say who. */
+export const billTitle = (bill: Named): string => {
+  const { company, what } = billFace(bill);
+  if (!what) return company;
+  // AppleCare says Apple too. Not for a short name: EE is how many words begin.
+  const [whole, who] = [what, company].map(name => plain(name).replace(/ /g, ''));
+  const says = ` ${plain(what)} `.includes(` ${plain(company)} `) || who!.length >= SHORTEST && whole!.startsWith(who!);
+  return says ? what : `${company} ${what}`;
+};
+
 /** A bill named by its two parts, as typed. The company is kept only where the names would say another. */
 export const withFace = <B extends Named>(bill: B, company: string, what: string): B => {
   const [who, thing] = [company.trim(), what.trim()];

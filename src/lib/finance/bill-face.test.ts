@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { billFace, byCompany, withFace } from './bill-face';
+import { billFace, billTitle, byCompany, withFace } from './bill-face';
 import { recurringPaymentKey } from './recurring-detection';
 import { planOf } from './subscription-plans';
 import type { RecurringBill } from './types';
@@ -44,6 +44,16 @@ describe('how a bill reads', () => {
     expect(billFace(withFace(bill('Rent'), 'Landlord', 'Flat'))).toEqual({ company: 'Landlord', what: 'Flat' });
     expect(withFace(withFace(apple, 'Shop', 'Music'), 'Apple', 'Music').plan).toBeUndefined();
     expect(withFace(bill('Cloud', undefined, { plan: { sizeGb: 50 } }), 'Cloud', '').plan).toEqual({ sizeGb: 50 });
+  });
+  it('says both parts in one name, and the company once', () => {
+    expect(billTitle(bill('ChatGPT', 'OPENAI *CHATGPT SUBSCR LEEDS GB'))).toBe('OpenAI ChatGPT');
+    expect(billTitle(bill('Apple - Disney+', 'APPLE.COM/BILL CORK IE'))).toBe('Apple Disney+');
+    expect(billTitle(bill('Google', 'GOOGLE *GOOGLE ONE 1234567890 GB'))).toBe('Google One');
+    expect(billTitle(bill('Lloyds', 'CLUB LLOYDS FEE', { plan: { company: 'Lloyds' } }))).toBe('Club Lloyds');
+    expect(billTitle(bill('Specsavers - Lenses', undefined, { plan: { company: 'Specsavers' } }))).toBe('Specsavers Lenses');
+    expect(billTitle(bill('Rent'))).toBe('Rent');
+    expect(billTitle(bill('AppleCare', 'APPLE.COM/BILL CORK IE'))).toBe('AppleCare');
+    expect(billTitle(bill('Eero', undefined, { plan: { company: 'EE' } }))).toBe('EE Eero');
   });
   it('keeps a company’s rows together where its first one was', () => {
     expect(byCompany(['Apple 1', 'Rent 1', 'apple 2'], row => row.slice(0, -2)).map(group => [group.company, group.rows.length])).toEqual([['Apple', 2], ['Rent', 1]]);
