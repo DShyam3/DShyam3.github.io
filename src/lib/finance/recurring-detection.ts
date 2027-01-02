@@ -565,6 +565,7 @@ export const joinCandidates = (parts: readonly RecurringCandidate[]): RecurringC
 const ONE_SERVICE: readonly (readonly [RegExp, string])[] = [
   [/^(openai|chatgpt)\b(?!.*\bapi\b)/, 'openai'],
   [/^(anthropic|claude (ai|sub|pro|max))\b(?!.*\bapi\b)/, 'anthropic'],
+  [/^cursor( ai\b| com\b|$)/, 'cursor'],
 ];
 
 /** A name with no letters the shop rules know, such as an account number, is its own shop. */

@@ -1117,6 +1117,12 @@ describe('one subscription under several bank names', () => {
     const beside = run('OpenAI', 'current', 15.5, ['2026-02-20', '2026-03-20', '2026-04-20']);
     expect(joinSameShop(found([...chat, ...beside]))).toHaveLength(2);
   });
+  it('knows Cursor by its longer name, but not another shop that starts with the word', () => {
+    const before = run('Cursor', 'current', 15, ['2026-02-08', '2026-03-08', '2026-04-08']);
+    const after = (name: string) => run(name, 'card', 15, ['2026-05-14', '2026-06-14', '2026-07-14']);
+    expect(joinSameShop(found([...before, ...after('Cursor, AI Powered Ide, Cursor.com')]))).toHaveLength(1);
+    expect(joinSameShop(found([...before, ...after('Cursor Clothing Ltd')]))).toHaveLength(2);
+  });
   it('keeps another product of one brand apart, though the first has stopped or has no payment yet', () => {
     const pairs = [['Google One', 'Google Workspace'], ['Adobe Creative Cloud', 'Adobe Stock'], ['ChatGPT Subscription', 'OpenAI API']] as const;
     for (const [old, now] of pairs) {
