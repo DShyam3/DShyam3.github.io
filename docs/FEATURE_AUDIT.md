@@ -30,7 +30,7 @@ The first link in each row opens the implemented feature list. The last link ope
 | [Articles](articles/FEATURES.md) | Reading states, stars, shared URLs and [metadata](../src/features/articles/article-metadata.ts) exist. News can save into this list. | [ART-F3, F4, F6](articles/PLAN.md) reuse private page text with Links for word counts. Highlights and takeaways still belong to Articles. |
 | [Links](links/FEATURES.md) | [Metadata lookup](../src/features/links/link-metadata.ts), pictures and link health already serve saved URLs. | [LIN-F6, F7, F8](links/PLAN.md) share extraction with Articles and Inventory. Review duplicates before importing bookmarks. |
 | [News](news/FEATURES.md) | [Save to Articles](../src/features/news/SaveHeadline.tsx) and local hardware comparisons exist. [Hourly sync](../supabase/functions/news-sync/index.ts) skips duplicate headline URLs and unchanged arena rows. | [NEW-C4, F8](news/PLAN.md) target catalogue writes to `ai_models`. Keep last successful refresh distinct from a price or rank change. |
-| [Photos](photos/FEATURES.md) | Gallery, preview, 2048px display copy and private [camera and date](../src/features/photos/camera-details.ts) exist. | [PHO-F2, F6](photos/PLAN.md) use the display copy for full screen. Lens and exposure fields remain. Link to a trip only with approval. |
+| [Photos](photos/FEATURES.md) | Gallery, preview, 2048px display copy, [camera, lens and settings](../src/features/photos/camera-details.ts) and an owner-only date exist. | [PHO-F6](photos/PLAN.md): link to a trip only with approval. |
 | [About](about/FEATURES.md) | CV, [Lately](../src/features/about/LatelyRow.tsx) and fact cards already read across apps using public information. | [ABO-F2](about/PLAN.md) can use the same next-trip dates as Travel and Today. Keep upcoming private activity out of public cards. |
 | [Beliefs](beliefs/FEATURES.md) | [Public entries](../src/features/beliefs/PublicBeliefs.tsx) are individually selected. Earlier versions remain private. | [BEL-F4, C2](beliefs/PLAN.md) link evidence with checks on both records. Check which entries a visitor can count. |
 | [Inspiration](inspiration/FEATURES.md) | [People](../src/features/inspiration/inspirations.tsx) already have portraits, categories, search and notes. | [INS-F5, F1, F4](inspiration/PLAN.md) keep People and add a distinct Board. Reuse links for authors and their work. |
@@ -40,7 +40,7 @@ The first link in each row opens the implemented feature list. The last link ope
 ## What changed in the plans
 
 - **Added** SIT-F31 for prioritising reads, DEV-F9 for timings, FIN-F54 for the reference lists and WAT-F26 for TV delays. The [comparison](ROADMAP.md#first-comparison) tests their value separately.
-- **Narrowed** SIT-F3, SIT-F4, FIN-F12 and NEW-C4 to the remaining work shown above. These stay open. The other partial items, including DEV-F6, PHO-F2 and WAT-F5, already describe the gap.
+- **Narrowed** SIT-F3, SIT-F4, FIN-F12 and NEW-C4 to the remaining work shown above. These stay open. The other partial items, including DEV-F6 and WAT-F5, already describe the gap.
 - **Kept separate** server job progress and browser loading, a downloadable backup and a tested restore, a calendar feed and a list of dates, and navigation to a record and permission to read it.
 
 ## In the tree, deployment unverified
@@ -67,10 +67,10 @@ Each ID appears once in this table. A row shows where to review related work tog
 | Record links | SIT-F9 REC-F7 BEL-F4 FIN-F18 INV-F11 INS-F4 PHO-F5 PHO-F6 TRA-F14 THO-F6 | Try a cookbook first. Require permission on both ends of every link. |
 | Calendar and dates | SIT-F8 SIT-F22 ABO-F2 TRA-F6 TRA-F11 TRA-F25 WAT-F5 WAT-F10 IDE-1 IDE-7 IDE-4 | Read dates once per app. Preserve local days and private calendars. Decide if Today covers Life Admin. |
 | Recovery and offline use | TRA-F3 SIT-F30 SIT-F10 SIT-F16 SIT-F17 | Prove a round trip with invented data. Decide what may persist before private offline access. |
-| Files and previews | SIT-F7 SIT-F12 BOO-C4 PHO-F2 PHO-F3 TRA-F9 TRA-F10 TRA-F13 TRA-F16 | Reuse display sizes and file checks. Verify references before deletion. Keep local originals distinct. |
+| Files and previews | SIT-F7 SIT-F12 BOO-C4 PHO-F3 TRA-F9 TRA-F10 TRA-F13 TRA-F16 | Reuse display sizes and file checks. Verify references before deletion. Keep local originals distinct. |
 | URL capture and reading | LIN-F6 LIN-F7 LIN-F8 ART-F3 ART-F4 ART-F6 THO-F4 THO-F5 THO-F12 BOO-F6 | Share safe fetch and word counts. Preserve private text, attribution and source-specific notes. |
 | Collections and ordering | SIT-F6 SIT-F25 LIN-F2 LIN-F3 LIN-F4 LIN-F5 LIN-F9 LIN-C1 INV-F5 | Reuse manual order and filters. Keep owner preferences separate from public votes. |
-| Recipes and place | REC-F12 | Pins and the country search are open. The map reads a recipe's country and typed place. |
+| Recipes and place | REC-F12 | Picture pins and the country search exist; more towns and folding a recipe are open. The map reads a recipe's country and typed place. |
 | Boards and projects | INS-F5 INS-F1 INS-F2 INS-F3 PRO-F2 PRO-F3 PRO-F5 PRO-F6 PRO-F7 | Reuse galleries and links where useful. A project viewer has separate file needs. |
 | Books and imports | BOO-F4 BOO-F14 BOO-F5 BOO-F7 BOO-F9 BOO-F8 BOO-F11 BOO-C2 BOO-C3 | Agree on identity and reading state before adding new sources or annual counts. |
 | Kits and sport | INV-F7 INV-F10 INV-F12 INV-F15 INV-F13 TRA-F8 TRA-F24 IDE-2 IDE-3 | Keep one item per piece of kit. Only a workout's route belongs on the map. |
@@ -78,7 +78,7 @@ Each ID appears once in this table. A row shows where to review related work tog
 | Travel journals and import | TRA-F20 TRA-F4 TRA-F5 TRA-F15 TRA-F17 TRA-C5 | Check re-import and undo together. Stickers and favourite places have no effect on country counts. |
 | Watch history | WAT-F4 WAT-F8 WAT-F9 WAT-F11 WAT-F16 WAT-F17 WAT-F13 WAT-C2 | Preserve the first watch, extra watches and unknown dates through import and export. |
 | Discover ranking and reasons | WAT-F24 WAT-F25 | Reuse the trend feeds and film and series scores to explain a match. Keep the current exclusions. |
-| Watchlist sources and lists | WAT-F6 WAT-F7 WAT-F15 WAT-F18 WAT-F12 | Use existing service data first. Check source availability before new integrations. |
+| Watchlist sources and lists | WAT-F7 WAT-F15 WAT-F18 WAT-F12 | Use existing service data first. Check source availability before new integrations. |
 | News catalogue and feeds | NEW-F2 NEW-F3 NEW-F4 NEW-F5 NEW-F6 NEW-F8 NEW-F9 NEW-C3 NEW-C4 | Reuse stored scores. Separate changed values, price history and feed freshness. |
 | Finance files and sources | FIN-B5 FIN-F8 FIN-F31 FIN-F35 FIN-F36 FIN-F46 FIN-F38 INV-F9 | Use private files and explicit review. A page preload must never trigger a bank refresh. |
 | Payments and reconciliation | FIN-F9 FIN-F10 FIN-F19 FIN-F20 FIN-F29 FIN-F30 FIN-F39 FIN-F42 FIN-F43 | Keep payment identity across undo, splits and matching. Review the other parts of F20 separately. |
