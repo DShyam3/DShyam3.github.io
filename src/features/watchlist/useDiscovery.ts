@@ -222,11 +222,19 @@ export function useDiscovery(type: LibraryType, visible: {
   });
   const movieRecommendations = useDiscoveryPages(recommendationFeed('movie', movieSeeds));
   const tvRecommendations = useDiscoveryPages(recommendationFeed('tv', tvSeeds));
+  // Give fast sources a turn before repeats from the first source take permanent places.
+  const [expandedByType, setExpandedByType] = useState<Partial<Record<LibraryType, boolean>>>({});
+  const expandedPreview = expandedByType[type];
   const preview = libraryReady && visible.recommendations;
+  // Observe the full page, including wildcards, only once the feed owns the requests.
+  const previewSources = (seeds: DiscoverySeed[], media: DiscoveryMedia) =>
+    answersSettled && expandedPreview
+      ? sourcesForMediaPage(seeds, 0, media, liveTaste[media], week)
+      : seedSources(seeds, 0, media);
   const firstFilms = useSourceMatches(preview && type !== 'tv' && movieRecommendations.isPending
-    ? seedSources(movieSeeds, 0, 'movie') : [], !answersSettled, movieRecommendations.isLoading);
+    ? previewSources(movieSeeds, 'movie') : [], !answersSettled, movieRecommendations.isLoading);
   const firstShows = useSourceMatches(preview && type !== 'movie' && tvRecommendations.isPending
-    ? seedSources(tvSeeds, 0, 'tv') : [], !answersSettled, tvRecommendations.isLoading);
+    ? previewSources(tvSeeds, 'tv') : [], !answersSettled, tvRecommendations.isLoading);
 
   const start = todayLocal(today);
   // Changing the genre filters mid-visit would discard loaded pages. Only
@@ -617,7 +625,9 @@ export function useDiscovery(type: LibraryType, visible: {
     const curated = curateDiscovery([...recommendationItems, ...justLoggedItems, ...ordered], watchlist, favourites, hiddenFromSuggestions, alreadyWatchedKeys);
     const blended = blendCurrentPicks(curated, liveTaste, shownBySeed.current[type], start);
     const candidates = admitWildcards(blended, keyOf, seen);
-    const shown = recommendationsSettled ? keepFirstSeenOrder(candidates, keyOf, seen) : previewRecommendations(candidates, seen);
+    const shown = recommendationsSettled
+      ? keepFirstSeenOrder(candidates, keyOf, seen)
+      : previewRecommendations(candidates, seen, expandedPreview ? TARGET_RECOMMENDATIONS : undefined);
     for (const item of shown) {
       if (!item.seedKey || item.wildcard || item.seedKey.startsWith('filler:')) continue;
       const ids = shownBySeed.current[type].get(item.seedKey) ?? new Set<number>();
@@ -625,7 +635,14 @@ export function useDiscovery(type: LibraryType, visible: {
       shownBySeed.current[type].set(item.seedKey, ids);
     }
     return shown;
-  }, [feedsReady, recommendationsSettled, recommendationItems, justLoggedItems, current, liveTaste, start, watchlist, favourites, hiddenFromSuggestions, alreadyWatchedKeys, type]);
+  }, [feedsReady, recommendationsSettled, expandedPreview, recommendationItems, justLoggedItems, current, liveTaste, start, watchlist, favourites, hiddenFromSuggestions, alreadyWatchedKeys, type]);
+
+  const waiting = visible.recommendations && feedsReady && !recommendationsSettled && directMatches.length > 0;
+  useEffect(() => {
+    if (!waiting || expandedPreview) return;
+    const timer = setTimeout(() => setExpandedByType(previous => ({ ...previous, [type]: true })), 250);
+    return () => clearTimeout(timer);
+  }, [waiting, type, expandedPreview]);
 
   // Freeze source filters at the first page, but score unshown titles with current feedback.
   const filmTaste = movieRecommendations.data?.pages[0]?.context.taste;

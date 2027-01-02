@@ -841,3 +841,7 @@ OMDb can refuse one episode with "Error getting data" while answering the rest. 
 ### A rewatch is its own row, and the first watch stays put — 2027-01-01
 
 Counts, progress, statistics and the sync all read the first watch where it has always been. Turning it into one row per watch would have rewritten all of them to gain nothing visible. Rewatches are therefore an extra table, a plain day each, for the owner only, and are left out of hours watched because a season seen again has no reliable length.
+
+### Give each source a turn before filling the grid — 2027-01-02
+
+A single slow response could hold the grid at four cards even when enough matches had arrived to fill it. A quarter of a second gives several sources a chance to contribute. After that, available matches take the open places. A stronger match arriving later can appear further down the grid because titles already on screen keep their places.

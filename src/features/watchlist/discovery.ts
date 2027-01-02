@@ -426,13 +426,15 @@ export function keepFirstSeenOrder<T>(items: readonly T[], keyOf: (item: T) => s
   return shown;
 }
 
-/** One match per source while the rest load, keeping places for other films and series. */
+/** Start with one match per source. If a source stalls, use the already ranked and capped matches. */
 export function previewRecommendations(
   recommendations: readonly DiscoveryItem[],
   seen: Map<string, number>,
+  fillTo?: number,
 ): DiscoveryItem[] {
   const keyOf = (item: DiscoveryItem) => discoveryKey(item.media, item.id);
   const preview = recommendations.filter((item) => seen.has(keyOf(item)));
+  if (fillTo) return keepFirstSeenOrder(recommendations, keyOf, seen, Math.max(fillTo, preview.length));
   const sources = new Set(preview.map((item) => item.seedKey));
   for (const item of recommendations) {
     if (preview.length >= 4) break;

@@ -521,6 +521,29 @@ describe('forYouTiles', () => {
     expect(ids(forYouTiles(items, [], seen))).toEqual([1, 2, 3, 4]);
   });
 
+  it('fills twelve places during a slow response and admits stronger late matches after the preview', () => {
+    const seen = new Map<string, number>();
+    const eligible = Array.from({ length: 16 }, (_, i) => ({ ...rec(i + 1), seedKey: 'movie:' + (i % 4) }));
+    const early = previewRecommendations(eligible, seen);
+    expect(ids(early)).toEqual([1, 2, 3, 4]);
+    const full = previewRecommendations(eligible, seen, 12);
+    expect(ids(full)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    expect(seen.size).toBe(12);
+    const late = { ...rec(1), media: 'tv' as const, seedKey: 'tv:1' };
+    const settled = keepFirstSeenOrder([late, ...eligible], item => item.media + ':' + item.id, seen);
+    expect(settled.slice(0, 13)).toEqual([...full, late]);
+  });
+
+  it('fills from filtered sources without resurrecting skips or losing a visible card', () => {
+    const seen = new Map<string, number>();
+    const items = Array.from({ length: 18 }, (_, i) => ({ ...rec(i + 1), seedKey: 'movie:' + (i % 3) }));
+    const ranked = (skip: string[]) => interleaveFreshBySeed(items, new Set(skip));
+    const first = previewRecommendations(ranked([]), seen, 12);
+    const after = previewRecommendations(ranked(['movie:1']), seen, 12);
+    expect(after).toEqual([...first.slice(1), items[12]]);
+    expect(previewRecommendations(after, seen)).toEqual(after);
+  });
+
   it('spreads repeat reasons across pages without losing matches or moving a wildcard or preview', () => {
     const seen = new Map<string, number>();
     const films = [1, 2, 3, 4, 5, 6].map((id) => ({ ...rec(id), seedKey: 'movie:8' }));

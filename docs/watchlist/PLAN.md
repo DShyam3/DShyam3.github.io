@@ -34,6 +34,7 @@ App folder: `src/features/watchlist/`.
 | WAT-F13 | P3 | S | Say when a series has stalled | enough dated watches; see 8.B below |
 | WAT-F12 | P3 | M | Compare taste with a friend's exported file | optional |
 | WAT-F26 | P2 | S | **Check signed-in Library loading.** Look for calendar retries and compare TV request timing with navigation before changing the packed view. | The [local comparison](../../performance/dev-loading-baseline.md#corrected-browser-comparison) found that a healthy calendar listing let TV, Travel and Inventory preload. A refused listing delayed all three. Keep retry scheduling in SIT-F31. Preserve counts, fallback and offline replay. |
+| WAT-F31 | P2 | M | **Personalise Upcoming.** Pending owner approval. Rank general releases by film or series taste, with a reason in the open title. Keep franchise and known-person suggestions and give nearer releases an edge among close matches. | Reuse For you’s TV genre mapping, recent preferences, language, genre pairs, plot matches and feedback. Check fit before admitting general releases, especially unfamiliar TV formats. Allow for missing reviews before release. Reuse existing pages and avoid sparse grids. |
 
 ## Cleanups
 
