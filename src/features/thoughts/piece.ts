@@ -16,3 +16,10 @@ export const londonToday = (now = new Date()): string => LONDON_DAY.format(now);
 /** Null once visitors can read it. */
 export const pieceState = (publishedOn: string | null, today: string): 'draft' | 'scheduled' | null =>
   publishedOn === null ? 'draft' : publishedOn > today ? 'scheduled' : null;
+
+/** How a piece names itself in a tab, a search result and a shared link. */
+export const pieceMeta = (piece: { slug: string; title: string; excerpt: string | null }, appDescription: string) => ({
+  path: thoughtAddress(piece),
+  title: `${piece.title} · Thoughts`,
+  description: piece.excerpt?.trim() || appDescription,
+});

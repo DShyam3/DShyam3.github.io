@@ -25,6 +25,7 @@ before starting another one. [Finance](finance/PLAN.md#owner-decides) and
 | App | What it does | What is next | Also | Code |
 |---|---|---|---|---|
 | About (Home) | [features](about/FEATURES.md) | [plan](about/PLAN.md) | [history](about/HISTORY.md) | `src/features/about/` |
+| Today (private) | [features](today/FEATURES.md) | [plan](today/PLAN.md) | | `src/features/today/` |
 | Projects | [features](projects/FEATURES.md) | [plan](projects/PLAN.md) | | `src/features/projects/` |
 | Finance (private) | [features](finance/FEATURES.md) | [plan](finance/PLAN.md) | [state](finance/STATE.md), [history](finance/HISTORY.md), [blueprint](finance/BLUEPRINT.md) | `src/features/finance/`, `src/lib/finance/` |
 | Travel | [features](travel/FEATURES.md) | [plan](travel/PLAN.md) | [state](travel/STATE.md), [history](travel/HISTORY.md), [blueprint](travel/BLUEPRINT.md) | `src/features/travel/` |

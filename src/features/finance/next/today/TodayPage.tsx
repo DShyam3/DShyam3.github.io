@@ -1,21 +1,15 @@
 import { useMemo } from 'react';
-import { detectBudgetDrift } from '@/lib/finance';
 import { evidenceOf, settledBillIdsForCurrentMonth, weeksThisMonth } from '@/lib/finance/bill-schedule';
 import { monthlyCashFlow } from '@/lib/finance/cash-flow';
 import { deriveFinanceChangeSummary } from '@/lib/finance/change-summary';
 import { cardLimits } from '@/lib/finance/credit-health';
-import { dateReminders } from '@/lib/finance/date-reminders';
-import { deriveFinanceInsights } from '@/lib/finance/insights';
-import { billPaymentsIn, billsGone, billsToAsk, monthMoney } from '@/lib/finance/month-money';
-import { detectSubscriptionLifecycles } from '@/lib/finance/subscription-lifecycle';
+import { billPaymentsIn, billsGone, monthMoney } from '@/lib/finance/month-money';
 import { cn } from '@/lib/utils';
 import { useFinanceData } from '../../FinanceDataContext';
 import type { MockTransaction, TrueLayerConnection } from '../../finance-types';
 import { billsThisMonth, isDueThisMonth } from '../../finance-defaults';
-import { useFinanceAlerts } from '../../useFinanceAlerts';
 import { useFinanceTotals } from '../../useFinanceTotals';
 import { useEverydayLedger, useSpendingLedger } from '../../useSpendingLedger';
-import { banksBehind } from '../accounts/accounts-model';
 import { MoneyCalendar } from '../calendar/MoneyCalendar';
 import { STACK } from '../ui';
 import { categoryKey, keyOf } from '../links/things';
@@ -24,44 +18,23 @@ import type { ReviewLists } from '../spending/useReviewLists';
 import { Dial } from './Dial';
 import { Limits } from './Limits';
 import { MonthFlow } from './MonthFlow';
-import { needsYou } from './needs-you';
 import { NeedsYou } from './NeedsYou';
 import { limitRows } from './today-model';
+import { useNeedsYou } from './useNeedsYou';
 import { useSafeToSpend } from './useSafeToSpend';
 
 /** Today: what is safe to spend, one question at a time, where the month's money goes, and every day of it. */
 export default function TodayPage({ review, connections }: { review: ReviewLists; connections: readonly TrueLayerConnection[] }) {
-  const { bankAccounts, goals, budgetCategories, recurrings, memberships, debts, transactionFixes, dismissedSuggestions, hiddenSuggestionsFailed, unloaded } = useFinanceData();
-  const { ledger, categoryLedger, exclusionsUnreliable } = useSpendingLedger();
+  const { bankAccounts, goals, recurrings, unloaded } = useFinanceData();
+  const { categoryLedger, exclusionsUnreliable } = useSpendingLedger();
   const everydayLedger = useEverydayLedger();
   const { currentMonth, spendingBudget } = useFinanceTotals();
   // One forecast for the page: every card below shares its bank matches.
-  const { forecast, payments, today, notReady, safe, why } = useSafeToSpend();
+  const spend = useSafeToSpend();
+  const { forecast, payments, today, notReady, safe, why } = spend;
   const noMonth = notReady ?? (unloaded.includes('goals') ? 'Goals did not load' : unloaded.includes('budget_categories') ? 'Your budget did not load' : null);
-  const asksBills = notReady === null && forecast.available === true;
   const month = today.slice(0, 7);
-  const alerts = useFinanceAlerts(today, review);
-  const asks = asksBills ? billsToAsk(forecast, today) : [];
-  // With no list of what was put off, one already dismissed would come back.
-  const dates = hiddenSuggestionsFailed ? [] : dateReminders({
-    memberships: unloaded.includes('memberships') ? [] : memberships,
-    accounts: unloaded.includes('bank_accounts') ? [] : bankAccounts,
-    debts: unloaded.includes('debts') ? [] : debts,
-  }, today)
-    // A bill of the same name being asked about today says it already.
-    .filter(date => date.kind === 'rate' || !asks.some(ask => recurrings.some(bill => bill.id === ask.billId && bill.name.trim().toLowerCase() === date.name.trim().toLowerCase())));
-
-  // These read the whole ledger, and the alerts are a new list on every render, so they are kept apart from them.
-  // Without the hidden list, a suggestion already dismissed would come back. Budgets hides its card too while own transfers may be counted as spending.
-  const rebalance = useMemo(
-    () => (hiddenSuggestionsFailed || exclusionsUnreliable ? null : detectBudgetDrift(budgetCategories, categoryLedger, today, dismissedSuggestions)),
-    [hiddenSuggestionsFailed, exclusionsUnreliable, budgetCategories, categoryLedger, today, dismissedSuggestions],
-  );
-  const insights = useMemo(
-    () => (hiddenSuggestionsFailed ? [] : deriveFinanceInsights(ledger, detectSubscriptionLifecycles(ledger, today).subscriptions, today, dismissedSuggestions)),
-    [hiddenSuggestionsFailed, ledger, today, dismissedSuggestions],
-  );
-
+  const { items, asks } = useNeedsYou(review, connections, spend);
   const [settled, weeks] = useMemo(() => {
     const seen = evidenceOf(payments);
     return [settledBillIdsForCurrentMonth(recurrings, today, seen), weeksThisMonth(recurrings, today, seen)] as const;
@@ -111,7 +84,7 @@ export default function TodayPage({ review, connections }: { review: ReviewLists
           </Dial>
         </div>
         <NeedsYou
-          items={needsYou({ alerts, dates, dismissed: dismissedSuggestions, fixes: transactionFixes, rebalance, insights, asksBills, today, behind: banksBehind(connections, bankAccounts, Date.now()), forecast: notReady === null ? forecast : null })}
+          items={items}
           bills={asks}
           review={review}
           today={today}

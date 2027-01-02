@@ -15,7 +15,7 @@ import { formatDateLong } from '@/lib/format-date';
 import { remember } from '@/lib/remember';
 import { safeImageSrc } from '@/lib/safe-url';
 import { FormattedText } from './formatted-text';
-import { londonToday, thoughtAddress } from './piece';
+import { londonToday, pieceMeta, thoughtAddress } from './piece';
 import { stateLabel, thoughtsCollection, type ThoughtRow } from './thoughts';
 
 /** One piece at its own address. */
@@ -41,7 +41,7 @@ export function ThoughtPage({ slug }: { slug: string }) {
     const path = thoughtAddress({ slug });
     const app = resolveRouteMeta(path);
     if (thought) {
-      applyRouteMeta({ path, title: `${thought.title} · Thoughts`, description: thought.excerpt ?? app.description, noindex: label !== undefined });
+      applyRouteMeta({ ...pieceMeta(thought, app.description), noindex: label !== undefined });
     } else if (gone) {
       applyRouteMeta({ ...app, noindex: true });
       // Not an address for the app's menu to come back to.

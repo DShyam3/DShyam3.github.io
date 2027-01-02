@@ -99,7 +99,7 @@ export const thoughtsCollection: CollectionConfig<ThoughtRow> = {
       below: ({ published_on }) => (
         <p className={HINT}>
           {!published_on ? 'Empty keeps it a draft that only you can read.'
-            : pieceState(published_on, londonToday()) ? 'Only you can read it until that day.' : 'Anyone can read it.'}
+            : pieceState(published_on, londonToday()) ? 'Only you can read it until that day.' : 'Anyone can read it. Once taken back, its title and summary can still show in shared links until the next release.'}
         </p>
       ),
     },

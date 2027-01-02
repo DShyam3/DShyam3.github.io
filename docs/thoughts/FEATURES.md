@@ -1,8 +1,7 @@
 # What Thoughts does
 
 Each written piece opens on its own page at its own address, such as `/thoughts/small-rooms`, in a width made for
-reading. A shared link shows the piece's own title, line and picture, and search engines are given its address; both are
-made when the site is released, so a piece published since then shows the site's words until the next one. The card, the site search and Home's latest essay all open it there. The address is made from the title, or
+reading. The card, the site search and Home's latest essay all open it there. The address is made from the title, or
 typed by the owner; two pieces cannot share one. A piece can hold headings, bold, italic, links, lists, quotes and
 code, typed as simple marks that the form lists. A tag typed in the text shows as its letters and never runs.
 
@@ -10,6 +9,10 @@ A piece with no date is a **draft** that only the owner can read. Publish now op
 opens it on that day, at midnight in the UK. The owner sees Draft or the opening day on the card and the page.
 Visitors are refused drafts by the database, and drafts stay off Home, out of the browser's saved copies and out of
 the visit counter.
+
+A link to a published piece shows its title, summary and picture in a chat app, and the piece is in the site map for search engines. Both are
+made with each release of the site, so a piece published since the last one shows the site's own title until the next. One taken back to a draft or deleted cannot
+be read from that moment, but its title and summary stay in that file, and in the site map, until the next release.
 
 Thoughts holds written pieces, each a title and one line, its short summary, with the category as the filter, and two pages to use rather
 than read, both pinned as cards marked Interactive that sit first on Thoughts while

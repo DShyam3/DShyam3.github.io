@@ -1,9 +1,8 @@
 /**
  * After a build: gives each public page its own file, so GitHub Pages answers its address as found, with the
  * page's own title and preview for whoever reads the HTML without running it (a chat app, a search engine).
- * Also writes the site map. Both come from the app list and from the pieces and projects visitors can open, as they
- * are on the day of the build: one published, renamed or taken down later waits for the next release. Every other
- * address still gets 404.html, which opens the app all the same.
+ * Also writes the site map. Both come from the app list, and from the pieces of Thoughts and the projects a visitor can read
+ * on the day of the build. Every other address still gets 404.html, which opens the app all the same.
  */
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -12,16 +11,9 @@ import { createServer, loadEnv } from 'vite';
 const DIST = 'dist';
 const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] } });
 const { PUBLIC_ROUTE_META, canonicalUrlFor } = await vite.ssrLoadModule('/src/config/route-meta.ts');
-const { publishedPages } = await vite.ssrLoadModule('/src/config/published-pages.ts');
+const { londonToday } = await vite.ssrLoadModule('/src/features/thoughts/piece.ts');
+const { recordPages } = await vite.ssrLoadModule('/src/config/record-pages.ts');
 await vite.close();
-
-const { VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: key } = loadEnv('production', process.cwd());
-let published = [];
-if (url && key) {
-  // Without them each still opens, under the site's own words, so a database that does not answer stops no release.
-  try { published = await publishedPages(url, key); } catch (error) { console.warn(`::warning::No pages for pieces and projects: ${error.message}`); }
-}
-const pages = [...PUBLIC_ROUTE_META, ...published];
 
 const index = readFileSync(join(DIST, 'index.html'), 'utf8');
 const escape = value => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -49,6 +41,25 @@ function pageFor({ path, title, description, image }) {
   // The size is the site's own picture's.
   return image ? html.replace(/\s*<meta property="og:image:(width|height)"[^>]*>/g, '') : html;
 }
+
+/** Records with a page of their own, read as a visitor reads them. A build without them is still a good build: 404.html opens them. */
+async function records(table, query) {
+  const { VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: key } = loadEnv('production', process.cwd());
+  try {
+    if (!url || !key) throw new Error('no database address set');
+    const answer = await fetch(`${url}/rest/v1/${table}?${new URLSearchParams({ ...query, order: 'slug' })}`, { headers: { apikey: key }, signal: AbortSignal.timeout(10_000) });
+    if (!answer.ok) throw new Error(`the database answered ${answer.status}`);
+    const fixed = new Set(PUBLIC_ROUTE_META.map(page => page.path));
+    return recordPages(await answer.json(), PUBLIC_ROUTE_META.find(page => page.path === `/${table}`), fixed);
+  } catch (error) {
+    console.warn(`The pages of ${table} keep the general title this time: ${error.message}`);
+    return [];
+  }
+}
+const pages = [...PUBLIC_ROUTE_META, ...(await Promise.all([
+  records('thoughts', { select: 'slug,title,line:excerpt,picture:image_url', published_on: `lte.${londonToday()}` }),
+  records('projects', { select: 'slug,title,line:summary,picture:image' }),
+])).flat()];
 
 const write = (file, text) => {
   mkdirSync(dirname(join(DIST, file)), { recursive: true });

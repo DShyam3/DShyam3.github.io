@@ -10,7 +10,6 @@ exists before adding one. Private by default; anything public is a choice.
 
 | ID | Pri | Size | App | Why here |
 |---|---|---|---|---|
-| IDE-1 | P2 | M | **Today / This week** | Reads what the other apps already hold, so it needs no new typing. Moved ahead of the two below for that reason |
 | IDE-2 | P2 | L | **Health & Fitness** | The strongest new app on its own |
 | IDE-3 | P2 | L | **Wardrobe** | Most of it is in Inventory already |
 | IDE-4 | P3 | M | **Life Admin** | Moves up if forgotten dates are the bigger problem |
@@ -18,17 +17,11 @@ exists before adding one. Private by default; anything public is a choice.
 | IDE-7 | P2 | M | **Calendar** | One calendar over every app; also reads what is there already |
 | IDE-6 | P3 | – | Journal, Learning, Experiences, People & Occasions, Listening, Home & Car, Homelab | See the end |
 
-## Today / This week
-
-One private page: the next trip, bills and pay, tonight's episode, the book being read, warranties and
-renewals ending, and what each app says needs doing. It reads each app's own rows and keeps no copy. It works
-with no model. Open: where it sits, and what earns a place.
-
 ## Calendar
 
 Every dated thing on one private calendar, each app switched on or off: trips and days travelled, leave and bank
 holidays, bills and pay, releases, warranties, events. Finance keeps its own calendar; this one reads it. Holidays for
-other countries are fetched when a trip needs them, not kept for the whole world. May be a view of Today, not an app.
+other countries are fetched when a trip needs them, not kept for the whole world. May be a view of [Today](../today/PLAN.md), not an app.
 
 ## Health & Fitness
 

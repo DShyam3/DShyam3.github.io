@@ -1,6 +1,7 @@
 /* The decorative palette is independent of success/error colours. A page's
    colour identifies its subject; only labelled status indicators convey state. */
 [data-section='about'],
+[data-section='today'],
 [data-section='finance'],
 [data-section='recipes'],
 [data-palette='sage'] {

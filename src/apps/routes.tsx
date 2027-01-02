@@ -32,6 +32,7 @@ const WatchlistFacts = lazy(() => import('@/features/watchlist/pages/WatchlistFa
 
 /** Heavy feature apps stay code-split and are prefetched on idle by `useSiteWarmup`. */
 const Travel = lazy(() => import('@/features/travel/TravelPage'));
+const Today = lazy(() => import('@/features/today/TodayPage'));
 const YearInHours = lazy(() => import('@/features/thoughts/YearInHoursPage'));
 const MoneyHub = lazy(() => import('@/features/thoughts/MoneyHubPage'));
 const Watchlist = lazy(() => import('@/features/watchlist/WatchlistPage'));
@@ -71,6 +72,7 @@ function PortableAppFrame({ app, children }: { app: AppManifest; children: React
 
 const CORE_ROUTE_BINDINGS: Record<string, AppRouteBinding> = {
   about: { id: 'about', element: <Index /> },
+  today: { id: 'today', element: <Today /> },
   finance: { id: 'finance', element: <FinanceRoute /> },
   travel: { id: 'travel', element: <Travel /> },
   news: { id: 'news', element: <News /> },

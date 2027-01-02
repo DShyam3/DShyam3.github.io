@@ -44,6 +44,7 @@ import { collections } from '@/collections/registry';
 import { useWorkspaceInspector } from '@/contexts/WorkspaceInspectorContext';
 import { FactCards } from './FactCards';
 import { LatelyRow } from './LatelyRow';
+import { HomeToday } from '@/features/today/HomeToday';
 import { ThinkingSphere } from '@/components/ui/thinking-sphere';
 import {
   SemanticConstellation,
@@ -59,7 +60,7 @@ const Index = () => {
   // `/?view=experience` opens on the CV, so other pages (a job on Payslips) can link to it.
   const [activeMode, setActiveMode] = useChoice<HomeMode>('view', ['experience', 'biography'], 'overview');
 
-  const { isAdmin } = useAuth();
+  const { isAdmin, confirmedAdmin } = useAuth();
   const { toast } = useToast();
   const {
     target,
@@ -326,6 +327,8 @@ const Index = () => {
                 </Button>
               </div>
             </section>
+
+            {isAdmin && confirmedAdmin && <HomeToday />}
 
             <LatelyRow />
 
