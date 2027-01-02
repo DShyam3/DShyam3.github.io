@@ -721,7 +721,9 @@ describe('popular genre matches', () => {
     expect(preview.map(item => item.id)).toEqual([2, 3, 4, 5]);
     const final = grid([...early, ...late], 12);
     expect(final.slice(0, 4)).toEqual(preview);
-    expect(final.slice(4)).toEqual(late.slice(0, 8));
+    expect(final.slice(4)).toMatchObject(late.slice(0, 8));
+    expect(final[4].detailReason).toBe('Popular on TMDB. Matches your taste in comedy films.');
+    expect(late[0]).not.toHaveProperty('detailReason');
   });
 
   it('matches each medium separately in All even when ids coincide', () => {
@@ -876,8 +878,36 @@ describe('current picks in For you', () => {
       const curated = curateDiscovery(pool, [makeWatchlistItem({ tmdb_id: 1 })], [], new Set(hidden));
       return blendCurrentPicks(curated, taste, new Map(), today).map(item => item.id);
     };
-    expect(ids([])).toEqual([5, 6]);
-    expect(ids(['movie:5'])).toEqual([4, 6]);
+    expect(ids([])).toEqual([6, 5]);
+    expect(ids(['movie:5'])).toEqual([6, 4]);
+  });
+
+  it('favours a fresher close match, but a strong fit beats a new chart leader', () => {
+    const older = pick(1, recent, { release_date: '2026-12-13' });
+    const newer = pick(2, recent);
+    const choose = (...pool: DiscoveryItem[]) => blendCurrentPicks(pool, taste, new Map(), today)[0];
+    expect(choose(older, newer)).toMatchObject({
+      id: 2, shortReason: 'New release',
+      detailReason: 'Popular on TMDB and released in the last 30 days. Matches your taste in action films.',
+    });
+    expect(choose({ ...newer, genre_ids: [28, 35] }, older).id).toBe(1);
+    expect(choose(pick(3, trend, { release_date: '2027-01-09' }), pick(4)).id).toBe(3);
+    expect(newer).not.toHaveProperty('detailReason');
+  });
+
+  it('names the strongest genre from the right profile and never promotes an avoided mix', () => {
+    const profiles = buildTasteProfiles([
+      { media: 'movie', genreIds: [28], weight: 4 },
+      { media: 'tv', genreIds: [18], weight: 1 },
+      { media: 'tv', genreIds: [10765], weight: 6 },
+      { media: 'tv', genreIds: [27], weight: -2 },
+    ]);
+    const [tv] = currentSources('tv', today);
+    const show = pick(1, tv, { first_air_date: today, genre_ids: [18, 10765] });
+    const mixed = pick(2, tv, { first_air_date: today, genre_ids: [10765, 27] });
+    expect(blendCurrentPicks([mixed], profiles, new Map(), today)).toEqual([]);
+    expect(blendCurrentPicks([show], profiles, new Map(), today)[0].detailReason)
+      .toBe('Trending on TMDB this week. Matches your taste in science fiction series.');
   });
 
   it('rejects unrelated hits and stale new releases while allowing older titles to trend', () => {
@@ -887,8 +917,13 @@ describe('current picks in For you', () => {
       pick(3, recent, { release_date: '2026-12-11' }),
       pick(4, recent, { release_date: '2026-12-12' }),
     ];
-    expect(blendCurrentPicks(picks, taste, new Map(), today).map(item => item.id)).toEqual([2, 4]);
+    expect(blendCurrentPicks(picks, taste, new Map(), today).map(item => item.id)).toEqual([4, 2]);
     expect(blendCurrentPicks([picks[0]], taste, new Map(), today)).toEqual([]);
+  });
+
+  it('restores the first held pick after reverting a skip on the same feed', () => {
+    const shown = new Map([[trend.seedKey!, new Set([1, 2])]]);
+    expect(blendCurrentPicks([pick(1), pick(2)], taste, shown, today).map(item => item.id)).toEqual([1]);
   });
 
   it.each([trend, recent])('keeps a visible $shortReason when a stronger match and duplicate arrive', (first) => {
@@ -897,14 +932,16 @@ describe('current picks in For you', () => {
     const shown = new Map([[first.seedKey!, new Set([early.id])]]);
     const ordered = shownCurrentFirst([pick(1, later), pick(2, later), early, pick(3, first)], shown);
     const curated = curateDiscovery(ordered, [], [], new Set());
-    expect(blendCurrentPicks(curated, taste, shown, today)).toEqual([early, pick(2, later)]);
+    expect(blendCurrentPicks(curated, taste, shown, today)).toMatchObject([early, pick(2, later)]);
   });
 
   it('keeps the two sources spaced out when For you takes turns between recommendation seeds', () => {
     const matches = Array.from({ length: 8 }, (_, id) =>
       makeDiscoveryItem({ id: id + 1, kind: 'recommendation', seedKey: id < 4 ? 'movie:a' : 'movie:b' }));
     const blended = blendCurrentPicks([...matches, pick(9), pick(10, recent)], taste, new Map(), today);
-    expect(forYouTiles(blended, [], new Map()).map(item => item.id)).toEqual([1, 5, 2, 6, 9, 3, 7, 4, 8, 10]);
+    expect(forYouTiles(blended, [], new Map()).map(item => item.id)).toEqual([1, 5, 9, 2, 6, 3, 7, 10, 4, 8]);
+    const weaker = pick(9, trend, { genre_ids: [28, 35] });
+    expect(blendCurrentPicks([...matches, weaker], taste, new Map(), today)[4].id).toBe(9);
   });
 });
 

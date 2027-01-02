@@ -8,9 +8,8 @@ import {
 import { resolveWatchAvailability } from './subscriptions';
 import {
   buildTasteProfiles,
-  GENRE_NAMES,
   libraryTasteTitles,
-  tasteGenres,
+  topMatchedGenre,
   tasteScore,
 } from './taste-profile';
 
@@ -147,19 +146,6 @@ function qualityScore(item: WatchlistItem): { score: number; label: string | nul
   };
 }
 
-function topMatchedGenre(item: WatchlistItem, profile: ReturnType<typeof buildTasteProfiles>['movie']): string | null {
-  let bestId: number | null = null;
-  let bestWeight = 0;
-  for (const id of tasteGenres(item.genre_ids)) {
-    const w = profile.genre.get(id) ?? 0;
-    if (w > bestWeight) {
-      bestWeight = w;
-      bestId = id;
-    }
-  }
-  return bestId != null && bestWeight > 0.08 ? (GENRE_NAMES[bestId] ?? null) : null;
-}
-
 /**
  * Deterministic backlog recommender for `Today`: picks one in-progress series
  * to continue (when available) plus saved unwatched titles ranked by taste
@@ -246,7 +232,7 @@ export function pickForTonight({
     if (quality.label) {
       reasonParts.push(quality.label);
     }
-    const matchedGenre = topMatchedGenre(item, profile);
+    const matchedGenre = topMatchedGenre(item.genre_ids, profile, 0.08);
     if (matchedGenre && reasonParts.length < 4) {
       reasonParts.push(`Matches ${matchedGenre}`);
     }

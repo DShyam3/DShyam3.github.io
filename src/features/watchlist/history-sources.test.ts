@@ -5,7 +5,7 @@ import {
   PEOPLE_PER_ROLE,
   TITLES_PER_PERSON,
   historyPeople,
-  lovedPeopleMovieKeys,
+  lovedPeopleByMovie,
   matchPerson,
   personAnnouncedItems,
   personHistoryItems,
@@ -134,7 +134,7 @@ describe('takeTurns', () => {
   });
 });
 
-describe('rating-weighted historyPeople and lovedPeopleMovieKeys', () => {
+describe('rating-weighted historyPeople and lovedPeopleByMovie', () => {
   it('retains a favourite connection each week, with low ratings overriding favourite status', () => {
     const films = [
       ...times(4, () => ({ directors: ['Favourite'], top_cast: ['Lead'], favourite: true })),
@@ -162,16 +162,18 @@ describe('rating-weighted historyPeople and lovedPeopleMovieKeys', () => {
     expect(people[1].loved).toBeUndefined();
   });
 
-  it('collects movie discovery keys only for loved people', () => {
+  it('keeps the first matching director or lead from loved films per movie', () => {
     const people: HistoryPerson[] = [
       { name: 'Loved Director', role: 'director', watched: 3, loved: true },
       { name: 'Other Director', role: 'director', watched: 4 },
+      { name: 'Loved Actor', role: 'actor', watched: 5, loved: true },
     ];
-    const keys = lovedPeopleMovieKeys(people, [
+    const matches = lovedPeopleByMovie(people, [
       { crew: [{ id: 42, media_type: 'movie', job: 'Director' }, { id: 99, media_type: 'movie', job: 'Producer' }] },
       { crew: [{ id: 77, media_type: 'movie', job: 'Director' }] },
+      { cast: [{ id: 42, media_type: 'movie', order: 0 }, { id: 53, media_type: 'movie', order: 1 }] },
     ]);
-    expect([...keys]).toEqual(['movie:42']);
+    expect([...matches]).toEqual([['movie:42', people[0]], ['movie:53', people[2]]]);
   });
 });
 

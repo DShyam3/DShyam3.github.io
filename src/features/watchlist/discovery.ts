@@ -25,6 +25,8 @@ export interface DiscoveryItem extends TMDBSearchItem {
   seedKey?: string;
   /** A tile-length reason, "Like Arcane"; `reason` is the full sentence. */
   shortReason?: string;
+  /** Personal evidence shown only in the open inspector. */
+  detailReason?: string;
   /** A well-loved title outside the usual genres (wildcards.ts), not a seed's. */
   wildcard?: boolean;
 }

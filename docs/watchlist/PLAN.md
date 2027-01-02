@@ -33,8 +33,6 @@ App folder: `src/features/watchlist/`.
 | WAT-F18 | P3 | M | How far into a title you are, from a Jellyfin server at home | the server first. No public way to read this from Netflix, Prime Video or Disney+ is known |
 | WAT-F13 | P3 | S | Say when a series has stalled | enough dated watches; see 8.B below |
 | WAT-F12 | P3 | M | Compare taste with a friend's exported file | optional |
-| WAT-F24 | P2 | M | **Personalised trends.** Give timely, well-matched new releases and weekly trends a chance to rank higher. | Reuse the existing weekly and last-30-days feeds and the separate film and series scores. WAT-F6 can add availability where already known. Weekly popularity alone cannot show how fast a title is rising. |
-| WAT-F25 | P2 | S | **Explain a suggestion.** Show the strongest reason in the open title, including a matching favourite, genre or person when supported by the data. | Reuse the existing reason on each card and the scoring evidence from WAT-F24. Named titles, people and genres already open; keep the detail off the grid. |
 | WAT-F26 | P2 | S | **Check signed-in Library loading.** Look for calendar retries and compare TV request timing with navigation before changing the packed view. | The [local comparison](../../performance/dev-loading-baseline.md#corrected-browser-comparison) found that a healthy calendar listing let TV, Travel and Inventory preload. A refused listing delayed all three. Keep retry scheduling in SIT-F31. Preserve counts, fallback and offline replay. |
 
 ## Cleanups

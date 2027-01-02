@@ -70,7 +70,7 @@ import {
 import { languageDisplayName } from './language-groups';
 import {
   PEOPLE_AFFINITY_BOOST,
-  lovedPeopleMovieKeys,
+  lovedPeopleByMovie,
   personAnnouncedItems,
   personHistoryItems,
 } from './history-sources';
@@ -396,8 +396,8 @@ export function useDiscovery(type: LibraryType, visible: {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `personCreditsVersion` stands in for `personCredits`.
     [type, people, start, personCreditsVersion],
   );
-  const lovedPeopleKeys = useMemo(
-    () => lovedPeopleMovieKeys(people, personCredits.map((q) => q.data)),
+  const lovedByMovie = useMemo(
+    () => lovedPeopleByMovie(people, personCredits.map((q) => q.data)),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `personCreditsVersion` stands in for `personCredits`.
     [people, personCreditsVersion],
   );
@@ -435,24 +435,28 @@ export function useDiscovery(type: LibraryType, visible: {
           liveTaste[item.media],
           { ...item, year: yearOf(discoveryDate(item)) },
           consensusCount,
-        ) + (lovedPeopleKeys.has(key) ? PEOPLE_AFFINITY_BOOST : 0);
+        ) + (lovedByMovie.has(key) ? PEOPLE_AFFINITY_BOOST : 0);
       };
       const capped = interleaveFreshBySeed(page.items, knownKeys, score, limitOf, shownBySeed.current[type]).map((item) => {
         const key = discoveryKey(item.media, item.id);
+        if (item.wildcard) return item;
         const seeds = seedNamesByKey.get(key);
-        if (!item.wildcard && seeds && seeds.length >= 2) {
+        if (seeds && seeds.length >= 2) {
           const reason =
             seeds.length === 2
               ? `Like ${seeds[0]} & ${seeds[1]}`
               : `Like ${seeds[0]} +${seeds.length - 1}`;
-          return { ...item, shortReason: reason };
+          return { ...item, shortReason: reason, detailReason: `Similar to ${seeds[0]} and ${seeds[1]}` };
         }
-        return item;
+        const person = lovedByMovie.get(key);
+        if (!person) return item;
+        const credit = person.role === 'director' ? 'directed' : 'appeared in';
+        return { ...item, detailReason: `${item.reason}. ${person.name} ${credit} this and another film you rated highly or favourited.` };
       });
       const priority = (item: DiscoveryItem) => {
         const key = discoveryKey(item.media, item.id);
         const multiSeed = (seedNamesByKey.get(key)?.length ?? 0) >= 2;
-        const lovedPerson = lovedPeopleKeys.has(key);
+        const lovedPerson = lovedByMovie.has(key);
         return (multiSeed ? 2 : 0) + (lovedPerson ? 1 : 0);
       };
       const hasPriority = capped.some((item) => priority(item) > 0);
@@ -476,7 +480,7 @@ export function useDiscovery(type: LibraryType, visible: {
       interleaved.push(...interleaveUpcoming([...m, ...t]));
     }
     return interleaved;
-  }, [type, movieRecommendations.data, tvRecommendations.data, knownKeys, lovedPeopleKeys, feedsReady, liveTaste, firstFilms, firstShows, movieSeeds, tvSeeds]);
+  }, [type, movieRecommendations.data, tvRecommendations.data, knownKeys, lovedByMovie, feedsReady, liveTaste, firstFilms, firstShows, movieSeeds, tvSeeds]);
   const peopleSettled = type === 'tv' || (!historyFilms.isPending && personCredits.every((q) => !q.isPending));
   // Brief settle gate so rating-weighted people get their first-turn slots in
   // Likely seen before the pool fills, capped at 1.5s.

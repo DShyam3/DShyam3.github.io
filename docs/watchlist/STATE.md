@@ -22,6 +22,7 @@ The [local WAT-F26 benchmark](../../performance/dev-loading-baseline.md#correcte
 
 | Date | Scope | Result |
 |---|---|---|
+| 2027-01-02 | WAT-F24 and WAT-F25 local | Lint 0/0, both typechecks, build, 5,526 app and 279 Edge tests passed. Graphify and Floorplan refreshed. Mock owner and visitor passed. Layout passed at five widths and both text sizes. Impeccable found 0 source issues and three existing preview findings. Ship check 90/100, no blockers. |
 | 2027-01-01 | WAT-F29 local | Lint 0/0, both typechecks, build, 5,449 app tests and 279 Edge tests passed. Review cleared. Graphify and Floorplan refreshed. |
 | 2027-01-01 | Discover | Mock delayed responses and empty batches passed. Layout passed at five widths and both text sizes. Impeccable found zero source issues and the same three preview findings as main. Ship check 90/100, no blockers. Semgrep skipped. |
 | 2027-01-01 | Main `85c513f4` | Lint, both typechecks, 279 Edge tests, CI and [Pages](https://github.com/DShyam3/DShyam3.github.io/actions/runs/53139188449) passed. |
@@ -30,7 +31,7 @@ The [local WAT-F26 benchmark](../../performance/dev-loading-baseline.md#correcte
 
 ## Now
 - WAT-F6, Now on your services, is live. The rule gave 24 films against the hosted rows on 2027-01-02; the shelf itself was not seen signed in. It misses a title moving from a service the owner lacks to one they have, as the record cannot date that.
-- WAT-F3, the rewatch log, is live with hosted migration `20270102090500`. Not yet tried signed in on the live site, nor with a real joined show. WAT-F24 and WAT-F25 cover ranking and explanations.
+- WAT-F3, the rewatch log, is live with hosted migration `20270102090500`. Not yet tried signed in on the live site, nor with a real joined show.
 - WAT-F19 reached main in `eee354bb`. Signed-in checks remain open for Today, Library filters and Diary.
 - WAT-F1, WAT-F2 and WAT-F14 are live. Chromium at phone size covered marking the next episode,
   Undo, duplicate presses and the finished season confirmation. Offline and signed-in checks remain open.

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from 'react';
+import { useAuth } from '@/contexts/AuthContext';
 import { useWorkspaceInspector } from '@/contexts/WorkspaceInspectorContext';
 import type { DiscoveryItem } from '@/features/watchlist/discovery';
 import { previewSlug, useTitleInAddress } from '@/features/watchlist/useTitleInAddress';
@@ -31,6 +32,7 @@ export function SuggestionInspector({
   onNotSeen?: () => void;
 }) {
   const instanceId = useId();
+  const { isAdmin } = useAuth();
   const { claimDockedDetail, updateDockedDetail, releaseDockedDetail } = useWorkspaceInspector();
   useTitleInAddress(previewSlug(item.media, item.id), instanceId, true, onClose);
   const claimedRef = useRef(false);
@@ -41,7 +43,7 @@ export function SuggestionInspector({
     claimedRef.current = true;
     const reason =
       item.kind === 'recommendation'
-        ? { text: item.reason, emphasize: false }
+        ? { text: isAdmin && item.detailReason ? item.detailReason : item.reason, emphasize: false }
         : item.kind === 'upcoming' && item.shortReason
           ? { text: item.reason, emphasize: true }
           : null;
@@ -81,6 +83,7 @@ export function SuggestionInspector({
     });
   }, [
     instanceId,
+    isAdmin,
     item,
     isTVShow,
     title,

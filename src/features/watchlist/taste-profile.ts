@@ -415,6 +415,19 @@ export function recommendationFitScore(
   return score;
 }
 
+export function topMatchedGenre(ids: readonly number[] | null | undefined, profile: TasteProfile, minimum = 0): string | null {
+  let bestId: number | null = null;
+  let bestWeight = minimum;
+  for (const id of tasteGenres(ids)) {
+    const w = profile.genre.get(id) ?? 0;
+    if (w > bestWeight) {
+      bestWeight = w;
+      bestId = id;
+    }
+  }
+  return bestId != null ? (GENRE_NAMES[bestId] ?? null) : null;
+}
+
 export interface TasteSummary {
   genres: string[];
   decade: string | null;

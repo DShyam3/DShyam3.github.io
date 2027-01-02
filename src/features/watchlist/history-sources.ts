@@ -147,14 +147,13 @@ const isLead = (entry: PersonCreditEntry) =>
 export const PEOPLE_AFFINITY_BOOST = 0.25;
 
 /**
- * Movie discovery keys (`movie:<id>`) directed or led by people who appear in
- * at least one highly rated (≥ 8) or favourited watched film.
+ * First matching director or lead from a highly rated or favourited film per movie.
  */
-export function lovedPeopleMovieKeys(
+export function lovedPeopleByMovie(
   people: readonly HistoryPerson[],
   creditsByPerson: readonly ({ cast?: readonly PersonCreditEntry[]; crew?: readonly PersonCreditEntry[] } | undefined)[],
-): Set<string> {
-  const keys = new Set<string>();
+): Map<string, HistoryPerson> {
+  const matches = new Map<string, HistoryPerson>();
   for (let i = 0; i < people.length; i += 1) {
     const person = people[i];
     const credits = creditsByPerson[i];
@@ -164,11 +163,12 @@ export function lovedPeopleMovieKeys(
       : (credits.cast ?? []).filter(isLead);
     for (const entry of entries) {
       if (entry.media_type === 'movie' && !entry.adult && typeof entry.id === 'number' && Number.isInteger(entry.id) && entry.id > 0) {
-        keys.add(`movie:${entry.id}`);
+        const key = `movie:${entry.id}`;
+        if (!matches.has(key)) matches.set(key, person);
       }
     }
   }
-  return keys;
+  return matches;
 }
 
 export function personHistoryItems(
